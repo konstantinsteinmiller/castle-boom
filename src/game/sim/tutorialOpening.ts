@@ -282,7 +282,7 @@ export class TutorialOpening {
   private hoverDone = false
   /** 0–1: how far it has climbed into its hanging spot. */
   private lift = 0
-  /** Vex himself, projected under the hanging ship (built the first time). */
+  /** Vex himself, projected under the hanging ship (hidden until then). */
   private holo: VexHologram | null = null
 
   constructor(
@@ -309,6 +309,10 @@ export class TutorialOpening {
       this.scene.add(r.root)
       this.drops.push(r)
     }
+    // Vex's projection, hidden until the ship hangs over the Crossing hall:
+    // built with the mission so the loader's precompile links its programs
+    // (built there, in room 4, it compiled two mid-play: 2026-12-18).
+    this.holo = new VexHologram(this.scene)
   }
 
   /**
@@ -409,7 +413,6 @@ export class TutorialOpening {
     if (this.shipFrame) this.stepShip(this.shipS)
     // Hanging there, the ship casts Vex below it, mocking Flux.
     const show = this.encored && this.shipFrame ? this.lift * this.lift * (3 - 2 * this.lift) : 0
-    if (show > 0.01 && !this.holo) this.holo = new VexHologram(this.scene)
     this.holo?.step(dt, this.ship, show, c.x, c.y, c.z)
     if (this.crashFrame && !this.crashed) this.stepCrash(t - this.crashAt)
   }

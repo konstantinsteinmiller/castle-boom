@@ -1,4 +1,6 @@
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three'
+import { perfFlag } from '@/use/perfVariants'
+import { liteDecor } from '@/game/engine/sceneTier'
 import { gameText } from '@/i18n/gameText'
 import { boundCode } from '@/game/engine/keyBindings'
 import { keyLabel } from '@/game/engine/keyLabels'
@@ -58,6 +60,9 @@ export const LESSON_CAPTION: Readonly<Record<LessonScreenKind, readonly [string,
 
 /** Redraws a second at most (the block screen's pace). */
 const FPS = 24
+/** A weak or mid-range device redraws (and re-uploads) the loop half as often. */
+const LITE_FPS = 12
+const SCREENS_LEGACY = perfFlag('screens-legacy')
 /** The stage (canvas px): the floor line. */
 const FLOOR = 470
 /** The last part of a loop fades out and the first fades in (s). */
@@ -100,7 +105,10 @@ export class LessonScreen {
     this.toon = new Toon(this.g as CanvasRenderingContext2D)
     this.tex = new CanvasTexture(c)
     this.tex.colorSpace = SRGBColorSpace
-    this.tex.anisotropy = 8
+    // No anisotropy: the panel faces the room, seldom at a grazing angle,
+    // and 8× filtering on a 1024² texture that re-uploads at 24 Hz was a
+    // fixed cost on every frame it is drawn (2.6.2 analysis).
+    if (SCREENS_LEGACY) this.tex.anisotropy = 8
     this.screenMat = new MeshBasicMaterial({ map: this.tex, toneMapped: false })
     const [bezel, screen, mount] = blockScreenParts(off)
     this.root.add(new Mesh(bezel, this.bezelMat), new Mesh(screen, this.screenMat))
@@ -124,7 +132,7 @@ export class LessonScreen {
       this.device = device
       this.since = 1
     }
-    if (this.since < 1 / FPS) return
+    if (this.since < 1 / (SCREENS_LEGACY || !liteDecor() ? FPS : LITE_FPS)) return
     this.since = 0
     this.draw(this.clock % LESSON_LOOP[this.kind])
   }

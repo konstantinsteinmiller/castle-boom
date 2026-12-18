@@ -1,4 +1,4 @@
-import { AdditiveBlending, CircleGeometry, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SphereGeometry, Sprite, SpriteMaterial, type Scene } from 'three'
+import { AdditiveBlending, CircleGeometry, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SphereGeometry, Sprite, SpriteMaterial, type Object3D, type Scene } from 'three'
 import type { Particles } from '../fx/particles'
 import { CELL, WALL_H, corridorMouth, type MapData } from '../world/levelGen'
 import { flareTexture } from '../world/textures'
@@ -73,6 +73,9 @@ export interface LifeHost {
   /** Is door `id` (a map door's id) open far enough to pass? The pup waits
    *  by a shut one (absent: every door is open). */
   doorOpen?(id: number): boolean
+  /** The room group under a point, for scenery that portal culling should
+   *  hide with its room (absent: the scene root). */
+  propParent?(x: number, z: number): Object3D
   /** A profile flag (`profile.world.seen`): read, and set (saved). */
   seen(key: string): boolean
   mark(key: string): void
@@ -461,6 +464,18 @@ export class TutorialLife {
     s.visible = false
     this.h.scene.add(s)
     this.own.push({ dispose: () => { s.removeFromParent(); m.dispose() } })
+    // The same for the beats' own materials, made as each beat starts: the
+    // wall bulge's Lambert linked in room 2 and the sweeping shadow's basic
+    // program in rooms 4–5, mid-play (the tutorial perf run, 2026-12-17).
+    const twins = [
+      new Mesh(new SphereGeometry(0.1, 4, 3), new MeshLambertMaterial({ color: '#5a6170' })),
+      new Mesh(new CircleGeometry(0.1, 4), new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))
+    ]
+    for (const t of twins) {
+      t.visible = false
+      this.h.scene.add(t)
+      this.own.push({ dispose: () => { t.removeFromParent(); t.geometry.dispose(); (t.material as MeshBasicMaterial).dispose() } })
+    }
   }
 
   /** The ids of the machines this owns (none of the walkthrough's to count). */

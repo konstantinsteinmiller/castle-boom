@@ -142,14 +142,15 @@ describe('roomSight: a room sees what stands in plain view', () => {
 })
 
 describe('nothing of a culled room shows', () => {
-  it('a stage level is rooms and door frames only: one frame group per door, none always on', async () => {
+  it('a stage level is rooms, room shells and door frames only: one frame group per door, none always on', async () => {
     const m = generateSkyDocks(1)
     const level = await buildClimbLevel(m, THEMES.gale)
     expect(level.doorFrames).toHaveLength(m.doors.length)
     for (const c of level.root.children) {
       const room = level.rooms.indexOf(c as Group)
+      const shell = level.shells!.indexOf(c as Group)
       const frame = level.doorFrames!.indexOf(c)
-      expect(room >= 0 || frame >= 0, `stray level part ${c.name || c.type}`).toBe(true)
+      expect(room >= 0 || shell >= 0 || frame >= 0, `stray level part ${c.name || c.type}`).toBe(true)
     }
     // Each frame stands at its own door (not in a room's group).
     m.doors.forEach((d, n) => {
@@ -207,6 +208,47 @@ describe('nothing of a culled room shows', () => {
     expect(rooms.map(r => r.visible)).toEqual([true, false, true])
     expect(doors.map(d => d.frame.visible)).toEqual([true, true])
     expect(doors.map(d => d.frame.visible)).toEqual(doors.map(d => d.mesh.root.visible))
+  })
+
+  it('a room seen over the walls draws only its shell; a sky level draws it whole', () => {
+    const W = 12
+    const owner = new Int16Array(W)
+    for (let i = 0; i < W; i++) owner[i] = Math.floor(i / 4)
+    const rooms = [new Group(), new Group(), new Group()]
+    const shells = [new Group(), new Group(), new Group()]
+    const camera = new PerspectiveCamera(70, 16 / 9, 0.1, 1000)
+    camera.position.set(1.5 * CELL, 1.6, CELL / 2)
+    camera.lookAt(20 * CELL, 1.6, CELL / 2)
+    const fake = {
+      player: { x: 1.5 * CELL, z: CELL / 2 },
+      theme: { fogFar: 200 },
+      level: { rooms, shells, owner, bounds: rooms.map((_, i) => ({ x: (i * 4 + 2) * CELL, z: 0, r: 2 * CELL })) },
+      roomVis: new Uint8Array(3),
+      sight: [[2], [], [0]],
+      cullAdded: [] as number[],
+      camera,
+      map: { w: W } as { w: number; terrain?: { clouds?: boolean } },
+      climb: null,
+      debugCam: null,
+      doors: [],
+      enemies: []
+    }
+    hud.phase = 'play'
+    const cull = (Mission.prototype as unknown as { updateRoomCulling(this: unknown): void }).updateRoomCulling
+    cull.call(fake)
+    expect(rooms.map(r => r.visible)).toEqual([true, false, false])
+    expect(shells.map(r => r.visible)).toEqual([true, false, true])
+    // Rotor's and the Sky Docks' horizon: what is in sight is drawn whole.
+    fake.map = { w: W, terrain: { clouds: true } }
+    cull.call(fake)
+    expect(rooms.map(r => r.visible)).toEqual([true, false, true])
+    expect(shells.map(r => r.visible)).toEqual([true, false, true])
+    // Behind the camera, not even a shell.
+    fake.map = { w: W }
+    camera.lookAt(-20 * CELL, 1.6, CELL / 2)
+    camera.updateMatrixWorld()
+    cull.call(fake)
+    expect(shells.map(r => r.visible)).toEqual([true, false, false])
   })
 
   const hostFor = (m: MapData, sector: SectorId): ClimbHost & { nav: Nav } => {

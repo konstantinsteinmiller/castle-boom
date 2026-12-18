@@ -463,3 +463,79 @@ The Poki Fit-test fps median is 35 / 36 (2.1.3: 46 / 44). Full data:
   1. Pure portals in the tutorial.
   2. Baked screen atlases, a ≤ 4-draw pup, the cameo under its room.
   3. A quality ladder for every device, targeting 55 fps.
+
+## 2026-12-18 — Tutorial regression: fixes 1–3 and the beam-in, measured
+
+Arms: `?perf=sight-legacy`, `backfill-legacy`, `screens-legacy`, `pup-legacy`,
+`ladder-legacy` (each restores 2.6.2's behaviour). Built bundle, bot through
+the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
+
+- **Rooms seen over the walls draw only their shell** (one merged
+  floor-and-wall draw, frustum-checked), and only when on screen. Sky maps
+  (`terrain.clouds`: Sky Docks, Rotor, Neon) still draw what is in sight in
+  full. The cameo is under its room.
+  - Desktop, 2 runs each: draws median **161–164 → 103**, triangles
+    **699–704 k → 366–375 k**, rooms drawn **7 (max 12) → 2 (max 5)**. The
+    fps median was already at the 60 cap on this GPU.
+  - Weak (4× CPU), quiet machine: fps mean **42.1 → 45.2**, first 10 s
+    **27 → 36**, draws **140 → 88**, triangles **174 k → 133 k**.
+  - Weak, machine under load (IDE + browsers), interleaved: legacy 6.0 / 13.1
+    fps mean, new 18.3 / 14.5. Draws 111–163 → 93–95.
+- **Beam-in.** Its 0.5–1.45 s freeze at landing was the GPU process compiling
+  raster pipelines (Skia Graphite on Dawn) for HUD parts painted for the first
+  time: the action buttons, coach glyphs and level track. The main thread was
+  idle (Chrome trace). The HUD now paints at opacity 0.005 during the opening
+  shot. The landing stall went **0.53–1.45 s → 0.15–0.18 s**. The compile
+  moved into the first second of the opening film, where the player has no
+  control.
+  - Backfill is held for 8 s of play (except rooms ≤ 1 hop away), then runs
+    one room at a time with a 0.6 s gap, uploaded in ~40 k-vertex parts, one
+    per frame.
+  - Left: the idle-player nudge (an animated gold drop-shadow) costs 2–3 slow
+    frames the first time it shows.
+- **Lesson and block screens.**
+  - No 8× anisotropy.
+  - They redraw only when in the frustum, and at 12 Hz on lite devices.
+  - Resolution and mipmaps are kept: the sharpness rule forbids a softer
+    panel.
+  - Not done: the baked atlas.
+- **Pup.**
+  - 28 → **14 draws**: the eight wheels are one mesh, rewritten when they
+    turn.
+  - Lite devices: 29 k → **10.4 k triangles**.
+  - Interleaved weak runs: no cost (final 18.4 / 13.3 vs previous 18.3 / 14.5
+    fps mean).
+- **Quality ladder (every device).**
+  - The median frame over 4 s windows of play; a room entry restarts the
+    window.
+  - Under 50 fps: rung 1 is room outlines only in Flux's room plus lite decor
+    for later builds; rung 2 is no outlines.
+  - A rung that does not lift the next window by 8 % is undone, and the
+    ladder stops (a 30 Hz-capped display is not a slow GPU).
+  - A rung that helped is kept in localStorage. The pixel ratio is never
+    touched.
+  - Not field-tested yet: needs a Fit test.
+- **Still open:**
+  - the unknown "13,14" ShaderMaterial at r4/r5;
+  - warming the next stage's city programs behind the results screen;
+  - a Fit test to confirm the median.
+
+### 2026-12-18 (later) — the mid-tutorial compiles, and programs kept across levels
+
+- **The room 4 compile** (key "13,14"): Vex's hologram. It is a skinned
+  ShaderMaterial (`uDeep`, `uRim`, `uAlpha`, `uTime`) plus its skinned depth
+  pass, built the moment the ship arrived. It is now built hidden with the
+  tutorial's opening, so the loader links it. Measured: no program links
+  during tutorial play.
+- **The "room 15" compiles** (a skinned outline and a skinned basic) come from
+  the loader scene after the tutorial, not from gameplay.
+- **Programs kept across levels.** three.js frees a program when its last
+  material is disposed. Each level therefore re-linked everything the last
+  one had, the sky city included. `engine/programKeeper.ts` keeps a
+  texture-free twin of each material on a 3-vertex stand-in of the same object
+  kind, instanced meshes included. The twins are compiled in the mission's own
+  lights and fog, so each program keeps a user.
+  - Tutorial → first stage: **21 → 2** programs linked in the next loader.
+  - The seam reports 97 / 98 keys matched.
+  - Baseline arm: `?perf=keep-legacy`.
+- The perf seam's `__progNew` now names the meshes behind each new program.

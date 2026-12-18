@@ -21,11 +21,12 @@ import { generateClimb } from '@/game/world/climbGen'
 import { THEMES, type SectorId } from '@/game/world/themes'
 import type { MapData } from '@/game/world/levelGen'
 
-/** Per room: every mesh's vertex count and a checksum of its positions. */
+/** Per room (its shell and its group): every mesh's vertex count and a
+ *  checksum of its positions. */
 const fingerprint = (level: LevelMeshes): string[] =>
-  level.rooms.map((g) => {
+  level.rooms.map((g, r) => {
     const parts: string[] = []
-    g.traverse((o) => {
+    for (const part of [level.shells?.[r], g]) part?.traverse((o) => {
       const m = o as Mesh
       const pos = m.geometry?.getAttribute('position')
       if (!pos) return

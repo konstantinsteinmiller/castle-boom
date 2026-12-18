@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.compass(v-if="hud.phase === 'play' && hud.compass.length" aria-hidden="true" data-zone="compass")
+  div.compass(v-if="(hud.phase === 'play' || hud.introCine) && hud.compass.length" aria-hidden="true" data-zone="compass")
     div.strip(ref="strip")
       span.tick(v-for="i in 9" :key="i" :style="{ left: ((i - 1) / 8) * 100 + '%' }")
       span.mark(

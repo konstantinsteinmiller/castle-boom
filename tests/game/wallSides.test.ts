@@ -147,7 +147,9 @@ describe('walls read solid from both sides', () => {
     for (const lv of levels) {
       const map = lv.map()
       const meshes = await buildClimbLevel(map, themeOf(lv.theme))
-      const { walls, misses } = wallMisses(map, meshes.rooms)
+      // A terrain map's walls are in its room shells (drawn over the walls
+      // without the rest of the room).
+      const { walls, misses } = wallMisses(map, [...(meshes.shells ?? []), ...meshes.rooms])
       expect(walls, lv.name).toBeGreaterThan(20)
       report.push(`${lv.name}: ${walls} walls, ${misses.length} missing`)
       expect(misses.slice(0, 5), `${lv.name}: ${misses.length} of ${walls} wall faces missing`).toEqual([])
@@ -188,10 +190,12 @@ describe('walls read solid from both sides', () => {
       // Each room's wall batch against every other room's (two rooms' outer
       // faces meet across the void between them).
       const parts: BufferGeometry[] = []
-      for (const g of meshes.rooms) {
+      expect(meshes.shells?.length, lv.name).toBe(meshes.rooms.length)
+      for (const g of meshes.shells ?? meshes.rooms) {
         const m = g.children.find(o => (o as Mesh).isMesh && ((o as Mesh).material as { map?: unknown }).map) as Mesh | undefined
         if (m) parts.push(m.geometry as BufferGeometry)
       }
+      expect(parts.length, lv.name).toBeGreaterThan(1)
       expect(coplanarOverlaps(parts), lv.name).toBe(0)
     }
   }, 60_000)

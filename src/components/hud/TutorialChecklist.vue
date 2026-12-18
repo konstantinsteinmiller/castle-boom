@@ -1,6 +1,6 @@
 <template lang="pug">
   ul.checklist(
-    v-if="hud.checklist.length && hud.phase === 'play'"
+    v-if="hud.checklist.length && (hud.phase === 'play' || hud.introCine)"
     ref="list"
     :aria-label="t('train.checklist')"
     :style="topPx !== null ? { top: topPx + 'px' } : undefined"

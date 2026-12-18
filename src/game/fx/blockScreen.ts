@@ -1,4 +1,6 @@
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three'
+import { perfFlag } from '@/use/perfVariants'
+import { liteDecor } from '@/game/engine/sceneTier'
 import { gameText } from '@/i18n/gameText'
 import { boundCode } from '@/game/engine/keyBindings'
 import { keyLabel } from '@/game/engine/keyLabels'
@@ -66,6 +68,9 @@ const SHOT_Y = FLOOR - 36 * FLUX_S
 const FOE_CHEST = FLOOR - 48 * FOE_S
 /** Redraws a second at most. */
 const FPS = 24
+/** A weak or mid-range device redraws (and re-uploads) the loop half as often. */
+const LITE_FPS = 12
+const SCREENS_LEGACY = perfFlag('screens-legacy')
 /** Fallback caption without a translator (tests). */
 const CAPTION_EN = 'Perfect block'
 
@@ -114,7 +119,10 @@ export class BlockScreen {
     this.toon = new Toon(this.g as CanvasRenderingContext2D)
     this.tex = new CanvasTexture(c)
     this.tex.colorSpace = SRGBColorSpace
-    this.tex.anisotropy = 8
+    // No anisotropy: the panel faces the room, seldom at a grazing angle,
+    // and 8× filtering on a 1024² texture that re-uploads at 24 Hz was a
+    // fixed cost on every frame it is drawn (2.6.2 analysis).
+    if (SCREENS_LEGACY) this.tex.anisotropy = 8
     this.screenMat = new MeshBasicMaterial({ map: this.tex, toneMapped: false })
     const [bezel, screen, mount] = blockScreenParts(off)
     this.root.add(new Mesh(bezel, this.bezelMat), new Mesh(screen, this.screenMat))
@@ -138,7 +146,7 @@ export class BlockScreen {
       this.device = device
       this.since = 1
     }
-    if (this.since < 1 / FPS) return
+    if (this.since < 1 / (SCREENS_LEGACY || !liteDecor() ? FPS : LITE_FPS)) return
     this.since = 0
     this.draw(this.clock % LOOP)
   }

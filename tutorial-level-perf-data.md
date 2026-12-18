@@ -293,3 +293,34 @@ Not in the top three, but cheap:
   first-timer gets control. Spread `stepBackfill` thinner over the first
   10 s, or hold it until the ambush is over.
 - Drop the 8× anisotropy on the screen textures.
+
+## 6. Applied (2026-12-18)
+
+Measured on the built bundle, bot through the whole tutorial. Each change has
+a `?perf=…-legacy` arm (see PERF-LEDGER).
+
+| | 2.6.2 behaviour | now |
+|---|---|---|
+| Rooms drawn (median / max), desktop | 7 / 12 | 2 / 5 |
+| Draws median, desktop | 161–164 | 103 |
+| Triangles median, desktop | 699–704 k | 366–375 k |
+| Draws median, weak 4× | 140 | 88 |
+| fps mean, weak 4× (quiet machine) | 42.1 | 45.2 |
+| First 10 s fps, weak 4× | 27.3 | 35.9 |
+| Landing freeze after the beam-in | 0.53–1.45 s | 0.15–0.18 s |
+| Pup draws / lite triangles | 28 / 29 k | 14 / 10.4 k |
+
+- Rooms seen over the walls draw their shell only (floor and walls, one
+  draw), and only when on screen. Sky maps (Sky Docks, Rotor, Neon) still
+  draw what is in sight in full.
+- The beam-in freeze was the GPU process compiling raster pipelines for HUD
+  parts painted for the first time at landing. The HUD now paints invisibly
+  during the opening shot. Backfill waits 8 s, then builds one room at a time
+  and uploads it in parts.
+- Screens have no anisotropy, redraw only on screen, and run at 12 Hz on lite
+  devices.
+- A quality ladder runs on every device, under 50 fps:
+  1. outlines only in Flux's room, plus lite decor;
+  2. no outlines.
+
+  It undoes any rung that does not help, and never lowers the pixel ratio.

@@ -91,6 +91,8 @@ import { flow, finishMission, retryFromSnapshot, copyBossWeapon } from '../flow'
 import { showBanner, clearBanner } from '../state/banner'
 import { DEFEAT_DELAY, SINK_S } from './respawn'
 import { armOutlineWatch } from '../engine/outlineWatch'
+import { keepPrograms } from '../engine/programKeeper'
+import { qualityStep, ladderPlaying, ladderRoomEntry, LADDER_LEGACY } from '../engine/qualityLadder'
 import { isolateSceneMaterials } from '../models/toon'
 import { playfieldOffset } from '../engine/smallPlayfield'
 import * as playtest from '../playtestLog'
@@ -516,9 +518,27 @@ const TRAP_FIGHT_R = 12
 /** How many doors deep the view reaches. Two covers a room seen through the
  *  next room's far door; anything deeper is past the fog anyway. */
 const PORTAL_DEPTH = 2
+/** `updateRoomCulling`'s verdict per room (`roomVis`). */
+const ROOM_HIDDEN = 0
+const ROOM_FULL = 1
+const ROOM_SHELL = 2
 /** Baseline arm for the perf A/B runner (`?perf=noportal`): the old
  *  distance-only culling. See PERF-LEDGER.md. */
 const NO_PORTAL = perfFlag('noportal')
+/** Baseline arm (`?perf=sight-legacy`): every room seen over a wall drawn in
+ *  full and off screen too, the whole level in full over the walls (2.6.2). */
+const SIGHT_LEGACY = perfFlag('sight-legacy')
+/** Baseline arm (`?perf=backfill-legacy`): the staged level's rooms built
+ *  from the landing on, back to back, each uploaded in one render (2.6.2). */
+const BACKFILL_LEGACY = perfFlag('backfill-legacy')
+const SCREENS_ALWAYS = perfFlag('screens-legacy')
+/** No room is backfilled in the first seconds of play (s)… */
+const BACKFILL_HOLD = 8
+/** …and then one every so often (s), unless Flux is at its door. */
+const BACKFILL_GAP = 0.6
+/** A backfilled room uploads in parts of about this many vertices a frame. */
+const WARM_VERTS = 40_000
+const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()))
 /** Back from a pit, the stick is ignored this long (s)… */
 const PIT_HOLD = 0.55
 /** …and a stick still held from before the fall, until it is let go or this
@@ -1449,7 +1469,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     cam.lookAt(cx, 0, cz)
     cam.updateMatrixWorld()
     const rooms = this.level.rooms
+    const shells = this.level.shells ?? []
     const roomWas = rooms.map(g => g.visible)
+    const shellWas = shells.map(g => g.visible)
     // Lights stay on in every pass: without them each program would be a
     // different variant, and this would COMPILE instead of upload.
     const top = this.scene.children.filter(o => !(o as { isLight?: boolean }).isLight)
@@ -1470,10 +1492,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       for (let i = 0; i < rooms.length; i++) {
         if (this.level.pending?.has(i)) { onProgress(++done / passes); continue }
         for (let k = 0; k < rooms.length; k++) rooms[k]!.visible = k === i
+        shells.forEach((g, k) => { g.visible = k === i })
         await draw()
         onProgress(++done / passes)
       }
       for (const g of rooms) g.visible = false
+      for (const g of shells) g.visible = false
       // Everything else — machines, doors, pickups, sky — a few at a time.
       for (let k = 0; k < rest.length; k += 4) {
         for (let j = k; j < Math.min(k + 4, rest.length); j++) rest[j]!.visible = true
@@ -1485,6 +1509,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     } finally {
       top.forEach((o, k) => { o.visible = topWas[k]! })
       rooms.forEach((g, k) => { g.visible = roomWas[k]! })
+      shells.forEach((g, k) => { g.visible = shellWas[k]! })
       r.setRenderTarget(prev)
       rt.dispose()
     }
@@ -1566,6 +1591,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private warmRt: WebGLRenderTarget | null = null
   private warmCam: PerspectiveCamera | null = null
   private backfillBusy = false
+  /** Each room's outline meshes (the quality ladder), and Flux's last room. */
+  private readonly outlineLists: Array<{ n: number; list: Mesh[]; on: boolean } | undefined> = []
+  private ladderRoom = -2
+  /** Seconds of play so far, and the wait before the next backfilled room. */
+  private playT = 0
+  private backfillGap = 0
 
   /**
    * The rest of a staged build, once the player has landed: the unbuilt room
@@ -1573,31 +1604,72 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * uploaded to the GPU as it lands so entering it costs no hitch. A room he
    * stands in (a retry, a cheat) is the nearest of all.
    */
-  private stepBackfill(): void {
+  private stepBackfill(dt = 0): void {
     const pend = this.level.pending
     if (!pend || !pend.size || this.backfillBusy || this.disposed) return
+    if (hud.phase === 'play') this.playT += dt
+    this.backfillGap -= dt
     const hops = this.roomHops(this.roomAtXZ(this.player.x, this.player.z))
     let best = -1
     for (const r of pend) if (best < 0 || (hops[r] ?? Infinity) < (hops[best] ?? Infinity)) best = r
     if (best < 0) return
-    // Out of play (a beam-in, a scene) only the rooms next to him wait for no one.
-    if (hud.phase !== 'play' && (hops[best] ?? Infinity) > 1) return
+    const near = hops[best] ?? Infinity
+    // A room he is in (a retry, a cheat) or at the door of waits for no one.
+    // Otherwise none during the beam-in and the first seconds of play (the
+    // landing, the ambush: the tutorial's first ~8 s ran at 27 fps on a
+    // desktop, 7 on a weak phone, 2026-12-17), then one room at a time with a
+    // breath between, so the uploads never stack up into a hitch.
+    if (!BACKFILL_LEGACY && near > 1) {
+      if (hud.phase !== 'play' || this.playT < BACKFILL_HOLD || this.backfillGap > 0) return
+    }
+    if (BACKFILL_LEGACY && hud.phase !== 'play' && near > 1) return
     this.backfillBusy = true
     const room = best
     void (async () => {
       try {
-        await this.level.fill?.([room], createSlicer(3))
-        if (!this.disposed) this.warmRoom(room)
+        await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : 2))
+        if (!this.disposed) await this.warmRoom(room)
       } catch (e) {
         console.warn('[mission] backfill of room', room, 'failed', e)
       } finally {
         this.backfillBusy = false
+        this.backfillGap = BACKFILL_GAP
       }
     })()
   }
 
-  /** Upload one room's meshes (and compile nothing new): a tiny off-screen render. */
-  private warmRoom(id: number): void {
+  /** Upload one room's meshes (and compile nothing new): tiny off-screen
+   *  renders. A room's shell, then its parts a few at a time, one render a
+   *  frame (~40 k vertices each): a whole room in one render was a single
+   *  upload of every buffer it has, a hitch on a weak GPU. */
+  private async warmRoom(id: number): Promise<void> {
+    const shell = this.level.shells?.[id]
+    const group = this.level.rooms[id]
+    if (!group) return
+    const kids = group.children.slice()
+    const chunks: Array<{ shell: boolean; kids: Set<Object3D> }> = []
+    if (BACKFILL_LEGACY) chunks.push({ shell: true, kids: new Set(kids) })
+    else {
+      if (shell) chunks.push({ shell: true, kids: new Set() })
+      let cur = new Set<Object3D>()
+      let verts = 0
+      for (const k of kids) {
+        let v = 0
+        k.traverse((o) => { v += (o as Mesh).geometry?.getAttribute('position')?.count ?? 0 })
+        if (cur.size && verts + v > WARM_VERTS) { chunks.push({ shell: false, kids: cur }); cur = new Set(); verts = 0 }
+        cur.add(k)
+        verts += v
+      }
+      if (cur.size) chunks.push({ shell: false, kids: cur })
+    }
+    for (let c = 0; c < chunks.length; c++) {
+      if (this.disposed) return
+      if (c > 0) await nextFrame()
+      this.warmPart(id, chunks[c]!.shell, chunks[c]!.kids)
+    }
+  }
+
+  private warmPart(id: number, withShell: boolean, kids: ReadonlySet<Object3D>): void {
     const r = getRenderer()
     this.warmRt ??= new WebGLRenderTarget(64, 64)
     if (!this.warmCam) {
@@ -1610,18 +1682,26 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.warmCam = cam
     }
     const rooms = this.level.rooms
+    const shells = this.level.shells ?? []
+    const group = rooms[id]!
     const roomWas = rooms.map(g => g.visible)
+    const shellWas = shells.map(g => g.visible)
+    const kidWas = group.children.map(o => o.visible)
     const top = this.scene.children.filter(o => !(o as { isLight?: boolean }).isLight)
     const topWas = top.map(o => o.visible)
     const prev = r.getRenderTarget()
     try {
       r.setRenderTarget(this.warmRt)
       for (const o of top) o.visible = o === this.level.root
-      rooms.forEach((g, k) => { g.visible = k === id })
+      rooms.forEach((g, k) => { g.visible = k === id && kids.size > 0 })
+      shells.forEach((g, k) => { g.visible = k === id && withShell })
+      group.children.forEach((o, k) => { o.visible = kidWas[k]! && kids.has(o) })
       r.render(this.scene, this.warmCam)
     } finally {
       top.forEach((o, k) => { o.visible = topWas[k]! })
       rooms.forEach((g, k) => { g.visible = roomWas[k]! })
+      shells.forEach((g, k) => { g.visible = shellWas[k]! })
+      group.children.forEach((o, k) => { o.visible = kidWas[k]! })
       r.setRenderTarget(prev)
     }
   }
@@ -2953,6 +3033,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       stamp: (key, x, y, z) => pushHud({ t: 'kranck', x, y, z, key }),
       toast: (key, params, color) => pushHud({ t: 'toast', key, params, color }),
       crates: () => self.crates(),
+      propParent: (x, z) => self.propParent(x, z),
       doorOpen: (id) => {
         for (const d of self.doors) if (d.id === id) return d.open > 0.6
         return true
@@ -4242,7 +4323,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.markers.update(dt, this.time)
     this.shocks.update(dt)
     this.updateDoors(dt)
-    this.stepBackfill()
+    this.stepBackfill(dt)
+    ladderPlaying(hud.phase === 'play' && !this.disposed)
     // The tutorial's opening (#Event-Analysis): the ship, the ambush, the crash.
     const op = this.opening
     if (op && first && hud.phase === 'play') {
@@ -5367,7 +5449,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const device = hud.device === 'touch' ? 'touch' : 'mouse'
     for (const { sc, room } of this.lessonScreens) {
       const near = here === room || Math.hypot(p.x - sc.root.position.x, p.z - sc.root.position.z) < 14
-      sc.update(dt, near, device)
+      sc.update(dt, near && this.screenInView(sc.root), device)
     }
   }
 
@@ -5380,7 +5462,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const d = this.map.doors[br.door]
     const here = roomAt(this.map, this.player.x, this.player.z)
     const near = !!d && (here === d.from || here === d.to || Math.hypot(this.player.x - sc.root.position.x, this.player.z - sc.root.position.z) < 14)
-    sc.update(dt, near, hud.device === 'touch' ? 'touch' : 'mouse')
+    sc.update(dt, near && this.screenInView(sc.root), hud.device === 'touch' ? 'touch' : 'mouse')
     const beacon = d ? this.doors.find(x => x.id === d.id)?.mesh.beacon : undefined
     if (beacon && near) beacon.color.setRGB(0.5, 0.96, 1).multiplyScalar(0.55 + 0.45 * Math.sin(this.time * 4) ** 2)
   }
@@ -6835,13 +6917,53 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * eye, so the only way to see into another room is through a door.
    * Visible = the room the player stands in, then out through every door
    * that is open (even a crack) AND on screen, up to PORTAL_DEPTH doors deep;
-   * a shut door is opaque. A terrain map's rooms also see over their walls
-   * (taller next door, open sides over the sky, the gap over a door): what a
-   * room sees whatever its doors do, the next rooms on the route among them,
-   * is always drawn with it (`world/roomSight.ts`, playtest 2026-10-11).
-   * Fog distance still caps it. Enemies in a hidden room are hidden with it,
-   * which also spares their skinning.
+   * a shut door is opaque. Those rooms are drawn in FULL.
+   *
+   * A terrain map's rooms also see over their walls (taller next door, open
+   * sides over the sky, the gap over a door): `world/roomSight.ts`. Off the
+   * sky levels (`Terrain.clouds`: Sky Docks, Rotor, Neon) what shows of such
+   * a room over a wall top is its walls and floors, so it is drawn as its
+   * SHELL only (one draw: no decor, no outlines, no props, no idle machine),
+   * and only while it is on screen (PERF-LEDGER 2026-12-17: the tutorial drew
+   * 7–10 of its 17 rooms in full, 100–175 draws on a weak device). The sky
+   * levels, whose islands stand in the open with no wall between them, keep
+   * drawing every room in sight in full.
+   *
+   * Over the walls (the beam-in from 7 m, the exit's rising drone, a debug
+   * camera) every room on screen is drawn in full. Fog distance caps all of
+   * it. Enemies in a hidden room are hidden with it (sparing their skinning);
+   * in a shell room only an awake one shows.
    */
+  /** A lesson panel is on screen (last culling pass's frustum): one that is
+   *  not keeps its last frame and costs no redraw or upload. */
+  private screenInView(o: Object3D): boolean {
+    if (SCREENS_ALWAYS) return true
+    _portal.center.copy(o.position)
+    o.parent?.localToWorld(_portal.center)
+    _portal.radius = 2.5
+    return _frustum.intersectsSphere(_portal)
+  }
+
+  /** Show or hide room `i`'s outline meshes (listed once per build of it). */
+  private roomOutlines(i: number, on: boolean): void {
+    const g = this.level.rooms[i]!
+    let e = this.outlineLists[i]
+    if (!e || e.n !== g.children.length) {
+      const list: Mesh[] = []
+      g.traverse(o => {
+        const m = (o as Mesh).material as { uniforms?: { uThickness?: unknown } } | undefined
+        if ((o as Mesh).isMesh && m?.uniforms?.uThickness) list.push(o as Mesh)
+      })
+      for (const m of list) m.layers.mask = 1
+      e = this.outlineLists[i] = { n: g.children.length, list, on: true }
+    }
+    if (e.on === on) return
+    e.on = on
+    // By its layer, not `visible`: the game hides some outlines itself (a
+    // broken secret wall), and those must stay hidden when this shows them.
+    for (const m of e.list) m.layers.mask = on ? 1 : 0
+  }
+
   private updateRoomCulling(): void {
     const p = this.player
     const far = this.theme.fogFar + 6
@@ -6860,6 +6982,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const cine = hud.phase === 'beamOut'
     const camHere = cine ? cellOwner(cam.position.x, cam.position.z) : -1
     const topOf = (o: number): number => (this.climb && o >= 0 ? this.climb.t.wallTop[o] ?? WALL_H : WALL_H)
+    /** A room's bounds on screen (with a little slack for its wall tops). */
+    const onScreen = (r: number): boolean => {
+      const bb = lv.bounds[r]
+      if (!bb) return true
+      _portal.center.set(bb.x, WALL_H, bb.z)
+      _portal.radius = bb.r + CELL
+      return _frustum.intersectsSphere(_portal)
+    }
     // Portals only hold while the eye is below the wall tops: the beam-in
     // drops from 7 m and the exit's drone rises out of the level, and from up
     // there every room is in plain sight. Off the grid for a frame (a
@@ -6867,11 +6997,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const wallTop = Math.max(topOf(here), camHere >= 0 ? topOf(camHere) : 0)
     const overWalls = cam.position.y > wallTop - 0.5 || !!this.debugCam
     if (here < 0 || overWalls || NO_PORTAL) {
-      vis.fill(1)
+      if (NO_PORTAL || SIGHT_LEGACY || here < 0 || this.debugCam) vis.fill(ROOM_FULL)
+      else for (let i = 0; i < n; i++) vis[i] = onScreen(i) || i === here ? ROOM_FULL : ROOM_HIDDEN
     } else {
-      vis.fill(0)
-      vis[here] = 1
-      if (camHere >= 0) vis[camHere] = 1
+      vis.fill(ROOM_HIDDEN)
+      vis[here] = ROOM_FULL
+      if (camHere >= 0) vis[camHere] = ROOM_FULL
       const added = this.cullAdded
       for (let hop = 0; hop < PORTAL_DEPTH; hop++) {
         added.length = 0
@@ -6888,21 +7019,36 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           added.push(a ? d.to : d.from)
         }
         if (!added.length) break
-        for (const r of added) vis[r] = 1
+        for (const r of added) vis[r] = ROOM_FULL
       }
+      // Over the walls: the sky levels in full, every other map as shells.
+      const over = this.map.terrain?.clouds || SIGHT_LEGACY ? ROOM_FULL : ROOM_SHELL
       const sight = this.sight
-      for (const r of sight[here] ?? []) vis[r] = 1
-      if (camHere >= 0) for (const r of sight[camHere] ?? []) vis[r] = 1
+      for (const from of [here, camHere]) {
+        if (from < 0) continue
+        for (const r of sight[from] ?? []) if (vis[r] === ROOM_HIDDEN && (SIGHT_LEGACY || onScreen(r))) vis[r] = over
+      }
     }
+    const shells = lv.shells
     for (let i = 0; i < n; i++) {
       const bb = lv.bounds[i]!
-      lv.rooms[i]!.visible = vis[i] === 1 && Math.hypot(bb.x - p.x, bb.z - p.z) - bb.r < far
+      const inFog = Math.hypot(bb.x - p.x, bb.z - p.z) - bb.r < far
+      const v = inFog ? vis[i]! : ROOM_HIDDEN
+      lv.rooms[i]!.visible = v === ROOM_FULL
+      if (shells) shells[i]!.visible = v !== ROOM_HIDDEN
+      else if (v === ROOM_SHELL) lv.rooms[i]!.visible = true
+      // The quality ladder's first rung: a room's outlines only where Flux is.
+      if (v === ROOM_FULL && !LADDER_LEGACY && (qualityStep() >= 1 || this.outlineLists?.[i]?.on === false)) this.roomOutlines(i, qualityStep() < 1 || i === here)
+    }
+    if (here !== this.ladderRoom) {
+      this.ladderRoom = here
+      ladderRoomEntry()
     }
     // A door stands between two rooms, at the scene root: drawn while either
-    // of them is. Seven draw calls a door (a boss gate fifteen), and the
-    // doors of every room behind the walls were all drawn every frame.
+    // of them is drawn (a shell too: its wall would show a hole). Seven draw calls a door (a boss gate fifteen),
+    // and the doors of every room behind the walls were all drawn every frame.
     for (const d of this.doors) {
-      d.mesh.root.visible = (vis[d.from] === 1 || vis[d.to] === 1) && Math.hypot(d.x - p.x, d.z - p.z) < far + CELL
+      d.mesh.root.visible = (vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN) && Math.hypot(d.x - p.x, d.z - p.z) < far + CELL
       if (d.frame) d.frame.visible = d.mesh.root.visible
     }
     this.climb?.cull(vis)
@@ -6910,7 +7056,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       const alive = e.state !== 'dead' || e.deathT < 0.2
       const near = Math.hypot(e.x - p.x, e.z - p.z) < far
       const o = cellOwner(e.x, e.z)
-      e.root.visible = alive && !e.offstage && !e.buried && near && (o < 0 || vis[o] === 1)
+      const seen = o < 0 || vis[o] === ROOM_FULL || (vis[o] === ROOM_SHELL && (e.awake || !!e.boss))
+      e.root.visible = alive && !e.offstage && !e.buried && near && seen
       e.shadow.visible = e.root.visible
     }
   }
@@ -7889,6 +8036,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
 
   dispose(): void {
+    // Keep its programs linked for the next level (`engine/programKeeper.ts`),
+    // while its scene, lights and fog are whole.
+    try {
+      const r = getRenderer()
+      keepPrograms(r, this.scene, this.camera)
+      keepPrograms(r, this.vmScene, this.vmCamera)
+    } catch { /* no renderer (tests): nothing to keep */ }
     this.disposed = true
     this.opening?.dispose()
     this.opening = null

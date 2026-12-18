@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene } from 'three'
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
 import { sampleOutlineFrame } from './outlineWatch'
+import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
 import { frameStart, frameEnd, phaseStart, phaseEnd, isPerfProbeEnabled } from '@/use/usePerfProbe'
 
 /** Probe runs only: publish the last frame's draw calls and triangles. */
@@ -41,6 +42,8 @@ export interface GameMode {
 const STEP = 1 / 60
 const MAX_STEPS = 5
 
+let ladderReady = false
+
 class GameApp {
   mode: GameMode | null = null
   private raf = 0
@@ -56,6 +59,9 @@ class GameApp {
   height = 1
 
   attach(container: HTMLElement): void {
+    // The rung of the quality ladder this device ended on last time, before
+    // any level is built (its decoration depends on it).
+    if (!ladderReady) { ladderReady = true; initQualityLadder() }
     const r = getRenderer()
     this.container = container
     container.appendChild(r.domElement)
@@ -152,6 +158,7 @@ class GameApp {
     // every player's session.
     frameStart(now)
     sampleOutlineFrame(dtMs)
+    sampleLadderFrame(dtMs)
     this.acc += dt
     let n = 0
     phaseStart('step')
@@ -176,13 +183,41 @@ class GameApp {
         log.push([Math.round(performance.now()), progs])
         const seen = (w.__progSeen ??= new Set()) as Set<unknown>
         const fresh = (w.__progNew ??= []) as unknown[]
-        for (const p of getRenderer().info.programs ?? []) if (!seen.has(p)) { seen.add(p); fresh.push([Math.round(performance.now()), (p as { cacheKey?: string }).cacheKey]) }
+        for (const p of getRenderer().info.programs ?? []) {
+          if (seen.has(p)) continue
+          seen.add(p)
+          fresh.push([Math.round(performance.now()), (p as { cacheKey?: string }).cacheKey, whoUses(mode, p)])
+        }
       }
       w.__perfMode = mode
     }
     phaseEnd('draw')
     frameEnd()
   }
+}
+
+/** Perf seam: which meshes draw with program `p` (their names up the tree,
+ *  and the material's uniforms), so a mid-play compile can be named. */
+const whoUses = (mode: GameMode, p: unknown): string[] => {
+  const scene = (mode as { scene?: Scene }).scene
+  if (!scene) return []
+  const props = (getRenderer() as unknown as { properties: { get(o: object): { currentProgram?: unknown } } }).properties
+  const out: string[] = []
+  scene.traverse(o => {
+    const mats = (o as { material?: object | object[] }).material
+    if (!mats || out.length >= 4) return
+    for (const m of Array.isArray(mats) ? mats : [mats]) {
+      if (props.get(m).currentProgram !== p) continue
+      const path: string[] = []
+      for (let x: typeof o | null = o; x && path.length < 5; x = x.parent) path.push(x.name || x.type)
+      const u = Object.keys((m as { uniforms?: object }).uniforms ?? {}).slice(0, 8).join('+')
+      const g = (o as { geometry?: { attributes?: { position?: { count: number } } } }).geometry
+      const c = (m as { color?: { getHexString(): string } }).color?.getHexString() ?? ''
+      const bones = (o as { skeleton?: { bones: unknown[] } }).skeleton?.bones.length ?? 0
+      out.push(`${path.join('<')} [${(m as { type: string }).type}${u ? ' ' + u : ''}] v${g?.attributes?.position?.count ?? 0} #${c} b${bones}`)
+    }
+  })
+  return out
 }
 
 export const app = new GameApp()

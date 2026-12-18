@@ -28,6 +28,11 @@ import { liteDecor } from '../engine/sceneTier'
 export interface LevelMeshes {
   root: Group
   rooms: Group[]
+  /** A terrain map's room SHELLS, by room: the merged floors and walls alone
+   *  (one draw a room), at the level root. A room seen only over a wall top
+   *  draws its shell and not its group (decor, outlines, props, machines):
+   *  `Mission.updateRoomCulling`, PERF-LEDGER 2026-12-17. */
+  shells?: Group[]
   sky: Mesh
   /** Distance-cull info per room group: centre and radius. */
   bounds: Array<{ x: number; z: number; r: number }>

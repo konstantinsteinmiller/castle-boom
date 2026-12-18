@@ -240,12 +240,12 @@ describe('the new models: no two parts in one plane', () => {
     const p = cargoPodParts()
     expect(coplanarOverlaps([...p.toon, ...p.glow, p.beacon])).toBe(0)
   })
-  it('the scrap pup', () => {
-    const p = scrapPupParts()
+  it.each([false, true])('the scrap pup (lite %s)', (lite) => {
+    const p = scrapPupParts(lite)
     expect(coplanarOverlaps([...p.body, ...p.bodyGlow, ...p.head, ...p.headGlow, ...p.tail, ...p.tailGlow])).toBe(0)
   })
-  it('the scrap pup\'s tank chassis: hull, body, sprockets and road wheels where they are built', () => {
-    const p = scrapPupParts()
+  it.each([false, true])('the scrap pup\'s tank chassis: hull, body, sprockets and road wheels where they are built (lite %s)', (lite) => {
+    const p = scrapPupParts(lite)
     const placed = ([-1, 1] as const).flatMap((s, i) => [
       ...[TRACK.z, -TRACK.z].flatMap(z => p.sprocket[i]!.map(g => xform(g.clone(), [s * TRACK.x, TRACK.y, z]))),
       ...[TRACK.wheel.z, -TRACK.wheel.z].flatMap(z => p.wheel[i]!.map(g => xform(g.clone(), [s * TRACK.x, TRACK.wheel.y, z])))

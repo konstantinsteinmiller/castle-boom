@@ -19,7 +19,8 @@ import { HOLO_VERT } from './holoMaterial'
  * only his outer surface shows: drawn see-through all the way, his inner
  * parts crossed through each other into a red tangle.
  *
- * The rig is built the first time the ship hangs there, not with the mission.
+ * Built with the tutorial's opening and hidden, so its programs are linked
+ * behind the loader rather than when the ship arrives.
  */
 
 /** How many times the boss's own size (2.2 m) the projection stands. */

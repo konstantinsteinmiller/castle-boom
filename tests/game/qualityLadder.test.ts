@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ladderVerdict, windowFps, sampleLadderFrame, ladderPlaying, ladderRoomEntry, qualityStep,
+  __resetQualityLadder, LADDER_MIN_FPS, LADDER_TOP
+} from '@/game/engine/qualityLadder'
+import { liteDecor, setLiteDecor } from '@/game/engine/sceneTier'
+import { outlineMat, setOutlinesVisible } from '@/game/models/toon'
+
+// Fix 3 of the 2.6.2 analysis: every device steps down while it runs under
+// 50 fps, keeps a rung only if it helped, and never touches the pixel ratio.
+const feed = (ms: number, total = 4100): void => { for (let t = 0; t < total; t += ms) sampleLadderFrame(ms) }
+
+describe('the quality ladder', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, String(v)) },
+      removeItem: (k: string) => { store.delete(k) },
+      clear: () => { store.clear() }
+    })
+  })
+  afterEach(() => { __resetQualityLadder(); setLiteDecor(null); setOutlinesVisible(true); store.clear(); vi.unstubAllGlobals() })
+
+  it('the verdict: down under 50 fps, keep a rung that lifted 8 %, undo one that did not', () => {
+    expect(ladderVerdict(LADDER_MIN_FPS - 1, 0, null)).toBe('down')
+    expect(ladderVerdict(LADDER_MIN_FPS + 1, 0, null)).toBe('hold')
+    expect(ladderVerdict(30, LADDER_TOP, null)).toBe('hold')
+    expect(ladderVerdict(40, 1, 35)).toBe('keep')
+    expect(ladderVerdict(31, 1, 30)).toBe('undo')
+    expect(windowFps([10, 20, 30])).toBeCloseTo(50)
+  })
+
+  it('a fast device never moves', () => {
+    __resetQualityLadder()
+    ladderPlaying(true)
+    feed(16.7, 20_000)
+    expect(qualityStep()).toBe(0)
+  })
+
+  it('a slow GPU steps down, keeps the rung that helped and remembers it', () => {
+    __resetQualityLadder()
+    ladderPlaying(true)
+    feed(30) // 33 fps
+    expect(qualityStep()).toBe(1)
+    expect(liteDecor()).toBe(true)
+    feed(24) // 42 fps: +25 %, kept
+    expect(localStorage.getItem('megadroid.quality')).toBe('1')
+    feed(24) // still under 50: the outlines go
+    expect(qualityStep()).toBe(2)
+    expect(outlineMat(0.0123).visible).toBe(false)
+    feed(17) // kept, the top
+    expect(localStorage.getItem('megadroid.quality')).toBe('2')
+  })
+
+  it('a display capped at 30 Hz takes its rung back and stops', () => {
+    __resetQualityLadder()
+    ladderPlaying(true)
+    feed(33.3)
+    expect(qualityStep()).toBe(1)
+    feed(33.3) // no gain
+    expect(qualityStep()).toBe(0)
+    expect(localStorage.getItem('megadroid.quality')).toBe('0')
+    feed(33.3, 20_000)
+    expect(qualityStep()).toBe(0)
+  })
+
+  it('counts only play, and a room entry starts the window again', () => {
+    __resetQualityLadder()
+    ladderPlaying(false)
+    feed(40, 20_000)
+    expect(qualityStep()).toBe(0)
+    ladderPlaying(true)
+    feed(40, 3000)
+    ladderRoomEntry()
+    feed(40, 3000)
+    expect(qualityStep()).toBe(0)
+    feed(40, 1200)
+    expect(qualityStep()).toBe(1)
+  })
+})

@@ -61,8 +61,13 @@ export const sampleOutlineFrame = (ms: number): void => {
     if (capPixelRatio()) { armed = true; samples.length = 0; sampled = 0; return }
   }
   decided = true
+  dropped = true
   setOutlinesVisible(false)
 }
 
+let dropped = false
+/** This watchdog switched the outlines off (the quality ladder leaves them). */
+export const outlinesDroppedByWatch = (): boolean => dropped
+
 /** Test seam. */
-export const __resetOutlineWatch = (): void => { armed = false; ratioStepDone = false; decided = forced !== null; samples.length = 0; sampled = 0 }
+export const __resetOutlineWatch = (): void => { dropped = false; armed = false; ratioStepDone = false; decided = forced !== null; samples.length = 0; sampled = 0 }

@@ -3,7 +3,7 @@
     div.canvas-host(ref="canvasHost" :style="playfieldStyle")
     //- The mission's gestures, and the walk through the lab (#173).
     div.input-surface(v-show="flow.screen === 'mission' || flow.screen === 'hub'" ref="surface")
-    div.hud-layer(v-if="flow.screen === 'mission'" :class="{ cine: hud.phase === 'beamOut' || hud.introCine || (hud.freezeKind && hud.freezeFrame !== 'fp') }")
+    div.hud-layer(v-if="flow.screen === 'mission'" :class="{ cine: hud.phase === 'beamOut' || (hud.freezeKind && hud.freezeFrame !== 'fp'), prewarm: hud.introCine && hud.phase !== 'beamOut' }")
       MissionHud(@pause="openPause")
     HubScreen(v-else-if="flow.screen === 'hub'" @options="optionsOpen = true")
     CutsceneLayer(v-else-if="flow.screen === 'intro'")
@@ -481,6 +481,17 @@ onUnmounted(() => {
     opacity: 0
     visibility: hidden
     transition: opacity 0.35s, visibility 0s linear 0.35s
+  // The beam-in's opening shot hides the HUD too, but PAINTED: at 0 opacity
+  // or hidden the browser rasterizes none of it, and its first raster at the
+  // landing compiled the GPU process's drawing pipelines for every gradient,
+  // blur and shadow at once — a 0.6–2.5 s freeze the moment the player gets
+  // control (trace 2026-12-17; on real devices r0's entry dipped in 89 % of
+  // sessions). At 1/200 it is out of sight, and it takes no taps.
+  &.prewarm
+    opacity: 0.005
+    transition: opacity 0.35s
+    &, *
+      pointer-events: none !important
 </style>
 
 <style lang="sass">

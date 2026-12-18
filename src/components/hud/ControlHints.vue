@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.coach(v-if="hud.phase === 'play'" aria-live="polite" :class="{ hushed: coachHushed(stage) }")
+  div.coach(v-if="hud.phase === 'play' || hud.introCine" aria-live="polite" :class="{ hushed: coachHushed(stage) }")
     //- Desktop, mouse not captured yet: one click on the scene takes it.
     Transition(name="hint")
       div.capture(v-if="hud.pointerFree" role="img" :aria-label="t('tips.capture')")

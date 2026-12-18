@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.ctx(v-if="hud.phase === 'play'")
+  div.ctx(v-if="hud.phase === 'play' || hud.introCine")
     Transition(name="ctx-pop")
       button.ctx-btn.interact(v-if="hud.interactKey" type="button" tabindex="-1" @mousedown.prevent @click="interact")
         KeyCap(v-if="hud.device === 'mouse'" code="KeyF")

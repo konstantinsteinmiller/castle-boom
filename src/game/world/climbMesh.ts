@@ -814,6 +814,7 @@ export const buildClimbLevel = async (
   const still = <T extends Mesh>(m: T): T => { m.matrixAutoUpdate = false; m.updateMatrix(); return m }
   const root = new Group()
   const rooms: Group[] = []
+  const shells: Group[] = []
   const bounds: LevelMeshes['bounds'] = []
   const floorMat = toonVCMap(levelAtlas())
   const decorGeo: Array<BufferGeometry | null> = []
@@ -823,8 +824,11 @@ export const buildClimbLevel = async (
     glowGeo.push(null)
     const g = new Group()
     rooms.push(g)
+    const sh = new Group()
+    sh.name = `roomShell${r}`
+    shells.push(sh)
     bounds.push({ x: 0, z: 0, r: 0 })
-    root.add(g)
+    root.add(g, sh)
   }
   /** Put the rooms' built geometry into their groups. */
   const assemble = async (parts: Parts, ids: readonly number[], slice: Slice, onProgress?: (f01: number) => void): Promise<void> => {
@@ -834,7 +838,7 @@ export const buildClimbLevel = async (
       const geo = parts.batches[r]!.build()
       if (geo) {
         geo.computeBoundingSphere()
-        g.add(still(new Mesh(geo, floorMat)))
+        shells[r]!.add(still(new Mesh(geo, floorMat)))
         const bs = geo.boundingSphere!
         bounds[r] = { x: bs.center.x, z: bs.center.z, r: bs.radius }
       }
@@ -879,7 +883,7 @@ export const buildClimbLevel = async (
     root.add(g)
     return g
   })
-  const out: LevelMeshes = { root, rooms, sky: buildSky(theme), bounds, owner, doorFrames }
+  const out: LevelMeshes = { root, rooms, shells, sky: buildSky(theme), bounds, owner, doorFrames }
   if (first.length < nRooms) {
     const pending = new Set<number>()
     for (let r = 0; r < nRooms; r++) if (!firstSet.has(r)) pending.add(r)

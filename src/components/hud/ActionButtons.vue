@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.actions(ref="actionsEl" v-show="hud.phase === 'play'" :class="{ touch: !desk }")
+  div.actions(ref="actionsEl" v-show="hud.phase === 'play' || hud.introCine" :class="{ touch: !desk }")
     //- FIRE (touch): a knob, like a gamepad's right stick. Press to shoot,
     //- hold to charge (the ring round it fills), let go to fire the charge —
     //- at anything, with nothing in sight (a crate, a barrel), where a press

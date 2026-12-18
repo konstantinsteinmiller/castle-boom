@@ -1,6 +1,12 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, type Material } from 'three'
-import { ell, rbox, rcyl, sph, torus, paint, xform, staticProp, type V3 } from './kit'
-import { toonVC, glowVC } from './toon'
+import { ell, rbox, rcyl, sph, torus, paint, xform, staticProp, merge, tagOutlinePull, type V3 } from './kit'
+import { toonVC, glowVC, outlineMat } from './toon'
+import { liteDecor } from '@/game/engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
+
+/** Baseline arm (`?perf=pup-legacy`): each of the eight wheels its own two
+ *  draws (toon and outline), full-detail on every device (2.6.2). */
+const PUP_LEGACY = perfFlag('pup-legacy')
 
 /**
  * ─── The scrap pup (Event-Analysis 2.1.3; remodelled 2026-12-15, 2026-12-16) ─
@@ -71,73 +77,78 @@ const p = (g: BufferGeometry, hex: string, at: V3, r: V3 = [0, 0, 0]): BufferGeo
 
 /** A wheel on an axle along x, its outer face toward side `s`: a tyre, a gold
  *  hub cap a hair outside it, and a dark bar across the cap that shows it turn. */
-const wheelParts = (r: number, w: number, s: number, tyre: string): BufferGeometry[] => [
-  p(rcyl(r, w, 0.006, 16), tyre, [0, 0, 0], [0, 0, Math.PI / 2]),
-  p(rcyl(r * 0.45, 0.012, 0.003, 12), GOLD, [s * (w / 2 + 0.004), 0, 0], [0, 0, Math.PI / 2]),
-  p(rbox(0.008, r * 1.5, r * 0.28, 0.3), DARK, [s * (w / 2 + 0.006), 0, 0])
+const wheelParts = (r: number, w: number, s: number, tyre: string, lite = false): BufferGeometry[] => [
+  // A weak device gets coarser wheels: five centimetres across, at its feet.
+  p(lite ? rcyl(r, w, 0.006, 10, 1) : rcyl(r, w, 0.006, 16), tyre, [0, 0, 0], [0, 0, Math.PI / 2]),
+  p(lite ? rcyl(r * 0.45, 0.012, 0.003, 8, 1) : rcyl(r * 0.45, 0.012, 0.003, 12), GOLD, [s * (w / 2 + 0.004), 0, 0], [0, 0, Math.PI / 2]),
+  p(lite ? rbox(0.008, r * 1.5, r * 0.28, 0.3, 8, 6) : rbox(0.008, r * 1.5, r * 0.28, 0.3), DARK, [s * (w / 2 + 0.006), 0, 0])
 ]
 
-export const scrapPupParts = (): PupParts => {
+export const scrapPupParts = (lite = false): PupParts => {
+  // A weak device's pup is coarser: its round parts at 60 % of the segments.
+  const q = (n: number): number => lite ? Math.max(6, Math.round(n * 0.6)) : n
+  const rb = (w: number, h: number, d: number, round?: number): BufferGeometry => lite ? rbox(w, h, d, round, 8, 6) : rbox(w, h, d, round)
+  const rc = (r: number, h: number, bevel?: number, segs = 16): BufferGeometry => lite ? rcyl(r, h, bevel, q(segs), 1) : rcyl(r, h, bevel, segs)
   const L = LIFT
   const body = [
     // A small round body, a cream belly under it.
-    p(ell(0.16, 0.145, 0.21, 16, 12), RUST, [0, 0.28 + L, 0]),
-    p(ell(0.11, 0.09, 0.15, 14, 10), CREAM, [0, 0.22 + L, 0.04]),
+    p(ell(0.16, 0.145, 0.21, q(16), q(12)), RUST, [0, 0.28 + L, 0]),
+    p(ell(0.11, 0.09, 0.15, q(14), q(10)), CREAM, [0, 0.22 + L, 0.04]),
     // A darker saddle patch on the back, like a pup's marking.
-    p(ell(0.1, 0.05, 0.12, 12, 8), RUST_DEEP, [0, 0.4 + L, -0.05]),
+    p(ell(0.1, 0.05, 0.12, q(12), q(8)), RUST_DEEP, [0, 0.4 + L, -0.05]),
     // The collar round the neck, its gold tag hanging at the front.
-    p(torus(0.1, 0.024, 6, 18), TEAL, [0, 0.41 + L, 0.13], [1.15, 0, 0]),
-    p(rcyl(0.035, 0.014, 0.006, 12), GOLD, [0, 0.355 + L, 0.215], [1.35, 0, 0]),
+    p(torus(0.1, 0.024, q(6), q(18)), TEAL, [0, 0.41 + L, 0.13], [1.15, 0, 0]),
+    p(rc(0.035, 0.014, 0.006, 12), GOLD, [0, 0.355 + L, 0.215], [1.35, 0, 0]),
     // Two front paws resting on the hull's nose, like a pup at a window.
-    ...[-1, 1].map(s => p(ell(0.05, 0.034, 0.064, 10, 6), CREAM, [s * 0.07, 0.19, 0.17]))
+    ...[-1, 1].map(s => p(ell(0.05, 0.034, 0.064, q(10), q(6)), CREAM, [s * 0.07, 0.19, 0.17]))
   ]
   // The head in its own frame (its origin the neck, PUP_HEAD_AT on the body):
   // bigger than the body, the face mask and the eyes forward.
   const head = [
-    p(sph(0.19, 18, 14), RUST, [0, 0.14, 0.03]),
-    p(ell(0.145, 0.115, 0.07, 16, 12), CREAM, [0, 0.1, 0.16]),
+    p(sph(0.19, q(18), q(14)), RUST, [0, 0.14, 0.03]),
+    p(ell(0.145, 0.115, 0.07, q(16), q(12)), CREAM, [0, 0.1, 0.16]),
     // The eyes: big dark lenses.
-    ...[-1, 1].map(s => p(ell(0.05, 0.06, 0.03, 12, 10), DARK, [s * 0.068, 0.135, 0.205])),
+    ...[-1, 1].map(s => p(ell(0.05, 0.06, 0.03, q(12), q(10)), DARK, [s * 0.068, 0.135, 0.205])),
     // A button nose and a small smile bar under it.
-    p(ell(0.028, 0.02, 0.02, 10, 8), DARK, [0, 0.075, 0.228]),
-    p(rbox(0.04, 0.008, 0.012, 0.4), DARK, [0, 0.045, 0.222]),
+    p(ell(0.028, 0.02, 0.02, q(10), q(8)), DARK, [0, 0.075, 0.228]),
+    p(rb(0.04, 0.008, 0.012, 0.4), DARK, [0, 0.045, 0.222]),
     // Floppy ears, hanging down the sides.
-    ...[-1, 1].map(s => p(ell(0.055, 0.105, 0.03, 12, 8), RUST_DEEP, [s * 0.185, 0.12, 0.0], [0.15, 0, s * 0.42])),
+    ...[-1, 1].map(s => p(ell(0.055, 0.105, 0.03, q(12), q(8)), RUST_DEEP, [s * 0.185, 0.12, 0.0], [0.15, 0, s * 0.42])),
     // The antenna's stalk.
-    p(rcyl(0.011, 0.11, 0.004, 6), STEEL, [0, 0.37, -0.01])
+    p(rc(0.011, 0.11, 0.004, 6), STEEL, [0, 0.37, -0.01])
   ]
   const headGlow = [
     // Glowing irises in the lenses, a white catch-light on each.
-    ...[-1, 1].map(s => p(sph(0.03, 10, 8), EYE, [s * 0.068, 0.13, 0.226])),
-    ...[-1, 1].map(s => p(sph(0.011, 8, 6), SHINE, [s * 0.056, 0.152, 0.253])),
+    ...[-1, 1].map(s => p(sph(0.03, q(10), q(8)), EYE, [s * 0.068, 0.13, 0.226])),
+    ...[-1, 1].map(s => p(sph(0.011, q(8), q(6)), SHINE, [s * 0.056, 0.152, 0.253])),
     // Blush lights on the cheeks.
-    ...[-1, 1].map(s => p(ell(0.028, 0.016, 0.012, 10, 6), BLUSH, [s * 0.112, 0.082, 0.195], [0, s * 0.55, 0])),
+    ...[-1, 1].map(s => p(ell(0.028, 0.016, 0.012, q(10), q(6)), BLUSH, [s * 0.112, 0.082, 0.195], [0, s * 0.55, 0])),
     // The antenna's bulb.
-    p(sph(0.032, 10, 8), GOLD, [0, 0.445, -0.01])
+    p(sph(0.032, q(10), q(8)), GOLD, [0, 0.445, -0.01])
   ]
   // The tail: a curly spring of beads and a glowing bulb, from its root.
-  const tail = [0, 1, 2, 3].map(k => p(sph(0.028 - k * 0.003, 8, 6), STEEL, [0, k * 0.05, -Math.sin(k * 0.9) * 0.04]))
-  const tailGlow = [p(sph(0.042, 10, 8), GOLD, [0, 0.215, -0.01])]
+  const tail = [0, 1, 2, 3].map(k => p(sph(0.028 - k * 0.003, q(8), q(6)), STEEL, [0, k * 0.05, -Math.sin(k * 0.9) * 0.04]))
+  const tailGlow = [p(sph(0.042, q(10), q(8)), GOLD, [0, 0.215, -0.01])]
   // The chassis: the hull between the tracks, a mudguard over each track,
   // a sloped nose plate, two exhaust stacks at the back.
   const chassis = [
-    p(rbox(0.18, 0.1, 0.38, 0.3), HULL, [0, 0.12, 0]),
-    p(rbox(0.16, 0.05, 0.08, 0.35), RUST_DEEP, [0, 0.105, 0.2], [0.5, 0, 0]),
-    ...[-1, 1].map(s => p(rbox(0.09, 0.014, 0.46, 0.3), RUST, [s * TRACK.x, 0.166, 0])),
+    p(rb(0.18, 0.1, 0.38, 0.3), HULL, [0, 0.12, 0]),
+    p(rb(0.16, 0.05, 0.08, 0.35), RUST_DEEP, [0, 0.105, 0.2], [0.5, 0, 0]),
+    ...[-1, 1].map(s => p(rb(0.09, 0.014, 0.46, 0.3), RUST, [s * TRACK.x, 0.166, 0])),
     // The axle housings from the hull to each sprocket and road wheel.
     ...[-1, 1].flatMap(s => [TRACK.z, -TRACK.z, TRACK.wheel.z, -TRACK.wheel.z].map(z =>
-      p(rcyl(0.014, 0.05, 0.004, 8), STEEL, [s * 0.1, Math.abs(z) === TRACK.z ? TRACK.y : TRACK.wheel.y, z], [0, 0, Math.PI / 2]))),
-    ...[-1, 1].map(s => p(rcyl(0.016, 0.09, 0.004, 8), STEEL, [s * 0.05, 0.2, -0.17]))
+      p(rc(0.014, 0.05, 0.004, 8), STEEL, [s * 0.1, Math.abs(z) === TRACK.z ? TRACK.y : TRACK.wheel.y, z], [0, 0, Math.PI / 2]))),
+    ...[-1, 1].map(s => p(rc(0.016, 0.09, 0.004, 8), STEEL, [s * 0.05, 0.2, -0.17]))
   ]
   const chassisGlow = [
     // A headlight in the nose plate.
-    p(sph(0.026, 10, 8), '#fff3b0', [0, 0.115, 0.235]),
+    p(sph(0.026, q(10), q(8)), '#fff3b0', [0, 0.115, 0.235]),
     // Embers in the exhaust stacks' mouths.
-    ...[-1, 1].map(s => p(sph(0.011, 8, 6), '#ff9a4a', [s * 0.05, 0.248, -0.17]))
+    ...[-1, 1].map(s => p(sph(0.011, q(8), q(6)), '#ff9a4a', [s * 0.05, 0.248, -0.17]))
   ]
   const sides = [-1, 1] as const
-  const sprocket = sides.map(s => wheelParts(TRACK.sprocket.r, TRACK.sprocket.w, s, STEEL)) as [BufferGeometry[], BufferGeometry[]]
-  const wheel = sides.map(s => wheelParts(TRACK.wheel.r, TRACK.wheel.w, s, DARK)) as [BufferGeometry[], BufferGeometry[]]
+  const sprocket = sides.map(s => wheelParts(TRACK.sprocket.r, TRACK.sprocket.w, s, STEEL, lite)) as [BufferGeometry[], BufferGeometry[]]
+  const wheel = sides.map(s => wheelParts(TRACK.wheel.r, TRACK.wheel.w, s, DARK, lite)) as [BufferGeometry[], BufferGeometry[]]
   return { body, bodyGlow: [], head, headGlow, tail, tailGlow, chassis, chassisGlow, sprocket, wheel }
 }
 
@@ -230,6 +241,75 @@ class Treads {
   }
 }
 
+/**
+ * All eight wheels in one mesh (and one outline over it), each turned about
+ * its axle by rewriting its vertices: sixteen draws were half the pup's
+ * (2.6.2 analysis). Only rewritten when one has turned.
+ */
+class Wheels {
+  readonly mesh: Mesh
+  readonly outline: Mesh
+  private readonly bp: Float32Array
+  private readonly bn: Float32Array
+  private readonly pos: BufferAttribute
+  private readonly nrm: BufferAttribute
+  /** Per wheel: its first vertex, its vertex count, its axle's place. */
+  private readonly spans: Array<{ v0: number; n: number; y: number; z: number; x: number }> = []
+  private readonly last: number[]
+
+  constructor(geos: Array<{ geo: BufferGeometry; x: number; y: number; z: number }>, mat: Material, outline: number) {
+    let v0 = 0
+    for (const { geo, x, y, z } of geos) {
+      const n = geo.getAttribute('position')!.count
+      this.spans.push({ v0, n, x, y, z })
+      v0 += n
+    }
+    const g = merge(geos.map(w => w.geo))
+    for (const w of geos) w.geo.dispose()
+    this.pos = g.getAttribute('position') as BufferAttribute
+    this.nrm = g.getAttribute('normal') as BufferAttribute
+    this.bp = (this.pos.array as Float32Array).slice()
+    this.bn = (this.nrm.array as Float32Array).slice()
+    g.boundingSphere = new Sphere(undefined, 0.4)
+    g.boundingSphere.center.set(0, TRACK.y, 0)
+    this.mesh = new Mesh(g, mat)
+    this.outline = new Mesh(g, outlineMat(outline))
+    this.outline.renderOrder = -1
+    this.last = geos.map(() => NaN)
+  }
+
+  /** Wheel `k` turned `a` radians about its axle (x). */
+  set(angles: readonly number[]): void {
+    const p = this.pos.array as Float32Array
+    const nn = this.nrm.array as Float32Array
+    let dirty = false
+    for (let k = 0; k < this.spans.length; k++) {
+      const a = angles[k]!
+      if (a === this.last[k]) continue
+      this.last[k] = a
+      dirty = true
+      const { v0, n, x, y, z } = this.spans[k]!
+      const c = Math.cos(a)
+      const s = Math.sin(a)
+      for (let i = v0 * 3, e = (v0 + n) * 3; i < e; i += 3) {
+        const by = this.bp[i + 1]!
+        const bz = this.bp[i + 2]!
+        p[i] = this.bp[i]! + x
+        p[i + 1] = y + by * c - bz * s
+        p[i + 2] = z + by * s + bz * c
+        const ny = this.bn[i + 1]!
+        const nz = this.bn[i + 2]!
+        nn[i] = this.bn[i]!
+        nn[i + 1] = ny * c - nz * s
+        nn[i + 2] = ny * s + nz * c
+      }
+    }
+    if (!dirty) return
+    this.pos.needsUpdate = true
+    this.nrm.needsUpdate = true
+  }
+}
+
 export interface PupRig {
   root: Group
   /** The whole machine, turned by a spin. */
@@ -237,8 +317,11 @@ export interface PupRig {
   body: Group
   head: Group
   tail: Group
-  /** The sprockets and road wheels, each turning about its axle: [side, group]. */
+  /** The sprockets and road wheels, each turning about its axle: [side,
+   *  group]. A group's `rotation.x` is the wheel's turn; drawn by
+   *  `setWheels` from them (merged), or by the group itself (`pup-legacy`). */
   wheels: Array<{ side: -1 | 1; g: Group; r: number }>
+  setWheels(): void
   /** Each track's run (m) and the clock of the last pose. */
   run: [number, number]
   lastT: number
@@ -247,7 +330,7 @@ export interface PupRig {
 }
 
 export const buildScrapPup = (): PupRig => {
-  const parts = scrapPupParts()
+  const parts = scrapPupParts(!PUP_LEGACY && liteDecor())
   const mat: Material = toonVC()
   const glow: Material = glowVC()
   const root = new Group()
@@ -260,24 +343,39 @@ export const buildScrapPup = (): PupRig => {
   tail.position.set(...PUP_TAIL_AT)
   body.add(head, tail)
   const wheels: PupRig['wheels'] = []
+  const merged: Array<{ geo: BufferGeometry; x: number; y: number; z: number }> = []
+  const WHEEL_OUTLINE = 0.008
+  const addWheel = (src: BufferGeometry[], side: -1 | 1, y: number, z: number, r: number): void => {
+    const g = new Group()
+    g.position.set(side * TRACK.x, y, z)
+    if (PUP_LEGACY) g.add(staticProp(src.map(x => x.clone()), [], mat, glow, WHEEL_OUTLINE))
+    else {
+      const each = src.map(x => tagOutlinePull(x.clone(), WHEEL_OUTLINE))
+      merged.push({ geo: merge(each), x: side * TRACK.x, y, z })
+      for (const e of each) e.dispose()
+    }
+    wheels.push({ side, g, r })
+  }
   for (const [i, side] of ([-1, 1] as const).entries()) {
-    for (const z of [TRACK.z, -TRACK.z]) {
-      const g = staticProp(parts.sprocket[i]!.map(x => x.clone()), [], mat, glow, 0.008)
-      g.position.set(side * TRACK.x, TRACK.y, z)
-      wheels.push({ side, g, r: TRACK.sprocket.r })
-    }
-    for (const z of [TRACK.wheel.z, -TRACK.wheel.z]) {
-      const g = staticProp(parts.wheel[i]!.map(x => x.clone()), [], mat, glow, 0.008)
-      g.position.set(side * TRACK.x, TRACK.wheel.y, z)
-      wheels.push({ side, g, r: TRACK.wheel.r })
-    }
+    for (const z of [TRACK.z, -TRACK.z]) addWheel(parts.sprocket[i]!, side, TRACK.y, z, TRACK.sprocket.r)
+    for (const z of [TRACK.wheel.z, -TRACK.wheel.z]) addWheel(parts.wheel[i]!, side, TRACK.wheel.y, z, TRACK.wheel.r)
   }
   for (const w of [...parts.sprocket, ...parts.wheel].flat()) w.dispose()
   const treads = new Treads(mat)
-  turn.add(chassis, treads.mesh, body, ...wheels.map(w => w.g))
+  const wheelMesh = merged.length ? new Wheels(merged, mat, WHEEL_OUTLINE) : null
+  const angles = wheels.map(() => 0)
+  turn.add(chassis, treads.mesh, body)
+  if (wheelMesh) turn.add(wheelMesh.mesh, wheelMesh.outline)
+  else turn.add(...wheels.map(w => w.g))
+  const setWheels = (): void => {
+    if (!wheelMesh) return
+    for (let k = 0; k < wheels.length; k++) angles[k] = wheels[k]!.g.rotation.x
+    wheelMesh.set(angles)
+  }
+  setWheels()
   root.add(turn)
   return {
-    root, turn, body, head, tail, wheels, run: [0, 0], lastT: -1,
+    root, turn, body, head, tail, wheels, setWheels, run: [0, 0], lastT: -1,
     setTreads: (l, r) => treads.set(l, r),
     dispose: () => {
       root.removeFromParent()
@@ -310,6 +408,7 @@ export const posePup = (r: PupRig, t: number, speed: number, spin: number, tilt:
   r.run[1] += dr
   r.setTreads(r.run[0], r.run[1])
   for (const w of r.wheels) w.g.rotation.x += (w.side < 0 ? dl : dr) / w.r
+  r.setWheels()
   r.turn.rotation.y = spin > 0 ? spin * Math.PI * 2 : 0
   // The engine's rumble under way, a slow idle breath at rest.
   r.turn.position.y = Math.sin(t * 47) * 0.003 * run

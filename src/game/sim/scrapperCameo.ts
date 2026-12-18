@@ -1,4 +1,4 @@
-import { Group, type Mesh, type Scene } from 'three'
+import { Group, type Mesh, type Object3D, type Scene } from 'three'
 import { buildBossRig, poseBoss } from '../models/bosses'
 import { pose, type Rig } from '../models/kit'
 import { buildCrate, type PropMesh } from '../models/props'
@@ -53,6 +53,9 @@ export interface CameoHost {
   shake(amount: number): void
   say(line: 'warn.stalk'): void
   spawnPickup(kind: PickupKind, value: number, x: number, y: number, z: number): void
+  /** The room group under a point (portal culling hides it with its room);
+   *  absent: the scene root. */
+  propParent?(x: number, z: number): Object3D
 }
 
 /** Its spot and the crates' (pure, tests): `exit` the way out's mouth,
@@ -140,12 +143,17 @@ export class ScrapperCameo {
     this.root.rotation.y = this.yaw
     this.shade = makeBlobShadow(1.4)
     this.shade.position.set(bx, 0.02, bz)
-    h.scene.add(this.root, this.shade)
+    // In the hall's own room group, not the scene root: it stood there from
+    // the start and was drawn from the first room on, through the walls
+    // (PERF-LEDGER 2026-12-17). Built with the sector all the same, so its
+    // programs link behind the loader.
+    const parent = h.propParent?.(bx, bz) ?? h.scene
+    parent.add(this.root, this.shade)
     for (const [x, z] of this.layout.crates) {
       const p = buildCrate(THEMES.scrapyard)
       p.root.position.set(x, 0, z)
       p.root.rotation.y = this.yaw
-      h.scene.add(p.root)
+      parent.add(p.root)
       this.crates.push({ p, x, z, broken: false })
     }
     poseBoss(this.rig, 'scrapper', 0, 'idle', 0)
