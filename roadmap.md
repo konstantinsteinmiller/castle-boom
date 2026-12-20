@@ -669,6 +669,33 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   tutorial-level-perf-data.md and include it into the brave report of the       
   #Event-Analysis. Furthermore, give the 3 highest priority improvements to      
   bring the performance back to a 55+ median fps for a Player Fit Test.
+  #perf-Analysis (2026-12-19), after the 2.6.3 Fit test (39 fps median, 5:40):
+  reports/perf-analysis-2.6.3.html, tutorial-level-perf-data.md section 7.
+  Cut: the Scrapper preview window and the salvage-bay fight show; a hub
+  replay of the Scrapyard runs the tutorial again. Vex's hologram is up for
+  9 s at most; the lesson ghosts are built at low detail. The start pad draws
+  room 1 only, and the room two doors on is a shell outside the sky maps. The
+  low tier has no far city band. Mali-G71/G72/G6x count as weak. On the main
+  thread: door morph twins, visible-only matrices, HUD layout at 20 Hz on
+  phones, and idle machines skip spacing. Weak 4× bot: 36.8 → 45.4 fps mean,
+  p95 50 → 34 ms, triangles 127 k → 51 k. Main thread 62.9 → 48.3 s a
+  88 s profile. Open: a Fit test of it; rooms 10 and 1; `setProgram` (still
+  9.3 s: the real material pairs); the HUD's other tickers.
+  Round two (2026-12-20): the program look-ups were three's two-pass draw of
+  every transparent double-sided material (now one pass; look-ups 6–22 a
+  frame → ~0); opaque draws are sorted by program (switches −35 %). The
+  objective locator's viewport reads forced a layout every frame (2.2 →
+  0.2 s), and the HUD layout is event-driven (`tickHud` 6.7 → 3.8 s). Device
+  tiers: the salvage-bay fight show is back on medium and strong devices.
+  Vex's hologram is light on weak and medium (82 k → 17.6 k triangles). The
+  weak sky has 30 % of the buildings and 2 of 7 vehicles at 15 Hz. Open: a
+  Fit test; enemy AI outside Flux's room at 10–15 Hz; rooms 10 and 1; the
+  objective trail.
+  Round three (2026-12-20, weak devices): machines nobody sees, outside
+  Flux's room, think at 12 Hz. The pup's chains are redrawn only once they
+  run, at most 30 times a second. The cliff hall's spike bed is four plain
+  spikes a cell (room 10's view 122 k → 55 k triangles). The "objective
+  trail" cost was the pup and the matrix walk, misread from a chunk name.
 
 - [ ] #Event-Analysis I ran a Player Fit Test was an average playtime
   of 5 minutes 1 seconds with version "2.6.2" (the game is still not exceeding the 8 minutes we aim for to get accepted for a Poki release). In order for this game to be successful it

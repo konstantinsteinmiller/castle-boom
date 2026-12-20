@@ -324,3 +324,300 @@ a `?perf=…-legacy` arm (see PERF-LEDGER).
   2. no outlines.
 
   It undoes any rung that does not help, and never lowers the pixel ratio.
+
+---
+
+## 7. #perf-Analysis (2026-12-19, after the 2.6.3 Fit test)
+
+### The Fit test
+
+| Version | fps median | fps mean | Engagement |
+|---|---|---|---|
+| 2.5.1 | 41 / 41 | — | — |
+| 2.6.2 | 35 / 36 | — | 4:47 / 5:01 |
+| **2.6.3** (18 Dec) | **39** | 40.6 | **5:40** |
+
+The room and beam-in fixes of 2.6.3 brought back 3–4 fps and 40–50 s of
+playtime, but not the 55+ target. A Fit test records no per-room data, so
+the per-device picture comes from the playtest recordings up to 2.6.2.
+
+### Who is slow (playtest recordings, 2.3–2.6.2)
+
+| GPU family | fps median | Sessions |
+|---|---|---|
+| Mali, phone | 23 | 14 |
+| Mali, tablet (DPR 1.5) | 10 | 5 |
+| Mali, desktop (Chromebook) | 30 | — |
+| Adreno | 57 | — |
+| Intel | 53 | — |
+| Apple / AMD / NVIDIA | 60 | — |
+
+- **The slow group is Mali.** The pixel ratio does not correlate with the
+  frame rate; the GPU family does.
+- **Mali-G71, G72 and G68 ran on the full tier.** These sessions ran at 6–20
+  fps. The weak-GPU list caught the G3x/G5x only, so these older Bifrost chips
+  got the full scene, the outlines and the far city.
+
+### What a weak phone drew (census, 2.6.3 behaviour, weak profile 2401×1081)
+
+- **Vex's hologram was up to 75 % of the frame.**
+  - 43 bones and 40.7 k triangles, drawn three times (122 k triangles).
+  - It stayed up for the ship's whole hover, up to 60 s, through rooms 4–9.
+  - Rooms 5–9 drew 161–203 k triangles; without the hologram they draw 34–81 k.
+- **The lesson holograms used the full-detail hero** (21 k triangles a ghost).
+- **The sky city: 8 draws and 16.6 k triangles, always.**
+  - Its pixel cost was the far band and the landmarks: up to 1.9 of a weak
+    phone's 2–6 shaded fragments a pixel.
+  - Over the walls it is a strip of sky stacked tower on tower.
+- **Two show arenas behind glass** in rooms 1–2: the Scrapper preview and the
+  salvage-bay fight. The preview is cut (the Scrapper cameo stays); the fight
+  stays on medium and strong devices.
+- **Rooms.**
+  - The start pad drew rooms 0 and 1 in full plus a shell of room 2.
+  - The room two doors on was drawn in full on every map; in room 5 that was
+    4 full rooms and 3 shells.
+
+### Where the main thread went (CPU profile, weak, 4× throttle, 88 s)
+
+| | s | |
+|---|---|---|
+| Frame total | 62.9 | of 88 s sampled |
+| `mission.render` | 31.4 | of it `WebGLRenderer.render` 23.8 |
+| — `setProgram` | 9.8 | program switches: doors' morph halves and skinned ghosts shared materials with plain meshes |
+| — `getProgram` / `getParameters` | 2.9 / 1.4 | re-run on every switch |
+| `mission.update` | 30.2 | enemies 7.3, spacing 3.1, keep-clear 2.0, nav 1.9 |
+| `updateMatrixWorld` | 5.7 | ~1,500 objects a frame, hidden rooms included |
+| `tickHud` | 6.0 | layout 3.1, of it `getBoundingClientRect` 2.4: every HUD zone measured every frame |
+
+### "Not painting" vs drawing fewer rooms
+
+- **Not painting would save little.**
+  - The level is vertex-coloured toon shading: 7–14 draws a frame use a
+    texture map at all.
+  - Toon shading is cheap per pixel. The cost is how many surfaces cover a
+    pixel (2–6), and the triangles and draws behind them.
+- **The walls are the occluders.** Leave the shells out and a frame shades
+  12–18 fragments a pixel instead of 2–6, because everything behind them gets
+  drawn. Floors and walls are what make culling pay.
+- **Fewer rooms is the lever.**
+  - The start pad now draws room 1 and nothing more.
+  - The room two doors on draws as a shell (floor and walls, one draw), except
+    on the sky maps.
+  - Results: room 0 went from 2.85 to 1.74 fragments a pixel; room 3 from
+    3.58 to 1.07; room 7 from 5.23 to 1.57.
+
+### Applied (2026-12-19)
+
+1. **The show arenas.**
+   - The Scrapper preview window is gone, with its arena and stage code.
+   - The salvage-bay fight was cut too, then brought back on 2026-12-20 for
+     medium and strong devices (see Round two).
+   - A replay of the Scrapyard from the 3D hub starts the tutorial again, at
+     the player's level, with a boss-grade reward.
+2. **Vex's hologram is up for 9 s at most**, then fades out over 1.2 s.
+3. **The lesson holograms build their ghosts at 0.4 detail**, with materials
+   of their own for the skinned rigs.
+4. **Fewer rooms.**
+   - The tutorial's start pad draws room 1 and nothing more.
+   - Outside the sky maps, the room two doors on draws as a shell.
+   - During the beam-in and the exit rise, only Flux's room and its
+     neighbours draw in full.
+5. **The low tier builds no far city band and no landmarks** (`?perf=city-legacy`).
+6. **Mali-G71, G72 and G6x are weak GPUs.** The G610, G710 and G715 are not.
+7. **The main thread.**
+   - **Door halves** draw with materials of their own: no program switch
+     against the level's.
+   - **World matrices** update for visible objects only. A hidden object
+     catches up the frame it shows. Skinned meshes and cameras keep their own
+     update (`?perf=matrix-legacy`).
+   - **The HUD layout** runs 20 times a second on touch and weak devices
+     (`?perf=hud-legacy`).
+   - **Idle machines** that did not move skip the all-against-all spacing and
+     the wall check.
+
+### Measured (bot through the whole tutorial, weak profile, 4× CPU)
+
+Interleaved pairs; pair 1 ran on a loaded machine (a leftover headless Chrome
+was still busy), pair 2 on a quiet one, in reverse order.
+
+| | 2.6.3 | now |
+|---|---|---|
+| fps mean, pair 2 (quiet) | 36.8 | **45.4** |
+| fps mean, pair 1 (loaded) | 13.4 | **21.0** |
+| Median frame, pair 1 | 20.0 fps | **29.9 fps** |
+| p95 frame, pair 2 | 50.0 ms | **33.6 ms** |
+| Frames over 50 ms / 100 ms, pair 2 | 319 / 45 | **204 / 29** |
+| First 10 s fps, pair 2 | 26.8 | **37.1** |
+| First 10 s fps, pair 1 | 7.6 | **21.3** |
+| Long tasks, pair 2 | 369 (43.4 s) | **173 (17.5 s)** |
+| Triangles a frame, median | 127–134 k | **51–62 k** |
+| Draws a frame, median | 80–82 | 75–87 |
+
+Per room, from the census (draws / triangles / shaded fragments a pixel):
+
+| Room | 2.6.3 | now |
+|---|---|---|
+| r0 (start pad) | 89 / 70 k / 2.85 | **77 / 59 k / 1.74** |
+| r1 | 133 / 97 k / 2.89 | 135 / 93 k / 2.83 |
+| r3 | 96 / 66 k / 3.58 | **71 / 49 k / 1.07** |
+| r5 | 143 / 203 k / 3.39 | 143 / **71 k** / 3.23 |
+| r6 | 76 / 171 k / 4.78 | 84 / **81 k / 2.22** |
+| r7 | 58 / 166 k / 5.23 | 67 / **48 k / 1.57** |
+| r8 | 99 / 178 k / 2.57 | 91 / **56 k** / 2.45 |
+| r9 | 23 / 161 k / 1.90 | 18 / **34 k / 1.50** |
+| r10 | 107 / 133 k / 5.86 | 104 / 129 k / 5.44 |
+| r11 | 91 / 154 k / 3.58 | 92 / 166 k / **2.09** |
+| r12 | 52 / 47 k / 5.67 | 52 / 41 k / **2.03** |
+
+Main thread, CPU profile (weak, 4×, 88 s window, same route; approximate,
+the bot's pace differs):
+
+| | 2.6.3 | now |
+|---|---|---|
+| Frame total | 62.9 s | **48.3 s** |
+| `mission.update` | 32.3 s | **20.3 s** |
+| — enemies (of it spacing) | 7.3 (3.1) s | **2.9 (0.3) s** |
+| World matrices | 5.9 s | **2.1 s** |
+| HUD layout (of it box reads) | 3.1 (2.4) s | **1.8 (1.5) s** |
+| `setProgram` | 9.8 s | 9.3 s |
+
+- Sharpness: canvas ratio 1.00 and SHARP on desktop 1× and phone 3×
+  (`blur-probe live`, CPU 4×).
+- Tests: the full suite passes (3421).
+
+### What is left on the way to 55+
+
+1. **A Fit test of this build.** Expected: Mali phones on the weak tier and
+   the hologram gone from rooms 4–9 should show most in the median.
+2. **Room 10 and room 1 are now the heaviest.**
+   - Room 10: 129 k triangles, 5.4 fragments a pixel.
+   - Room 1: 135 draws, mostly its lesson screen and the props beside it.
+   - Next: a merged-props pass for those two rooms.
+3. **`setProgram` is still 9.3 s of 88.** The door twins barely moved it: the
+   switches come from elsewhere. Next: log which material pairs switch
+   programs (the seam's `__progNew` names the meshes) and give each its own
+   material.
+4. **The HUD's other tickers** (`tickHud` 6.7 s with the layout at 1.8 s).
+   Next: profile them one by one.
+
+### Round two (2026-12-20)
+
+**The shader-program look-ups, found.**
+
+- **The cause.** An in-page probe recorded every program look-up with its
+  reason. None came from fog, skinning, morphs, instancing or lights; all came
+  from three.js itself.
+  - A transparent DoubleSide material without `forceSinglePass` is drawn in
+    two passes (back faces, then front).
+  - three flags the material for an update before each pass, so every such
+    draw re-resolves its program and re-uploads its uniforms twice a frame.
+  - That covers the beams, glows, rings, holograms and lesson ghosts.
+- **The fix.** The visible-object walk sets them to one pass as it meets
+  them, in missions and in the hub (`?perf=twopass-legacy`).
+  - Look-ups: **6–22 a frame → ~0**.
+  - `getProgram` + `getParameters`: **2.67 → 0.02 s** of an 88 s weak profile.
+- **The door twins (round one) barely mattered.** Morph/plain switches were
+  rare; the double passes were the bulk.
+- **Draw order.** Opaque draws are now grouped by program before material
+  (`?perf=progsort-legacy`). three's own order switched programs on about
+  every second draw. Switches a frame: **42–51 → 25–33** in the busy rooms.
+
+**The HUD tickers, one by one (weak, 4×).**
+
+| Ticker | Before | After | What it was |
+|---|---|---|---|
+| Objective locator | 2.24 s | **0.21 s** | `window.innerWidth/innerHeight` read after other tickers' style writes: a forced layout every frame. Now a viewport kept by a resize listener (`hudView`), used by every ticker that read it |
+| HUD layout | 1.75 s | event-driven | Polled every zone at 20 Hz. Now a zone piece added, removed or resized lays the HUD out at once (ResizeObserver, MutationObserver), with a 4 Hz poll for fades on slow devices |
+| Atlas bubble, charge ring, screen flash, damage numbers | 0.5 s each | — | Plain style writes; left as they are |
+
+**Show pieces by device tier.**
+
+- **Tiers.** Weak: weak GPU, ≤ 2 GB or ≤ 2 cores. Medium: lite decor or the
+  low scenery on a device that is not weak (a mid-range phone, an iPhone).
+  Strong: everything else. `?tier=` pins it.
+- **The salvage-bay fight show** (the red hero against the Steel Hound) is
+  back on medium and strong devices. A weak device gets the plain wall. The
+  Scrapper window stays cut for everyone.
+- **Vex's hologram** on weak and medium devices: built at 0.35 detail and
+  without its depth pre-pass. **82 k triangles in 3 draws → 17.6 k in 2.**
+  Strong devices keep the full build.
+- **The sky city on a weak device:**
+  - about 30 % of the low tier's near buildings, with coarser round towers;
+  - a taxi and the blimp, out of the low tier's seven vehicles;
+  - traffic moved at 15 Hz instead of 30;
+  - **19.6 k → 8.1 k triangles.**
+- **Rockets on the low tier.** They launched from the spaceport the low tier
+  stopped building in round one. They now fly only where the port is built.
+
+**Measured (weak profile, unminified build, CPU profile 4×, 88 s window).**
+Round one, then round two:
+
+| | Round one | Round two |
+|---|---|---|
+| `mission.render` | 29.1 s | **24.1 s** |
+| `setProgram` | 9.3 s | **7.2 s** |
+| `getProgram` + `getParameters` | 2.7 s | **0.05 s** |
+| `tickHud` | 6.7 s | **3.8 s** |
+| `mission.update` | 20.3 s | 31.8 s |
+
+The update side changed nothing in round two; this window caught more fighting
+(enemies 2.9 → 5.7 s, nav 0.9 → 1.4 s), which hides the render gain in the
+frame total.
+
+**Frame rate (bot, weak, interleaved ABBA).**
+
+- At 4× the weak bench now runs at the 60 fps cap most of the time (median
+  frame 59.9 fps in all four runs). Round one averaged 48.7 fps mean, round
+  two 49.9: within noise. Triangles 36–53 k → 28–33 k a frame, draws 62–80 →
+  58–62.
+- At 6× the machine saturated: the bot restarted too often and runs swung
+  from 12 to 28 fps mean. No conclusion.
+- The bench can no longer resolve these fixes. The next number that counts is
+  a Fit test.
+- Sharpness: canvas ratio 1.00 and SHARP on desktop 1× and phone 3×.
+- Tests: the full suite passes (3444).
+
+### What is left on the way to 55+ (2026-12-20)
+
+1. **A Fit test of this build.** Two tests, because one carries ±5 fps of
+   noise.
+2. **Enemy AI and pathfinding on the main thread** (up to 5.7 s of 88 in a
+   fight-heavy window). Next: machines outside Flux's room think at 10–15 Hz.
+3. **Rooms 10 and 1** (129 k triangles; 135 draws): merge their static props.
+4. **The objective trail** (`walk` + `set`, ~1.8 s of 88): rebuilt more often
+   than it changes.
+
+### Round three (2026-12-20): weak devices only
+
+**Correction.** The "objective trail" line above was misread. The build put
+several modules into one chunk named after the trail. `walk` is the
+visible-matrices walk and `set` is the scrap pup's chains, not the trail.
+
+**What changed (weak tier only, each with a baseline arm):**
+
+| Change | Arm | What it does |
+|---|---|---|
+| Slow thinking | `ai-legacy` | A machine that is not drawn, outside Flux's room, thinks at 12 Hz on the time it saved up. Bosses, mini-bosses, a machine under the floor or offstage, and the dying run every step. |
+| The pup's chains | `pup-legacy` | The chains and wheels (rewritten vertex by vertex) are redrawn only once they have run on, at most 30 times a second. Standing, never. |
+| The spike pit | `pit-legacy` | The cliff hall's 216 bevelled spikes with lit tips become four plain spikes a cell (24 + 12 triangles each). |
+
+**Measured.**
+
+- Room 10's view (weak, census): **122 k → 55 k triangles** a frame, the same
+  116 draws. The spike bed was 48 k triangles, 77 k with its outline, at the
+  bottom of an eight-metre pit.
+- CPU profile, one build with and without the three arms (weak, 4×, 60 s
+  window, one run each, so the route differs a little):
+
+| | Without | With |
+|---|---|---|
+| Frame | 20.3 s | **17.0 s** |
+| `mission.update` | 11.3 s | **7.2 s** |
+| `updateEnemy` | 2.1 s | **1.0 s** |
+| `keepClear` | 1.0 s | **0.3 s** |
+| The pup's pose | 0.5 s | **0.1 s** |
+
+**Rooms 1 and 10, draws.** Room 1 draws 93, room 10 116. What is left there
+is mostly things that move or break: the pup, machines, crates, door frames
+and the lesson ghosts. No static-prop merge was worth doing.
+

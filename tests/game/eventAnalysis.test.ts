@@ -23,7 +23,6 @@ import { WALL_H } from '@/game/world/levelGen'
 import { coplanarOverlaps } from './coplanar'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { planBorrowed } from '@/game/sim/borrowed'
-import { scrapArenaParts } from '@/game/models/scrapArena'
 
 const tutorial = { id: 'q', kind: 'story', template: 'tutorial', sector: 'scrapyard', seed: 1, level: 1, target: null, count: 0, rooms: 6, reward: { xp: 0, bolts: 0, rarityBias: 0 } } as unknown as Quest
 const rows = (cat: string) => measured.filter(m => m.startsWith(`${cat}|`) && m.endsWith('|start')).map(m => m.split('|')[1])
@@ -125,11 +124,6 @@ describe('the new playtest rows', () => {
 })
 
 describe('the opening', () => {
-  it('the window arena (the Scrapyard boss room replica) has no two coplanar faces', () => {
-    const p = scrapArenaParts()
-    expect(coplanarOverlaps([...p.flat, ...p.inked, ...p.glow])).toBe(0)
-  })
-
   it("Vex's ship has no two coplanar faces", () => {
     const p = vexShipParts()
     expect(coplanarOverlaps([...p.toon, ...p.glow])).toBe(0)

@@ -2,7 +2,7 @@ import * as playtest from './playtestLog'
 import { reactive, watch } from 'vue'
 import { app } from './engine/app'
 import type { Quest } from './data/quests'
-import { rollJob, storyQuest, bossQuest, tutorialQuest, climbJob, climbSectors } from './data/quests'
+import { rollJob, storyQuest, tutorialQuest, tutorialReplayQuest, climbJob, climbSectors } from './data/quests'
 import { SECTORS, SECTOR_BY_ID } from './data/regions'
 import { rollItem, type Item } from './data/items'
 import { WEAPONS, type WeaponId } from './data/weapons'
@@ -980,15 +980,16 @@ export const storyFor = (sector: SectorId): Quest | null => {
  * A secured sector's pedestal (#173): its story mission again, for its XP,
  * bolts and loot. Its Master stays beaten and the story does not move (no
  * debrief, no unlock, no ending). The Scrapyard's story mission was the
- * tutorial, which is not played twice: its rematch is the labyrinth to the
- * Scrapper (`bossQuest`, as on New Game+). Each rematch draws a new map.
+ * tutorial, and its rematch is the tutorial again (owner, 2026-12-19: it was
+ * a labyrinth to the Scrapper), at the player's level. Each other rematch
+ * draws a new map.
  */
 export const replayFor = (sector: SectorId): Quest | null => {
   const s = SECTOR_BY_ID[sector]
   if (!profile.world.bosses.includes(s.boss)) return null
   const n = profile.questsDone + 1
   return sector === 'scrapyard'
-    ? bossQuest(s, profile.level, n, profile.world.ngPlus)
+    ? tutorialReplayQuest(s, profile.level, profile.world.ngPlus)
     : storyQuest(s, profile.level, n, profile.world.ngPlus)
 }
 

@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene } from 'three'
+import { PerspectiveCamera, Scene, WebGLRenderTarget, MeshBasicMaterial } from 'three'
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
 import { sampleOutlineFrame } from './outlineWatch'
 import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
@@ -190,6 +190,8 @@ class GameApp {
         }
       }
       w.__perfMode = mode
+      w.__renderer = getRenderer()
+      w.__three ??= { WebGLRenderTarget, MeshBasicMaterial }
     }
     phaseEnd('draw')
     frameEnd()

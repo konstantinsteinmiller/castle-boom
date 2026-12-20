@@ -77,13 +77,9 @@ describe('Wake-Up Call (the built tutorial)', () => {
     expect(map.doors[plan.gates[0]!.door]!.to).toBe(charge)
     const at = map.chargeAt!
     expect(map.room[Math.floor(at.z / CELL) * map.w + Math.floor(at.x / CELL)]).toBe(charge)
-    // The boss window: four cells of the charge room's north wall, open to the void.
-    const w = map.terrain!.windows!.filter(q => q.show === 'boss')
-    expect(w).toHaveLength(4)
-    for (const q of w) {
-      expect(q.room).toBe(charge)
-      expect(map.cell[(q.j - 1) * map.w + q.i]).toBe(Cell.Void)
-    }
+    // The charge room's window onto the Scrapper is cut (2026-12-19: the cameo
+    // shows the boss later); only the salvage bay's fight show may remain.
+    expect((map.terrain!.windows ?? []).filter(w => w.room !== 2)).toHaveLength(0)
     // The weapon tease: off the pad since 2026-12-08 (too much at once there),
     // and since Event-Analysis 2.1.3 out of the charge room too, in the mouth
     // of the burning cargo pod in the salvage bay's north wall.

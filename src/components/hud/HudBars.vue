@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { addHudTicker, hud } from '@/game/state/hud'
+import { addHudTicker, hud, hudView } from '@/game/state/hud'
 import { profile } from '@/game/state/profile'
 import { WEAPONS } from '@/game/data/weapons'
 import { LOW_HP, lowHealthLive } from '@/game/state/screenFx'
@@ -199,8 +199,8 @@ const firstHit = (): void => {
     const c = cap.getBoundingClientRect()
     const mk = damageFeed.latest
     const marked = !!mk && mk.active && Number.isFinite(mk.sx)
-    const sx = marked ? mk.sx : window.innerWidth / 2
-    const sy = marked ? mk.sy : window.innerHeight / 2
+    const sx = marked ? mk.sx : hudView.w / 2
+    const sy = marked ? mk.sy : hudView.h / 2
     const cx = c.left + c.width / 2
     const cy = c.top + c.height / 2
     const at = (x: number, y: number, s: number) => `translate(${x - o.left}px, ${y - o.top}px) translate(-50%, -50%) scale(${s})`

@@ -1,5 +1,6 @@
 import { Cell, CELL, cellCenter, Ramp, type MapData, type RoomStyle } from '../levelGen'
 import { Builder, finish, YAW_PX, YAW_NX, YAW_PZ } from './builder'
+import { fightShowOn } from '@/game/engine/sceneTier'
 
 /**
  * ─── "Wake-Up Call": the first mission as a built stage ─────────────────────
@@ -20,9 +21,10 @@ import { Builder, finish, YAW_PX, YAW_NX, YAW_PZ } from './builder'
  *                      behind it to lead the way (#223)
  *   1 Charge room      the charge shot: two blue training drones (a demo one
  *                      and the player's); the lesson starts with Flux's first
- *                      step toward them. A window in its north wall looks
- *                      into a sealed arena where the Scrapper waits: the goal,
- *                      seen from the first minute (`sim/stages/bossPreview.ts`).
+ *                      step toward them. (Its window onto a sealed arena with
+ *                      the Scrapper, and the salvage bay's onto a show fight,
+ *                      were cut 2026-12-19 for the frame rate: the Scrapper
+ *                      cameo already shows the boss.)
  *                      A weapon capsule (the Blaze Master's flame) by its
  *                      way out (moved off the pad 2026-12-08: too much at once)
  *   2 Salvage bay      a Hardhat, whose fall opens the door (#223); the glowing
@@ -313,16 +315,11 @@ export const generateWakeUpCall = (seed: number): MapData => {
   b.level(31, L(25), 31, L(25), Z)
   b.climbs.push({ room: 4, tier: 0, cells: [b.k(41, 3), b.k(41, 4)], ladders: [kickId], reward: 'bolts', top: { i: 41, j: 4, y: Z }, extra: true })
 
-  // ── The boss window (#Event-Analysis): the charge room looks into a sealed
-  // arena where the Scrapper waits (the goal, seen in the first minute). Four
-  // cells of its north wall, open between a sill and a lintel; beyond lies an
-  // arena outside the grid (`sim/stages/bossPreview.ts`). Always on.
-  for (const i of [10, 11, 12, 13]) b.windows.push({ i, j: 2, side: 'n', room: 1, show: 'boss' })
-
   // ── The window (#221): the salvage bay looks onto a fight it may not enter ──
   // Four cells of its north wall, left open between a sill and a lintel; beyond lies an
-  // arena outside the grid (`WindowShow`). Behind VITE_APP_FIGHT_SHOW_OFF.
-  if (import.meta.env.VITE_APP_FIGHT_SHOW_OFF === 'true') {
+  // arena outside the grid (`WindowShow`). Behind VITE_APP_FIGHT_SHOW_OFF, and
+  // not on a weak device (#perf-Analysis 2026-12-20: a plain wall there).
+  if (fightShowOn()) {
     for (const i of [18, 19, 20, 21]) b.windows.push({ i, j: 1, side: 'n', room: 2 })
   }
 

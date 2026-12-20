@@ -449,8 +449,44 @@ describe('the cityscape', () => {
     // Rockets, smoke, taxis, quadcopters, cruisers, their light bars, haulers,
     // the blimp and the freighter.
     expect(await kinds('full')).toBe(9)
-    // Rockets, taxis, the blimp and the freighter (a budget phone ran at 10–15 fps).
-    expect(await kinds('low')).toBe(4)
+    // Taxis, the blimp and the freighter (a budget phone ran at 10–15 fps; the
+    // rockets went with the spaceport they lift off from, #perf-Analysis).
+    expect(await kinds('low')).toBe(3)
+  })
+
+  it('#perf-Analysis: a weak device keeps ~30 % of the low tier\'s buildings and 2 of its 7 vehicles, at 15 Hz', async () => {
+    const tris = (c: Awaited<ReturnType<typeof buildCityscape>>) => {
+      let t = 0
+      c.root.traverse((o) => {
+        const g = (o as Mesh).geometry
+        if ((o as Mesh).isMesh && !(o instanceof InstancedMesh) && g) t += (g.index ? g.index.count : g.attributes.position!.count) / 3
+      })
+      return t
+    }
+    const vehicles = (c: Awaited<ReturnType<typeof buildCityscape>>) =>
+      c.root.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh).reduce((a, f) => a + f.count, 0)
+    const low = await buildCityscape(mapFor(4), THEMES.scrapyard, undefined, 'low', false)
+    const weak = await buildCityscape(mapFor(4), THEMES.scrapyard, undefined, 'low', true)
+    low.stream(Infinity)
+    weak.stream(Infinity)
+    for (let t = 0; t < 400; t += 1) { low.update(t); weak.update(t) }
+    expect(tris(weak)).toBeLessThan(tris(low) * 0.5)
+    expect(vehicles(low)).toBe(6)
+    expect(vehicles(weak)).toBe(2)
+    // 15 Hz: still after 1/20 s, moved after 1/12 s.
+    const taxi = weak.root.children.filter((o): o is InstancedMesh => o instanceof InstancedMesh).find(f => f.count >= 1)!
+    const m = new Matrix4()
+    weak.update(500)
+    taxi.getMatrixAt(0, m)
+    const before = m.elements[12]
+    weak.update(500 + 1 / 20)
+    taxi.getMatrixAt(0, m)
+    expect(m.elements[12]).toBe(before)
+    weak.update(500 + 1 / 12)
+    taxi.getMatrixAt(0, m)
+    expect(m.elements[12]).not.toBe(before)
+    low.dispose()
+    weak.dispose()
   })
 
   it('low tier: the traffic moves at 30 Hz, not every frame', async () => {

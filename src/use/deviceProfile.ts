@@ -61,6 +61,11 @@ const WEAK_GPU = new RegExp([
   'adreno[^0-9]*[3-6]\\d\\d',
   'mali-t\\d',
   'mali-g[35]\\d',
+  // First-generation Bifrost and the G68 (#perf-Analysis 2026-12-19: real
+  // sessions at 6–20 fps on the full tier). The three-digit G610/G710 and
+  // later are not matched.
+  'mali-g6\\d(?!\\d)',
+  'mali-g7[12](?!\\d)',
   'powervr',
   'videocore',
   'llvmpipe',

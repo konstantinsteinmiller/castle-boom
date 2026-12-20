@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { hud, addHudTicker } from '@/game/state/hud'
+import { hud, addHudTicker, hudView } from '@/game/state/hud'
 import { currentMission } from '@/game/boot'
 import { flow } from '@/game/flow'
 import { isGamePaused } from '@/use/useGamePause'
@@ -128,8 +128,8 @@ const place = (): void => {
     replay(glyphBoxEl.value)
     replay(labelEl.value)
   }
-  const w = window.innerWidth
-  const h = window.innerHeight
+  const w = hudView.w
+  const h = hudView.h
   const p = m.player
   // The arrow: under the label while the lesson is ahead, on the side it
   // is on while it is behind.

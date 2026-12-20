@@ -171,6 +171,18 @@ export const hud = shallowReactive({
 })
 
 export type HudTicker = (dt: number) => void
+/**
+ * The viewport (css px) for the HUD's per-frame code, kept by a resize
+ * listener: a ticker that reads `window.innerWidth` after another ticker's
+ * style write forces a synchronous layout (#perf-Analysis 2026-12-20: the
+ * objective locator's two reads were 2.2 s of an 88 s weak-phone profile).
+ */
+export const hudView = { w: 1, h: 1 }
+if (typeof window !== 'undefined') {
+  const readView = (): void => { hudView.w = window.innerWidth || 1; hudView.h = window.innerHeight || 1 }
+  readView()
+  window.addEventListener('resize', readView)
+}
 const tickers = new Set<HudTicker>()
 /** Register a per-frame HUD callback (direct DOM writes). Returns a remover. */
 /**

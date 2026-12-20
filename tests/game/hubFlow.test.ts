@@ -53,14 +53,15 @@ beforeEach(() => {
 })
 
 describe('a pedestal\'s mission', () => {
-  it('a secured sector\'s is its rematch; the Scrapyard\'s is the labyrinth to the Scrapper, not the tutorial', async () => {
+  it('a secured sector\'s is its rematch; the Scrapyard\'s is the tutorial again, at the player\'s level', async () => {
     const m = await load()
     await progress(3)
     expect(m.replayFor('volt')).toBeNull()
     const scrap = m.replayFor('scrapyard')!
     expect(scrap.kind).toBe('story')
-    expect(scrap.template).toBe('boss')
+    expect(scrap.template).toBe('tutorial')
     expect(scrap.sector).toBe('scrapyard')
+    expect(scrap.level).toBeGreaterThan(1)
     const blaze = m.replayFor('blaze')!
     expect(blaze.template).toBe('stage')
     expect(blaze.sector).toBe('blaze')

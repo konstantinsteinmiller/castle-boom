@@ -251,6 +251,53 @@ describe('nothing of a culled room shows', () => {
     expect(shells.map(r => r.visible)).toEqual([true, false, false])
   })
 
+  it('#perf-Analysis: the room two doors on draws its shell; the tutorial start pad draws only the next room', () => {
+    // Four rooms in a row along x, 4 cells each: 0 | 1 | 2 | 3, every door open.
+    const W = 16
+    const owner = new Int16Array(W)
+    for (let i = 0; i < W; i++) owner[i] = Math.floor(i / 4)
+    const rooms = [0, 1, 2, 3].map(() => new Group())
+    const shells = [0, 1, 2, 3].map(() => new Group())
+    const door = (from: number, to: number, x: number) => ({
+      mesh: buildDoor(THEMES.scrapyard, false), frame: new Group(), from, to, x, z: CELL / 2, y: 0, open: 1, opening: false
+    })
+    const camera = new PerspectiveCamera(70, 16 / 9, 0.1, 1000)
+    camera.position.set(1.5 * CELL, 1.6, CELL / 2)
+    camera.lookAt(30 * CELL, 1.6, CELL / 2)
+    camera.updateMatrixWorld()
+    const fake = {
+      player: { x: 1.5 * CELL, z: CELL / 2 },
+      theme: { fogFar: 400 },
+      level: { rooms, shells, owner, bounds: rooms.map((_, i) => ({ x: (i * 4 + 2) * CELL, z: 0, r: 2 * CELL })) },
+      roomVis: new Uint8Array(4),
+      sight: [[3], [], [], [0]],
+      cullAdded: [] as number[],
+      camera,
+      map: { w: W } as { w: number; terrain?: { clouds?: boolean } },
+      climb: null,
+      debugCam: null,
+      doors: [door(0, 1, 4 * CELL), door(1, 2, 8 * CELL), door(2, 3, 12 * CELL)],
+      enemies: [],
+      setup: { tutorial: false }
+    }
+    hud.phase = 'play'
+    const cull = (Mission.prototype as unknown as { updateRoomCulling(this: unknown): void }).updateRoomCulling
+    cull.call(fake)
+    // Through one door in full, through two as a shell; over the walls a shell.
+    expect(rooms.map(r => r.visible)).toEqual([true, true, false, false])
+    expect(shells.map(r => r.visible)).toEqual([true, true, true, true])
+    // A sky level draws the second room in full, as before.
+    fake.map = { w: W, terrain: { clouds: true } }
+    cull.call(fake)
+    expect(rooms.map(r => r.visible)).toEqual([true, true, true, true])
+    // The tutorial's start pad (room 0): room 1 and nothing more.
+    fake.map = { w: W }
+    fake.setup = { tutorial: true }
+    cull.call(fake)
+    expect(rooms.map(r => r.visible)).toEqual([true, true, false, false])
+    expect(shells.map(r => r.visible)).toEqual([true, true, false, false])
+  })
+
   const hostFor = (m: MapData, sector: SectorId): ClimbHost & { nav: Nav } => {
     const scene = new Scene()
     const noop = () => {}

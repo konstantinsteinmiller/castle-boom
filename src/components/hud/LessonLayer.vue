@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { hud, addHudTicker } from '@/game/state/hud'
+import { hud, addHudTicker, hudView } from '@/game/state/hud'
 import { currentMission } from '@/game/boot'
 import type { LessonView } from '@/game/sim/lessons'
 import InputGlyph from './InputGlyph.vue'
@@ -189,8 +189,8 @@ const place = (): void => {
     // card, one near the top a card under it (playtest 2026-12-14: the hand
     // pulsed mid-screen, off the button). The Flame Wave lesson's model.
     const r = btn.getBoundingClientRect()
-    const onLeft = r.left + r.width / 2 < window.innerWidth / 2
-    const below = r.top < window.innerHeight * 0.4
+    const onLeft = r.left + r.width / 2 < hudView.w / 2
+    const below = r.top < hudView.h * 0.4
     const gap = Math.max(18, r.height * 0.34)
     const x = onLeft ? r.left - 4 : r.right + 4
     const y = below ? r.bottom + gap : r.top - gap
@@ -206,8 +206,8 @@ const place = (): void => {
     return
   }
   const el = m.camera
-  const w = window.innerWidth
-  const h = window.innerHeight
+  const w = hudView.w
+  const h = hudView.h
   const p = m.player
   // The middle subject leads (the centre drone of three).
   const k = n === 3 ? 1 : 0

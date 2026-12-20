@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { hud, hudLive, addHudTicker } from '@/game/state/hud'
+import { hud, hudLive, addHudTicker, hudView } from '@/game/state/hud'
 import { setAtlasTextLookup } from '@/game/sim/atlas'
 import { BUBBLE_AVOID, ZONE_GAP, placeBubble, zones } from './hudLayout'
 
@@ -43,8 +43,8 @@ onMounted(() => {
   off = addHudTicker(() => {
     const b = el.value
     if (!b) return
-    const w = window.innerWidth
-    const h = window.innerHeight
+    const w = hudView.w
+    const h = hudView.h
     const inView = hudLive.atlasIn
     // The dock: under the objective card, right of the vitals (#151: docked
     // at the left edge it covered the health and energy bars).

@@ -50,6 +50,13 @@ export const atFullDetail = <T>(build: () => T): T => {
   detail = 1
   try { return build() } finally { detail = was }
 }
+/** Build at a given detail (never above the device's): see-through ghosts
+ *  (additive, no depth writes, so no face can fight another) need no more. */
+export const atDetail = <T>(d: number, build: () => T): T => {
+  const was = kitDetail()
+  detail = Math.min(was, d)
+  try { return build() } finally { detail = was }
+}
 /** Test seam. */
 export const setKitDetail = (d: number | null): void => { detail = d }
 /** A segment count at the current detail, never below `min`. */

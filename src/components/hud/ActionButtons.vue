@@ -150,7 +150,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { formatTenths } from '@/utils/localeNumber'
-import { addHudTicker, hud, hudLive } from '@/game/state/hud'
+import { addHudTicker, hud, hudLive, hudView } from '@/game/state/hud'
 import { profile } from '@/game/state/profile'
 import { currentMission, input } from '@/game/boot'
 import { chargeInfo } from '@/game/sim/stats'
@@ -409,12 +409,12 @@ const flyIn = (): void => {
   if (!fly || !btn || !box || typeof fly.animate !== 'function') { flash(gelPop, 450); return }
   const a = box.getBoundingClientRect()
   const b = btn.getBoundingClientRect()
-  const sx = window.innerWidth / 2 - a.left
-  const sy = window.innerHeight * 0.45 - a.top
+  const sx = hudView.w / 2 - a.left
+  const sy = hudView.h * 0.45 - a.top
   const ex = b.left + b.width / 2 - a.left
   const ey = b.top + b.height / 2 - a.top
   const mx = (sx + ex) / 2
-  const my = Math.min(sy, ey) - Math.min(90, window.innerHeight * 0.12)
+  const my = Math.min(sy, ey) - Math.min(90, hudView.h * 0.12)
   const at = (x: number, y: number, s: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`
   const anim = fly.animate([
     { transform: at(sx, sy, 0.3), opacity: 0 },

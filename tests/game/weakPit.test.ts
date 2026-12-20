@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+// #perf-Analysis round three (2026-12-20): the cliff hall's spike pit on a
+// weak device. 216 bevelled spikes with lit tips were 77 k triangles with
+// their outline; a weak device gets four plain spikes a cell.
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/game/world/textures', async (orig) => {
+  const { Texture } = await import('three')
+  return { ...(await orig<object>()), levelAtlas: () => new Texture() }
+})
+import { Mesh, type BufferGeometry } from 'three'
+import { generateWakeUpCall } from '@/game/world/stages/tutorial'
+import { buildClimbLevel } from '@/game/world/climbMesh'
+import { THEMES } from '@/game/world/themes'
+import { setDeviceTier } from '@/game/engine/sceneTier'
+
+const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3
+
+const levelTris = async (): Promise<number> => {
+  const lv = await buildClimbLevel(generateWakeUpCall(1), THEMES.scrapyard)
+  const seen = new Set<BufferGeometry>()
+  let n = 0
+  lv.root.traverse(o => {
+    if (!(o instanceof Mesh) || seen.has(o.geometry)) return
+    seen.add(o.geometry)
+    n += tris(o.geometry)
+  })
+  return n
+}
+
+describe('the spike pit on a weak device', () => {
+  it('about a tenth of the spikes\' triangles; nothing else changes', async () => {
+    setDeviceTier('strong')
+    const full = await levelTris()
+    setDeviceTier('weak')
+    const weak = await levelTris()
+    setDeviceTier(null)
+    // The full bed: 24 pit cells × 9 spikes × (spike + tip) ≈ 48 k (outline shares them).
+    expect(full - weak).toBeGreaterThan(40_000)
+    expect(full - weak).toBeLessThan(50_000)
+  })
+})

@@ -14,6 +14,7 @@
 //   device still under 15 fps with that done.
 
 import { deviceClass } from '@/use/deviceProfile'
+import { sceneQuality } from './quality'
 import { touchFirst } from './input'
 
 const param = (name: string): string | null => {
@@ -41,3 +42,34 @@ export const liteDecor = (): boolean => {
 }
 /** Test seam. */
 export const setLiteDecor = (v: boolean | null): void => { lite = v }
+
+/**
+ * The device's tier for show pieces (#perf-Analysis 2026-12-20):
+ * - `weak`: a weak GPU, tiny RAM or two cores (`deviceClass`);
+ * - `medium`: lite decor or the low scenery on a device that is not weak
+ *   (a mid-range phone, an iPhone);
+ * - `strong`: everything else.
+ * `?tier=weak|medium|strong` pins it.
+ */
+export type DeviceTier = 'weak' | 'medium' | 'strong'
+let tier: DeviceTier | null = null
+export const deviceTier = (): DeviceTier => {
+  if (tier) return tier
+  const q = param('tier')
+  if (q === 'weak' || q === 'medium' || q === 'strong') return (tier = q)
+  if (typeof window === 'undefined') return (tier = 'strong')
+  let weak = false
+  try { weak = deviceClass() === 'weak' } catch { /* no WebGL to ask */ }
+  if (weak) return (tier = 'weak')
+  return (tier = liteDecor() || sceneQuality() === 'low' ? 'medium' : 'strong')
+}
+/** Test seam. */
+export const setDeviceTier = (v: DeviceTier | null): void => { tier = v }
+
+/**
+ * The salvage bay's window onto the red hero's fight (#221): behind
+ * VITE_APP_FIGHT_SHOW_OFF, and never on a weak device, which gets the plain
+ * wall (owner, 2026-12-20: strong devices keep the show).
+ */
+export const fightShowOn = (): boolean =>
+  import.meta.env.VITE_APP_FIGHT_SHOW_OFF === 'true' && deviceTier() !== 'weak'

@@ -1,7 +1,8 @@
 import {
-  WebGLRenderer, SRGBColorSpace, NoToneMapping, PerspectiveCamera, Vector2
+  WebGLRenderer, SRGBColorSpace, NoToneMapping, PerspectiveCamera, Vector2, type Material
 } from 'three'
 import { deviceClass } from '@/use/deviceProfile'
+import { perfFlag } from '@/use/perfVariants'
 import { watchContextLoss } from './glContext'
 
 /**
@@ -50,6 +51,9 @@ export const capPixelRatio = (): boolean => {
   return true
 }
 
+const PROGSORT_LEGACY = perfFlag('progsort-legacy')
+type SortItem = { id: number; groupOrder: number; renderOrder: number; z: number; material: Material & { id: number } }
+
 export const getRenderer = (): WebGLRenderer => {
   if (renderer) return renderer
   const canvas = document.createElement('canvas')
@@ -76,6 +80,18 @@ export const getRenderer = (): WebGLRenderer => {
   renderer.autoClear = false
   renderer.shadowMap.enabled = false
   renderer.info.autoReset = false
+  // Opaque draws grouped by shader program before material: many materials
+  // share one program (every toon clone), and three's own order (material
+  // first) switched programs on about every second draw, each switch
+  // re-uploading the camera and lights (#perf-Analysis 2026-12-20).
+  // `?perf=progsort-legacy`: three's order.
+  if (!PROGSORT_LEGACY) {
+    const props = renderer.properties
+    const progOf = (m: Material): number => (props.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0
+    renderer.setOpaqueSort((a: SortItem, b: SortItem) =>
+      a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || progOf(a.material) - progOf(b.material) ||
+      a.material.id - b.material.id || a.z - b.z || a.id - b.id)
+  }
   const w = Math.max(1, window.innerWidth)
   const h = Math.max(1, window.innerHeight)
   renderer.setSize(w, h, false)

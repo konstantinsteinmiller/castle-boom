@@ -232,6 +232,8 @@ export interface Enemy {
   sky?: boolean
   /** Fallen apart into its parts (`fx/shatter.ts`): its own model hides. */
   shattered?: boolean
+  /** Time saved up while it thinks at the slow rate (`enemies.aiStep`). */
+  aiAcc?: number
 }
 
 export type ShotKind = 'pellet' | 'charge1' | 'charge2' | 'charge3' | 'enemy' | 'shell' | 'reflect' | 'special' | 'rock'

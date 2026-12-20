@@ -491,8 +491,8 @@ export interface NeonSwitch {
   j: number
   side: 'n' | 's' | 'e' | 'w'
   room: number
-  /** What lies beyond: the show-off fight (#221, default) or the sealed arena
-   *  where the tutorial's boss waits (`sim/stages/bossPreview.ts`). */
+  /** What lies beyond (the tutorial's two show windows were cut 2026-12-19;
+   *  no stage cuts one now). */
   show?: 'fight' | 'boss'
 }
 

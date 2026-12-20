@@ -18,6 +18,7 @@ import { arenaParts, PILLARS } from '@/game/models/showArena'
 import { WindowShow } from '@/game/sim/stages/windowShow'
 import { buildStageFeatures } from '@/game/sim/stageFeatures'
 import { hostFor, body } from './climbCheck'
+import { setDeviceTier } from '@/game/engine/sceneTier'
 import { coplanarOverlaps } from './coplanar'
 
 // jsdom has no 2D canvas for the shots' glow sprite and the shadows.
@@ -30,14 +31,14 @@ const features = (flag: 'true' | 'false') => {
   return { m, feats: buildStageFeatures(hostFor(m, 'scrapyard'), m.terrain!, run) }
 }
 beforeEach(() => { vi.stubEnv('VITE_APP_FIGHT_SHOW_OFF', 'true') })
-afterEach(() => { vi.unstubAllEnvs() })
+afterEach(() => { vi.unstubAllEnvs(); setDeviceTier(null) })
 
 /** Every 20 ms of one loop. */
 const loop = function* () { for (let t = 0; t < SHOW_LEN; t += 0.02) yield t }
 
 describe('the feature flag', () => {
   it('on: a window and its show; off: a plain wall and nothing behind it', () => {
-    const fight = (m: ReturnType<typeof generateWakeUpCall>) => (m.terrain!.windows ?? []).filter(w => w.show !== 'boss')
+    const fight = (m: ReturnType<typeof generateWakeUpCall>) => (m.terrain!.windows ?? [])
     const on = features('true')
     expect(fight(on.m)).toHaveLength(4)
     expect(on.feats.some(f => f instanceof WindowShow)).toBe(true)
@@ -45,13 +46,25 @@ describe('the feature flag', () => {
     expect(fight(off.m)).toHaveLength(0)
     expect(off.feats.some(f => f instanceof WindowShow)).toBe(false)
   })
+
+  it('#perf-Analysis: a weak device gets the plain wall; a medium or strong one keeps the show', () => {
+    const fight = (m: ReturnType<typeof generateWakeUpCall>) => (m.terrain!.windows ?? [])
+    setDeviceTier('weak')
+    const weak = features('true')
+    expect(fight(weak.m)).toHaveLength(0)
+    expect(weak.feats.some(f => f instanceof WindowShow)).toBe(false)
+    for (const t of ['medium', 'strong'] as const) {
+      setDeviceTier(t)
+      expect(fight(features('true').m), t).toHaveLength(4)
+    }
+  })
 })
 
 describe('the window in the salvage bay', () => {
   // (#Event-Analysis: a new start pad came first, so the salvage bay is room 2 now.)
   it('four cells side by side of the salvage bay north wall, open to the void', () => {
     for (const m of [generateWakeUpCall(1), mirrorX(generateWakeUpCall(1))]) {
-      const w = m.terrain!.windows!.filter(q => q.show !== 'boss')
+      const w = m.terrain!.windows!
       expect(w).toHaveLength(4)
       for (const q of w) {
         expect(q.room).toBe(2)

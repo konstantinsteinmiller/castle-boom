@@ -1,5 +1,6 @@
 import { Color, DoubleSide, FrontSide, Group, LessEqualDepth, Mesh, MeshBasicMaterial, NormalBlending, ShaderMaterial, SkinnedMesh, Vector3, type BufferGeometry, type Object3D, type Scene } from 'three'
-import { buildVex, poseVex } from '../models/vexMk1'
+import { buildVex, buildVexLow, poseVex } from '../models/vexMk1'
+import { deviceTier } from '../engine/sceneTier'
 import { tube, type Rig } from '../models/kit'
 import { HOLO_VERT } from './holoMaterial'
 
@@ -22,6 +23,13 @@ import { HOLO_VERT } from './holoMaterial'
  * Built with the tutorial's opening and hidden, so its programs are linked
  * behind the loader rather than when the ship arrives.
  */
+
+/** The mockery lasts this long (s) from its first frame, its last
+ *  HOLO_FADE fading out, however long the ship hangs there after
+ *  (#perf-Analysis 2026-12-19: 3 × 41k triangles drawn for up to the
+ *  ship's whole 60 s hover, 60–75 % of a weak phone's frame). */
+export const HOLO_FOR = 9
+export const HOLO_FADE = 1.2
 
 /** How many times the boss's own size (2.2 m) the projection stands. */
 export const HOLO_SCALE = 3.6
@@ -72,6 +80,14 @@ const darkHolo = (deep: string, rim: string, time: { value: number }): ShaderMat
 
 const _lens = new Vector3()
 
+/** The hologram's build detail on a weak or medium device (#perf-Analysis
+ *  2026-12-20): a see-through copy needs no fitted seams, and at full detail
+ *  it was 41 k triangles, drawn twice. */
+export const HOLO_LOW_DETAIL = 0.35
+/** Weak and medium devices: the low build and no depth pre-pass (a hologram
+ *  showing a part through another is still a hologram). */
+export const holoLow = (): boolean => deviceTier() !== 'strong'
+
 export class VexHologram {
   readonly root = new Group()
   private readonly rig: Rig
@@ -84,19 +100,25 @@ export class VexHologram {
   private readonly beamMat: MeshBasicMaterial
   private readonly time = { value: 0 }
   private t = 0
+  /** Seconds it has been up (`HOLO_FOR`). */
+  private shownT = 0
 
   constructor(private readonly scene: Scene) {
-    this.rig = buildVex()
+    const low = holoLow()
+    this.rig = low ? buildVexLow(HOLO_LOW_DETAIL) : buildVex()
     this.body = darkHolo(HOLO_DEEP, HOLO_RIM, this.time)
     this.glow = darkHolo('#4a0610', '#c4142c', this.time)
     this.rig.mesh.material = [this.body, this.glow]
-    // The depth pass: the same skinned body, drawn first, into depth only.
+    // The depth pass: the same skinned body, drawn first, into depth only
+    // (strong devices: no part seen through another).
     this.depthMat = new MeshBasicMaterial({ colorWrite: false })
-    const pre = new SkinnedMesh(this.rig.mesh.geometry, this.depthMat)
-    pre.bind(this.rig.mesh.skeleton, this.rig.mesh.bindMatrix)
-    pre.frustumCulled = false
-    pre.renderOrder = 3
-    this.rig.mesh.parent!.add(pre)
+    if (!low) {
+      const pre = new SkinnedMesh(this.rig.mesh.geometry, this.depthMat)
+      pre.bind(this.rig.mesh.skeleton, this.rig.mesh.bindMatrix)
+      pre.frustumCulled = false
+      pre.renderOrder = 3
+      this.rig.mesh.parent!.add(pre)
+    }
     // No ink line round a hologram; the cockpit glass is a faint red film.
     if (this.rig.outline) this.rig.outline.visible = false
     this.glass = new MeshBasicMaterial({ color: '#8a1020', transparent: true, opacity: 0.18, depthWrite: false })
@@ -122,6 +144,10 @@ export class VexHologram {
    * as much as `k` (0 gone … 1 whole: it rises out of the lens downward).
    */
   step(dt: number, ship: Object3D, k: number, px: number, py: number, pz: number): void {
+    // Its time is up: gone for good, the ship still hanging there.
+    if (k > 0.01) this.shownT += dt
+    const left = HOLO_FOR - this.shownT
+    if (left < HOLO_FADE) k *= Math.max(0, left / HOLO_FADE)
     const on = k > 0.01
     this.root.visible = on
     this.beam.visible = on

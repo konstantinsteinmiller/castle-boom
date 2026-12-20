@@ -22,7 +22,6 @@ import { DrawbridgeFeature } from './stages/drawbridge'
 import { LeverFeature } from './stages/levers'
 import { DummyDrones } from './stages/dummyDrones'
 import { WindowShow } from './stages/windowShow'
-import { BossPreview } from './stages/bossPreview'
 
 /**
  * ─── Stage features: the platform stages' mechanics, one file each ───────────
@@ -168,9 +167,9 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
 
   // ── the Wake-Up Call's second room: a window onto a fight (#221), after that ──
   // Pure scenery (it draws on canvas textures): a headless run of the sim, with no page, goes without.
-  if (import.meta.env.VITE_APP_FIGHT_SHOW_OFF === 'true' && t.windows?.some(w => w.show !== 'boss') && typeof document !== 'undefined') out.push(new WindowShow(host, t))
-  // …and the charge room's window onto the sealed arena where the boss waits (#Event-Analysis).
-  if (t.windows?.some(w => w.show === 'boss') && typeof document !== 'undefined') out.push(new BossPreview(host, t))
+  // The map has the window only where the show runs (`fightShowOn`: not on a weak device).
+  if (t.windows?.length && typeof document !== 'undefined') out.push(new WindowShow(host, t))
+
 
   return out
 }

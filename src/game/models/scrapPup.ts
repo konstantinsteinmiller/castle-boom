@@ -1,12 +1,19 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, type Material } from 'three'
 import { ell, rbox, rcyl, sph, torus, paint, xform, staticProp, merge, tagOutlinePull, type V3 } from './kit'
 import { toonVC, glowVC, outlineMat } from './toon'
-import { liteDecor } from '@/game/engine/sceneTier'
+import { liteDecor, deviceTier } from '@/game/engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
 
 /** Baseline arm (`?perf=pup-legacy`): each of the eight wheels its own two
  *  draws (toon and outline), full-detail on every device (2.6.2). */
 const PUP_LEGACY = perfFlag('pup-legacy')
+/**
+ * The chains and wheels are rewritten on the CPU, vertex by vertex, and sent
+ * to the GPU again (#perf-Analysis round three: 1.2 s of an 88 s weak-phone
+ * profile, all of it the pup). They are rewritten only once they have run on,
+ * and on a weak device at most PUP_WEAK_EVERY apart. `?perf=pup-legacy` too.
+ */
+export const PUP_WEAK_EVERY = 1 / 30
 
 /**
  * ─── The scrap pup (Event-Analysis 2.1.3; remodelled 2026-12-15, 2026-12-16) ─
@@ -326,6 +333,11 @@ export interface PupRig {
   run: [number, number]
   lastT: number
   setTreads(left: number, right: number): void
+  /** The runs the chains were last drawn at, the clock then, and how far
+   *  apart they are redrawn (s; 0 every frame). */
+  drawn: [number, number]
+  drawnT: number
+  every: number
   dispose(): void
 }
 
@@ -376,6 +388,7 @@ export const buildScrapPup = (): PupRig => {
   root.add(turn)
   return {
     root, turn, body, head, tail, wheels, setWheels, run: [0, 0], lastT: -1,
+    drawn: [0, 0], drawnT: -1, every: !PUP_LEGACY && deviceTier() === 'weak' ? PUP_WEAK_EVERY : 0,
     setTreads: (l, r) => treads.set(l, r),
     dispose: () => {
       root.removeFromParent()
@@ -406,9 +419,15 @@ export const posePup = (r: PupRig, t: number, speed: number, spin: number, tilt:
   const dr = (speed - sp) * dt
   r.run[0] += dl
   r.run[1] += dr
-  r.setTreads(r.run[0], r.run[1])
   for (const w of r.wheels) w.g.rotation.x += (w.side < 0 ? dl : dr) / w.r
-  r.setWheels()
+  const ran = r.run[0] !== r.drawn[0] || r.run[1] !== r.drawn[1]
+  if (PUP_LEGACY || (ran && (t - r.drawnT >= r.every - 1e-6 || t < r.drawnT))) {
+    r.setTreads(r.run[0], r.run[1])
+    r.setWheels()
+    r.drawn[0] = r.run[0]
+    r.drawn[1] = r.run[1]
+    r.drawnT = t
+  }
   r.turn.rotation.y = spin > 0 ? spin * Math.PI * 2 : 0
   // The engine's rumble under way, a slow idle breath at rest.
   r.turn.position.y = Math.sin(t * 47) * 0.003 * run

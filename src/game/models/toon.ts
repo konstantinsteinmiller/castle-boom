@@ -118,6 +118,26 @@ export const glowVC = (): MeshBasicMaterial => {
   return glowShared
 }
 
+/**
+ * A shared material's twin for MORPH-TARGET meshes (the doors' sliding
+ * halves). One material drawn by plain and morphing meshes alike makes three.js
+ * switch programs at every change between them, re-deriving the program's
+ * parameters and cache key each time (#perf-Analysis 2026-12-19: up to 14 a
+ * frame, ~4 % of a weak phone's main thread). Cached per material; an
+ * outline's twin follows `setOutlinesVisible`.
+ */
+const morphTwins = new WeakMap<Material, Material>()
+export const morphTwin = <M extends Material>(m: M): M => {
+  let t = morphTwins.get(m) as M | undefined
+  if (!t) {
+    t = m.clone() as M
+    if (sharedMats.has(m)) sharedMats.add(t)
+    if ((t as unknown as ShaderMaterial).isShaderMaterial && (t as unknown as ShaderMaterial).uniforms.uThickness) outlineCopies.push(t as unknown as ShaderMaterial)
+    morphTwins.set(m, t)
+  }
+  return t
+}
+
 const basicCache = new Map<string, MeshBasicMaterial>()
 export const glow = (hex: string): MeshBasicMaterial => {
   const hit = basicCache.get(hex)

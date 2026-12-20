@@ -2,7 +2,7 @@ import { Group, Mesh, MeshBasicMaterial, AdditiveBlending, Color, CylinderGeomet
 import { drawVexFace } from './street'
 import { buildEnemyRig, type EnemyColors } from './enemies'
 import { rcyl, rbox, torus, sph, ell, cap, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
-import { toonVC, glowVC, outlineMat } from './toon'
+import { toonVC, glowVC, outlineMat, morphTwin } from './toon'
 import { PAL, RARITY_COLOR } from './palette'
 import type { Theme } from '../world/themes'
 import { CELL, WALL_H } from '../world/levelGen'
@@ -25,16 +25,19 @@ const assemble = (toonParts: BufferGeometry[], glowParts: BufferGeometry[], outl
   let glow: Mesh | null = null
   if (toonParts.length) {
     const g = merge(toonParts)
-    body = new Mesh(g, toonVC())
+    // Morphing (a door's halves): materials of their own (`morphTwin`).
+    const tw = g.morphAttributes.position ? morphTwin : <M>(m: M): M => m
+    body = new Mesh(g, tw(toonVC()))
     root.add(body)
     if (outline > 0) {
-      const o = new Mesh(g, outlineMat(outline))
+      const o = new Mesh(g, tw(outlineMat(outline)))
       o.renderOrder = -1
       root.add(o)
     }
   }
   if (glowParts.length) {
-    glow = new Mesh(merge(glowParts), glowVC())
+    const gg = merge(glowParts)
+    glow = new Mesh(gg, gg.morphAttributes.position ? morphTwin(glowVC()) : glowVC())
     root.add(glow)
   }
   return { root, body, glow }

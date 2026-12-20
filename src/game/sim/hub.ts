@@ -4,6 +4,7 @@ import {
   Float32BufferAttribute, PlaneGeometry, Points, PointsMaterial, InstancedMesh, InstancedBufferAttribute,
   ShaderMaterial, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, DynamicDrawUsage, type Material, type Side
 } from 'three'
+import { TWOPASS_LEGACY, onePass } from '../engine/visibleMatrices'
 import type { GameMode } from '../engine/app'
 import { getRenderer, fovForAspect } from '../engine/renderer'
 import { sceneQuality } from '../engine/quality'
@@ -1433,6 +1434,8 @@ export class HubMode implements GameMode {
     const r = getRenderer()
     r.setRenderTarget(null)
     r.clear()
+    // See-through double-sided materials in one pass (`engine/visibleMatrices.ts`).
+    if (!TWOPASS_LEGACY) { this.scene.traverseVisible(onePass); this.vmScene.traverseVisible(onePass) }
     r.render(this.scene, this.camera)
     this.poseViewmodel()
     if (this.vmRoot.visible) {

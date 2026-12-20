@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { buildHero, buildViewmodel, animateHeroIdle, animateHeroWalk, animateHeroHop, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
 import { buildEnemyRig, poseHeli, poseTrooper, poseHopper } from '../models/enemies'
-import { pose, poseToward, nudge, type Rig } from '../models/kit'
+import { pose, poseToward, nudge, atDetail, type Rig } from '../models/kit'
 import { newMotion, cycleLen, swingA, HERO_GAIT, TAU } from '../models/motion'
 import { buildChargedShot, type ChargedShotFx } from './chargedShot'
 import { buildBarrier, type BarrierFx } from '../models/barrier'
@@ -91,6 +91,8 @@ const holoMaterial = (color = '#5fe8ff'): MeshBasicMaterial =>
  *  a red chevron over its head. The key Flux presses rides over his own head
  *  (`LessonGlyph`). */
 export const HOLO_FOE_COLOR = '#ff5a4a'
+/** The ghosts' kit detail (`atDetail`). */
+export const HOLO_DETAIL = 0.4
 export const HOLO_FLUX_COLOR = '#5fe8ff'
 /** The feet rings' radius (m), their lift off the floor (m: clear of it, no
  *  coplanar faces), and the chevron's height over the machine's root (m). */
@@ -266,6 +268,11 @@ export class LessonHologram {
   readonly root = new Group()
   readonly id: HoloId
   private readonly mat: MeshBasicMaterial
+  /** The skinned rigs' copies of `mat` and `foeMat`, kept in step with them:
+   *  one material on skinned and plain meshes switches programs at every
+   *  change between them (#perf-Analysis 2026-12-19). */
+  private readonly rigMat: MeshBasicMaterial
+  private readonly foeRigMat: MeshBasicMaterial | null = null
   private readonly fx: MeshBasicMaterial
   private readonly flux: Rig
   private readonly foe: Rig | null
@@ -307,11 +314,14 @@ export class LessonHologram {
     this.id = id
     this.mat = holoMaterial()
     this.fx = holoMaterial(id === 'weapon' ? opts.weaponColor ?? '#ffd84a' : id === 'slide' ? '#ff4a4a' : id === 'gel' ? '#8dff7a' : '#9ff4ff')
-    this.flux = holoRig(buildHero(), this.mat)
+    // A ghost: at low detail (#perf-Analysis 2026-12-19: the full hero was 21k triangles a hologram).
+    this.rigMat = this.mat.clone()
+    this.flux = holoRig(atDetail(HOLO_DETAIL, () => buildHero()), this.rigMat)
     this.root.add(this.flux.root)
     const kind = id === 'charge' ? 'heli' : id === 'block' ? 'trooper' : id === 'slide' ? 'hopper' : null
     this.foeMat = kind ? holoMaterial(HOLO_FOE_COLOR) : null
-    this.foe = kind && this.foeMat ? holoRig(buildEnemyRig(kind), this.foeMat) : null
+    this.foeRigMat = this.foeMat ? this.foeMat.clone() : null
+    this.foe = kind && this.foeRigMat ? holoRig(atDetail(HOLO_DETAIL, () => buildEnemyRig(kind)), this.foeRigMat) : null
     if (this.foe) this.root.add(this.foe.root)
     this.fluxFeet = feetRing(this.mat)
     this.root.add(this.fluxFeet)
@@ -341,7 +351,7 @@ export class LessonHologram {
     if (id === 'weapon') {
       this.weapon = opts.weapon ?? 'scrapBurst'
       for (let k = 0; k < 3; k++) {
-        const d = holoRig(buildEnemyRig('heli'), this.mat)
+        const d = holoRig(atDetail(HOLO_DETAIL, () => buildEnemyRig('heli')), this.rigMat)
         this.drones.push(d)
         this.root.add(d.root)
         const s = new Mesh(new SphereGeometry(0.16, 12, 8), this.fx)
@@ -467,6 +477,8 @@ export class LessonHologram {
       case 'kick': this.poseKick(u, t); break
     }
     this.markActors(a, t)
+    this.rigMat.opacity = this.mat.opacity
+    this.rigMat.color.copy(this.mat.color)
   }
 
   /** The feet rings and the chevron follow their actors over the floor. */
@@ -476,6 +488,7 @@ export class LessonHologram {
     const foe = this.foe
     if (!foe || !this.foeMat) return
     this.foeMat.opacity = 0.55 * a
+    if (this.foeRigMat) this.foeRigMat.opacity = this.foeMat.opacity
     const e = foe.root.position
     this.foeFeet!.position.set(e.x, HOLO_FEET_Y, e.z)
     this.foeFeet!.visible = foe.root.visible
@@ -488,8 +501,10 @@ export class LessonHologram {
   dispose(): void {
     this.root.removeFromParent()
     this.mat.dispose()
+    this.rigMat.dispose()
     this.fx.dispose()
     this.foeMat?.dispose()
+    this.foeRigMat?.dispose()
     this.lamp?.dispose()
   }
 

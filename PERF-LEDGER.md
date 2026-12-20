@@ -539,3 +539,107 @@ the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
   - The seam reports 97 / 98 keys matched.
   - Baseline arm: `?perf=keep-legacy`.
 - The perf seam's `__progNew` now names the meshes behind each new program.
+
+## 2026-12-19 — #perf-Analysis after the 2.6.3 Fit test (39 fps median, 5:40)
+
+- **Fit test 2.6.3:** fps median 39 (2.6.2: 35 / 36), engagement 5:40.
+  Playtest recordings: Mali is the slow family (phones 23 fps median, tablets
+  10). Mali-G71/G72/G68 ran 6–20 fps on the full tier because the weak-GPU
+  list did not match them.
+- **Kept, with their baseline arms:**
+  - **Vex's hologram for 9 s at most** (was the whole hover, up to 60 s; 122 k
+    triangles, 60–75 % of a weak frame in rooms 4–9).
+  - **Lesson ghosts at 0.4 detail**; skinned rigs on materials of their own.
+  - **Door halves on morph twins of the shared materials:** no program switch
+    between a morph and a plain mesh on one material.
+  - **Visible-only world matrices** — `?perf=matrix-legacy`.
+  - **HUD layout at 20 Hz on touch and weak devices** — `?perf=hud-legacy`.
+  - **Rooms:** the tutorial's start pad draws room 1 only; the room two doors
+    on is a shell outside the sky maps; the beam-in draws its neighbours in
+    full and the rest as shells — `?perf=sight-legacy`.
+  - **No far city band and no landmarks on the low tier** — `?perf=city-legacy`.
+  - **Mali-G71/G72/G6x classified weak** (not the G610/G710/G715).
+  - **Idle, unmoved machines skip the spacing pass.**
+  - **Cut, not optimised:** the two show arenas behind glass in rooms 1–2.
+- **Measured (weak, 4×, bot through the whole tutorial, two interleaved
+  pairs):**
+  - fps mean 36.8 → **45.4** (quiet), 13.4 → **21.0** (loaded machine);
+  - p95 frame 50.0 → **33.6 ms**; long tasks 43.4 → **17.5 s**;
+  - first 10 s 26.8 → **37.1 fps**; triangles median 127 k → **51 k**.
+  - CPU profile (88 s window): frame 62.9 → **48.3 s**; update 32.3 → **20.3 s**;
+    enemies 7.3 → **2.9 s**; world matrices 5.9 → **2.1 s**; HUD layout
+    3.1 → **1.8 s**.
+- **Null result:** the door morph twins moved `setProgram` only 9.8 → 9.3 s.
+  The program switches come from somewhere else. Kept anyway (cheap, correct),
+  but the next round has to find the real pairs.
+- **Not painting** (dropping textures) was looked at and rejected: the level
+  is vertex-coloured toon, 7–14 textured draws a frame. The cost is overdraw
+  and triangles. The walls are the occluders: without the shells a frame
+  shades 12–18 fragments a pixel instead of 2–6.
+- **Rejected:** the realOutline-order idea; its fragment count saturated and
+  proved nothing.
+- **Instrument note:** a GPU timer query in a headless weak profile measures
+  the vsync wait (~16.6 ms in every variant). Use fragment counts and the CPU
+  profile instead.
+
+## 2026-12-20 — #perf-Analysis round two: the real program look-ups, the HUD, tiered show pieces
+
+- **Program look-ups found.**
+  - three.js draws a transparent DoubleSide material in two passes unless
+    `forceSinglePass`, flagging `needsUpdate` before each pass. Every glow,
+    beam, ring and ghost therefore re-resolved its program twice a frame.
+  - Fix: the visible-object walk sets them to one pass, in missions and the
+    hub — `?perf=twopass-legacy`.
+  - Look-ups 6–22 a frame → ~0; `getProgram` + `getParameters` 2.7 → 0.05 s
+    of an 88 s weak profile.
+- **Opaque draws sorted by program first** — `?perf=progsort-legacy`.
+  Program switches 42–51 → 25–33 a frame in the busy rooms.
+- **HUD.**
+  - The objective locator read `innerWidth/innerHeight` after other
+    tickers' writes, forcing a layout every frame: 2.24 → 0.21 s. It now
+    uses `hudView`, a viewport kept by a resize listener, as do the other
+    tickers that read it.
+  - The HUD layout is event-driven (ResizeObserver plus a child-list and
+    class MutationObserver), with a 4 Hz poll on slow devices.
+  - `tickHud` 6.7 → 3.8 s.
+- **Tiered show pieces** (`deviceTier`: weak / medium / strong, `?tier=`).
+  - The salvage-bay fight show is back on medium and strong devices, not on
+    weak.
+  - Vex's hologram on weak and medium: 0.35 detail, no depth pre-pass
+    (82 k triangles in 3 draws → 17.6 k in 2).
+  - The weak sky city: 30 % of the low tier's near buildings, a taxi and
+    the blimp (7 → 2 vehicles), 15 Hz traffic (19.6 k → 8.1 k triangles).
+  - Low-tier rockets only where their spaceport is built.
+- **Bench limit.**
+  - At 4× the weak bench sits at the 60 cap: round one 48.7 vs round two
+    49.9 fps mean, ABBA, within noise.
+  - At 6× this machine saturates (bot restarts, 12–28 fps swings).
+  - Use CPU profiles for main-thread work and a Fit test for the verdict.
+- **Null result, round one:** the door morph twins were not the program
+  thrash (9.8 → 9.3 s). The double passes were.
+
+## 2026-12-20 — #perf-Analysis round three: weak devices only
+
+- **Machines nobody sees think at 12 Hz** (weak device, `?perf=ai-legacy`).
+  - Rule: not drawn, alive, outside Flux's room, and not a boss, mini-boss,
+    or a machine under the floor or offstage.
+  - It thinks on the time it saved up, so it covers the same ground. Seen
+    again, it is back on every step.
+- **The pup's chains and wheels** (`?perf=pup-legacy`).
+  - They were rewritten vertex by vertex every frame, standing still too:
+    1.2 s of an 88 s weak profile.
+  - Now only once they have run on, and on a weak device at most 30 times a
+    second.
+- **The cliff hall's spike pit** (weak device, `?perf=pit-legacy`).
+  - 216 bevelled spikes with lit tips: ~48 k triangles, 77 k with the
+    outline, at the bottom of a pit eight metres down.
+  - Weak: four plain spikes a cell (24 + 12 triangles each).
+  - Room 10's view: 122 k → 55 k triangles a frame, same 116 draws.
+- **Correction to round two.** The "objective trail" line (`walk` + `set`,
+  1.8 s) was misread: the build put several modules in one chunk named after
+  the trail. `walk` is the visible-matrices walk; `set` is the pup's chains.
+- **Rooms 1 and 10, draws.**
+  - Room 1: 93 draws. Room 10: 116.
+  - What is left is mostly things that move or break: the pup, machines,
+    crates, door frames, the lesson ghosts. No static-prop merge was worth it.
+

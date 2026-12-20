@@ -6,6 +6,8 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
 import { COLUMN, ZONE_GAP, stackColumn, zones, type Rect, type ZoneId } from './hudLayout'
+import { deviceClass } from '@/use/deviceProfile'
+import { perfFlag } from '@/use/perfVariants'
 
 /**
  * The HUD's one layout (`hudLayout.ts`), applied every frame from the HUD
@@ -15,6 +17,29 @@ import { COLUMN, ZONE_GAP, stackColumn, zones, type Rect, type ZoneId } from './
  * them (Atlas's bubble, the call-outs). Renders nothing.
  */
 const root = ref<HTMLElement | null>(null)
+/**
+ * Seconds between layouts on a phone, a tablet or a weak device (0: every
+ * frame). Each layout reads every zone's box, which makes the browser lay the
+ * page out there and then (#perf-Analysis 2026-12-19: 2.4 s of an 88 s weak
+ * phone profile in `getBoundingClientRect` alone). There, a piece that comes,
+ * goes or changes size lays the HUD out at once (`dirty`, from the observers
+ * below), and the poll only catches fades and moves, 4 times a second
+ * (#perf-Analysis 2026-12-20). `?perf=hud-legacy`: every frame.
+ */
+const SLOW_DEVICE = typeof window !== 'undefined' && (deviceClass() === 'weak' || !!window.matchMedia?.('(pointer: coarse)').matches)
+const LAYOUT_EVERY = SLOW_DEVICE && !perfFlag('hud-legacy') ? 1 / 4 : 0
+let since = Infinity
+let dirty = true
+let ro: ResizeObserver | null = null
+let mo: MutationObserver | null = null
+const watched = new Set<Element>()
+/** Watch every zone piece for a size change (its entrance, its text). */
+const rewatch = (scope: ParentNode): void => {
+  if (!ro) return
+  const now = new Set<Element>(scope.querySelectorAll('[data-zone]'))
+  for (const el of watched) if (!now.has(el)) { ro.unobserve(el); watched.delete(el) }
+  for (const el of now) if (!watched.has(el)) { ro.observe(el); watched.add(el) }
+}
 /** The push each column piece carries now, px. */
 const pushOf = new WeakMap<HTMLElement, number>()
 let off: (() => void) | null = null
@@ -64,8 +89,32 @@ const layout = (): void => {
   zones.topClear = clear
 }
 
-onMounted(() => { off = addHudTicker(layout, { measuresFirst: true }) })
+const tick = (dt: number): void => {
+  since += dt
+  if (since < LAYOUT_EVERY && !dirty) return
+  since = 0
+  dirty = false
+  layout()
+}
+onMounted(() => {
+  since = Infinity
+  dirty = true
+  off = addHudTicker(tick, { measuresFirst: true })
+  if (!LAYOUT_EVERY || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return
+  const scope = root.value?.closest('.scene-root') ?? document.body
+  ro = new ResizeObserver(() => { dirty = true })
+  // A piece added or taken away (a card, the boss bar), or shown and hidden by
+  // a class: lay out next frame, and watch the new ones.
+  mo = new MutationObserver(() => { dirty = true; rewatch(scope) })
+  mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-zone'] })
+  rewatch(scope)
+})
 onUnmounted(() => {
+  ro?.disconnect()
+  mo?.disconnect()
+  ro = null
+  mo = null
+  watched.clear()
   off?.()
   zones.rects = {}
   zones.topClear = 0

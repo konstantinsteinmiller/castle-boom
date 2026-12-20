@@ -10,6 +10,8 @@ import { CELL, WALL_H } from './levelGen'
 import { noSlice, type Slice } from '../engine/slicer'
 import { sceneQuality, type SceneQuality } from '../engine/quality'
 import { SkyTargets } from './skyTargets'
+import { perfFlag } from '@/use/perfVariants'
+import { deviceTier } from '../engine/sceneTier'
 
 /**
  * ─── The city around every sector ────────────────────────────────────────────
@@ -39,6 +41,11 @@ import { SkyTargets } from './skyTargets'
  *   few dozen matrices.
  * - Deterministic from the map seed, so a resumed mission sees the same city.
  */
+
+const CITY_LEGACY = perfFlag('city-legacy')
+/** A weak device's share of the low tier's near buildings (#perf-Analysis
+ *  2026-12-20: the owner's "about 70 % fewer"). */
+export const WEAK_CITY = 0.3
 
 // ─── The shader ──────────────────────────────────────────────────────────────
 
@@ -1391,11 +1398,18 @@ const REVEAL = 2.5
  * buildings, three landmarks instead of seven, coarser round shapes, and a
  * quiet sky: four vehicle kinds of eight (four draw calls), seven
  * vehicles instead of forty-two, moved at 30 Hz.
+ *
+ * `weak` (a weak device on the low tier, #perf-Analysis 2026-12-20): about a
+ * third of the low tier's near buildings, coarser still, and two vehicles
+ * (a taxi and the blimp) moved at 15 Hz: a player short of frames gains
+ * more from them than from a busy sky.
  */
 export const buildCityscape = async (
-  map: MapData, theme: Theme, slice: Slice = noSlice, quality: SceneQuality = sceneQuality()
+  map: MapData, theme: Theme, slice: Slice = noSlice, quality: SceneQuality = sceneQuality(),
+  weakSky = quality === 'low' && deviceTier() === 'weak'
 ): Promise<Cityscape> => {
   const low = quality === 'low'
+  const weak = low && weakSky && !CITY_LEGACY
   const r = lcg(map.seed ^ 0xc17c)
   const cx = (map.w * CELL) / 2
   const cz = (map.h * CELL) / 2
@@ -1431,7 +1445,7 @@ export const buildCityscape = async (
     glow: [],
     r,
     accent: theme.accent,
-    round: low ? 8 : 14,
+    round: weak ? 6 : low ? 8 : 14,
     wall: () => `#${new Color(BODY[Math.floor(r() * BODY.length)]!).lerp(tint, 0.18).getHexString()}`
   })
   const kit = newKit()
@@ -1477,7 +1491,8 @@ export const buildCityscape = async (
   const port = markAt.find(m => m.id === 'spaceport')!
 
   // The regular skyline: three bands, lower near, taller far.
-  const k = low ? 0.4 : 1
+  // (Weak: 30 % of the low tier's, #perf-Analysis 2026-12-20.)
+  const k = weak ? WEAK_CITY * 0.4 : low ? 0.4 : 1
   const bands: Array<{ from: number; to: number; n: number; h0: number; h1: number; far: boolean }> = [
     // (A dome cluster or a pair of twins spreads up to ~18 m from its spot.)
     { from: reach + 45, to: reach + 75, n: Math.round(26 * k), h0: 14, h1: 40, far: false },
@@ -1526,14 +1541,19 @@ export const buildCityscape = async (
 
   // ── What streams in: the far band and the landmarks, a piece per job ──
   const jobs: Array<() => void> = []
-  const far = plots.filter(p => p.far)
+  // A low-tier device builds no far band and no landmarks: seen only in the
+  // strip of sky over the walls, stacked tower on tower, they were most of
+  // the city's pixels (#perf-Analysis 2026-12-19: up to 1.9 of a weak phone's
+  // 2–6 shaded fragments a pixel). `?perf=city-legacy`: built as before.
+  const farToo = !low || CITY_LEGACY
+  const far = farToo ? plots.filter(p => p.far) : []
   for (let i = 0; i < far.length; i += 5) {
     const chunk = far.slice(i, i + 5)
     jobs.push(() => {
       for (const p of chunk) p.b(farKit, p.x, p.z, p.h, p.w)
     })
   }
-  for (const m of markAt) {
+  if (farToo) for (const m of markAt) {
     jobs.push(() => {
       m.make(farKit, m.x, m.z, m.a)
     })
@@ -1543,7 +1563,7 @@ export const buildCityscape = async (
   // Merged in two jobs (bodies, then lights), each with its own copy of the
   // material: same program, but its own haze to rise out of.
   let farBody: ShaderMaterial | null = null
-  jobs.push(() => {
+  if (farToo) jobs.push(() => {
     farBody = bodyMat.clone()
     farBody.uniforms.uReveal!.value = 0
     const m = new Mesh(mergeGeometries(farKit.body), farBody)
@@ -1551,7 +1571,7 @@ export const buildCityscape = async (
     root.add(m)
     mats.push(farBody)
   })
-  jobs.push(() => {
+  if (farToo) jobs.push(() => {
     const farGlow = glowMat.clone()
     farGlow.uniforms.uReveal!.value = 0
     const m = new Mesh(mergeGeometries(farKit.glow), farGlow)
@@ -1609,7 +1629,8 @@ export const buildCityscape = async (
   const LAUNCH = 16
   const PERIOD = 38
   const launch = (i: number, t: number): number => ((t + i * PERIOD / 2 + 6) % PERIOD)
-  {
+  // (Only where the spaceport they lift off from is built: not on the low tier.)
+  if (farToo) {
     const [b, g] = rocket()
     // Straight up, then a gentle gravity turn; the nose always points along
     // the climb (its velocity), never tilted off it.
@@ -1647,7 +1668,7 @@ export const buildCityscape = async (
   // Flying taxis.
   {
     const [b, g] = taxi()
-    const taxiN = low ? 4 : 12
+    const taxiN = weak ? 1 : low ? 4 : 12
     fleets.push(reg(fleet(b, g, taxiN, vehMat, targets.wrap(taxiN, 4, SINK_FLOOR, (i, t, p, q, s) => {
       const lane = lanes[[0, 1, 2, 3, 5][i % 5]!]!
       along(lane, seedOf(i + 30) * lane.length + t * 17, p, q, 0.08)
@@ -1718,8 +1739,9 @@ export const buildCityscape = async (
     fleets.push(reg(f, BLIMP_REACH, BLIMP_BELOW, 'blimp'))
   }
   // A freighter crossing high over the far city (and over the blimp, where
-  // its route has climbed over a tall tower: they never meet).
-  {
+  // its route has climbed over a tall tower: they never meet). Not on a weak
+  // device.
+  if (!weak) {
     const [b, g] = freighter()
     const lane = clearLane(chordLane(cx, cz, reach + 150, base + 4.2, Math.max(150, route.peak + BLIMP_BELOW + 14), 230), false, cx, cz, FREIGHTER_CLEAR, 0, obstacles)
     fleets.push(reg(fleet(b, g, n(2), vehMat, (i, t, p, q, s) => {
@@ -1772,7 +1794,8 @@ export const buildCityscape = async (
     }
     // The low tier moves its traffic at 30 Hz: far off, the steps never show,
     // and the matrices upload half as often.
-    if (low && Math.abs(t - placedAt) < 1 / 30) return
+    // A weak device at 15 Hz.
+    if (low && Math.abs(t - placedAt) < (weak ? 1 / 15 : 1 / 30)) return
     placedAt = t
     countActive()
     targets.tick()

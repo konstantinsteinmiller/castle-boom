@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { hud, addHudTicker } from '@/game/state/hud'
+import { hud, addHudTicker, hudView } from '@/game/state/hud'
 import { currentMission } from '@/game/boot'
 import GameIcon from '@/components/icons/GameIcon.vue'
 
@@ -50,8 +50,8 @@ const place = (): void => {
     }
     return
   }
-  const w = window.innerWidth
-  const h = window.innerHeight
+  const w = hudView.w
+  const h = hudView.h
   const p = m.player
   // Relative bearing, + = left (yaw grows to the left), decides "behind me"
   // before the projection does — a point behind the camera projects mirrored.

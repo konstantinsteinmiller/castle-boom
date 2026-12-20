@@ -57,7 +57,7 @@ import { hud, hudLive, tickHud, pushHud } from '../state/hud'
 import { feedDamage } from '../state/damageFeed'
 import type { CombatPlayer, Enemy, PickupKind, Shot } from './world'
 import { CombatSystem, blockCut, type CombatHost } from './combat'
-import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce } from './enemies'
+import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep } from './enemies'
 import { spawnEncounters, spawnTutorial, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
@@ -91,6 +91,7 @@ import { flow, finishMission, retryFromSnapshot, copyBossWeapon } from '../flow'
 import { showBanner, clearBanner } from '../state/banner'
 import { DEFEAT_DELAY, SINK_S } from './respawn'
 import { armOutlineWatch } from '../engine/outlineWatch'
+import { updateVisibleWorld, MATRIX_LEGACY, TWOPASS_LEGACY, onePass } from '../engine/visibleMatrices'
 import { keepPrograms } from '../engine/programKeeper'
 import { qualityStep, ladderPlaying, ladderRoomEntry, LADDER_LEGACY } from '../engine/qualityLadder'
 import { isolateSceneMaterials } from '../models/toon'
@@ -126,6 +127,7 @@ import { WeaponSystem } from './weapons'
 import { WEAPONS, type WeaponId } from '../data/weapons'
 import type { BossDef } from '../data/bosses'
 import { perfFlag } from '@/use/perfVariants'
+import { deviceTier } from '@/game/engine/sceneTier'
 import { roomCenter, cellCenter, corridorMouth, type Room } from '../world/levelGen'
 import { Locator, type LocatorInput } from './locator'
 import { generateClimb } from '../world/climbGen'
@@ -532,6 +534,9 @@ const SIGHT_LEGACY = perfFlag('sight-legacy')
  *  from the landing on, back to back, each uploaded in one render (2.6.2). */
 const BACKFILL_LEGACY = perfFlag('backfill-legacy')
 const SCREENS_ALWAYS = perfFlag('screens-legacy')
+/** Baseline arm (`?perf=ai-legacy`): every machine thinks every step, on a
+ *  weak device too (2.6.3). */
+const AI_LEGACY = perfFlag('ai-legacy')
 /** No room is backfilled in the first seconds of play (s)… */
 const BACKFILL_HOLD = 8
 /** …and then one every so often (s), unless Flux is at its door. */
@@ -824,6 +829,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private fireBufferT = 0
   /** The Store room's optional drones are in play (`chestRoomDrones`). */
   private optionalUp = false
+  /** Machines nobody sees think at 12 Hz (a weak device, `enemies.aiStep`). */
+  private readonly aiSlow = deviceTier() === 'weak' && !AI_LEGACY
   /** A charged shot let go while Flux could not fire (`CHARGE_KEEP`). */
   private keptRelease: { level: 1 | 2 | 3; perfect: boolean; t: number } | null = null
   private lookSens: number
@@ -4232,26 +4239,32 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // The Store room's drones keep to their room: Flux gone on, they settle
     // (a bot run: they hung in its doorway, the violet one firing into the
     // Stomper yard's slide lesson). He comes back, they see him again.
-    const fluxRoom = this.optionalUp ? roomAt(this.map, p.x, p.z) : -1
+    const slowOn = this.aiSlow
+    const fluxRoom = this.optionalUp || slowOn ? roomAt(this.map, p.x, p.z) : -1
     for (const e of this.enemies) {
-      const edt = frozenDt(e, dt)
+      const fdt = frozenDt(e, dt)
       if (e.optional && e.awake && fluxRoom !== e.room && e.state === 'engage') {
         e.awake = false
         e.state = 'idle'
         e.st = 0
         e.path = null
       }
-      if (e.boss) updateBoss(this, e, edt, this.bossRoom)
-      else if (e.challenge) { updateMiniBoss(this, e, edt); settle(this, e) }
-      else {
-        // Left far behind: back to sleep, off the A* and the long sight rays (#161).
-        drowse(this, e, edt)
-        updateEnemy(this, e, edt)
+      // A weak device: a machine nobody sees, outside Flux's room, thinks at
+      // 12 Hz on the time it saved up (`enemies.aiStep`).
+      const edt = slowOn ? aiStep(e, fdt, slowAi(e, fluxRoom, roomAt(this.map, e.x, e.z))) : fdt
+      if (edt > 0) {
+        if (e.boss) updateBoss(this, e, edt, this.bossRoom)
+        else if (e.challenge) { updateMiniBoss(this, e, edt); settle(this, e) }
+        else {
+          // Left far behind: back to sleep, off the A* and the long sight rays (#161).
+          drowse(this, e, edt)
+          updateEnemy(this, e, edt)
+        }
+        // The climb: a machine keeps to its platform, a drone to Flux's height.
+        if (this.climb && !e.boss && !e.challenge) this.climb.tendFoe(e, p.y, dt)
+        // Every map, whatever moved it: no part of it in a wall or a block.
+        if (!e.boss) keepClear(this, e)
       }
-      // The climb: a machine keeps to its platform, a drone to Flux's height.
-      if (this.climb && !e.boss && !e.challenge) this.climb.tendFoe(e, p.y, dt)
-      // Every map, whatever moved it: no part of it in a wall or a block.
-      if (!e.boss) keepClear(this, e)
       // Status effects from special weapons
       if (e.state !== 'dead') {
         if (e.burnT > 0) {
@@ -6996,35 +7009,53 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // knock-back into a corner) or a debug camera: show all too.
     const wallTop = Math.max(topOf(here), camHere >= 0 ? topOf(camHere) : 0)
     const overWalls = cam.position.y > wallTop - 0.5 || !!this.debugCam
+    // The sky levels (Sky Docks, Rotor, Neon) see far and draw what they see
+    // in full; every other map draws the rooms beyond the next door, and the
+    // rooms seen over the walls, as shells (#perf-Analysis 2026-12-19).
+    const wide = !!this.map.terrain?.clouds || SIGHT_LEGACY
     if (here < 0 || overWalls || NO_PORTAL) {
       if (NO_PORTAL || SIGHT_LEGACY || here < 0 || this.debugCam) vis.fill(ROOM_FULL)
-      else for (let i = 0; i < n; i++) vis[i] = onScreen(i) || i === here ? ROOM_FULL : ROOM_HIDDEN
+      else {
+        // Up over the walls (the beam-in's drop, the exit's rise): Flux's room
+        // and those through its doors in full, the rest on screen as shells.
+        for (let i = 0; i < n; i++) vis[i] = i === here ? ROOM_FULL : onScreen(i) ? (wide ? ROOM_FULL : ROOM_SHELL) : ROOM_HIDDEN
+        if (!wide) for (const d of this.doors) {
+          if (d.from === here && vis[d.to] === ROOM_SHELL) vis[d.to] = ROOM_FULL
+          else if (d.to === here && vis[d.from] === ROOM_SHELL) vis[d.from] = ROOM_FULL
+        }
+      }
     } else {
       vis.fill(ROOM_HIDDEN)
       vis[here] = ROOM_FULL
       if (camHere >= 0) vis[camHere] = ROOM_FULL
+      // The tutorial's start pad: the room through its door and nothing more
+      // (owner, 2026-12-19: the first seconds on a weak phone).
+      const pad = !!this.setup?.tutorial && here === 0 && camHere <= 0 && !SIGHT_LEGACY
+      const depth = pad ? 1 : PORTAL_DEPTH
       const added = this.cullAdded
-      for (let hop = 0; hop < PORTAL_DEPTH; hop++) {
+      for (let hop = 0; hop < depth; hop++) {
         added.length = 0
         for (const d of this.doors) {
           if (d.open <= 0.01 && !d.opening) continue
           const a = vis[d.from]!
           const b = vis[d.to]!
-          if (a === b) continue
+          // Only on from a room the portals reached into one they have not.
+          if ((a === ROOM_HIDDEN) === (b === ROOM_HIDDEN)) continue
           _portal.center.set(d.x, d.y + WALL_H / 2, d.z)
           _portal.radius = CELL * 0.85
           const standingIn = Math.hypot(d.x - p.x, d.z - p.z) < CELL
             || (cine && Math.hypot(d.x - cam.position.x, d.z - cam.position.z) < CELL)
           if (!standingIn && !_frustum.intersectsSphere(_portal)) continue
-          added.push(a ? d.to : d.from)
+          added.push(a !== ROOM_HIDDEN ? d.to : d.from)
         }
         if (!added.length) break
-        for (const r of added) vis[r] = ROOM_FULL
+        const as = hop === 0 || wide ? ROOM_FULL : ROOM_SHELL
+        for (const r of added) vis[r] = as
       }
       // Over the walls: the sky levels in full, every other map as shells.
-      const over = this.map.terrain?.clouds || SIGHT_LEGACY ? ROOM_FULL : ROOM_SHELL
+      const over = wide ? ROOM_FULL : ROOM_SHELL
       const sight = this.sight
-      for (const from of [here, camHere]) {
+      if (!pad) for (const from of [here, camHere]) {
         if (from < 0) continue
         for (const r of sight[from] ?? []) if (vis[r] === ROOM_HIDDEN && (SIGHT_LEGACY || onScreen(r))) vis[r] = over
       }
@@ -7480,8 +7511,15 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
     const r = getRenderer()
     r.clear()
+    // World matrices for what is drawn only (`engine/visibleMatrices.ts`).
+    if (!MATRIX_LEGACY) {
+      this.scene.matrixWorldAutoUpdate = false
+      updateVisibleWorld(this.scene)
+    } else if (!TWOPASS_LEGACY) this.scene.traverseVisible(onePass)
     r.render(this.scene, cam)
     if (!cine) {
+      // The view model's see-through double-sided parts: one pass too.
+      if (!TWOPASS_LEGACY) this.vmScene.traverseVisible(onePass)
       r.clearDepth()
       r.render(this.vmScene, this.vmCamera)
     }

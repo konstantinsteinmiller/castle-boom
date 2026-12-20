@@ -4,7 +4,7 @@ import { CELL, WALL_H, Cell, Ramp, pitKindOf, type MapData, type Door, type Terr
 import type { Theme } from './themes'
 import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
-import { rcyl, rcone, cap, rbox, xform, paint, paintBy, merge, sph, torus, stripUv, asPlain } from '../models/kit'
+import { rcyl, rcone, cap, rbox, xform, paint, paintBy, merge, sph, torus, stripUv, asPlain, lathe } from '../models/kit'
 import { mulberry32 } from './rng'
 import { noSlice, type Slice } from '../engine/slicer'
 import {
@@ -14,9 +14,19 @@ import { BALL_R } from './climbGen'
 import { lavaCell, lavaMaterial } from '../models/lava'
 import { secretDoorFace } from './stages/builder'
 import { planDecor, wallThingFaces } from './decor'
-import { liteDecor } from '../engine/sceneTier'
+import { liteDecor, deviceTier } from '../engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { decorParts } from '../models/decorProps'
+
+/**
+ * A spike pit on a weak device (#perf-Analysis round three): the cliff hall's
+ * nine-metre pit held 216 bevelled spikes with lit tips, 77 k triangles with
+ * their outline, seen from eight metres up. A weak device gets four plain
+ * spikes a cell, a little broader, and plain tips: about a tenth of that.
+ * `?perf=pit-legacy`: the full bed everywhere.
+ */
+export const weakPit = (): boolean => deviceTier() === 'weak' && !perfFlag('pit-legacy')
 
 /**
  * ─── The climb's static geometry ─────────────────────────────────────────────
@@ -70,6 +80,7 @@ export const buildClimbLevel = async (
   /** Lighter scenes (`engine/sceneTier.ts`): no purely decorative parts. The
    *  random draws still happen, so the level is the same level. */
   const LITE = liteDecor()
+  const WEAK_PIT = weakPit()
   const templates = new Map<string, BufferGeometry>()
   const piece = (key: string, make: () => BufferGeometry): BufferGeometry => {
     let g = templates.get(key)
@@ -293,11 +304,23 @@ export const buildClimbLevel = async (
             // A bed of spikes: three rows of three cones, tall, their tips
             // lit — from the edge, far above, the pit has to read as spikes
             // (a plain dark floor read as "a floor to drop onto").
+            if (WEAK_PIT) {
+              for (let a = 0; a < 2; a++) {
+                for (let c2 = 0; c2 < 2; c2++) {
+                  const sx = x0 + 0.75 + a * 1.5
+                  const sz = z0 + 0.75 + c2 * 1.5
+                  decor[o]!.push(xform(piece('spikeLow', () => paint(lathe([[0.6, -0.9], [0.02, 0.9], [0, 0.9]], 6), theme.pilaster)), [sx, y + 0.9, sz]))
+                  // The lit tip wraps the spike's top third, clear of it all round.
+                  glows[o]!.push(xform(piece('spikeTipLow', () => paint(lathe([[0.26, -0.32], [0, 0.32]], 6), theme.accent)), [sx, y + 1.58, sz]))
+                }
+              }
+            } else {
             for (let a = 0; a < 3; a++) {
               for (let c2 = 0; c2 < 3; c2++) {
                 decor[o]!.push(xform(piece('spike', () => paint(rcone(0.44, 0.05, 1.8, 0.01, 8), theme.pilaster)), [x0 + 0.5 + a, y + 0.9, z0 + 0.5 + c2]))
                 glows[o]!.push(xform(piece('spikeTip', () => paint(rcone(0.17, 0.02, 0.6, 0.01, 8), theme.accent)), [x0 + 0.5 + a, y + 1.56, z0 + 0.5 + c2]))
               }
+            }
             }
             }
           } else if (t.clouds) {

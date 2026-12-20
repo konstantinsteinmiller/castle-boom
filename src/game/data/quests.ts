@@ -72,6 +72,15 @@ export const tutorialQuest = (): Quest => ({
   reward: { xp: 120, bolts: 80, rarityBias: 0.5, guaranteed: 'tuned' }
 })
 
+/** The Scrapyard's rematch from its pedestal (owner, 2026-12-19): the
+ *  Wake-Up Call again, not a labyrinth to the Scrapper. Its machines and its
+ *  reward follow the player's level as any rematch's do; the Scrapper stays
+ *  beaten and nothing of the story moves (`finishMission`). */
+export const tutorialReplayQuest = (sector: Sector, playerLevel: number, ng = 0): Quest => {
+  const level = enemyLevelFor(sector, playerLevel, 1, ng)
+  return { ...tutorialQuest(), level, reward: rewardFor('boss', level, true) }
+}
+
 /** A sector's story mission: its platform stage where it has one, else
  *  the labyrinth to its Core Master (`bossQuest`). */
 export const storyQuest = (sector: Sector, playerLevel: number, attempt: number, ng = 0): Quest =>

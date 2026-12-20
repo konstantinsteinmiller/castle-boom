@@ -1451,6 +1451,42 @@ export const tryStun = (e: Enemy, dur: number): { dur: number; resisted: boolean
   return { dur: d, resisted: false }
 }
 
+/**
+ * ─── Slow thinking for machines nobody sees (#perf-Analysis round three) ────
+ *
+ * On a weak device a machine that is not drawn and stands outside Flux's room
+ * thinks AI_SLOW_STEP apart instead of every step: its walk, its path, its
+ * motion channels and its wall checks run 12 times a second on the time saved
+ * up. Bosses, mini-bosses, a machine under the floor or offstage (both hidden
+ * while they act on Flux) and the dying always run every step. The moment it
+ * is drawn, or Flux walks into its room, it is back on every step.
+ */
+export const AI_SLOW_STEP = 1 / 12
+
+/** `e` may think at the slow rate: hidden, alive, and not in Flux's room. */
+export const slowAi = (e: Enemy, fluxRoom: number, room: number): boolean =>
+  !e.boss && !e.challenge && !e.sky && !e.offstage && !e.buried && e.state !== 'dead'
+  && !e.root.visible && fluxRoom >= 0 && room !== fluxRoom
+
+/** The step to think this tick: 0 skips it; otherwise the time saved up. */
+export const aiStep = (e: Enemy, dt: number, slow: boolean): number => {
+  if (slow) {
+    // A first slow tick starts anywhere in the period, so a room's machines
+    // do not all think on the same step.
+    const acc = (e.aiAcc ?? Math.random() * AI_SLOW_STEP) + dt
+    if (acc < AI_SLOW_STEP) {
+      e.aiAcc = acc
+      return 0
+    }
+    e.aiAcc = 0
+    return acc
+  }
+  if (!e.aiAcc) return dt
+  const d = dt + e.aiAcc
+  e.aiAcc = 0
+  return d
+}
+
 export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
   e.px = e.x
   e.pz = e.z
@@ -1514,7 +1550,18 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
   }
 
   if (e.state !== 'tele') e.ring.visible = false
-  separate(w, e)
+  // An idle machine that has not moved this step (most of a level's, waiting
+  // in their rooms) is pushed off Flux only: the all-against-all spacing and
+  // the wall check are for what moves (#perf-Analysis 2026-12-19: ~5 % of a
+  // weak phone's main thread).
+  if (e.state === 'idle' && e.x === e.px && e.z === e.pz) {
+    keepOffPlayer(w, e)
+    if (e.x !== e.px || e.z !== e.pz) {
+      const [rx, rz] = resolveCircle(w.nav, e.x, e.z, e.def.radius)
+      e.x = rx
+      e.z = rz
+    }
+  } else separate(w, e)
   stepMotion(e, dt)
 }
 

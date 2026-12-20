@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshToonMaterial, SphereGeometry, Vector3 } from 'three'
-import { atFullDetail, RigBuilder, sph, ell, cap, torus, rcyl, rcone, rbox, dome, paintBy, xform, stripUv, pose, nudge, scaleBone, type Rig, type V3 } from './kit'
+import { atFullDetail, atDetail, RigBuilder, sph, ell, cap, torus, rcyl, rcone, rbox, dome, paintBy, xform, stripUv, pose, nudge, scaleBone, type Rig, type V3 } from './kit'
 import { toonRamp } from './toon'
 import { frac, type EnemyMotion } from './motion'
 import type { BossAct } from './bosses'
@@ -612,3 +612,6 @@ export const poseVex = (rig: Rig, t: number, act: BossAct, k: number, m?: EnemyM
 
 /** Parts fitted face-to-face: always built at full detail (kit `atFullDetail`). */
 export const buildVex = (): Rig => atFullDetail(() => buildVexAt())
+/** At a lower detail, for a see-through copy (the hologram on weak and medium
+ *  devices), where a seam between fitted parts does not show. */
+export const buildVexLow = (d: number): Rig => atDetail(d, () => buildVexAt())

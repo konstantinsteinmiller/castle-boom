@@ -1,8 +1,8 @@
 {
   "source": "https://mega-adventure-leaderboard.rodent-race.workers.dev",
-  "fetchedAt": 1797553155365,
-  "updatedAt": 1797553155333,
-  "total": 556,
+  "fetchedAt": 1797733225219,
+  "updatedAt": 1797733225196,
+  "total": 557,
   "entries": [
     {
       "rank": 1,
@@ -1685,6 +1685,10 @@
     [
       600,
       3
+    ],
+    [
+      596,
+      1
     ],
     [
       592,
