@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // #223 (owner, 2026-12-16): Vex's ship drops the pad's ambush instead of the
-// drones beaming in from nowhere, then parks over the Charge room's way out
-// until that door opens. The real mission, headless (padTrail.test.ts's harness).
+// drones beaming in from nowhere. (Owner, 2026-12-20: parked over the Charge
+// room's way out, players chased it and missed the drones.) Two drones now;
+// DROP_HOLD after they land it swings to his right, over the Charge room, and
+// is gone. The real mission, headless (padTrail.test.ts's harness).
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/game/audio/sfx', () => ({ sfx: () => {} }))
 vi.mock('@/use/useAds', () => ({ showMidgameAd: async () => {} }))
@@ -54,11 +56,11 @@ const seedRandom = (seed: number): void => {
 
 
 import { Vector3 } from 'three'
-import { AMBUSH_AT, PARK_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
-import { cellCenter } from '@/game/world/levelGen'
+import { AMBUSH_AT, AWAY_LEN, DROP_HOLD, OVER_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
+import { CELL } from '@/game/world/levelGen'
 
-describe("Vex's ship drops the ambush, then parks over the way on", () => {
-  it('in view as it drops; the drones take over where the dropped ones land; parked over the second door; gone once it opens', async () => {
+describe("Vex's ship drops the ambush, then flies off over the way on", () => {
+  it('in view as it drops; the drones take over where the dropped ones land; 2 s later it swings right, over the Charge room, and is gone', async () => {
     seedRandom(11)
     profile.level = 1
     const input = createInput()
@@ -82,7 +84,7 @@ describe("Vex's ship drops the ambush, then parks over the way on", () => {
     expect(op.t).toBeLessThan(SHIP_AT)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ambush = m.enemies.filter((e: any) => e.ambush)
-    expect(ambush).toHaveLength(3)
+    expect(ambush).toHaveLength(2)
     // Hanging at its drop spot, in front of him and up over the pad's walls.
     let dropSeen = false
     runOp(SHIP_AT + SHIP_ARRIVE + 0.2, () => {
@@ -102,7 +104,7 @@ describe("Vex's ship drops the ambush, then parks over the way on", () => {
     expect(ambush.every((e: any) => e.offstage)).toBe(true)
     runOp(AMBUSH_AT + 0.4)
     // …then in, awake, exactly where the dropped ones landed.
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 2; n++) {
       const e = ambush[n]
       expect(e.offstage).toBe(false)
       expect(e.awake).toBe(true)
@@ -110,23 +112,33 @@ describe("Vex's ship drops the ambush, then parks over the way on", () => {
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(op.drops.every((d: any) => !d.root.visible)).toBe(true)
-    // Parked over the walk's second door, PARK_H up.
-    runOp(12)
-    expect(op.flight).toBe('park')
-    const id = m.walk.gateDoor(1)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const d = m.map.doors.find((o: any) => o.id === id)
-    const ship = op.ship.position as Vector3
-    expect(Math.hypot(ship.x - cellCenter(d.i), ship.z - cellCenter(d.j))).toBeLessThan(2)
-    expect(ship.y).toBeGreaterThan(PARK_H - 1.5)
-    expect(op.ship.visible).toBe(true)
-    // Still there a long while later, the door shut.
-    runOp(40)
-    expect(op.flight).toBe('park')
-    // The door opens: it flies off and is gone.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    m.doors.find((o: any) => o.id === id).open = 1
-    runOp(46)
+    // Still hanging there, DROP_HOLD after they landed…
+    runOp(AMBUSH_AT + DROP_HOLD - 0.1)
+    expect(op.flight).toBe('hold')
+    const hang = (op.ship.position as Vector3).clone()
+    // …then away: first to his right (from where he looked at the drop),
+    // then over the middle of the Charge room, OVER_H up.
+    const r1 = m.walk.plan.gates[1].room
+    const rr = m.map.rooms[r1]
+    const cx = (rr.x0 + rr.w / 2) * CELL
+    const cz = (rr.z0 + rr.h / 2) * CELL
+    const right = { x: op.bend.x - op.dropAt.x, z: op.bend.z - op.dropAt.z }
+    let rightMost = 0
+    let nearest = Infinity
+    let nearestY = 0
+    runOp(AMBUSH_AT + DROP_HOLD + AWAY_LEN + 0.05, () => {
+      if (op.flight !== 'away' && op.flight !== 'leave') return
+      const p = op.ship.position as Vector3
+      rightMost = Math.max(rightMost, ((p.x - hang.x) * right.x + (p.z - hang.z) * right.z) / Math.hypot(right.x, right.z))
+      const d = Math.hypot(p.x - cx, p.z - cz)
+      if (d < nearest) { nearest = d; nearestY = p.y }
+    })
+    expect(rightMost).toBeGreaterThan(3)
+    expect(nearest).toBeLessThan(1)
+    expect(nearestY).toBeGreaterThan(OVER_H - 1.5)
+    expect(op.flight).toBe('leave')
+    // It never comes back to park: gone a few seconds on, whatever the doors do.
+    runOp(AMBUSH_AT + DROP_HOLD + AWAY_LEN + 5)
     expect(op.flight).toBe('gone')
     expect(op.ship.visible).toBe(false)
   }, 120_000)

@@ -265,7 +265,7 @@ export default {
       'gap': 'Bước khỏi mép để nhảy qua khe',
       'chest': 'Mở rương',
       'slide': 'Trượt ra khỏi vòng của Máy Dậm',
-      'clear': 'Đánh bại máy móc trong phòng này',
+      'clear': 'Tiêu diệt kẻ địch trong phòng này',
       'gel': 'Dùng Gel Sửa Chữa',
       'go': 'Đi qua cánh cửa đang mở',
       'next': 'Phòng tiếp theo'

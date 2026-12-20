@@ -72,7 +72,7 @@ describe('the start pad, cleared', () => {
     const pad = m.enemies.filter((e: any) => e.room === 0)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ambush = pad.filter((e: any) => e.ambush)
-    expect(ambush).toHaveLength(3)
+    expect(ambush).toHaveLength(2)
     for (const e of ambush) m.system.killEnemy(e)
     // He has walked about (the move glyph learned): the trail is his now.
     m.coach.moved(10)

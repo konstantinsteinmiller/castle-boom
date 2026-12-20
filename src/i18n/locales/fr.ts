@@ -265,7 +265,7 @@ export default {
       'gap': 'Quitte le bord pour sauter le vide',
       'chest': 'Ouvre le coffre',
       'slide': 'Glisse hors de l’anneau du Pilonneur',
-      'clear': 'Bats les machines de cette salle',
+      'clear': 'Détruis les ennemis de cette salle',
       'gel': 'Utilise un gel réparateur',
       'go': 'Passe la porte ouverte',
       'next': 'Salle suivante'

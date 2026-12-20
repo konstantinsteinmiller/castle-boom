@@ -265,7 +265,7 @@ export default {
       'gap': 'Sae polo bordo para saltar o oco',
       'chest': 'Abre o cofre',
       'slide': 'Esvara fóra do anel do Esmagador',
-      'clear': 'Derrota as máquinas desta sala',
+      'clear': 'Destrúe os inimigos desta sala',
       'gel': 'Usa un xel reparador',
       'go': 'Cruza a porta aberta',
       'next': 'Seguinte sala'

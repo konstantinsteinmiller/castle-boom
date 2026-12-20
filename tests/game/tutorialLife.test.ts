@@ -474,6 +474,9 @@ describe("the start pad's ambush beams in where Flux looks", () => {
 // #223 (owner, 2026-12-16): no cage. The pup waits behind the start pad's
 // door; the ambush down and the door open, it runs out to a spot in front of
 // Flux, sits a moment, and leads the walk to the cliff hall, where it waits.
+// (Owner, 2026-12-20) It waits a few steps back from the door (by it, it
+// clipped into the door), and comes out only once BOTH ambush drones are
+// down, though one opens the door.
 describe('the scrap pup: out of the pad door, in view, then ahead of him', () => {
   const view = (x: number, z: number, p: { x: number; z: number; yaw: number }): number => {
     // The angle off his aim (rad).
@@ -512,7 +515,10 @@ describe('the scrap pup: out of the pad door, in view, then ahead of him', () =>
   })
 
   it('waits behind the pad door; out once it opens, sits in his view, then leads ahead of him door to door', () => {
-    const { h, seen } = host()
+    const { h, seen, enemies } = host()
+    // The pad's two ambush drones.
+    const drones = [0, 1].map(n => ({ ambush: true, opensBridge: true, room: plan.path[0], state: 'idle', x: n, z: 0 }) as unknown as Enemy)
+    enemies.push(...drones)
     const route = buildGuideRoute(map, plan.path)!
     const L = new TutorialLife(h, plan.path, false)
     const o = L as unknown as { pupX: number; pupZ: number; pupMode: string; pupS: number; playerS: number; sitting: number }
@@ -522,11 +528,21 @@ describe('the scrap pup: out of the pad door, in view, then ahead of him', () =>
     run(3)
     expect(roomOf(o.pupX, o.pupZ)).toBe(plan.path[1])
     expect(o.pupMode).toBe('behind')
-    // The door opens: out it comes, into the pad, in front of him.
+    // Well back from the door's frame (the frame stands on the room's wall).
+    const door = map.doors.find(d => d.id === route.firstDoor)!
+    const frameX = (door.i + 0.5) * CELL + (door.axis === 'x' ? door.dir * CELL / 2 : 0)
+    const frameZ = (door.j + 0.5) * CELL + (door.axis === 'z' ? door.dir * CELL / 2 : 0)
+    expect(Math.hypot(o.pupX - frameX, o.pupZ - frameZ)).toBeGreaterThan(3)
+    // One drone down opens the door: it still waits for the other.
     h.player.yaw = Math.atan2(-(route.pts[0]!.x - h.player.x), -(route.pts[0]!.z - h.player.z))
     openDoors.add(route.firstDoor)
+    drones[0]!.state = 'dead'
+    run(2)
+    expect(o.pupMode).toBe('behind')
+    // Both down: out it comes, into the pad, in front of him.
+    drones[1]!.state = 'dead'
     let sat = false
-    run(4, () => {
+    run(5, () => {
       if (o.pupMode !== 'sit' || sat) return
       sat = true
       expect(roomOf(o.pupX, o.pupZ)).toBe(plan.path[0])

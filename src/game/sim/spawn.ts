@@ -238,7 +238,9 @@ export const spawnTutorial = async (
         ? createEnemy(kind, level, at[0], at[1], room.id, { weak: true, colors: AMBUSH_COLORS })
         : createEnemy(burst || armored || repair ? 'heli' : kind, level, at[0], at[1], room.id, { burst, armored, repair, champion })
       e.hp = e.maxHp = ambush ? 1 : Math.round(e.maxHp * TUTORIAL_HP_MUL)
-      if (ambush) { e.offstage = true; e.ambush = true }
+      // (Owner, 2026-12-20) Each is a KEY machine (`roomEmpty`): one shot
+      // down opens the pad's door; the other may follow him or be finished.
+      if (ambush) { e.offstage = true; e.ambush = true; e.opensBridge = true }
       e.yaw = Math.atan2(dx - at[0], dz - at[1])
       // Held in its own room: an unleashed Hardhat wandered back into an
       // earlier room, and a gate waiting for its room to go quiet sent the

@@ -265,7 +265,7 @@ export default {
       'gap': 'Jalan melewati tepi untuk melompati celah',
       'chest': 'Buka petinya',
       'slide': 'Meluncur keluar dari lingkaran Penghentak',
-      'clear': 'Kalahkan mesin di ruangan ini',
+      'clear': 'Hancurkan musuh di ruangan ini',
       'gel': 'Gunakan Gel Perbaikan',
       'go': 'Masuk lewat pintu yang terbuka',
       'next': 'Ruangan berikutnya'

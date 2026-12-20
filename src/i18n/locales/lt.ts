@@ -265,7 +265,7 @@ export default {
       'gap': 'Nueik nuo krašto ir peršok tarpą',
       'chest': 'Atidaryk skrynią',
       'slide': 'Išslysk iš Trypiko žiedo',
-      'clear': 'Nugalėk mašinas šiame kambaryje',
+      'clear': 'Sunaikink priešus šiame kambaryje',
       'gel': 'Panaudok remonto gelį',
       'go': 'Eik pro atviras duris',
       'next': 'Kitas kambarys'

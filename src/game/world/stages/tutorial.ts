@@ -13,12 +13,15 @@ import { fightShowOn } from '@/game/engine/sceneTier'
  * `walkSteps`:
  *
  *   0 Start pad        (#Event-Analysis 2026-12-05) the ambush: Vex's ship
- *                      flies in and drops three small red Rotor Drones, one
- *                      shot each (#223), then parks over the Charge room's
- *                      way out; a drone crashes beyond the wall. Its door is
- *                      in plain sight from the first frame (no wall in front),
- *                      a heal capsule in front of it, and the scrap pup waits
- *                      behind it to lead the way (#223)
+ *                      flies in and drops two small red Rotor Drones, one
+ *                      shot each (#223), and 2 s after they land flies off
+ *                      over the Charge room (owner, 2026-12-20: parked there,
+ *                      it was chased); a drone crashes beyond the wall. One
+ *                      drone down opens its door. The door is in plain sight
+ *                      from the first frame (no wall in front), a heal
+ *                      capsule in front of it, and the scrap pup waits a few
+ *                      steps behind it until both drones are down, then
+ *                      leads the way (#223)
  *   1 Charge room      the charge shot: two blue training drones (a demo one
  *                      and the player's); the lesson starts with Flux's first
  *                      step toward them. (Its window onto a sealed arena with
@@ -154,7 +157,7 @@ export const TUTORIAL_STEPS: string[][] = [
 /** (Event-Analysis 2.1.3) The Crossing hall's Guardroid was a step too big
  *  three minutes in: it waits in the cliff hall now (`sideCast`), and two
  *  Burst Drones ('burst': violet, ranged, `BURST_DEF`) are the new thing here. */
-export const TUTORIAL_CAST: string[][] = [['heli', 'heli', 'heli'], [], [], ['trooper'], ['turret', 'burst', 'burst'], [], [], ['*heli', '*burst', '*armored', '*repair'], ['roller', 'trooper'], ['golem'], [], []]
+export const TUTORIAL_CAST: string[][] = [['heli', 'heli'], [], [], ['trooper'], ['turret', 'burst', 'burst'], [], [], ['*heli', '*burst', '*armored', '*repair'], ['roller', 'trooper'], ['golem'], [], []]
 
 /**
  * Every room its own look (#118): a wall colour, an accent and a wall prop it

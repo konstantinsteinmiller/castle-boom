@@ -265,7 +265,7 @@ export default {
       'gap': 'Scendi dal bordo per saltare il vuoto',
       'chest': 'Apri la cassa',
       'slide': 'Scivola fuori dall’anello del Pestone',
-      'clear': 'Sconfiggi le macchine in questa stanza',
+      'clear': 'Distruggi i nemici in questa stanza',
       'gel': 'Usa un Gel Riparatore',
       'go': 'Passa dalla porta aperta',
       'next': 'Stanza successiva'

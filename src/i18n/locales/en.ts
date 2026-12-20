@@ -285,7 +285,7 @@ export default {
       'gap': 'Walk off the edge to leap the gap',
       'chest': 'Open the chest',
       'slide': 'Slide out of the Stomper’s ring',
-      'clear': 'Defeat the machines in this room',
+      'clear': 'Destroy the enemies in this room',
       'gel': 'Use a Repair Gel',
       'go': 'Go through the open door',
       'next': 'Next room'

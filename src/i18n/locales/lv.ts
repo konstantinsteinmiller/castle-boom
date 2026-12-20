@@ -265,7 +265,7 @@ export default {
       'gap': 'Noej no malas, lai pārlēktu plaisu',
       'chest': 'Atver lādi',
       'slide': 'Izslīdi no Mīdītāja gredzena',
-      'clear': 'Uzveic mašīnas šajā telpā',
+      'clear': 'Iznīcini ienaidniekus šajā telpā',
       'gel': 'Izmanto remonta gelu',
       'go': 'Ej cauri atvērtajām durvīm',
       'next': 'Nākamā telpa'

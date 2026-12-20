@@ -267,7 +267,7 @@ export default {
       'gap': 'Boşluğu atlamak için kenardan yürü',
       'chest': 'Sandığı aç',
       'slide': 'Kayarak Ezici’nin halkasından çık',
-      'clear': 'Bu odadaki makineleri yen',
+      'clear': 'Bu odadaki düşmanları yok et',
       'gel': 'Bir Tamir Jeli kullan',
       'go': 'Açık kapıdan geç',
       'next': 'Sonraki oda'

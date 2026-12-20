@@ -61,7 +61,7 @@ import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy
 import { spawnEncounters, spawnTutorial, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
-import { TutorialOpening, PARK_H, type ShipPark } from './tutorialOpening'
+import { TutorialOpening, OVER_H, type ShipWay } from './tutorialOpening'
 import { Particles } from '../fx/particles'
 import { FloorMarkers, ShockRings, makeBlobShadow } from '../fx/markers'
 import { ObjectiveTrail, type TrailInput, createTrailPath, buildTrailPath, projectOnPath } from '../fx/objectiveTrail'
@@ -1351,7 +1351,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // the crash. A resume skips the show; its ambush is in the room at once.
     if (setup.tutorial && this.map.chargeAt) {
       if (setup.snapshot) this.revealAmbush(true)
-      else this.opening = new TutorialOpening(this.scene, this.fx, (n, x, z) => this.sfx(n, x, z), () => playVoiceSoon('vex.laugh.maniacal'), this.shipPark(plan))
+      else this.opening = new TutorialOpening(this.scene, this.fx, (n, x, z) => this.sfx(n, x, z), () => playVoiceSoon('vex.laugh.maniacal'), this.shipWay(plan))
     }
     // The sky shoot's ring (#178): after the snapshot (its drones are not on
     // the build's list a resume marks), before the precompile (their
@@ -3336,24 +3336,16 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.shocks.spawn(d.x, 0.05, d.z, 2.4, PAL.glowYellow, 0.5)
   }
 
-  /** (#223) Where the opening's ship parks after its drop: over the walk's
-   *  second door (the Charge room's way out), PARK_H up. Its door's opening
-   *  sends it off (`shipLeaves`). */
-  private shipPark(plan: WalkPlan | null): ShipPark | null {
-    const id = plan?.gates[1]?.door
-    const d = id === undefined ? undefined : this.map.doors.find(o => o.id === id)
-    if (!d) return null
-    const x = cellCenter(d.i)
-    const z = cellCenter(d.j)
-    return { x, y: Math.max(0, floorAt(this.nav, x, z)) + PARK_H, z }
-  }
-
-  /** The parked ship's door (the walk's second) is open (#223). */
-  private shipLeaves(): boolean {
-    const id = this.walk?.gateDoor(1)
-    if (id === undefined || id < 0) return true
-    for (const d of this.doors) if (d.id === id) return d.open > 0.3
-    return true
+  /** (#223; owner, 2026-12-20) What the opening's ship passes over on its way
+   *  off after the drop: the walk's second room's middle (the Charge room),
+   *  OVER_H up. It no longer parks there: players chased it. */
+  private shipWay(plan: WalkPlan | null): ShipWay | null {
+    const id = plan?.gates[1]?.room
+    const r = id === undefined ? undefined : this.map.rooms[id]
+    if (!r) return null
+    const x = (r.x0 + r.w / 2) * CELL
+    const z = (r.z0 + r.h / 2) * CELL
+    return { x, y: Math.max(0, floorAt(this.nav, x, z)) + OVER_H, z }
   }
 
   /** Where the ship drops the ambush: a spot in front of Flux per drone, at
@@ -4346,7 +4338,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (op.needsDrop) op.planDrop(this.planAmbushDrop(), { x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw })
       op.update(dt, {
         x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw,
-        leave: this.shipLeaves(),
         cleared: op.encored && !this.enemies.some(e => e.room === er && e.state !== 'dead' && !e.offstage),
         inView: (x, y, z) => {
           this.project(x, y, z, _shipPt)

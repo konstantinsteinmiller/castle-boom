@@ -265,7 +265,7 @@ export default {
       'gap': 'Sal por el borde para saltar el hueco',
       'chest': 'Abre el cofre',
       'slide': 'Deslízate fuera del anillo del Aplastador',
-      'clear': 'Derrota a las máquinas de esta sala',
+      'clear': 'Destruye a los enemigos de esta sala',
       'gel': 'Usa un gel reparador',
       'go': 'Cruza la puerta abierta',
       'next': 'Siguiente sala'

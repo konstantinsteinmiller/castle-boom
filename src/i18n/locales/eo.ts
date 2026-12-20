@@ -265,7 +265,7 @@ export default {
       'gap': 'Paŝu de la rando por transsalti la breĉon',
       'chest': 'Malfermu la keston',
       'slide': 'Glitu el la ringo de la Piedfrapulo',
-      'clear': 'Venku la maŝinojn en ĉi tiu ĉambro',
+      'clear': 'Detruu la malamikojn en ĉi tiu ĉambro',
       'gel': 'Uzu Riparan Ĝelon',
       'go': 'Iru tra la malfermita pordo',
       'next': 'Sekva ĉambro'

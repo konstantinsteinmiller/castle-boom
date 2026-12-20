@@ -265,7 +265,7 @@ export default {
       'gap': 'Surt per la vora per saltar el buit',
       'chest': 'Obre el cofre',
       'slide': 'Llisca fora de l’anell de l’Aixafador',
-      'clear': 'Derrota les màquines d’aquesta sala',
+      'clear': 'Destrueix els enemics d’aquesta sala',
       'gel': 'Fes servir un gel reparador',
       'go': 'Passa per la porta oberta',
       'next': 'Sala següent'

@@ -265,7 +265,7 @@ export default {
       'gap': 'Boşluğu tullanmaq üçün kənardan çıx',
       'chest': 'Sandığı aç',
       'slide': 'Sürüşüb Tapdalayanın halqasından çıx',
-      'clear': 'Bu otaqdakı maşınları məğlub et',
+      'clear': 'Bu otaqdakı düşmənləri məhv et',
       'gel': 'Təmir Gelindən istifadə et',
       'go': 'Açıq qapıdan keç',
       'next': 'Növbəti otaq'

@@ -265,7 +265,7 @@ export default {
       'gap': 'Saia pela beirada para pular o vão',
       'chest': 'Abra o baú',
       'slide': 'Deslize para fora do anel do Esmagador',
-      'clear': 'Derrote as máquinas desta sala',
+      'clear': 'Destrua os inimigos desta sala',
       'gel': 'Use um Gel de Reparo',
       'go': 'Passe pela porta aberta',
       'next': 'Próxima sala'

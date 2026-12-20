@@ -265,7 +265,7 @@ export default {
       'gap': 'Siđi s ruba i preskoči ponor',
       'chest': 'Otvori sanduk',
       'slide': 'Klizni van Gaziteljeva prstena',
-      'clear': 'Pobijedi strojeve u ovoj sobi',
+      'clear': 'Uništi neprijatelje u ovoj sobi',
       'gel': 'Upotrijebi gel za popravak',
       'go': 'Prođi kroz otvorena vrata',
       'next': 'Sljedeća soba'

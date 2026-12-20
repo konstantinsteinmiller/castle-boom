@@ -42,8 +42,9 @@ import type { EnemyColors } from '../models/enemies'
  *   POD      Vex's ship drops a burning cargo pod through the salvage bay's
  *            wall in the first seconds: a smoke column and a red beacon seen
  *            from the first rooms, and the flame capsule inside it.
- *   PUP      (#223) A scrap pup waits behind the start pad's door. The ambush
- *            down and the door open, it runs out to a spot in front of Flux,
+ *   PUP      (#223) A scrap pup waits a few steps behind the start pad's door
+ *            (PUP_WAIT_IN: by the door it seemed to stand in it). Both ambush
+ *            drones down and the door open, it runs out to a spot in front of Flux,
  *            sits a moment, and leads the walk room to room, waiting by every
  *            shut door, up to the cliff hall, where it leaps the pit and waits
  *            (`sim/pupGuide.ts`). It yips at crates, secrets and spy cams,
@@ -176,6 +177,10 @@ const PUP_THERE = 0.25
 /** Fell this far behind Flux along the way (the hidden way skipped rooms):
  *  it beams in ahead of him. */
 const PUP_LOST = 25
+/** (Owner, 2026-12-20: by the door it clipped into it) Where it waits behind
+ *  the pad's door: this much farther into the next room than the way's point
+ *  past the door (m along). */
+export const PUP_WAIT_IN = 2.5
 
 /** (2026-12-15: the dead-air scouts are gone — the owner: lead the player on
  *  instead; the mission's idle nudge counts the quiet, `IDLE_NUDGE`.)
@@ -229,7 +234,7 @@ export const chainStamp = (n: number): string | null => (n === 2 ? 'combat.doubl
 /** (Event-Analysis 2.3.1) Every machine of the Wake-Up Call chains, not only
  *  a reward wave's: kills this close (s) stamp DOUBLE / TRIPLE / MEGA, and
  *  from the third a small bolt burst. A stamp in the first fifteen seconds
- *  (the ambush's three drones) and on every quick pair after it. */
+ *  (the ambush's two drones) and on every quick pair after it. */
 export const KILL_CHAIN_GAP = 2.4
 const CHAIN_BURST_N = 4
 const CHAIN_BURST_V = 2
@@ -989,12 +994,15 @@ export class TutorialLife {
     const r = this.route!
     this.pup = buildScrapPup()
     this.h.scene.add(this.pup.root)
-    this.pupS = r.startS
-    const a = this.wayAt(r.startS)
-    const b = this.wayAt(r.startS - 1)
+    this.pupS = resumed ? r.startS : r.startS + PUP_WAIT_IN
+    // (wayAt hands back one shared point: copy it before the next call.
+    // Read after, the spot was the door's own line and the pup stood in the
+    // shut door, owner 2026-12-20.)
+    const a = this.wayAt(this.pupS)
     this.pupX = a.x
     this.pupZ = a.z
-    this.pupYaw = Math.atan2(b.x - a.x, b.z - a.z)
+    const b = this.wayAt(r.startS - 1)
+    this.pupYaw = Math.atan2(b.x - this.pupX, b.z - this.pupZ)
     this.sitting = 1
     if (resumed) {
       this.pupMode = 'lead'
@@ -1023,16 +1031,28 @@ export class TutorialLife {
     let tz = this.pupZ
     switch (this.pupMode) {
       case 'behind':
-        // The ambush down, the door opens: out it runs, to a spot in his view.
-        if (this.doorOpen(r.firstDoor)) {
+        // (Owner, 2026-12-20) One drone down opens the door, but the pup
+        // waits for both: then out it runs, to a spot in his view. Gone
+        // through the door with one still up, he finds it leading.
+        if (!this.doorOpen(r.firstDoor)) break
+        if (this.playerS > r.pts[0]!.s + 1.5) {
+          this.pupMode = 'lead'
+          this.h.sfx('pipChirp', this.pupX, this.pupZ)
+          if (!this.h.seen(PUP_KEY)) this.h.mark(PUP_KEY)
+          break
+        }
+        if (!this.h.enemies.some(e => e.ambush && e.state !== 'dead')) {
+          const past = this.wayAt(r.startS)
+          const px = past.x
+          const pz = past.z
           const way = this.wayAt(r.pts[0]!.s)
           const nav = this.h.nav
           const room = this.path[0]!
           const open = (x: number, z: number): boolean =>
             !isSolidAt(nav, x, z) && hasLineOfSight(nav, p.x, p.z, x, z) && roomAt(this.h.map, x, z) === room
           const spot = pupSpot(p, -1, open)
-          // Back along the corridor to the pad's side of the door, then to the spot.
-          this.runTo = [[way.x, way.z], [spot.x, spot.z]]
+          // To the door, back along the corridor to the pad's side of it, then to the spot.
+          this.runTo = [[px, pz], [way.x, way.z], [spot.x, spot.z]]
           this.pupMode = 'out'
           this.h.sfx('pipChirp', this.pupX, this.pupZ)
           if (!this.h.seen(PUP_KEY)) this.h.mark(PUP_KEY)

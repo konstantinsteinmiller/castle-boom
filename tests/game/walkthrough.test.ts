@@ -30,7 +30,7 @@ vi.mock('@/game/sim/enemies', () => ({
   })
 }))
 
-const { Walkthrough, planWalkthrough, stepsFor, doorwayOf, helperSpot, SETTLE, GEL_DELAY, GEL_FORCE_AFTER, STRAGGLE_AFTER, LESSON_WAIVE_FROM, LESSON_WAIVE_BY } = await import('@/game/sim/walkthrough')
+const { Walkthrough, planWalkthrough, roomEmpty, stepsFor, doorwayOf, helperSpot, SETTLE, GEL_DELAY, GEL_FORCE_AFTER, STRAGGLE_AFTER, LESSON_WAIVE_FROM, LESSON_WAIVE_BY } = await import('@/game/sim/walkthrough')
 const { corridorCells } = await import('@/game/sim/traps')
 const { spawnTutorial } = await import('@/game/sim/spawn')
 const { roomAt } = await import('@/game/sim/lessons')
@@ -1275,16 +1275,21 @@ describe('the scripted cast', () => {
     const plan = planWalkthrough(map)
     const enemies = await spawnTutorial(map, createNav(map), plan, 1)
     const kinds = (k: number) => enemies.filter(e => e.room === plan.gates[k]!.room).map(e => e.kind).sort()
-    // The start pad's ambush (#Event-Analysis): three small red drones, one
-    // shot each, held offstage until they strike.
+    // The start pad's ambush (#Event-Analysis): two small red drones (owner,
+    // 2026-12-20: three was one too many), one shot each, held offstage until
+    // they strike; each a key, so one down opens the pad's door.
     const ambush = enemies.filter(e => e.room === plan.gates[0]!.room)
-    expect(ambush.map(e => e.kind)).toEqual(['heli', 'heli', 'heli'])
+    expect(ambush.map(e => e.kind)).toEqual(['heli', 'heli'])
     for (const e of ambush) {
       expect(e.hp).toBe(1)
       expect(e.offstage).toBe(true)
       expect(e.ambush).toBe(true)
     }
-    expect(enemies.filter(e => e.ambush).length).toBe(3)
+    expect(enemies.filter(e => e.ambush).length).toBe(2)
+    expect(roomEmpty(ambush, plan.gates[0]!.room)).toBe(false)
+    ambush[0]!.state = 'dead'
+    expect(roomEmpty(ambush, plan.gates[0]!.room)).toBe(true)
+    ambush[0]!.state = 'idle'
     // The charge room casts nothing: its training drones are the lesson's.
     expect(kinds(1)).toEqual([])
     // The drone room (2.1.3 follow-up): four champion Rotor Drones — red,
@@ -1308,7 +1313,7 @@ describe('the scripted cast', () => {
     expect(crossing.filter(e => e.burst).length).toBe(2)
     expect(crossing.find(e => e.burst)!.nameKey).toBe('enemy.burstHeli')
     expect(kinds(11)).toEqual(['brute', 'hardhat'])
-    expect(enemies.filter(e => e.opensBridge).map(e => e.kind)).toEqual(['hardhat'])
+    expect(enemies.filter(e => e.opensBridge && !e.ambush).map(e => e.kind)).toEqual(['hardhat'])
     expect(enemies.filter(e => e.callsDrone).map(e => e.kind)).toEqual(['golem'])
     // The Perfect Block room's Trooper keeps its spot, three times as tough as
     // the Shield hall's, and nothing else is rooted.
@@ -1433,6 +1438,24 @@ describe('never lost in the walkthrough', () => {
     expect(r.walk.objective()).toBe('clear')
     e.state = 'dead'
     expect(r.walk.objective()).toBe('go')
+  })
+
+  // Owner, 2026-12-20: the card names each room's task the moment he walks in.
+  it('says go through the open door in the room just finished; the next room\'s task as he walks in', () => {
+    const r = makeWalk()
+    r.walk.start()
+    passTo(r, 1)
+    enter(r, r.gate(0).room)
+    expect(r.walk.objective()).toBe('go')
+    const e = machine(r, r.gate(1).room)
+    enter(r, r.gate(1).room)
+    expect(r.walk.objective()).toBe('clear')
+    // Anywhere else (a room further back): the next room.
+    e.state = 'dead'
+    passTo(r, 3)
+    expect(r.walk.passed).toBe(3)
+    enter(r, r.gate(0).room)
+    expect(r.walk.objective()).toBe('next')
   })
 
   it('beams a room\'s straggler back into view after a quiet wait in that room', () => {

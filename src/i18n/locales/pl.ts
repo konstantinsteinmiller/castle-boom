@@ -265,7 +265,7 @@ export default {
       'gap': 'Zejdź z krawędzi, by przeskoczyć przepaść',
       'chest': 'Otwórz skrzynię',
       'slide': 'Wyślizgnij się z pierścienia Tupacza',
-      'clear': 'Pokonaj maszyny w tej sali',
+      'clear': 'Zniszcz wrogów w tej sali',
       'gel': 'Użyj żelu naprawczego',
       'go': 'Przejdź przez otwarte drzwi',
       'next': 'Następne pomieszczenie'

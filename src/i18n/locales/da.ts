@@ -265,7 +265,7 @@ export default {
       'gap': 'Gå ud over kanten for at springe over',
       'chest': 'Åbn kisten',
       'slide': 'Glid ud af Stamperens ring',
-      'clear': 'Besejr maskinerne i rummet',
+      'clear': 'Ødelæg fjenderne i rummet',
       'gel': 'Brug en Reparationsgel',
       'go': 'Gå gennem den åbne dør',
       'next': 'Næste rum'

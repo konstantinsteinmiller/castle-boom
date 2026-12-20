@@ -265,7 +265,7 @@ export default {
       'gap': 'Jarlikdan sakrash uchun chetdan yuring',
       'chest': 'Sandiqni oching',
       'slide': 'Sirpanib, Toptovchi halqasidan chiqing',
-      'clear': 'Bu xonadagi mashinalarni yenging',
+      'clear': 'Bu xonadagi dushmanlarni yo‘q qiling',
       'gel': 'Taʼmir gelidan foydalaning',
       'go': 'Ochiq eshikdan oʻting',
       'next': 'Keyingi xona'

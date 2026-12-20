@@ -265,7 +265,7 @@ export default {
       'gap': 'Pășește peste margine ca să sari golul',
       'chest': 'Deschide lada',
       'slide': 'Alunecă afară din inelul Tropăitorului',
-      'clear': 'Învinge mașinile din camera asta',
+      'clear': 'Distruge inamicii din camera asta',
       'gel': 'Folosește un Gel Reparator',
       'go': 'Treci prin ușa deschisă',
       'next': 'Camera următoare'

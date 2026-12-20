@@ -14,13 +14,15 @@ import { VexHologram } from '../fx/vexHologram'
  *
  *   SHIP_AT    (#223, owner 2026-12-16) Vex's ship sweeps in from ahead-left,
  *              fast, to hang in the sky in front of him (the villain, in
- *              sight) and DROPS the ambush: three small red Rotor Drones fly
+ *              sight) and DROPS the ambush: two small red Rotor Drones fly
  *              from its belly down into the pad (`DROP_LEN`), and where they
  *              stop the real ones take over (`Mission.revealAmbush`), one
- *              shot each. Then it steers over to the Charge room and parks
- *              above its way out (`park`), seen from the pad over the walls —
- *              looking up points the way — until the door there opens; then
- *              it flies off, and comes back only for the encore
+ *              shot each. It hangs there DROP_HOLD more, then swings a little
+ *              to his right, passes over the Charge room (`way`) and flies
+ *              off for good, climbing. (Owner, 2026-12-20: parked over the
+ *              Charge room's way out, players chased it the moment they had
+ *              control and never saw the drones come down.) It comes back
+ *              only for the encore
  *   CRASH_AT   a stricken drone corkscrews down out of the sky, trailing
  *              smoke, and bursts in the air above the pad's wall: the world
  *              out there is alive
@@ -35,18 +37,25 @@ import { VexHologram } from '../fx/vexHologram'
  *  ship drops the ambush) The ship is in view right after he gets control. */
 export const SHIP_AT = 0.15
 /** Its sweep in to the drop spot (s), the drones' flight down (s), and how
- *  long it hangs there after (s) before it steers to its park spot (s). */
+ *  long it hangs there after they have landed (s) before it goes. */
 export const SHIP_ARRIVE = 1.3
 export const DROP_LEN = 0.9
-export const DROP_HOLD = 0.9
-export const SHIP_TRANSIT = 4
+/** The ambush's drones it carries (`TUTORIAL_CAST`'s start pad: owner,
+ *  2026-12-20, two instead of three). */
+export const AMBUSH_DROPS = 2
+export const DROP_HOLD = 2
+/** Going: a swing this far to his right and this much up (m, from where he
+ *  looked at the drop), then over the Charge room's middle, in AWAY_LEN (s). */
+const AWAY_RIGHT = 10
+const AWAY_UP = 2
+export const AWAY_LEN = 3.2
 /** The real drones take over when the dropped ones land. */
 export const AMBUSH_AT = SHIP_AT + SHIP_ARRIVE + DROP_LEN
 /** The drop spot: this far beyond the drones' spots, this high over his eye (m). */
 const DROP_BACK = 18
 const DROP_UP = 9
-/** Parked: this high over the door's floor (m), and its leaving flight (s, m/s). */
-export const PARK_H = 12
+/** Over the Charge room: this high over its floor (m); then its leaving flight (s, m/s). */
+export const OVER_H = 12
 const LEAVE_LEN = 4
 const LEAVE_SPEED = 26
 export const CRASH_AT = 5.5
@@ -223,12 +232,11 @@ export const vexShipParts = (): { toon: BufferGeometry[]; glow: BufferGeometry[]
   return { toon, glow }
 }
 
-/** Where the opening's ship parks (the map's: over the Charge room's way out). */
-export interface ShipPark { x: number; y: number; z: number }
+/** The point the opening's ship passes over on its way off (the map's: over
+ *  the Charge room's middle, `OVER_H` up). */
+export interface ShipWay { x: number; y: number; z: number }
 
 interface Ctx {
-  /** The parked ship's door is open: it flies off. */
-  leave?: boolean
   /** The encore's room is clear of machines (the ship lingers until it is). */
   cleared?: boolean
   /** Is this point on screen (the ship, seen)? */
@@ -247,11 +255,14 @@ export class TutorialOpening {
   private readonly drops: Rig[] = []
   private dropTo: Array<[number, number, number]> = []
   private dropFrom = { x: 0, y: 0, z: 0 }
-  /** The opening's flight: 'in' to the drop spot, 'hold', 'transit' to the
-   *  park spot, 'park', 'leave', then 'gone' (the encore uses the crossing). */
-  private flight: 'wait' | 'in' | 'hold' | 'transit' | 'park' | 'leave' | 'gone' = 'wait'
+  /** The opening's flight: 'in' to the drop spot, 'hold', 'away' (the swing
+   *  right and over the Charge room), 'leave', then 'gone' (the encore uses
+   *  the crossing). */
+  private flight: 'wait' | 'in' | 'hold' | 'away' | 'leave' | 'gone' = 'wait'
   private flightT = 0
   private readonly from = { x: 0, y: 0, z: 0 }
+  /** The swing's bend: his right of the drop spot, from where he looked then. */
+  private readonly bend = { x: 0, y: 0, z: 0 }
   private readonly dropAt = { x: 0, y: 0, z: 0 }
   private readonly vel = { x: 0, y: 0, z: 0 }
   private heading = 0
@@ -289,8 +300,8 @@ export class TutorialOpening {
     private readonly scene: Scene, private readonly fx: Particles, private readonly sfx: (name: string, x?: number, z?: number) => void,
     /** Dr. Vex's laugh as his ship comes back over the Crossing hall. */
     private readonly laugh: () => void = () => {},
-    /** Where it parks after the drop; none: it hangs at the drop spot. */
-    private readonly park: ShipPark | null = null
+    /** What it passes over on its way off; none: it leaves straight away from him. */
+    private readonly way: ShipWay | null = null
   ) {
     const parts = vexShipParts()
     const g = staticProp(parts.toon, parts.glow, toonVC(), glowVC(), 0.06)
@@ -303,7 +314,7 @@ export class TutorialOpening {
     this.drone = buildEnemyRig('heli', { main: '#6d7486', deep: '#3b4152', accent: '#ff9a3a', eye: '#ff6a3a', metal: '#7f8ba3' })
     this.drone.root.visible = false
     this.scene.add(this.drone.root)
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < AMBUSH_DROPS; k++) {
       const r = buildEnemyRig('heli', AMBUSH_COLORS)
       r.root.visible = false
       this.scene.add(r.root)
@@ -339,6 +350,10 @@ export class TutorialOpening {
     this.dropAt.z = cz + fz * DROP_BACK
     // In from ahead-left, far and high: the crossing's own first point.
     const f = frame(c)
+    // The swing on its way off bends to his right of the drop spot.
+    this.bend.x = this.dropAt.x + f[5]! * AWAY_RIGHT
+    this.bend.y = this.dropAt.y + AWAY_UP
+    this.bend.z = this.dropAt.z + f[6]! * AWAY_RIGHT
     const p = shipPoint(f, 0)
     this.from.x = p.x
     this.from.y = p.y
@@ -425,7 +440,6 @@ export class TutorialOpening {
     const sh = this.ship.position
     const px = sh.x
     const pz = sh.z
-    const ease = (u: number): number => u * u * (3 - 2 * u)
     if (f0 === 'in') {
       // A fast sweep that slows into its spot.
       const u = Math.min(1, ft / SHIP_ARRIVE)
@@ -440,42 +454,31 @@ export class TutorialOpening {
       const bob = Math.sin(ft * 1.6) * 0.4
       sh.set(this.dropAt.x, this.dropAt.y + bob, this.dropAt.z)
       this.stepDrop()
+      // DROP_HOLD after the drones have landed, it goes.
       if (ft >= DROP_LEN + DROP_HOLD) {
-        if (this.park) {
-          this.flight = 'transit'
-          this.flightT = 0
-          this.from.x = sh.x
-          this.from.y = sh.y
-          this.from.z = sh.z
-        }
-      }
-    } else if (f0 === 'transit' && this.park) {
-      const u = Math.min(1, ft / SHIP_TRANSIT)
-      const k = ease(u)
-      sh.set(
-        this.from.x + (this.park.x - this.from.x) * k,
-        this.from.y + (this.park.y - this.from.y) * k + Math.sin(u * Math.PI) * 2,
-        this.from.z + (this.park.z - this.from.z) * k
-      )
-      if (u >= 1) {
-        this.flight = 'park'
+        this.from.x = sh.x
+        this.from.y = sh.y
+        this.from.z = sh.z
         this.flightT = 0
-      }
-    } else if (f0 === 'park' && this.park) {
-      // Parked: a slow bob and sway, its skull turning to watch him.
-      sh.set(this.park.x + Math.sin(ft * 0.7) * 0.8, this.park.y + Math.sin(ft * 1.6) * 0.5, this.park.z + Math.cos(ft * 0.6) * 0.6)
-      if (c.leave) {
-        this.flight = 'leave'
-        this.flightT = 0
-        // Off and away from him, climbing: the way it came is his way on.
-        const dx = sh.x - c.x
-        const dz = sh.z - c.z
-        const L = Math.hypot(dx, dz) || 1
-        this.vel.x = (dx / L) * LEAVE_SPEED
-        this.vel.y = LEAVE_SPEED * 0.35
-        this.vel.z = (dz / L) * LEAVE_SPEED
         this.sfx('vexGlitch')
+        if (this.way) this.flight = 'away'
+        else this.startLeave(sh.x - c.x, sh.z - c.z, c)
       }
+    } else if (f0 === 'away' && this.way) {
+      // A curve from the drop spot through his right to over the Charge
+      // room: slow off the mark, quickening (a quadratic Bezier, eased in).
+      const u = Math.min(1, ft / AWAY_LEN)
+      const k = u * u * (2 - u)
+      const a = (1 - k) * (1 - k)
+      const b = 2 * (1 - k) * k
+      const w = k * k
+      const o = this.way
+      sh.set(
+        this.from.x * a + this.bend.x * b + o.x * w,
+        this.from.y * a + this.bend.y * b + o.y * w,
+        this.from.z * a + this.bend.z * b + o.z * w
+      )
+      if (u >= 1) this.startLeave(o.x - this.bend.x, o.z - this.bend.z, c)
     } else if (f0 === 'leave') {
       const k = Math.min(1, ft / 1.2)
       sh.set(sh.x + this.vel.x * k * dt, sh.y + this.vel.y * k * dt, sh.z + this.vel.z * k * dt)
@@ -485,11 +488,11 @@ export class TutorialOpening {
         return
       }
     }
-    // Nose (+x) along its way while it moves; parked or hanging, toward him.
+    // Nose (+x) along its way while it moves; hanging, toward him.
     const vx = sh.x - px
     const vz = sh.z - pz
     const moving = Math.hypot(vx, vz) > dt * 1.5
-    const want = moving && this.flight !== 'park' && this.flight !== 'hold'
+    const want = moving && this.flight !== 'hold'
       ? Math.atan2(-vz, vx)
       : Math.atan2(-(c.z - sh.z), c.x - sh.x)
     let d = want - this.heading
@@ -503,6 +506,24 @@ export class TutorialOpening {
       const nz = -Math.sin(this.heading)
       this.fx.emit({ x: sh.x - nx * 6, y: sh.y - 0.9, z: sh.z - nz * 6, vx: -nx * 3, vy: 0.2, vz: -nz * 3, color: '#ff7a3a', size: 1.1, sizeEnd: 0.2, life: 0.5 })
     }
+  }
+
+  /** Off for good along (dx, dz), turned away from him, climbing. */
+  private startLeave(dx: number, dz: number, c: Ctx): void {
+    const sh = this.ship.position
+    let L = Math.hypot(dx, dz) || 1
+    // Half its heading, half straight away from him: never back over his head.
+    let ax = sh.x - c.x
+    let az = sh.z - c.z
+    const A = Math.hypot(ax, az) || 1
+    ax = dx / L + ax / A
+    az = dz / L + az / A
+    L = Math.hypot(ax, az) || 1
+    this.flight = 'leave'
+    this.flightT = 0
+    this.vel.x = (ax / L) * LEAVE_SPEED
+    this.vel.y = LEAVE_SPEED * 0.35
+    this.vel.z = (az / L) * LEAVE_SPEED
   }
 
   /** At its spot: the belly opens and the drones go. */

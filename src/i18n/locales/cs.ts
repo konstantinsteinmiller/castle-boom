@@ -265,7 +265,7 @@ export default {
       'gap': 'Sejdi z okraje a přeskoč propast',
       'chest': 'Otevři bednu',
       'slide': 'Vyklouzni z kruhu Dupáka',
-      'clear': 'Poraz stroje v této místnosti',
+      'clear': 'Znič nepřátele v této místnosti',
       'gel': 'Použij opravný gel',
       'go': 'Projdi otevřenými dveřmi',
       'next': 'Další místnost'

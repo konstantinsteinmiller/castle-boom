@@ -265,7 +265,7 @@ export default {
       'gap': 'Lépj le a peremről, ugord át a szakadékot',
       'chest': 'Nyisd ki a ládát',
       'slide': 'Csússz ki a Dobbantó gyűrűjéből',
-      'clear': 'Győzd le a gépeket ebben a teremben',
+      'clear': 'Pusztítsd el az ellenségeket ebben a teremben',
       'gel': 'Használj egy Javítózselét',
       'go': 'Menj át a nyitott ajtón',
       'next': 'Következő terem'

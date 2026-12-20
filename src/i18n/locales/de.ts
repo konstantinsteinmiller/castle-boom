@@ -265,7 +265,7 @@ export default {
       'gap': 'Lauf über die Kante, spring über die Lücke',
       'chest': 'Öffne die Kiste',
       'slide': 'Rutsch aus dem Ring des Stampfers',
-      'clear': 'Besiege die Maschinen in diesem Raum',
+      'clear': 'Zerstöre die Gegner in diesem Raum',
       'gel': 'Benutze ein Reparaturgel',
       'go': 'Geh durch die offene Tür',
       'next': 'Nächster Raum'

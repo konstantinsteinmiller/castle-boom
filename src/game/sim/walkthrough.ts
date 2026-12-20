@@ -362,8 +362,9 @@ const quietStep = (s: WalkStep): boolean => s !== 'charge' && s !== 'chest' && s
  *  has lowered the bridges, Event-Analysis 2.1.3).
  *
  *  A room with KEY machines (`opensBridge`: the cliff hall's Hardhat and its
- *  blue drone) is quiet as soon as any one key is down: the bridges are out
- *  and the shutter opens; the rest of its cast (the Guardroid) is optional. */
+ *  blue drone; the start pad's two ambush drones) is quiet as soon as any one
+ *  key is down: the bridges are out and the shutter opens; the rest of its
+ *  cast (the Guardroid, the other drone) is optional. */
 export const roomEmpty = (enemies: readonly Enemy[], room: number): boolean => {
   let keyed = false
   for (let k = 0; k < enemies.length; k++) {
@@ -538,6 +539,9 @@ export class Walkthrough {
    * needs is in another room than Flux (playtest 2026-12-14: "Defeat the
    * machines in this room" in an empty room, and the start pad naming a drone
    * 25 m away behind walls): the marker is on the way in (`goal`).
+   * (Owner, 2026-12-20: "always knows what to do") Still in the room just
+   * finished, its way out open: 'go', not 'next'; each room's own task the
+   * moment he walks in.
    */
   objective(): WalkObjective | null {
     if (!this.active) return null
@@ -546,10 +550,11 @@ export class Walkthrough {
     const g = this.plan.gates[this.gate]!
     const clear = roomEmpty(this.h.enemies, g.room)
     const here = roomAt(this.h.map, this.h.player.x, this.h.player.z)
+    const away = this.gate > 0 && here >= 0 && here === this.plan.gates[this.gate - 1]!.room ? 'go' : 'next'
     for (const s of g.steps) {
       if (this.done(s, clear)) continue
-      if (s === 'charge' || s === 'chest') return this.subjectRoom(s, g.room) === here ? s : 'next'
-      if (here !== g.room) return 'next'
+      if (s === 'charge' || s === 'chest') return this.subjectRoom(s, g.room) === here ? s : away
+      if (here !== g.room) return away
       if (!clear) return 'clear'
       return s === 'rest' ? 'gel' : s
     }
@@ -568,7 +573,7 @@ export class Walkthrough {
   }
 
   /** Gates passed so far. */
-  /** Gate `k`'s door (map id), or -1 (#223: the opening's ship parks over the second). */
+  /** Gate `k`'s door (map id), or -1. */
   gateDoor(k: number): number {
     return this.plan.gates[k]?.door ?? -1
   }

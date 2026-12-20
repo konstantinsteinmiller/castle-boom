@@ -265,7 +265,7 @@ export default {
       'gap': 'Kävele reunan yli ja hyppää kuilun yli',
       'chest': 'Avaa arkku',
       'slide': 'Liu’u ulos Tömistäjän renkaasta',
-      'clear': 'Kukista tämän huoneen koneet',
+      'clear': 'Tuhoa tämän huoneen viholliset',
       'gel': 'Käytä korjausgeeliä',
       'go': 'Kulje avoimesta ovesta',
       'next': 'Seuraava huone'

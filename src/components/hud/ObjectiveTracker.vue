@@ -41,7 +41,8 @@
             span.fly-y
               svg.check.flying(viewBox="0 0 40 40")
                 use(href="#obj-check")
-      div.obj-text {{ text }}
+      //- Keyed: a new task (a room walked into) pops in, so it is noticed.
+      div.obj-text(:key="hud.objectiveKey") {{ text }}
     //- The badge drawing, shared by the slot and the flying one.
     svg.defs(v-if="hud.objectiveDone" aria-hidden="true" width="0" height="0")
       defs
@@ -162,6 +163,23 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
   line-height: 1.25
   font-weight: 500
   text-shadow: var(--ui-text-outline)
+  transform-origin: left center
+  animation: obj-new 0.7s ease-out
+// A new task: a pop and a cyan flare that settles.
+@keyframes obj-new
+  0%
+    opacity: 0
+    transform: scale(1.18)
+    filter: drop-shadow(0 0 0.5em var(--ui-cyan-hi))
+  35%
+    opacity: 1
+    transform: scale(1.04)
+  100%
+    transform: none
+    filter: none
+@media (prefers-reduced-motion: reduce)
+  .obj-text
+    animation: none
 @keyframes portrait-in
   from
     opacity: 0
