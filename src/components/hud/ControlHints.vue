@@ -8,13 +8,13 @@
     //- Desktop, the mouse turned the view but no key pressed (coach.ts,
     //- KEYS_ALARM_AFTER): the movement keys, big, in the player's own letters.
     Transition(name="keys")
-      div.keys-alarm(v-if="hud.keysAlarm && !hud.pointerFree" role="img" :aria-label="t('tips.moveKeys', keyAriaParams(t, 'tips.spaceKey'))")
+      div.keys-alarm(v-if="(hud.keysAlarm || hud.strafeAlarm) && !hud.pointerFree" :class="{ strafe: hud.strafeAlarm && !hud.keysAlarm }" role="img" :aria-label="t('tips.moveKeys', keyAriaParams(t, 'tips.spaceKey'))")
         div.keys-row
           KeyCap(code="KeyW")
         div.keys-row
-          KeyCap(code="KeyA")
+          KeyCap.side(code="KeyA")
           KeyCap(code="KeyS")
-          KeyCap(code="KeyD")
+          KeyCap.side(code="KeyD")
         div.keys-label {{ t('walk.keysToWalk') }}
     TransitionGroup(name="hint" tag="div" class="spots")
       div.hint(
@@ -26,7 +26,7 @@
       )
         div.glyph-box
           span.alarm-aura(v-if="h.alarm")
-          InputGlyph(v-bind="glyph(h)")
+          InputGlyph(v-bind="glyph(h)" :still="held")
           span.approve(v-if="approving[h.id]" :key="h.flash")
           GameIcon.act(v-if="ACTION[h.id]" :name="ACTION[h.id]")
           span.floor(v-if="h.id === 'walk'")
@@ -43,7 +43,7 @@
       )
         div.glyph-box
           span.urgent-halo(v-if="h.urgent")
-          InputGlyph(v-bind="glyph(h)")
+          InputGlyph(v-bind="glyph(h)" :still="held")
           span.parry-ring(v-if="h.id === 'parry'")
           span.floor(v-if="h.id === 'walk'")
           span.approve(v-if="approving[h.id]" :key="h.flash")
@@ -59,6 +59,8 @@ import { useI18n } from 'vue-i18n'
 import { hud } from '@/game/state/hud'
 import type { HintId, HintView, InputFamily } from '@/game/sim/coach'
 import InputGlyph from './InputGlyph.vue'
+import { isGamePaused } from '@/use/useGamePause'
+import { isAnyModalOpen } from '@/use/useModalState'
 import KeyCap from './KeyCap.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { keyAriaParams } from './keyAria'
@@ -78,6 +80,10 @@ import type { GameIconName } from '@/components/icons/iconNames'
  * for screen readers.
  */
 const { t } = useI18n()
+/** Paused or under a modal: the glyphs hold still. A ∞ animating behind a
+ *  modal repainted the whole screen every frame (2.6.4 playtests: a weak
+ *  phone at 0–5 fps with the controls panel open over the game). */
+const held = computed(() => isGamePaused.value || isAnyModalOpen.value)
 
 /** Touch actions that live on their own HUD buttons, not here. */
 const ON_BUTTONS: ReadonlySet<HintId> = new Set(['block', 'parry', 'slide', 'tank', 'weapon', 'interact'])
@@ -185,6 +191,10 @@ watch(() => hud.hints, (hints) => {
 .keys-row
   display: flex
   gap: 0.12em
+// The strafe card: the side keys lit gold (the move to learn).
+.keys-alarm.strafe :deep(.keycap.side)
+  --plate-edge: var(--ui-gold)
+  color: var(--ui-gold)
 .keys-label
   margin-top: 0.12em
   font-family: var(--font-ui)

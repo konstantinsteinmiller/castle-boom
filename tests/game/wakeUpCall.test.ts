@@ -46,8 +46,10 @@ describe('Wake-Up Call (the built tutorial)', () => {
     const t = map.terrain!
     expect(map.rooms[12]!.role).toBe('boss')
     expect(map.doors[map.rooms[12]!.door]!.boss).toBe(true)
-    expect(t.drawbridges).toHaveLength(2)
-    for (const d of t.drawbridges!) {
+    expect(t.drawbridges).toHaveLength(3)
+    const decks = t.drawbridges!.filter(d => !d.clear)
+    expect(decks).toHaveLength(2)
+    for (const d of decks) {
       expect(d.n).toBe(3)
       expect(d.room).toBe(11)
       // The deck's cells are pit, level with the tower's top, a wall-kick up.
@@ -56,10 +58,22 @@ describe('Wake-Up Call (the built tutorial)', () => {
     }
     // One drone for both; it hovers across the cliff from the towers.
     expect(new Set(t.drawbridges!.map(d => d.drone.x)).size).toBe(1)
+    // The third deck, across the middle at floor level, opens on a cleared hall.
+    const mid = t.drawbridges![2]!
+    expect(mid.clear).toBe(true)
+    expect(mid.room).toBe(11)
+    expect(mid.y).toBe(0)
+    expect(mid.j).toBeGreaterThan(decks[0]!.j)
+    expect(mid.j).toBeLessThan(decks[1]!.j)
+    for (let n = 0; n < mid.n; n++) expect(t.pit[mid.j * map.w + mid.i + mid.di * n]).toBe(1)
+    // Floor on both of its ends.
+    expect(t.pit[mid.j * map.w + mid.i - 1]).toBeFalsy()
+    expect(t.pit[mid.j * map.w + mid.i + mid.n]).toBeFalsy()
     expect(t.drawbridges![0]!.drone.x).toBeGreaterThan(cellCenter(t.drawbridges![0]!.i + 2))
-    // Both towers are a wall-kick (a tier-0 climb): the first teaches it.
+    // Both towers are a tier-0 climb: the first is the kick (it teaches it),
+    // the second has a short ladder.
     expect(t.climbs!.filter(c => !c.extra).map(c => c.tier)).toEqual([0, 0])
-    expect(t.ladders.filter(l => l.kick)).toHaveLength(3) // …and the hidden way's (#220)
+    expect(t.ladders.filter(l => l.kick)).toHaveLength(2) // …and the hidden way's (#220)
     const chest = t.chests!.find(c => c.room === 11)!
     expect(chest.loot).toMatchObject({ rarity: 'tuned', slot: 'buster' })
   })

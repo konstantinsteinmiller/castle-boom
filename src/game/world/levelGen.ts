@@ -208,6 +208,10 @@ export interface Ladder {
   /** A climb's way onto a shortcut (`Terrain.climbs`): no hop for the
    *  objective trail, which keeps to the main route. */
   branch?: boolean
+  /** An untaught secret (the tutorial's hidden way): its holds, but no
+   *  up-chevrons promising a climb nobody has been taught (2.6.4 playtests:
+   *  a tablet player spent their last 74 s at the arrow). */
+  secret?: boolean
 }
 
 /** A moving platform. `v` waits at its lower stop and rides up once stood
@@ -384,6 +388,10 @@ export interface DrawbridgeSpec {
   y: number
   room: number
   drone: { x: number; y: number; z: number }
+  /** Not worked by the drone: it comes out once every machine of its room is
+   *  down (the tutorial cliff hall's middle deck, at floor level: the way
+   *  over for a player who cannot kick up a tower). */
+  clear?: boolean
 }
 
 /** A wind tunnel's gusts over a rectangle of cells (inclusive): a push of

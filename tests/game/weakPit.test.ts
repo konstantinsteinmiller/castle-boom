@@ -40,3 +40,18 @@ describe('the spike pit on a weak device', () => {
     expect(full - weak).toBeLessThan(50_000)
   })
 })
+
+describe('the hidden way\'s tower (2.6.4 playtests)', () => {
+  it('has its holds but no up-chevrons; a taught kick shaft keeps them', async () => {
+    const { kickShaftParts } = await import('@/game/world/climbMesh')
+    const t = generateWakeUpCall(1).terrain!
+    const secret = t.ladders.find(L => L.secret)!
+    expect(secret).toBeTruthy()
+    const taught = { ...secret, secret: false }
+    const a = kickShaftParts(secret, THEMES.scrapyard)
+    const b = kickShaftParts(taught, THEMES.scrapyard)
+    expect(a.toon.length).toBe(b.toon.length)
+    expect(a.glow.length).toBeLessThan(b.glow.length)
+    expect(t.ladders.filter(L => L.secret)).toHaveLength(1)
+  })
+})

@@ -84,7 +84,19 @@ export const MOVE_ALARM_FOR = 10
  * movement keys, big in the middle of the screen, in the player's own layout
  * letters (`hud.keysAlarm`), until the first key goes down.
  */
-export const KEYS_ALARM_AFTER = 4
+export const KEYS_ALARM_AFTER = 2
+/**
+ * The strafe card (2.6.4 playtests: desktop players drove with W and the mouse
+ * alone and ended facing walls). A desktop player who has walked or shot but
+ * not pressed a strafe key (A/D, in the player's own letters) for
+ * STRAFE_ALARM_AFTER s of play sees the keys card again with A and D lit, for
+ * STRAFE_ALARM_FOR s or until he strafes; at most STRAFE_ALARM_MAX times a
+ * mission, never again once he has strafed (remembered per input family).
+ */
+export const STRAFE_ALARM_AFTER = 30
+export const STRAFE_ALARM_FOR = 10
+export const STRAFE_ALARM_MAX = 2
+const STRAFE_TIP = 'strafe:mouse'
 /** The Repair Tank glyph comes in below this much health (a tank carried). */
 const TANK_AT = 0.5
 /** During a lesson only what keeps the player alive may compete with it. */
@@ -124,10 +136,12 @@ export interface HintView {
 }
 
 /** What the mission tells the coach every step. */
-/** The keys card is up (pure, tests): a desktop, no key pressed yet, the
- *  mouse has turned the view, he has not moved, KEYS_ALARM_AFTER s in. */
-export const keysAlarmOn = (family: InputFamily, keyed: boolean, mouseLooked: boolean, moved: boolean, since: number): boolean =>
-  family === 'mouse' && !keyed && mouseLooked && !moved && since >= KEYS_ALARM_AFTER
+/** The keys card is up (pure, tests): a desktop, the mouse has turned the
+ *  view, he has not walked yet, KEYS_ALARM_AFTER s in. Any other key (Space,
+ *  an arrow tapped once) no longer puts it away: only walking does (2.6.4: a
+ *  player pressed Space once and never saw it, then left without walking). */
+export const keysAlarmOn = (family: InputFamily, mouseLooked: boolean, moved: boolean, since: number): boolean =>
+  family === 'mouse' && mouseLooked && !moved && since >= KEYS_ALARM_AFTER
 
 export interface CoachContext {
   time: number
@@ -174,6 +188,10 @@ export interface CoachContext {
    *  does nothing, so a long ride is not "stuck" — no WASD glyph over the
    *  flight, and none waiting for the landing. */
   carried?: boolean
+  /** A strafe key moves Flux sideways this step (desktop). */
+  strafing?: boolean
+  /** Walking forward or shooting this step: the player is playing. */
+  active?: boolean
 }
 
 interface HintState {
@@ -220,6 +238,13 @@ export class Coach {
   keysAlarm = false
   /** The mouse has turned the view since control. */
   private mouseLooked = false
+  /** The strafe card (`STRAFE_ALARM_AFTER`), as of the last update. */
+  strafeAlarm = false
+  /** Play seconds without a strafe since the player got going (or since
+   *  the last strafe card); -1 until he first walks or shoots. */
+  private noStrafe = -1
+  private strafeShownAt = -1
+  private strafeShows = 0
 
   constructor() {
     for (const id of Object.keys(HINTS) as HintId[]) {
@@ -364,12 +389,16 @@ export class Coach {
     if (!c.playing) {
       this.moveAlarm = false
       this.keysAlarm = false
+      this.strafeAlarm = false
       return
     }
     const t = c.time
+    const dt = Math.max(0, Math.min(0.25, t - (this.lastT < 0 ? t : this.lastT)))
+    this.lastT = t
     if (this.controlAt < 0) this.controlAt = t
     const since = t - this.controlAt
-    this.keysAlarm = keysAlarmOn(c.family, !!c.keyed, this.mouseLooked, this.stepped || !!c.carried, since)
+    this.keysAlarm = keysAlarmOn(c.family, this.mouseLooked, this.stepped || !!c.carried, since)
+    this.stepStrafe(c, t, dt)
     this.moveAlarm = !this.stepped && !c.carried && since >= MOVE_ALARM_AFTER && since < MOVE_ALARM_AFTER + MOVE_ALARM_FOR &&
       this.teaches('move') && !this.mastered('move')
     const want = (id: HintId, on: boolean): void => {
@@ -430,6 +459,31 @@ export class Coach {
       if (s.recall > 0 && this.open(id) && (now || t < this.helpUntil)) {
         s.wantedUntil = Math.max(s.wantedUntil, t + 0.5)
       }
+    }
+  }
+
+  private lastT = -1
+
+  /** The strafe card's clock (`STRAFE_ALARM_AFTER`). */
+  private stepStrafe(c: CoachContext, t: number, dt: number): void {
+    if (c.family !== 'mouse' || profile.tips[STRAFE_TIP]) { this.strafeAlarm = false; return }
+    if (c.strafing) {
+      profile.tips[STRAFE_TIP] = 1
+      saveProfile()
+      this.strafeAlarm = false
+      return
+    }
+    if (this.strafeAlarm) {
+      if (t - this.strafeShownAt >= STRAFE_ALARM_FOR) { this.strafeAlarm = false; this.noStrafe = 0 }
+      return
+    }
+    if (this.noStrafe < 0) { if (c.active) this.noStrafe = 0; return }
+    if (!c.carried) this.noStrafe += dt
+    if (this.noStrafe >= STRAFE_ALARM_AFTER && this.strafeShows < STRAFE_ALARM_MAX &&
+      !c.combat && !this.quiet && !c.carried && !this.keysAlarm) {
+      this.strafeAlarm = true
+      this.strafeShownAt = t
+      this.strafeShows++
     }
   }
 

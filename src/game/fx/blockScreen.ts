@@ -1,6 +1,5 @@
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three'
-import { perfFlag } from '@/use/perfVariants'
-import { liteDecor } from '@/game/engine/sceneTier'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type BufferGeometry, type CanvasTexture } from 'three'
+import { ScreenSurface, SCREENS_LEGACY, stageCanvas, TEX_W, TEX_H } from './screenSurface'
 import { gameText } from '@/i18n/gameText'
 import { boundCode } from '@/game/engine/keyBindings'
 import { keyLabel } from '@/game/engine/keyLabels'
@@ -40,9 +39,8 @@ export const SCREEN_PROUD = 0.03
 export const MOUNT_W = 0.7
 export const MOUNT_H = 0.5
 export const MOUNT_SINK = 0.03
-/** The canvas (px). */
-export const TEX_W = 1024
-export const TEX_H = 640
+/** The stage (canvas px at full size; the surface scales it per tier). */
+export { TEX_W, TEX_H }
 /** One loop (s), and the moments in it: the Trooper lowers its shield and
  *  aims (0.45), its muzzle glows, it fires (FIRE); Flux's shield comes up at
  *  the last moment (PRESS), the perfect block (HIT), the shot flies back and
@@ -66,11 +64,6 @@ const MUZZLE_Y = FLOOR - 52 * FOE_S
 const HIT_X = FLUX_X + 128
 const SHOT_Y = FLOOR - 36 * FLUX_S
 const FOE_CHEST = FLOOR - 48 * FOE_S
-/** Redraws a second at most. */
-const FPS = 24
-/** A weak or mid-range device redraws (and re-uploads) the loop half as often. */
-const LITE_FPS = 12
-const SCREENS_LEGACY = perfFlag('screens-legacy')
 /** Fallback caption without a translator (tests). */
 const CAPTION_EN = 'Perfect block'
 
@@ -100,10 +93,11 @@ export class BlockScreen {
   readonly root = new Group()
   private readonly g: CanvasRenderingContext2D | null
   private readonly tex: CanvasTexture
+  private readonly surface: ScreenSurface
+  /** The idle motion's time (`ScreenSurface.time`). */
+  private get clock(): number { return this.surface.time }
   private readonly bezelMat = new MeshBasicMaterial({ color: '#16264f' })
   private readonly screenMat: MeshBasicMaterial
-  private clock = 0
-  private since = 1
   private device: ScreenDevice = 'mouse'
   private readonly toon: Toon
   private bg: HTMLCanvasElement | null = null
@@ -112,22 +106,20 @@ export class BlockScreen {
   /** `off`: how far the panel's root stands off the wall behind it (m); its
    *  bracket reaches back into the wall. */
   constructor(off = 0) {
-    const c = document.createElement('canvas')
-    c.width = TEX_W
-    c.height = TEX_H
-    this.g = c.getContext('2d')
+    this.surface = new ScreenSurface(LOOP, (u) => this.draw(u))
+    this.g = this.surface.g
     this.toon = new Toon(this.g as CanvasRenderingContext2D)
-    this.tex = new CanvasTexture(c)
-    this.tex.colorSpace = SRGBColorSpace
+    this.tex = this.surface.tex
     // No anisotropy: the panel faces the room, seldom at a grazing angle,
     // and 8× filtering on a 1024² texture that re-uploads at 24 Hz was a
     // fixed cost on every frame it is drawn (2.6.2 analysis).
     if (SCREENS_LEGACY) this.tex.anisotropy = 8
     this.screenMat = new MeshBasicMaterial({ map: this.tex, toneMapped: false })
+    this.surface.bind(this.screenMat)
     const [bezel, screen, mount] = blockScreenParts(off)
     this.root.add(new Mesh(bezel, this.bezelMat), new Mesh(screen, this.screenMat))
     if (mount) this.root.add(new Mesh(mount, this.bezelMat))
-    this.draw(0)
+    this.surface.paintNow(0)
   }
 
   /** Stand it with the panel's middle at (x, y, z), facing `yaw` (0: +z). */
@@ -137,23 +129,23 @@ export class BlockScreen {
     this.root.rotation.y = yaw
   }
 
-  /** One frame; `live` while Flux can see it (it stops drawing otherwise). */
+  /** One step; `live` while Flux is in the board's room and has it on
+   *  screen. Otherwise the loop holds still: no repaint, no upload. */
   update(dt: number, live: boolean, device: ScreenDevice): void {
     if (!live) return
-    this.clock += dt
-    this.since += dt
     if (device !== this.device) {
       this.device = device
-      this.since = 1
+      this.surface.invalidate()
     }
-    if (this.since < 1 / (SCREENS_LEGACY || !liteDecor() ? FPS : LITE_FPS)) return
-    this.since = 0
-    this.draw(this.clock % LOOP)
+    this.surface.step(dt, true)
   }
+
+  /** Flux left the board's room: free the weak tier's cached frames. */
+  release(): void { this.surface.release() }
 
   dispose(): void {
     this.root.removeFromParent()
-    this.tex.dispose()
+    this.surface.dispose()
     this.bezelMat.dispose()
     this.screenMat.dispose()
     this.root.traverse((o) => (o as Mesh).geometry?.dispose())
@@ -164,10 +156,7 @@ export class BlockScreen {
   /** The still parts (backdrop, floor grid, vignette), drawn once. */
   private backdrop(): HTMLCanvasElement | null {
     if (this.bg) return this.bg
-    const c = document.createElement('canvas')
-    c.width = TEX_W
-    c.height = TEX_H
-    const g = c.getContext('2d')
+    const { c, g } = stageCanvas(this.surface.plan)
     if (!g) return null
     const W = TEX_W
     const H = TEX_H
@@ -277,7 +266,7 @@ export class BlockScreen {
     const W = TEX_W
     const H = TEX_H
     const bg = this.backdrop()
-    if (bg) g.drawImage(bg, 0, 0)
+    if (bg) g.drawImage(bg, 0, 0, TEX_W, TEX_H)
     else {
       g.fillStyle = '#0b1a3a'
       g.fillRect(0, 0, W, H)
@@ -356,7 +345,6 @@ export class BlockScreen {
 
     // The caption, on its plate, and the frame.
     drawPlateAndFrame(g, gameText('train.screen.block', CAPTION_EN))
-    this.tex.needsUpdate = true
   }
 
   /**

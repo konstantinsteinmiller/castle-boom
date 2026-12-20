@@ -19,8 +19,13 @@
       @pointerdown.prevent.stop="relock"
       @keydown.enter.prevent="relock"
     )
-      div.relock-glyph
-        InputGlyph(kind="mouse" button="left" :click="true" :no-key="true")
+      div.relock-card
+        div.relock-glyph
+          InputGlyph(kind="mouse" button="left" :click="true" :no-key="true")
+        div.relock-label {{ t('clickToContinue') }}
+        div.relock-menu
+          KeyCap.relock-key(code="Escape")
+          span {{ t('ui.menu') }}
     MissionOverlays(v-if="flow.screen === 'mission'")
     SceneBubble(v-if="flow.screen === 'mission' || flow.screen === 'hub' || flow.screen === 'ending' || flow.screen === 'debrief'")
     GameModals(
@@ -37,6 +42,7 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputGlyph from '@/components/hud/InputGlyph.vue'
+import KeyCap from '@/components/hud/KeyCap.vue'
 import { loadMissionHud, loadMissionOverlays, loadGameModals, loadEndingLayer, loadDebriefLayer } from '@/game/lazy'
 import { app } from '@/game/engine/app'
 import { deviceClass } from '@/use/deviceProfile'
@@ -119,6 +125,7 @@ const hubWalking = (): boolean => flow.screen === 'hub' && hubTab.value === 'mis
 
 const openPause = () => {
   if (flow.modal) return
+  dropVeil()
   if (flow.screen === 'mission' && hud.phase === 'play') flow.modal = 'pause'
   // The 3D lab pauses too: it had no menu at all, and no way to leave.
   else if (hubWalking()) flow.modal = 'pause'
@@ -174,6 +181,12 @@ const onKey = (e: KeyboardEvent) => {
   // capture, and the lost capture opens the pause menu (`onLockLost`). The
   // same Esc must not then toggle the menu shut again.
   if (e.code === 'Escape' && (isPointerLocked() || unlockedRecently())) return
+  // The second Esc on the "click to continue" veil: the menu.
+  if (e.code === 'Escape' && relockVeil.value && !flow.modal) {
+    e.preventDefault()
+    if (!e.repeat) openPause()
+    return
+  }
   // The bot playing a mission: Esc and P leave it running (the player only
   // takes the mouse back; the run, the focus and the keys stay the game's).
   if (botActive.value && flow.screen === 'mission' && !flow.modal && (e.code === 'Escape' || e.code === 'KeyP')) {
@@ -217,7 +230,9 @@ onMounted(async () => {
     // Esc, alt-tab or a system dialog took the mouse back: pause, like
     // every desktop shooter.
     // Not while the bot plays: it plays on, the game keeps the keys.
-    onLockLost: () => { if (!botActive.value) openPause() },
+    // (2.6.4 playtests) In a mission a lost capture shows the big "click to
+    // continue" veil, not the full menu; a second Esc opens the menu.
+    onLockLost: () => { if (!botActive.value) onCaptureLost() },
     // Browser gestures (Opera's rocker, gesture extensions) must not take
     // the player off the page while captured; a lost capture keeps the
     // guard a moment longer, since the stroke that broke it may still end.
@@ -315,10 +330,25 @@ watch(() => [relockOwed.value, hud.phase, flow.modal, isAdShowing.value] as cons
   relockRelease = acquireAppPause()
 })
 const relock = () => {
+  dropVeil()
+  requestPointerLock(input)
+}
+/** The veil goes and the run it held resumes (or a menu takes over). */
+function dropVeil(): void {
+  if (!relockVeil.value) return
   relockVeil.value = false
   relockRelease?.()
   relockRelease = null
-  requestPointerLock(input)
+}
+/** Esc, alt-tab or a system dialog took the mouse back: in live mission
+ *  play, the run pauses under the veil; elsewhere (the lab's walk), the menu. */
+function onCaptureLost(): void {
+  if (flow.screen === 'mission' && hud.phase === 'play' && !flow.modal && !relockVeil.value) {
+    relockVeil.value = true
+    relockRelease = acquireAppPause()
+    return
+  }
+  openPause()
 }
 // The bot takes over: the mouse goes back to the player at once, and any
 // "click to continue" veil goes (the bot needs no capture). Keyboard focus
@@ -409,6 +439,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/tech' as *
 .scene-root
   position: fixed
   inset: 0
@@ -422,6 +453,33 @@ onUnmounted(() => {
   place-items: center
   background: rgba(6, 10, 26, 0.45)
   cursor: pointer
+.relock-card
+  +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 0.9rem)
+  display: flex
+  flex-direction: column
+  align-items: center
+  gap: clamp(8px, 2vmin, 16px)
+  padding: clamp(14px, 3vmin, 28px) clamp(22px, 5vmin, 48px)
+  pointer-events: none
+.relock-label
+  font-family: var(--font-ui)
+  font-size: clamp(26px, 6vmin, 52px)
+  color: #fff4c8
+  text-transform: uppercase
+  letter-spacing: 0.04em
+  // A thick dark ink outline on the light text: readable over any scene.
+  text-shadow: 0 0 2px #070d1c, 2px 2px 0 #070d1c, -2px 2px 0 #070d1c, 2px -2px 0 #070d1c, -2px -2px 0 #070d1c, 0 3px 0 #070d1c, 0 -3px 0 #070d1c, 3px 0 0 #070d1c, -3px 0 0 #070d1c
+.relock-menu
+  display: flex
+  align-items: center
+  gap: 0.5em
+  font-family: var(--font-ui)
+  font-size: clamp(15px, 2.6vmin, 22px)
+  color: #dfe7ff
+  text-shadow: 0 0 2px #070d1c, 1px 1px 0 #070d1c, -1px 1px 0 #070d1c, 1px -1px 0 #070d1c, -1px -1px 0 #070d1c
+.relock-key
+  font-size: 1em
+  color: #fff4c8
 .relock-glyph
   width: clamp(96px, 16vmin, 132px)
   aspect-ratio: 140 / 112

@@ -70,13 +70,13 @@
       circle(cx="54" cy="54" r="6" class="stick-shine")
 
   //- ── A finger tracing an ∞: drag to move (touch) ──
-  svg.glyph(v-else-if="kind === 'infinity'" :viewBox="INFINITY.viewBox" aria-hidden="true")
+  svg.glyph(v-else-if="kind === 'infinity'" :class="{ still }" :viewBox="INFINITY.viewBox" aria-hidden="true")
     path.inf-halo(:d="INFINITY.d")
     path.inf-guide(:d="INFINITY.d")
     //- Twice: riding the ∞, and resting on it for reduced motion (CSS shows
     //- one). SMIL moves the finger and its streak on one clock, so the
     //- streak's head never leaves the fingertip.
-    g(v-for="pose in POSES" :key="pose" :class="`inf-${pose}`")
+    g(v-for="pose in poses" :key="pose" :class="`inf-${pose}`")
       path.inf-streak(:d="INFINITY.d" :stroke-dasharray="INFINITY.dashArray" :stroke-dashoffset="INFINITY.dashRest")
         animate(
           v-if="pose === 'live'"
@@ -176,7 +176,12 @@ const props = withDefaults(defineProps<{
   /** mouse: no key cap beside it (the capture glyph: that click takes the
    *  mouse, no key does). */
   noKey?: boolean
-}>(), { label: '', code: '', litKey: '', wide: false, button: 'left', drag: false, move: false, hold: false, click: false, mode: 'tap', noKey: false })
+  /** infinity: the resting pose only, no SVG animation. On a weak device's
+   *  controls panel the ∞'s SMIL clock repainted the whole filtered modal and
+   *  its blurred backdrop every frame (2.6.4 playtests: a Mali-G52 phone at
+   *  0–5 fps for 4 s after landing, the panel open over the game). */
+  still?: boolean
+}>(), { still: false, label: '', code: '', litKey: '', wide: false, button: 'left', drag: false, move: false, hold: false, click: false, mode: 'tap', noKey: false })
 
 /** A machined keycap's outline: two corners cut (top left, bottom right), as
  *  on every plate of the UI. A stroke follows the cuts, so the edge is
@@ -220,6 +225,7 @@ const mouseMode = computed(() => props.move ? 'move' : props.drag ? 'drag' : pro
 const glowId = `mglow-${useId()}`
 /** The ∞ finger, in motion and at rest. */
 const POSES = ['live', 'rest'] as const
+const poses = computed(() => (props.still ? (['rest'] as const) : POSES))
 </script>
 
 <style scoped lang="sass">
@@ -392,6 +398,8 @@ const POSES = ['live', 'rest'] as const
   stroke-width: 8
 .inf-rest
   display: none
+.still .inf-rest
+  display: inline
 // Hand
 .hand-outline rect
   fill: #141a33

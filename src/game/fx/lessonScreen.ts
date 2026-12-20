@@ -1,6 +1,5 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three'
-import { perfFlag } from '@/use/perfVariants'
-import { liteDecor } from '@/game/engine/sceneTier'
+import { Group, Mesh, MeshBasicMaterial, type CanvasTexture } from 'three'
+import { ScreenSurface, SCREENS_LEGACY, stageCanvas } from './screenSurface'
 import { gameText } from '@/i18n/gameText'
 import { boundCode } from '@/game/engine/keyBindings'
 import { keyLabel } from '@/game/engine/keyLabels'
@@ -58,11 +57,6 @@ export const LESSON_CAPTION: Readonly<Record<LessonScreenKind, readonly [string,
   weapon: ['train.screen.weapon', 'Copied weapon']
 }
 
-/** Redraws a second at most (the block screen's pace). */
-const FPS = 24
-/** A weak or mid-range device redraws (and re-uploads) the loop half as often. */
-const LITE_FPS = 12
-const SCREENS_LEGACY = perfFlag('screens-legacy')
 /** The stage (canvas px): the floor line. */
 const FLOOR = 470
 /** The last part of a loop fades out and the first fades in (s). */
@@ -87,33 +81,32 @@ export class LessonScreen {
   readonly root = new Group()
   private readonly g: CanvasRenderingContext2D | null
   private readonly tex: CanvasTexture
+  private readonly surface: ScreenSurface
+  /** The idle motion's time (`ScreenSurface.time`). */
+  private get clock(): number { return this.surface.time }
   private readonly bezelMat = new MeshBasicMaterial({ color: '#16264f' })
   private readonly screenMat: MeshBasicMaterial
   private readonly toon: Toon
-  private clock = 0
-  private since = 1
   private device: ScreenDevice = 'mouse'
   private bg: HTMLCanvasElement | null = null
 
   /** `off`: how far the panel's root stands off the wall behind it (m);
    *  `color`: the copied weapon's (the weapon screen). */
   constructor(readonly kind: LessonScreenKind, off = 0, private readonly color = '#ff8a3a') {
-    const c = document.createElement('canvas')
-    c.width = TEX_W
-    c.height = TEX_H
-    this.g = c.getContext('2d')
+    this.surface = new ScreenSurface(LESSON_LOOP[kind], (u) => this.draw(u))
+    this.g = this.surface.g
     this.toon = new Toon(this.g as CanvasRenderingContext2D)
-    this.tex = new CanvasTexture(c)
-    this.tex.colorSpace = SRGBColorSpace
+    this.tex = this.surface.tex
     // No anisotropy: the panel faces the room, seldom at a grazing angle,
     // and 8× filtering on a 1024² texture that re-uploads at 24 Hz was a
     // fixed cost on every frame it is drawn (2.6.2 analysis).
     if (SCREENS_LEGACY) this.tex.anisotropy = 8
     this.screenMat = new MeshBasicMaterial({ map: this.tex, toneMapped: false })
+    this.surface.bind(this.screenMat)
     const [bezel, screen, mount] = blockScreenParts(off)
     this.root.add(new Mesh(bezel, this.bezelMat), new Mesh(screen, this.screenMat))
     if (mount) this.root.add(new Mesh(mount, this.bezelMat))
-    this.draw(0)
+    this.surface.paintNow(0)
   }
 
   /** Stand it with the panel's middle at (x, y, z), facing `yaw` (0: +z). */
@@ -123,23 +116,23 @@ export class LessonScreen {
     this.root.rotation.y = yaw
   }
 
-  /** One frame; `live` while Flux can see it (it stops drawing otherwise). */
+  /** One step; `live` while Flux is in the board's room and has it on
+   *  screen. Otherwise the loop holds still: no repaint, no upload. */
   update(dt: number, live: boolean, device: ScreenDevice): void {
     if (!live) return
-    this.clock += dt
-    this.since += dt
     if (device !== this.device) {
       this.device = device
-      this.since = 1
+      this.surface.invalidate()
     }
-    if (this.since < 1 / (SCREENS_LEGACY || !liteDecor() ? FPS : LITE_FPS)) return
-    this.since = 0
-    this.draw(this.clock % LESSON_LOOP[this.kind])
+    this.surface.step(dt, true)
   }
+
+  /** Flux left the board's room: free the weak tier's cached frames. */
+  release(): void { this.surface.release() }
 
   dispose(): void {
     this.root.removeFromParent()
-    this.tex.dispose()
+    this.surface.dispose()
     this.bezelMat.dispose()
     this.screenMat.dispose()
     this.root.traverse((o) => (o as Mesh).geometry?.dispose())
@@ -151,7 +144,7 @@ export class LessonScreen {
     const g = this.g
     if (!g) return
     const bg = this.backdrop()
-    if (bg) g.drawImage(bg, 0, 0)
+    if (bg) g.drawImage(bg, 0, 0, TEX_W, TEX_H)
     else {
       g.fillStyle = '#0b1a3a'
       g.fillRect(0, 0, TEX_W, TEX_H)
@@ -169,17 +162,13 @@ export class LessonScreen {
     this.input(g, 150, 112, lessonInputDown(this.kind, u), u)
     const [key, en] = LESSON_CAPTION[this.kind]
     drawPlateAndFrame(g, gameText(key, en))
-    this.tex.needsUpdate = true
   }
 
   /** The still parts: the training hall's backdrop (the block screen's), the
    *  pads where the actors stand, and the kick's tower. Drawn once. */
   private backdrop(): HTMLCanvasElement | null {
     if (this.bg) return this.bg
-    const c = document.createElement('canvas')
-    c.width = TEX_W
-    c.height = TEX_H
-    const g = c.getContext('2d')
+    const { c, g } = stageCanvas(this.surface.plan)
     if (!g) return null
     const W = TEX_W
     const H = TEX_H

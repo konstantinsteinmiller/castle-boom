@@ -3,7 +3,7 @@
     div.group(v-for="g in groups" :key="g.key" :data-group="g.key")
       div.row(v-for="r in g.rows" :key="r.key" :data-row="r.key" role="img" :aria-label="ariaOf(r)")
         div.input(:class="[r.glyph.kind, { keyed: !!ALSO_KEY[r.key] && r.glyph.kind === 'mouse' }]")
-          InputGlyph(v-bind="r.glyph")
+          InputGlyph(v-bind="r.glyph" :still="stillGlyphs")
           //- A parry is one press ON the beat: the ring closes as it lands,
           //- as on the coach's parry card.
           span.parry-ring(v-if="r.key === 'parry'")
@@ -25,6 +25,7 @@ import { input } from '@/game/boot'
 import { actionKeyLabel } from '@/game/engine/keyLabels'
 import { keyAriaParams } from './keyAria'
 import { hud } from '@/game/state/hud'
+import { deviceTier } from '@/game/engine/sceneTier'
 
 /**
  * Every control at a glance, in the pause menu, for the input family in use.
@@ -52,6 +53,8 @@ interface Row {
 interface Group { key: 'movement' | 'combat' | 'items'; rows: Row[] }
 
 const family = computed(() => input.device)
+/** Weak and mid-range devices: the glyphs hold still (`InputGlyph.still`). */
+const stillGlyphs = deviceTier() !== 'strong'
 const groups = computed<Group[]>(() => family.value === 'touch'
   ? [
       {

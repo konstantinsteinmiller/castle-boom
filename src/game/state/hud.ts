@@ -100,6 +100,8 @@ export const hud = shallowReactive({
   hints: [] as HintView[],
   /** The keys card: a desktop player who has only moved the mouse (`Coach.keysAlarm`). */
   keysAlarm: false,
+  /** The strafe card: the keys card again with A and D lit (`Coach.strafeAlarm`). */
+  strafeAlarm: false,
   /** The scene lesson on screen, if any (see `sim/lessons.ts`). */
   lesson: null as LessonView | null,
   /** The hand in use: keycaps show on prompts only for mouse + keys. */

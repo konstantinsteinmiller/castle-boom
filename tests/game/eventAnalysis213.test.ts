@@ -183,7 +183,9 @@ describe("the cliff hall's Hardhat lowers the drawbridges", () => {
     for (const b of feat.bridges) expect(b.p).toBe(0)
     hat.state = 'dead'
     run(OUT_TIME + 1)
-    for (const b of feat.bridges) expect(b.p).toBe(1)
+    for (const b of feat.bridges.filter(x => x.group >= 0)) expect(b.p).toBe(1)
+    // The middle deck waits for the whole hall: the drone still hovers.
+    expect(feat.bridges.filter(x => x.group < 0).map(x => x.p)).toEqual([0])
     // The blue drone is spent with it.
     expect(feat.drones[0]!.down).toBe(true)
   })

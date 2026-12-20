@@ -99,3 +99,10 @@ html:is(:lang(th), :lang(hi), :lang(ar)) body *
   *
     scrollbar-width: thin
     scrollbar-color: var(--ui-cyan) var(--ui-ink)
+
+// A weak device (`html.tier-weak`, set at boot): modals hold still, as under
+// reduced motion. A looping animation inside a modal's drop-shadowed frame
+// repainted the whole frame every frame (2.6.4 playtests: a weak phone at
+// 0–5 fps with the controls panel open; software GL 9 → 60 fps without them).
+html.tier-weak .f-modal *
+  animation: none !important

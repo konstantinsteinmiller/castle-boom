@@ -955,7 +955,7 @@ export const HOLD_GAP = 0.05
  * shaft reads in the sector's own materials. Every piece sits HOLD_GAP or
  * more off the wall.
  */
-export const kickShaftParts = (L: Pick<Ladder, 'i' | 'j' | 'di' | 'dj' | 'y0' | 'y1'>, theme: Theme): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
+export const kickShaftParts = (L: Pick<Ladder, 'i' | 'j' | 'di' | 'dj' | 'y0' | 'y1' | 'secret'>, theme: Theme): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
   const toon: BufferGeometry[] = []
   const glow: BufferGeometry[] = []
   const kx = L.di ? (L.di > 0 ? (L.i + 1) * CELL : L.i * CELL) : (L.i + 0.5) * CELL
@@ -975,6 +975,7 @@ export const kickShaftParts = (L: Pick<Ladder, 'i' | 'j' | 'di' | 'dj' | 'y0' | 
   // straight side rails with rungs between read as a ladder to walk up.)
   const shift = (s: number, b: BufferGeometry): BufferGeometry => xform(b, [ax * s, 0, az * s])
   const chevron = (cy: number): void => {
+    if (L.secret) return
     for (const side of [-1, 1]) {
       // The two bars cross at the point: one 3 cm further off the wall, so
       // their flat facets never share a plane there.

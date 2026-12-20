@@ -696,6 +696,21 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   run, at most 30 times a second. The cliff hall's spike bed is four plain
   spikes a cell (room 10's view 122 k → 55 k triangles). The "objective
   trail" cost was the pup and the matrix walk, misread from a chunk name.
+  Round four (2026-12-20, from the 2.6.4 playtests,
+  reports/playtest-quits-2.6.4.html): the lesson boards animate only in
+  Flux's room and only in view. Strong boards are 1024×640 at 12 Hz;
+  medium and weak are 512×320 at 6 Hz with no mipmaps. Weak devices bake
+  each loop once and swap the frames (charge board, weak 4×: 30 → 44 / 35 fps,
+  p95 66 → 34–51 ms). The Mali landing freeze was the touch controls panel:
+  an animated ∞ under a blurred, drop-shadowed modal (software GL 5.75 →
+  59.75 fps with still glyphs, no blur and no looping animations in weak
+  modals). The hidden tower's foothold has no up-arrow (`Ladder.secret`). A
+  lost mouse capture shows a plated "click to continue" card with "Esc
+  Menu", and a second Esc opens the menu. Desktop: the keys card comes after
+  2 s of turning without walking, and only walking puts it away. A strafe
+  card (A and D lit gold) follows 30 s of walking or shooting without a
+  strafe, outside fights, at most twice a mission and never after the first
+  strafe.
 
 - [ ] #Event-Analysis I ran a Player Fit Test was an average playtime
   of 5 minutes 1 seconds with version "2.6.2" (the game is still not exceeding the 8 minutes we aim for to get accepted for a Poki release). In order for this game to be successful it

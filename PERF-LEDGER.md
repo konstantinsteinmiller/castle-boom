@@ -643,3 +643,42 @@ the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
   - What is left is mostly things that move or break: the pup, machines,
     crates, door frames, the lesson ghosts. No static-prop merge was worth it.
 
+
+## 2026-12-20 — Round four: lesson boards and the landing freeze (2.6.4 playtests)
+
+- **Source:** the 2.6.4 playtest recordings. Mali-G57 phones ran at 4–5 fps in
+  exactly the four rooms with a lesson board, and a Mali-G52 phone froze
+  at 0–5 fps for ~4 s right after the beam-in.
+- **Lesson boards** (`?perf=screens-legacy` brings back the old boards).
+  - They animate only in Flux's own room and only while they're in view.
+    Otherwise they stop, and the texture uploads stop with them.
+  - Strong: 1024 × 640 at 12 Hz (was 24). Medium and weak: 512 × 320 at
+    6 Hz (was 12), no mipmaps.
+  - Weak: each loop is painted once into its own frame textures (about 30
+    frames a board) and then only swapped, so no more canvas redraws or uploads.
+  - The frames are freed when Flux leaves the room.
+  - Measured on the weak profile, 4× CPU, standing at the charge board for
+    18 s, two interleaved pairs: 30.7 / 28.5 → **44.1 / 34.8 fps**; median
+    frame 33 → 17 / 33 ms; p95 66 → **34 / 51 ms**; board pixels uploaded
+    9.2 / 17.0 M → **2.3 / 0.8 M**; 14 / 26 mipmap rebuilds → 0.
+  - Texture memory at landing: 3.5 → 1.0 MB.
+- **The landing freeze.** It was not a shader compile. All 130 programs
+  link during the beam-in on both builds, with about 1.1 s of link waits.
+  - The cause was the touch controls panel that opens right after landing.
+    Its animated ∞ glyph (SVG SMIL), plus the touch HUD's own ∞ behind it,
+    sat under a drop-shadowed modal with a backdrop blur, so Chrome repainted
+    the whole screen every frame.
+  - Software GL, modal open: 2.6.4 **5.75 fps**. Pausing SMIL alone: 60.
+    With the SMIL gone, the modal's looping CSS animations still held it at
+    9 fps.
+  - Fix: still glyphs in the controls panel on non-strong devices. The
+    coach's glyphs hold still while the game is paused or a modal is open.
+    On weak devices modals have no blur and no looping animations
+    (`html.tier-weak`).
+  - Result: **59.75 fps** with the modal open (software GL, weak profile).
+    Over the whole landing window, the first 10 s after the panel opens run
+    at 60 fps vs 6 on 2.6.4.
+- **Instrument note:** software GL at 4× makes the first seconds after the
+  beam-in 0–8 fps on both builds, because the 3D frame itself is that slow
+  there. It can't separate the freeze from ordinary rendering. Use the
+  hardware-GL run for compiles and uploads, and software GL for paint cost.

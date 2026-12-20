@@ -49,8 +49,11 @@ const toon = (geos: BufferGeometry[]): Mesh => {
 const smooth = (t: number): number => t * t * (3 - 2 * t)
 
 /** `n` sections of `len` metres each; the lamp on the `side` (±1: local z)
- *  of the deck's start, against the tower's wall. */
-export const buildDrawbridge = (n: number, len: number, side: 1 | -1 = 1): DrawbridgeMesh => {
+ *  of the deck's start, against the tower's wall. `sink`: how far under the
+ *  top a retracted section waits (a deck at floor level, with no tower to
+ *  hide in, waits deep enough that its rails stay under the floor and rises
+ *  out of the pit's lip as it comes). */
+export const buildDrawbridge = (n: number, len: number, side: 1 | -1 = 1, sink = SUNK): DrawbridgeMesh => {
   const root = new Group()
   const deck = new Group()
   const sections: Group[] = []
@@ -85,7 +88,7 @@ export const buildDrawbridge = (n: number, len: number, side: 1 | -1 = 1): Drawb
       const sunk = -len / 2
       const s = sections[k]!
       s.position.x = sunk + (out - sunk) * e
-      s.position.y = -(SUNK + 0.04 * k) * (1 - e)
+      s.position.y = -(sink + 0.04 * k) * (1 - e)
       // Fully retracted, nothing of it is drawn: it is inside the tower.
       s.visible = e > 0.001
     }

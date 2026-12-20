@@ -21,7 +21,10 @@ import { body, hostFor } from './climbCheck'
 const map = generateWakeUpCall(1)
 const t = map.terrain!
 const CLIFF = 11
-const cliffShafts = (t.climbs ?? []).filter(c => c.room === CLIFF).map(c => t.ladders[c.ladders[0]!]!)
+const cliffClimbs = (t.climbs ?? []).filter(c => c.room === CLIFF).map(c => t.ladders[c.ladders[0]!]!)
+/** The kick tower (north, with the hologram); the south one has a ladder. */
+const cliffShafts = cliffClimbs.filter(L => L.kick)
+const cliffLadder = cliffClimbs.find(L => !L.kick)!
 const secret = t.ladders.find(l => l.branch)!
 
 /** Flux `out` m from a shaft's wall and `side` m along it, facing it. */
@@ -33,9 +36,26 @@ const at = (L: typeof secret, out: number, side: number) => {
 }
 
 describe('the cliff hall, made easier to stay in', () => {
-  it('has a kick shaft on each tower', () => {
-    expect(cliffShafts).toHaveLength(2)
-    for (const L of cliffShafts) expect(L.kick).toBe(true)
+  it('has a kick shaft on the north tower and a short ladder on the south one', () => {
+    expect(cliffClimbs).toHaveLength(2)
+    expect(cliffShafts).toHaveLength(1)
+    expect(cliffShafts[0]!.dj).toBe(-1)
+    expect(cliffLadder.dj).toBe(1)
+    expect(cliffLadder.y1 - cliffLadder.y0).toBeLessThanOrEqual(1.5)
+  })
+
+  it('the south ladder takes Flux onto its tower: push at the wall and climb', () => {
+    const run = new ClimbRun(hostFor(map, 'scrapyard'), 1)
+    const L = cliffLadder
+    const p = at(L, PLAYER_R + 0.2, 0)
+    const out: [number, number] = [0, 0]
+    for (let f = 0; f < 60 * 3; f++) {
+      run.stepBody(p, out, L.di, L.dj, 1 / 60, false)
+      p.x = out[0]
+      p.z = out[1]
+    }
+    expect(p.y).toBeCloseTo(L.y1, 1)
+    expect(Math.floor(p.z / CELL)).toBe(L.j + L.dj)
   })
 
   it('a slide anywhere in a shaft’s foot cell kicks, and the kick still takes Flux onto the ledge', () => {
@@ -77,7 +97,7 @@ describe('the cliff hall, made easier to stay in', () => {
     const said: string[] = []
     const host = { ...hostFor(map, 'scrapyard'), say: (l: string) => { said.push(l) } }
     const f = new DrawbridgeFeature(host as never, t)
-    expect(f.kicks).toHaveLength(2)
+    expect(f.kicks).toHaveLength(1)
     // (The drone itself is not made here: a machine wants a DOM for its shadow.)
     ;(f as unknown as { spawned: boolean }).spawned = true
     // On the hall floor, on the near side.

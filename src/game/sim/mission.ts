@@ -706,6 +706,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private xpPace: TutorialXpPace | null = null
   /** The Perfect Block room's wall screen by its door (`MapData.blockRoom`). */
   private blockScreen: BlockScreen | null = null
+  private blockScreenRoom = -1
   /** The other lesson rooms' wall screens (`MapData.lessonScreens`). */
   private lessonScreens: Array<{ sc: LessonScreen; room: number }> = []
   /** The tutorial's stalker, reward waves, spy cams, cargo pod and scrap pup. */
@@ -5436,6 +5437,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const sc = new BlockScreen(br.screen.off)
     sc.place(this.scene, br.screen.x, Math.max(0, floorAt(this.nav, br.screen.x, br.screen.z - 1)) + br.screen.y, br.screen.z, br.screen.yaw)
     this.blockScreen = sc
+    // The room it hangs in: a metre out from the panel, the way it faces.
+    this.blockScreenRoom = roomAt(this.map, br.screen.x + Math.sin(br.screen.yaw), br.screen.z + Math.cos(br.screen.yaw))
     this.addHolo('block', br.room, br.holo.x, br.holo.z, br.holo.yaw)
   }
 
@@ -5454,15 +5457,19 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
   }
 
-  /** Per step: each plays while Flux is in its room or near it. */
+  /** Per step: each plays only while Flux is in its room AND has it on
+   *  screen (2.6.4 playtests, all devices); otherwise its loop holds still
+   *  with no repaint or upload, and leaving the room frees a weak device's
+   *  cached frames. (`?perf=screens-legacy`: in its room or within 14 m.) */
   private stepLessonScreens(dt: number): void {
     if (!this.lessonScreens.length) return
     const p = this.player
     const here = roomAt(this.map, p.x, p.z)
     const device = hud.device === 'touch' ? 'touch' : 'mouse'
     for (const { sc, room } of this.lessonScreens) {
-      const near = here === room || Math.hypot(p.x - sc.root.position.x, p.z - sc.root.position.z) < 14
-      sc.update(dt, near && this.screenInView(sc.root), device)
+      const inRoom = here === room || (SCREENS_ALWAYS && Math.hypot(p.x - sc.root.position.x, p.z - sc.root.position.z) < 14)
+      if (!inRoom) sc.release()
+      sc.update(dt, inRoom && this.screenInView(sc.root), device)
     }
   }
 
@@ -5475,7 +5482,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const d = this.map.doors[br.door]
     const here = roomAt(this.map, this.player.x, this.player.z)
     const near = !!d && (here === d.from || here === d.to || Math.hypot(this.player.x - sc.root.position.x, this.player.z - sc.root.position.z) < 14)
-    sc.update(dt, near && this.screenInView(sc.root), hud.device === 'touch' ? 'touch' : 'mouse')
+    // The screen itself plays only from its own room, on screen (2.6.4).
+    const inRoom = SCREENS_ALWAYS ? near : here === this.blockScreenRoom
+    if (!inRoom) sc.release()
+    sc.update(dt, inRoom && this.screenInView(sc.root), hud.device === 'touch' ? 'touch' : 'mouse')
     const beacon = d ? this.doors.find(x => x.id === d.id)?.mesh.beacon : undefined
     if (beacon && near) beacon.color.setRGB(0.5, 0.96, 1).multiplyScalar(0.55 + 0.45 * Math.sin(this.time * 4) ** 2)
   }
@@ -6096,6 +6106,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     c.fireLesson = this.lessons.shootLive || (this.training.id === 'charge' && (this.training.phase === 'intro' || this.training.phase === 'try'))
     c.carried = !!this.climb?.locksMove()
     c.keyed = this.input.keyed
+    // A strafe key (not a turn key) moving Flux sideways; walking on or
+    // shooting means he is playing (the strafe card's clock, coach.ts).
+    c.strafing = this.input.device === 'mouse' && Math.abs(this.input.moveX) > 0.3
+    c.active = this.input.moveY > 0.3 || this.input.fireHeld
     const alarmWas = this.coach.moveAlarm
     this.coach.update(c)
     if (this.coach.moveAlarm && !alarmWas) playtest.moveAlarm('shown')
@@ -7176,6 +7190,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       hud.hints = views
     }
     if (hud.keysAlarm !== this.coach.keysAlarm) hud.keysAlarm = this.coach.keysAlarm
+    if (hud.strafeAlarm !== this.coach.strafeAlarm) hud.strafeAlarm = this.coach.strafeAlarm
     hud.slideReady = c.slideCd <= 0 && c.power >= this.stats.slideCost
     const pulse = this.time < this.slidePulseUntil
     if (hud.slidePulse !== pulse) hud.slidePulse = pulse

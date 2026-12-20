@@ -425,12 +425,13 @@ export class Builder {
    * deck slides out over (its top `y`), once the blue drone hovering over
    * cell `drone` (it hovers over that cell's floor) is shot down.
    */
-  drawbridge(i: number, j: number, di: number, dj: number, n: number, y: number, drone: { i: number; j: number }): void {
+  drawbridge(i: number, j: number, di: number, dj: number, n: number, y: number, drone: { i: number; j: number }, opts: { clear?: boolean } = {}): void {
     this.pits(i, j, i + di * (n - 1), j + dj * (n - 1))
     const k = this.k(drone.i, drone.j)
     this.drawbridges.push({
       i, j, di, dj, n, y, room: this.room[this.k(i - di, j - dj)]!,
-      drone: { x: cellCenter(drone.i), y: this.floor[k]!, z: cellCenter(drone.j) }
+      drone: { x: cellCenter(drone.i), y: this.floor[k]!, z: cellCenter(drone.j) },
+      ...(opts.clear ? { clear: true } : {})
     })
   }
 

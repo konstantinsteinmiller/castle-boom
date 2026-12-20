@@ -25,7 +25,7 @@ const rig = () => {
   const said: string[] = []
   const props = new Group()
   const host = {
-    nav, map, theme: THEMES.scrapyard, enemyLevel: 1,
+    nav, map, theme: THEMES.scrapyard, enemyLevel: 1, enemies: spawned,
     fx: { riseRing: vi.fn(), sparks: vi.fn(), emit: vi.fn() },
     sfx: vi.fn(), shake: vi.fn(), propParent: () => props,
     addEnemy: (e: Enemy) => { spawned.push(e) },
@@ -37,10 +37,15 @@ const rig = () => {
   return { map, nav, feat, spawned, said, host, body, run, props }
 }
 
+/** The drone's two decks (not the middle one, which waits for a cleared hall). */
+const decks = (r: ReturnType<typeof rig>) => r.feat.bridges.filter(b => b.group >= 0)
+const middle = (r: ReturnType<typeof rig>) => r.feat.bridges.find(b => b.group < 0)!
+const mid = (r: ReturnType<typeof rig>, b = middle(r)) => floorAt(r.nav, (b.def.i + 1.5) * CELL, (b.def.j + 0.5) * CELL)
+
 describe('the drawbridges', () => {
   it('start folded: the pit is a pit, and one blue drone hovers over the far lip', () => {
     const r = rig()
-    expect(r.feat.bridges).toHaveLength(2)
+    expect(r.feat.bridges).toHaveLength(3)
     r.run(1)
     expect(r.spawned).toHaveLength(1)
     const d = r.spawned[0]!
@@ -60,13 +65,13 @@ describe('the drawbridges', () => {
     const d = r.spawned[0]!
     d.state = 'dead'
     r.run(OUT_TIME * 0.5)
-    for (const b of r.feat.bridges) {
+    for (const b of decks(r)) {
       expect(b.p).toBeGreaterThan(0.3)
       expect(b.p).toBeLessThan(1)
       expect(floorAt(r.nav, (b.def.i + 1.5) * CELL, (b.def.j + 0.5) * CELL)).toBeLessThan(0)
     }
     r.run(OUT_TIME)
-    for (const b of r.feat.bridges) {
+    for (const b of decks(r)) {
       expect(b.p).toBe(1)
       for (let n = 0; n < b.def.n; n++) expect(floorAt(r.nav, (b.def.i + n + 0.5) * CELL, (b.def.j + 0.5) * CELL)).toBeCloseTo(b.def.y, 5)
     }
@@ -126,6 +131,46 @@ describe('the drawbridges', () => {
     d.run(0.5)
     expect(d.spawned).toHaveLength(1)
     for (const x of d.feat.bridges) expect(x.p).toBe(0)
+  })
+
+  it('the middle deck comes out at floor level only once every machine of the hall is down', () => {
+    const r = rig()
+    r.run(0.5)
+    const room = r.feat.drones[0]!.room
+    const hat = { room, state: 'idle', opensBridge: true } as unknown as Enemy
+    const brute = { room, state: 'idle' } as unknown as Enemy
+    const elsewhere = { room: room - 1, state: 'idle' } as unknown as Enemy
+    r.spawned.push(hat, brute, elsewhere)
+    // The Hardhat down: the side decks come out, the drone still hovers.
+    hat.state = 'dead'
+    r.run(OUT_TIME + 0.5)
+    for (const b of decks(r)) expect(b.p).toBe(1)
+    expect(middle(r).p).toBe(0)
+    expect(mid(r)).toBeLessThan(0)
+    // The Guardroid too: still the drone.
+    brute.state = 'dead'
+    r.run(1)
+    expect(middle(r).p).toBe(0)
+    // The drone: the hall is clear (a machine of another room does not count).
+    r.spawned[0]!.state = 'dead'
+    r.run(OUT_TIME * 0.5)
+    expect(middle(r).p).toBeGreaterThan(0)
+    expect(mid(r)).toBeLessThan(0)
+    r.run(OUT_TIME)
+    expect(middle(r).p).toBe(1)
+    expect(middle(r).def.y).toBe(0)
+    for (let n = 0; n < 3; n++) expect(floorAt(r.nav, (middle(r).def.i + n + 0.5) * CELL, (middle(r).def.j + 0.5) * CELL)).toBeCloseTo(0, 5)
+    // No climb needed any more: the kick arrows and the hall's kick step stand down.
+    expect(r.feat.kicks.every(k => !k.arrow.root.visible)).toBe(true)
+    const b = r.body as unknown as { x: number; z: number }
+    b.x = (middle(r).def.i - 2 + 0.5) * CELL
+    b.z = (middle(r).def.j + 0.5) * CELL
+    expect(r.feat.objective(r.body)).toBeNull()
+    // Saved and resumed: out at once.
+    const c = rig()
+    c.feat.restore(JSON.parse(JSON.stringify(r.feat.save())))
+    expect(middle(c).p).toBe(1)
+    expect(mid(c)).toBeCloseTo(0, 5)
   })
 
   it('Atlas says her line once, at the foot of the first tower', () => {

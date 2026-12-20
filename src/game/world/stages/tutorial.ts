@@ -61,7 +61,10 @@ import { fightShowOn } from '@/game/engine/sceneTier'
  *                      Hardhat on the near side (2.1.3), and both decks slide
  *                      out; the Guardroid from the Crossing hall waits there.
  *                      The wall-kick's hologram stands at
- *                      the foot of the first tower; a chest on the far
+ *                      the foot of the first (north) tower; the south one
+ *                      has a short ladder. With every machine of the hall
+ *                      down, a third deck slides out across the middle at
+ *                      floor level, no climb at all. A chest on the far
  *                      ledge holds a blue (tuned) buster
  *   Arena              the Scrapper, 7 × 7
  *
@@ -260,17 +263,23 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // up its front), and on each the end of a deck that slides out over the
   // pit onto a ramp down to the far ledge.
   b.pits(35, L(18), 37, L(25))
-  for (const [j, foot, dj] of [[L(18), L(19), -1], [L(25), L(24), 1]] as const) {
+  // The north tower is the kick's (its hologram kicks up there); the south
+  // one has a short ladder, the way up for a player whose kicks keep failing.
+  for (const [j, foot, dj, kick] of [[L(18), L(19), -1, true], [L(25), L(24), 1, false]] as const) {
     b.level(33, j, 34, j, TOWER)
     b.stair(38, j, Ramp.NX, 0, TOWER)
     b.drawbridge(35, j, 1, 0, 3, TOWER, { i: 39, j: L(21) })
-    b.ladders.push({ i: 33, j: foot, di: 0, dj, y0: y, y1: TOWER, side: true, kick: true })
+    b.ladders.push({ i: 33, j: foot, di: 0, dj, y0: y, y1: TOWER, side: true, ...(kick ? { kick: true } : {}) })
     b.climbs.push({
       room: 11, tier: 0, cells: [b.k(33, j), b.k(34, j)], ladders: [b.ladders.length - 1], reward: 'bolts',
       top: { i: 34, j, y: TOWER }
     })
     b.rewards.push({ x: cellCenter(33), z: cellCenter(j), y: TOWER, room: 11, kind: 'bolts' })
   }
+  // The middle deck, at floor level: it comes out once every machine of the
+  // hall is down (the blue drone, the Hardhat, the Guardroid), the way over
+  // with no tower to climb. Last, so the drone's decks stay the first two.
+  b.drawbridge(35, L(22), 1, 0, 3, y, { i: 39, j: L(21) }, { clear: true })
   // The trail follows the first tower, then hops the cliff.
   b.link([33, L(19)], [39, L(19)], 'leap')
   // The reward for the puzzle: a chest on the far ledge, backed onto the east
@@ -293,7 +302,7 @@ export const generateWakeUpCall = (seed: number): MapData => {
   }
   // The tower: two cells against the Crossing hall's east wall, one kick up.
   b.level(41, 3, 41, 4, Z)
-  b.ladders.push({ i: 40, j: 3, di: 1, dj: 0, y0: y, y1: Z, side: true, kick: true, branch: true })
+  b.ladders.push({ i: 40, j: 3, di: 1, dj: 0, y0: y, y1: Z, side: true, kick: true, branch: true, secret: true })
   const kickId = b.ladders.length - 1
   b.rewards.push({ x: cellCenter(41), z: cellCenter(4), y: Z, room: 4, kind: 'bolts' })
   // Out through the wall, into a room of its own: a golem, a roller, two drones, a lamp puzzle.

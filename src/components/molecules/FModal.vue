@@ -305,6 +305,11 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   inset: 0
   background-color: rgba(4, 8, 18, 0.74)
   backdrop-filter: blur(4px)
+// A weak device (`html.tier-weak`, set at boot): no blur over the game. The
+// blur is redone over the whole screen whenever anything in the modal moves.
+:global(html.tier-weak) .f-modal__backdrop
+  backdrop-filter: none
+  background-color: rgba(4, 8, 18, 0.86)
 
 .f-modal__container
   position: relative

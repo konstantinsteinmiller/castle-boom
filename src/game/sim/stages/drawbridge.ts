@@ -19,10 +19,17 @@ import { AtlasCue, type StageFeature } from '../stageFeatures'
  * The lessons' big yellow arrow hangs over the drone until it is shot, so
  * it reads as the thing that works the bridge.
  *
+ * A `clear` deck (the tutorial's middle one, at floor level) has no drone:
+ * it comes out once every machine of its room is down, the drone included,
+ * and from then on the kick arrows and the kick reminder stand down.
+ *
  * The drone is spawned when play begins; a resumed stage that had the bridge
  * out has it out again at once (the save is one flag per drone).
  */
 
+/** A floor-level deck's sections wait this far under the floor (m): the
+ *  guard rails (0.65 m over the deck) stay out of sight. */
+const GROUND_SINK = 1.0
 /** How long the decks take to come out (s). */
 export const OUT_TIME = 2.4
 /** The drone's health: one quick shot takes it. */
@@ -43,7 +50,10 @@ interface BridgeRt {
   mesh: DrawbridgeMesh
   /** 0 in .. 1 out. */
   p: number
+  /** Its drone (`drones`), or -1 for a `clear` deck. */
   group: number
+  /** A `clear` deck: its room has been cleared (latched, saved). */
+  cleared: boolean
   x: number
   z: number
 }
@@ -88,8 +98,8 @@ export class DrawbridgeFeature implements StageFeature {
     const nav = host.nav
     const map = host.map
     for (const d of t.drawbridges ?? []) {
-      let group = this.drones.findIndex(q => Math.abs(q.x - d.drone.x) < 0.01 && Math.abs(q.z - d.drone.z) < 0.01)
-      if (group < 0) {
+      let group = d.clear ? -1 : this.drones.findIndex(q => Math.abs(q.x - d.drone.x) < 0.01 && Math.abs(q.z - d.drone.z) < 0.01)
+      if (group < 0 && !d.clear) {
         group = this.drones.length
         const arrow = new TargetArrow(ARROW_SIZE)
         host.propParent(d.drone.x, d.drone.z).add(arrow.root)
@@ -106,7 +116,8 @@ export class DrawbridgeFeature implements StageFeature {
       const px = -d.dj
       const pz = d.di
       const wall = map.cell[(d.j - d.dj + pz) * map.w + d.i - d.di + px] === Cell.Void
-      const mesh = buildDrawbridge(d.n, CELL, wall ? 1 : -1)
+      // A floor-level deck has no tower: it waits under the floor's lip.
+      const mesh = buildDrawbridge(d.n, CELL, wall ? 1 : -1, d.clear ? GROUND_SINK : undefined)
       // The hinge line: the near edge of the first cell, level with its top.
       const hx = d.di > 0 ? d.i * CELL : d.di < 0 ? (d.i + 1) * CELL : (d.i + 0.5) * CELL
       const hz = d.dj > 0 ? d.j * CELL : d.dj < 0 ? (d.j + 1) * CELL : (d.j + 0.5) * CELL
@@ -116,7 +127,7 @@ export class DrawbridgeFeature implements StageFeature {
         g.rotation.y = Math.atan2(-d.dj, d.di)
         host.propParent(hx, hz).add(g)
       }
-      this.bridges.push({ def: d, plat, mesh, p: 0, group, x: hx, z: hz })
+      this.bridges.push({ def: d, plat, mesh, p: 0, group, cleared: false, x: hx, z: hz })
       // Atlas: one line at the foot of the first bridge's tower.
       if (!this.cues.length) {
         const cx = hx - d.di * CELL * 2.5
@@ -146,8 +157,9 @@ export class DrawbridgeFeature implements StageFeature {
     const es = this.host.enemies
     if (es) for (const d of this.drones) if (!d.down && es.some(e => e.opensBridge && e.room === d.room && e.state === 'dead')) this.shotDown(d)
     for (const d of this.drones) this.point(d, dt)
+    for (const b of this.bridges) if (b.group < 0 && !b.cleared && this.roomClear(b.def.room)) b.cleared = true
     for (const b of this.bridges) {
-      const open = this.drones[b.group]!.down
+      const open = this.isOpen(b)
       const to = open ? 1 : 0
       if (b.p === to) continue
       b.p = open ? Math.min(1, b.p + dt / OUT_TIME) : 0
@@ -174,7 +186,7 @@ export class DrawbridgeFeature implements StageFeature {
   objective(p: ClimbBody): string | null {
     const map = this.host.map
     const here = map.room[Math.floor(p.z / CELL) * map.w + Math.floor(p.x / CELL)]
-    if (this.climbed || !this.drones.some(d => d.room === here)) return null
+    if (this.climbed || this.middleOut() || !this.drones.some(d => d.room === here)) return null
     return this.drones.some(d => !d.down) ? 'bridge' : this.kicks.length ? 'kick' : null
   }
 
@@ -188,9 +200,10 @@ export class DrawbridgeFeature implements StageFeature {
     const map = this.host.map
     const here = map.room[Math.floor(p.z / CELL) * map.w + Math.floor(p.x / CELL)]
     const inHall = this.drones.some(d => d.room === here)
-    const out = this.bridges.some(b => b.p >= 1)
+    const out = this.bridges.some(b => b.group >= 0 && b.p >= 1)
     if (out && inHall && p.y > this.kicks[0]!.y1 - 0.3) this.climbed = true
-    const show = out && inHall && !this.climbed
+    // The middle deck is out: no climb is needed any more.
+    const show = out && inHall && !this.climbed && !this.middleOut()
     for (const k of this.kicks) k.arrow.update(dt, show, k.x, k.y1, k.z)
     if (!show || !playing || p.ladder >= 0) return
     this.stuckT += dt
@@ -198,6 +211,26 @@ export class DrawbridgeFeature implements StageFeature {
       this.reminded = true
       this.host.say('hint.neon.kick')
     }
+  }
+
+  /** Open (or opening): its drone down, or its room cleared. */
+  private isOpen(b: BridgeRt): boolean {
+    return b.group < 0 ? b.cleared : this.drones[b.group]!.down
+  }
+
+  /** A `clear` deck is out and locked. */
+  private middleOut(): boolean {
+    return this.bridges.some(b => b.group < 0 && b.p >= 1)
+  }
+
+  /** Every machine of the room down: its drone spawned and fallen too (the
+   *  Hardhat lowering the other decks leaves the drone up; it counts). */
+  private roomClear(room: number): boolean {
+    if (!this.spawned) return false
+    const es = this.host.enemies
+    if (!es) return false
+    if (this.drones.some(d => d.room === room && d.e && d.e.state !== 'dead')) return false
+    return !es.some(e => e.room === room && e.state !== 'dead')
   }
 
   private spawn(): void {
@@ -241,17 +274,18 @@ export class DrawbridgeFeature implements StageFeature {
   }
 
   save(): unknown {
-    return { down: this.drones.map(d => (d.down ? 1 : 0)), cues: this.cues.map(c => (c.said ? 1 : 0)) }
+    return { down: this.drones.map(d => (d.down ? 1 : 0)), cues: this.cues.map(c => (c.said ? 1 : 0)), clear: this.bridges.map(b => (b.cleared ? 1 : 0)) }
   }
 
   restore(s: unknown): void {
-    const o = s as { down?: unknown; cues?: unknown } | null
+    const o = s as { down?: unknown; cues?: unknown; clear?: unknown } | null
     if (!o || typeof o !== 'object') return
     if (Array.isArray(o.down)) {
       this.drones.forEach((d, i) => { d.down = (o.down as unknown[])[i] === 1 })
+      if (Array.isArray(o.clear)) this.bridges.forEach((b, i) => { b.cleared = (o.clear as unknown[])[i] === 1 })
       // Out already: out at once, locked. Not yet: the drone is made again.
       for (const b of this.bridges) {
-        const out = this.drones[b.group]!.down
+        const out = this.isOpen(b)
         b.p = out ? 1 : 0
         b.mesh.set(b.p)
         b.plat.top = out ? b.def.y : -1e4

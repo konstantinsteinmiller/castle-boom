@@ -1,5 +1,6 @@
 import { createApp, watch } from 'vue'
 import router from '@/router'
+import { deviceTier } from '@/game/engine/sceneTier'
 import '@fontsource/russo-one/400.css'
 import '@fontsource/press-start-2p/400.css'
 import '@/assets/css/tailwind.css'
@@ -610,6 +611,10 @@ const bootstrap = async () => {
   app.use(i18n)
 
   app.mount('#app')
+
+  // The device tier as a class on <html> (`tier-weak|medium|strong`), for the
+  // styles a weak device skips (the modal blur over the game).
+  try { document.documentElement.classList.add(`tier-${deviceTier()}`) } catch { /* no WebGL to ask */ }
 
   // Publish the performance probe on `window.__perf` for the A/B runner
   // (`scripts/perf-ab.mjs`). No-ops entirely unless `?perfprobe=1` is set, so a
