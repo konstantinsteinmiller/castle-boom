@@ -15,6 +15,12 @@
 //   pnpm cinematic-trailer --draft --shots a --sheet   record only, a contact sheet per shot
 //   pnpm cinematic-trailer --short            the 30 s portrait cut for YouTube Shorts
 //                                             (cut-short.mjs, 720x1280; the options above apply)
+//   pnpm cinematic-trailer --shorts           the 2026-12 Shorts cut: 1080x1920 (dpr 3 over a
+//                                             360x640 phone), cut-shorts.mjs, ≤ 30 s
+//   … --cut <file.mjs>                        any other cut sheet (exploring: long takes + --sheet)
+//
+// A shot may start `skip` beats into its take (a fight opens on its hits, not
+// its wind-up): the take is recorded that much longer and trimmed.
 //
 // Output: preview-videos/mega-droid-cinematic-trailer.mp4 (H.264 High 4:2:0,
 // CRF 14, AAC 320k, −14 LUFS). Shot masters (lossless) and stems sit in
@@ -42,8 +48,10 @@ const val = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : nu
 // --v2: the human-style cut (cut-v2.mjs): a narrator and Flux speak, the pilot plays like a player.
 const V2 = has('--v2')
 // --short: the 30 s portrait cut (cut-short.mjs), on the v2 score and voices.
-const SHORT = has('--short')
-const { CUT, BAR_S, VOICE_DIR } = await import(SHORT ? './cut-short.mjs' : V2 ? './cut-v2.mjs' : './cut.mjs')
+const SHORTS = has('--shorts')
+const SHORT = has('--short') || SHORTS
+const CUT_FILE = val('--cut')
+const { CUT, BAR_S, VOICE_DIR } = await import(CUT_FILE ? `./${CUT_FILE}` : SHORTS ? './cut-shorts.mjs' : SHORT ? './cut-short.mjs' : V2 ? './cut-v2.mjs' : './cut.mjs')
 const DRAFT = has('--draft')
 const ASSEMBLE = has('--assemble')
 const SHEET = has('--sheet')
@@ -51,9 +59,11 @@ const ONLY = val('--shots')?.split(/[,+]/).filter(Boolean) ?? null
 const FPS = DRAFT ? 15 : 30
 const ORIENT = SHORT ? 'portrait' : 'landscape'
 // A draft is half the CSS pixels at dpr 1: the portrait one keeps the final's layout.
-const [W, H] = SHORT ? (DRAFT ? [360, 640] : [720, 1280]) : (DRAFT ? [960, 540] : [1920, 1080])
-const NAME = SHORT ? 'trailer-short' : V2 ? 'trailer-v2' : 'trailer'
-const TAG = SHORT ? '-short-720x1280' : V2 ? '-v2' : ''
+const [W, H] = SHORTS ? (DRAFT ? [360, 640] : [1080, 1920]) : SHORT ? (DRAFT ? [360, 640] : [720, 1280]) : (DRAFT ? [960, 540] : [1920, 1080])
+// The Shorts cut films the same 360x640 phone layout at dpr 3 (native 1080x1920).
+const DPR = DRAFT ? 1 : SHORTS ? 3 : 2
+const NAME = SHORTS ? 'trailer-shorts' : SHORT ? 'trailer-short' : V2 ? 'trailer-v2' : 'trailer'
+const TAG = SHORTS ? '-shorts-1080x1920' : SHORT ? '-short-720x1280' : V2 ? '-v2' : ''
 const WORK = join(ROOT, 'preview-videos', NAME + (DRAFT ? '-draft' : ''))
 const FINAL = DRAFT
   ? join(WORK, `mega-droid-cinematic-trailer${TAG}-draft.mp4`)
@@ -70,7 +80,7 @@ let at = 0
 const timeline = CUT.shots.map((s) => {
   const start = at
   at += s.bars * BAR_S
-  return { ...s, start, frames: frameAt(at) - frameAt(start), startFrame: frameAt(start) }
+  return { ...s, start, frames: frameAt(at) - frameAt(start), startFrame: frameAt(start), skipFrames: s.skip ? frameAt(s.skip * BAR_S / 4) : 0 }
 })
 const cardStart = at
 const cardFrames = frameAt(at + CUT.endCard.bars * BAR_S) - frameAt(at)
@@ -129,8 +139,8 @@ try {
       join(ROOT, 'tools/preview-video/record.mjs'),
       '--formats', 'trailer', '--scenarios', 'trailer-shot',
       // One extra frame of handle: the cut takes exactly `frames`.
-      '--duration', String((s.frames + 1) / FPS),
-      '--fps', String(FPS), '--orientations', ORIENT, `--${ORIENT}`, `${W}x${H}`, '--dpr', DRAFT ? '1' : '2',
+      '--duration', String((s.skipFrames + s.frames + 1) / FPS),
+      '--fps', String(FPS), '--orientations', ORIENT, `--${ORIENT}`, `${W}x${H}`, '--dpr', String(DPR),
       '--quality', DRAFT ? 'balanced' : 'lossless', '--no-poster',
       // Our server, by URL: the recorder never starts (or second-guesses) its own.
       '--url', server.url, '--no-serve',
@@ -138,7 +148,7 @@ try {
     ], { env: { TRAILER_SHOT: s.id, TRAILER_AUDIO_LOG: join(dir, 'audio-log.json') } })
     if (!existsSync(clip)) throw new Error(`shot ${s.id}: the recorder wrote no clip`)
     if (SHEET) {
-      const every = Math.max(1, Math.floor(s.frames / 12))
+      const every = Math.max(1, Math.floor((s.skipFrames + s.frames) / 12))
       await ff(['-i', clip, '-vf', `select='not(mod(n\,${every}))',scale=${SHORT ? 270 : 480}:-1,tile=${SHORT ? '6x2' : '4x3'}`, '-frames:v', '1', join(dir, 'sheet.png')])
       say(`sheet → ${join(dir, 'sheet.png')}`)
     }
@@ -150,7 +160,7 @@ try {
   try {
     for (const s of timeline) {
       const dir = join(WORK, 'shots', s.id)
-      const r = await renderShotSfx(browser, server.url ?? originFor(config.server.port), join(dir, 'audio-log.json'), s.frames / FPS + 0.05, join(dir, 'sfx.wav'))
+      const r = await renderShotSfx(browser, server.url ?? originFor(config.server.port), join(dir, 'audio-log.json'), (s.skipFrames + s.frames) / FPS + 0.05, join(dir, 'sfx.wav'))
       say(`sfx ${s.id}: ${r.sounds} sounds`)
     }
     // A boom on every flash cut: the game's own heavy stomp, through the same synth.
@@ -188,7 +198,8 @@ const place = (bus, src, at0, len, gain = 1) => {
   }
 }
 for (const s of timeline) {
-  place(sfxBus, decode(join(WORK, 'shots', s.id, 'sfx.wav')), s.startFrame / FPS, Math.round(s.frames / FPS * SR))
+  const fx = decode(join(WORK, 'shots', s.id, 'sfx.wav'))
+  place(sfxBus, fx.subarray(Math.round(s.skipFrames / FPS * SR) * 2), s.startFrame / FPS, Math.round(s.frames / FPS * SR))
 }
 place(sfxBus, decode(join(WORK, 'cut-hits.wav')), 0, N)
 // Atlas / the narrator and Flux (and one laugh from Vex): each line levelled on its own, then placed.
@@ -250,7 +261,7 @@ timeline.forEach((s, k) => {
   inputs.push('-i', join(WORK, 'shots', s.id, clipName))
   const flash = s.flash ? `,fade=t=in:st=0:d=${s.flash}:color=white` : ''
   const out = s.whiteOut ? `,fade=t=out:st=${(s.frames / FPS - s.whiteOut).toFixed(3)}:d=${s.whiteOut}:color=white` : ''
-  chains.push(`[${k}:v]trim=end_frame=${s.frames},setpts=PTS-STARTPTS,fps=${FPS},format=yuv444p${flash}${out}[v${k}]`)
+  chains.push(`[${k}:v]trim=start_frame=${s.skipFrames}:end_frame=${s.skipFrames + s.frames},setpts=PTS-STARTPTS,fps=${FPS},format=yuv444p${flash}${out}[v${k}]`)
 })
 // End card: the boot loader's night blue and grid, the logo fading in.
 const cardS = (cardFrames / FPS).toFixed(4)
