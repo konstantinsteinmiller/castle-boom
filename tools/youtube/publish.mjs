@@ -205,7 +205,7 @@ const upload = async (page, c, root, opts, log, remember = () => {}) => {
   await d.locator('#title-textarea #textbox').waitFor({ timeout: 120000 })
   await sleep(2500)
   await fillDetails(page, d, c, root, log)
-  const link = await d.locator('a[href*="youtu.be/"], .video-url-fadeable a').first().getAttribute('href')
+  const link = await d.locator('a[href*="youtu.be/"], a[href*="/shorts/"], .video-url-fadeable a').first().getAttribute('href')
   const id = (link ?? '').split('/').pop()
   log(`uploading as ${id}`)
   if (opts.dryRun) {
@@ -271,6 +271,10 @@ export const run = async ({ browser, configPath, opts = {}, log = console.log })
   const c = JSON.parse(readFileSync(cfgFile, 'utf8'))
   const stateFile = cfgFile.replace(/\.json$/, '.state.json')
   const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {}
+  // Studio counts a multi-word tag WITH its quotes, plus the commas between tags: past 500 it marks
+  // the Details step invalid, "Next" stays disabled and the upload is left a draft.
+  const tagChars = (c.tags ?? []).reduce((n, t) => n + t.length + (t.includes(' ') ? 2 : 0), 0) + Math.max(0, (c.tags ?? []).length - 1)
+  if (tagChars > 500) throw new Error(`tags are ${tagChars} characters by YouTube's count (quotes round multi-word tags, commas): the limit is 500`)
   const video = resolve(root, c.video)
   if (!existsSync(video)) throw new Error(`no video at ${video}`)
   const hash = sha256(video)

@@ -47,6 +47,7 @@
     "preview:video": "node tools/preview-video/record.mjs",
     "publish-trailer": "node tools/youtube/publish.mjs tools/youtube/trailer.json",
     "cinematic-trailer": "node tools/cinematic-trailer/make.mjs",
+    "release:shorts": "node tools/shorts-release/release.mjs",
     "voice:script": "node --experimental-strip-types --no-warnings tools/voice-script.mjs",
     "voice:report": "node --experimental-strip-types --no-warnings tools/voice-report.mjs",
     "voice:cards": "node --experimental-strip-types --no-warnings tools/voice/cards.mjs",
