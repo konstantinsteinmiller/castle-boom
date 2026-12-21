@@ -790,3 +790,6 @@ Wait for my "go" to start implementation, ask to review the decisions first.
     Keep Pitches Short: Keep the email under 150 words. Include a quick gameplay GIF embedded in the body, a clear 1-sentence hook ("what makes it unique"), store links, and a review key.   
     Reverb Communications
 
+- [] #press-kit please create a press kit with the new neon covers, the standard covers in    
+  /src/assets/promotion and the preview videos and the lastest v2 trailer and   
+  the shorts trailers and include all full-hd screenshots of the game from /src/assets/promotion and put it under src/assets/promotion

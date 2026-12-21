@@ -7,7 +7,7 @@
  * and 3:2 are trims of the 4:3, 2:3 a trim of the 9:16 (its own outpaint kept
  * ghosts of the stretched fill: art-sheets/promotion/blaze-clash/formats/rejected/). Every master goes through Real-ESRGAN 4x, the
  * sizes are cut with Lanczos, the logo comes from logoOverlay.mjs (never
- * top-left), and the file list is the one the old neon set used.
+ * top-left), and the file list is the one the neon set used.
  *
  *   node tools/promotion/blaze-clash-formats.mjs plates   the outpaint plates
  *   node tools/promotion/blaze-clash-formats.mjs paint    paint the missing masters
@@ -46,7 +46,7 @@ const BANDED = {
   '1x1': { size: [1275, 1275], top: 0.5, scene: 'Above them: the dark furnace-room walls with rising flames, smoke and a few flying rubble chunks. Below them: the glowing furnace floor with fire, molten light and debris.' },
   '9x16': { size: [1275, 2267], top: 0.51, scene: 'ONE coherent tall furnace scene, like looking up a burning furnace shaft: ABOVE them, dark brick furnace walls with big columns of black smoke and tall flames rising to the top, embers and a few big flying rubble blocks; BELOW them, a wide fire pit with roaring flames, a stone ledge and a glowing iron GRATE at the bottom, more rubble flying up. No repeated bands, no horizontal stripes: it reads as one continuous space.' }
 }
-/** Every file, as the old neon set had it: [w, h, family, formats bare, formats logo]. */
+/** Every file, as the neon set had it: [w, h, family, formats bare, formats logo]. */
 const SIZES = [
   [1920, 1080, '16x9', ['jpg', 'webp'], ['jpg', 'webp']],
   [800, 450, '16x9', ['jpg', 'webp'], ['jpg', 'webp']],
