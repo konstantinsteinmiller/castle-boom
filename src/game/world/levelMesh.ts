@@ -45,6 +45,10 @@ export interface LevelMeshes {
    *  while its door is. (The labyrinth's walls hide a frame whose rooms are
    *  both culled, so its frames share one always-visible group.) */
   doorFrames?: Object3D[]
+  /** Draw the door frames whose `doorFrames` stand-ins are visible, and no
+   *  others (a terrain map's frames share one set of meshes: `IndexRuns`).
+   *  Call after setting their visibility; cheap when nothing changed. */
+  syncFrames?: () => void
   /** Take a set-dressing prop (by `planDecor(...).props` index) out of its
    *  room's meshes: it was shot to bits (#169). */
   breakDecor?: (n: number) => void

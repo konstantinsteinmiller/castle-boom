@@ -10,7 +10,7 @@
       ref="fireBtn"
       type="button"
       :class="[{ held: fireDown, cue: chargeCue }, demoClass('fire')]"
-      :aria-label="t('combat.fire')"
+      :aria-label="labels.fire"
       @pointerdown.prevent.stop="fireStart"
       @pointermove.prevent.stop="fireDrag"
       @pointerup.prevent.stop="fireEnd"
@@ -35,7 +35,7 @@
       type="button"
       data-spot="block"
       :class="[{ held: hud.blockHeld, cue: hud.blockCue }, demoClass('block')]"
-      :aria-label="t('combat.block')"
+      :aria-label="labels.block"
       @pointerdown.prevent.stop="blockDown"
       @pointerup.prevent.stop="blockUp"
       @pointercancel.prevent.stop="blockUp"
@@ -57,7 +57,7 @@
       type="button"
       data-spot="slide"
       :class="[{ cooling: slideCooling, low: hud.slidePowerLow, ready: slideFlash, cue: hud.slideCue || hud.slidePulse }, demoClass('slide')]"
-      :aria-label="t('combat.slide')"
+      :aria-label="labels.slide"
       @pointerdown.prevent.stop="slide"
     )
       GameIcon(name="dodge")
@@ -191,6 +191,9 @@ const demoNow = (act: string): boolean =>
   !desk.value && ((hud.holoAct === act && hud.holoDown) || (act === 'fire' && hud.chargeShow === 'hold'))
 /** The charge show (`sim/chargeShow.ts`): the fire button bounces under
  *  yellow arrows while the game turns onto the drone and holds it down. */
+/** The buttons' fixed labels, translated once per language: the buttons
+ *  re-render on every cooldown tick (2026-12-21 profile). */
+const labels = computed(() => ({ fire: t('combat.fire'), block: t('combat.block'), slide: t('combat.slide') }))
 const chargeCue = computed(() => hud.chargeShow === 'aim' || hud.chargeShow === 'hold')
 /** The player's turn (the lesson's try): the button the lesson is about
  *  breathes until they have done it. The gel has its own ring. */

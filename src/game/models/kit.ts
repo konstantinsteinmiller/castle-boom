@@ -580,6 +580,10 @@ export const paintBy = (g: BufferGeometry, fn: (x: number, y: number, z: number)
 export const merge = (geos: BufferGeometry[], groups = false): BufferGeometry => {
   const out = mergeGeometries(geos, groups)
   if (!out) throw new Error('[kit] mergeGeometries failed — attribute mismatch')
+  // three's merge drops the flag: relative morph offsets (a door's halves
+  // sliding apart, `partMorph`) would then be read as absolute positions and
+  // the halves shrank toward the floor as they parted (2026-12-21).
+  if (geos.length && geos.every(g => g.morphTargetsRelative)) out.morphTargetsRelative = true
   return out
 }
 

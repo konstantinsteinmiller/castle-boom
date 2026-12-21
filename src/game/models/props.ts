@@ -447,7 +447,7 @@ const frameParts = (w: number, h: number, L: FrameLivery): FrameParts => {
 }
 
 /** How far each half of a plain door slides aside when parted (m). */
-const DOOR_PART = 0.35
+export const DOOR_PART = 0.35
 
 /** A plain door's geometry with one morph target: every vertex out along x,
  *  away from the middle, by DOOR_PART (its half's side is its x's sign). */

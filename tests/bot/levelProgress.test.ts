@@ -84,6 +84,58 @@ describe('the level track', () => {
     expect(hud.levelProgress).toBe(1)
   }, 120_000)
 
+  it('searches the walk again only when Flux changes room, and still fills as he walks in one (2026-12-21)', async () => {
+    const m = (await Mission.create(setupFromQuest(tutorialQuest(), null), createInput())) as unknown as M & {
+      progressSearchAt: number; progressPath: { n: number; x: Float32Array; z: Float32Array; s: Float32Array; len: number }
+      map: { room: number[]; w: number }
+    }
+    m.enter()
+    for (let i = 0; i < 300; i++) m.update(1 / 60, true)
+    hud.phase = 'play'
+    const roomOf = (x: number, z: number): number => m.map.room[Math.floor(z / CELL) * m.map.w + Math.floor(x / CELL)] ?? -1
+    const at = (p: typeof m.progressPath, s: number): [number, number] => {
+      let k = 1
+      while (k < p.n - 1 && p.s[k]! < s) k++
+      const s0 = p.s[k - 1]!, s1 = p.s[k]!
+      const t = s1 > s0 ? Math.min(1, Math.max(0, (s - s0) / (s1 - s0))) : 0
+      return [p.x[k - 1]! + (p.x[k]! - p.x[k - 1]!) * t, p.z[k - 1]! + (p.z[k]! - p.z[k - 1]!) * t]
+    }
+    // A spot along the walk with 4 m of the same room ahead of it.
+    const door = m.map.doors.find(d => d.boss)!
+    const walk = createTrailPath(4096)
+    expect(buildTrailPath(m.nav, m.map.start.x, m.map.start.z, cellCenter(door.i), cellCenter(door.j), walk)).toBe(true)
+    let sA = -1
+    for (let s = 6; s < walk.len - 6 && sA < 0; s += 0.5) {
+      const [ax, az] = at(walk, s)
+      const [bx, bz] = at(walk, s + 4)
+      const r = roomOf(ax, az)
+      if (r >= 0 && r === roomOf(bx, bz) && r === roomOf(...at(walk, s + 2))) sA = s
+    }
+    expect(sA).toBeGreaterThan(0)
+    const [ax, az] = at(walk, sA)
+    m.player.x = m.player.px = ax
+    m.player.z = m.player.pz = az
+    settle(m)
+    const searched = m.progressSearchAt
+    const before = hud.levelProgress
+    expect(searched).toBeGreaterThan(-Infinity)
+    // 4 m on along the walk, same room: no new search, more filled.
+    const [bx, bz] = at(walk, sA + 4)
+    expect(roomOf(bx, bz)).toBe(roomOf(ax, az))
+    m.player.x = m.player.px = bx
+    m.player.z = m.player.pz = bz
+    settle(m)
+    expect(m.progressSearchAt).toBe(searched)
+    expect(hud.levelProgress).toBeGreaterThan(before)
+    // Another room: searched again.
+    const [cx, cz] = at(walk, walk.len / 2)
+    expect(roomOf(cx, cz)).not.toBe(roomOf(ax, az))
+    m.player.x = m.player.px = cx
+    m.player.z = m.player.pz = cz
+    settle(m)
+    expect(m.progressSearchAt).toBeGreaterThan(searched)
+  }, 120_000)
+
   it('shows only before the fight, with a Master at the end, while playing', () => {
     Object.assign(hud, { phase: 'play', compass: [{ bearing: 0, kind: 'objective', dist: 10 }], levelProgress: 0.4, missionBoss: 'scrapper', bossName: '', objectiveDone: false })
     expect(levelTrackShown()).toBe(true)

@@ -18,6 +18,11 @@ import { liteDecor, deviceTier } from '../engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { decorParts } from '../models/decorProps'
+import { indexRuns } from './indexRuns'
+
+/** Baseline arm (`?perf=frames-legacy`): a group of three meshes per door
+ *  frame, as before 2026-12-21. */
+const FRAMES_LEGACY = perfFlag('frames-legacy')
 
 /**
  * A spike pit on a weak device (#perf-Analysis round three): the cliff hall's
@@ -893,7 +898,8 @@ export const buildClimbLevel = async (
   await assemble(await pass(o => firstSet.has(o), slice, onProgress), first, slice, (f) => onProgress(0.65 + f * 0.35))
   const frameMat = toonVC()
   const frameOutline = outlineMat(0.035)
-  const doorFrames = frameParts.map(({ decor: parts, batch }, n) => {
+  let syncFrames: (() => void) | undefined
+  const doorFrames = FRAMES_LEGACY ? frameParts.map(({ decor: parts, batch }, n) => {
     const g = new Group()
     g.name = `doorFrame${n}`
     const dgeo = batch.build()
@@ -905,8 +911,38 @@ export const buildClimbLevel = async (
     g.add(dol)
     root.add(g)
     return g
-  })
+  }) : (() => {
+    // Every frame in one set of meshes, three draw calls in all instead of
+    // three a door (2026-12-21): each door's `doorFrames` entry is an empty
+    // stand-in the mission shows and hides with its door, and `syncFrames`
+    // draws the shown doors' frames only (`IndexRuns`).
+    const stand = frameParts.map((_, n) => {
+      const g = new Group()
+      g.name = `doorFrame${n}`
+      root.add(g)
+      return g
+    })
+    const stripes = indexRuns(frameParts.map(p => p.batch.build()))
+    const bodies = indexRuns(frameParts.map(p => (p.decor.length ? merge(p.decor) : null)))
+    const set = new Group()
+    set.name = 'doorFrames'
+    if (stripes) set.add(still(new Mesh(stripes.geo, floorMat)))
+    if (bodies) {
+      set.add(still(new Mesh(bodies.geo, frameMat)))
+      const ol = still(new Mesh(bodies.geo, frameOutline))
+      ol.renderOrder = -1
+      set.add(ol)
+    }
+    root.add(set)
+    const on = (n: number): boolean => stand[n]!.visible
+    syncFrames = () => {
+      stripes?.show(on)
+      bodies?.show(on)
+    }
+    return stand
+  })()
   const out: LevelMeshes = { root, rooms, shells, sky: buildSky(theme), bounds, owner, doorFrames }
+  if (syncFrames) out.syncFrames = syncFrames
   if (first.length < nRooms) {
     const pending = new Set<number>()
     for (let r = 0; r < nRooms; r++) if (!firstSet.has(r)) pending.add(r)

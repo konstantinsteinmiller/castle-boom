@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
+  BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Scene, SphereGeometry, SRGBColorSpace, WebGLCubeRenderTarget, type WebGLRenderer, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   Quaternion, ShaderMaterial, Vector3, type Material
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -43,6 +43,13 @@ import { deviceTier } from '../engine/sceneTier'
  */
 
 const CITY_LEGACY = perfFlag('city-legacy')
+/** Baseline arm (`?perf=skyline-legacy`): the skyline's bodies and lights
+ *  as two meshes each, every triangle drawn, in the level's draw order
+ *  (before 2026-12-21). */
+const SKYLINE_LEGACY = perfFlag('skyline-legacy')
+/** Experiment (`?perf=city-baked`): the still skyline baked once into a
+ *  cube map round the level's centre and drawn as a backdrop (`bake`). */
+export const CITY_BAKED = perfFlag('city-baked')
 /** A weak device's share of the low tier's near buildings (#perf-Analysis
  *  2026-12-20: the owner's "about 70 % fewer"). */
 export const WEAK_CITY = 0.3
@@ -58,6 +65,7 @@ uniform float uHazeNear;
 uniform float uHazeFar;
 uniform float uHazeMax;
 uniform float uHazeLit;
+uniform float uHazeGlow;
 uniform float uCloudHaze;
 uniform float uReveal;
 uniform float uTime;
@@ -79,6 +87,11 @@ void main() {
     hazeMax *= uCloudHaze;
     if ( aW.y < -1.5 ) wp.xz += vec2( sin( uTime * 0.05 + aW.x ), cos( uTime * 0.037 + aW.x * 1.7 ) ) * CLOUD_DRIFT;
   }
+  #ifdef WINDOWS
+    // A light merged into the skyline's mesh (aW.y = 2, GLOW_MARK) keeps
+    // the lights' own, lighter haze.
+    if ( aW.y > 1.5 ) hazeMax = uHazeGlow;
+  #endif
   float d = distance( wp.xyz, cameraPosition );
   #ifdef VEHICLE
     // A vehicle's lights (aW.y = 1) cut through the haze further than its body.
@@ -112,9 +125,14 @@ void main() {
     c *= 1.0 - 0.5 * uNight * ( 1.0 - vW.y );
     if ( vW.x > 0.0 ) c *= 0.15 + 0.85 * step( 0.55, fract( uTime * 0.7 + vW.x ) );
   #elif !defined( GLOW )
+    // A light merged into the skyline's mesh (vW.y = 2): drawn as a GLOW.
+    float glowV = 0.0;
+    #ifdef WINDOWS
+      glowV = step( 1.5, vW.y );
+    #endif
     // At night the walls sink into the dark and the lights carry them.
     // (Clouds, vW.y < -0.5, keep their own palette: see cloudPalette.)
-    c *= 1.0 - 0.5 * uNight * step( -0.5, vW.y );
+    c *= 1.0 - 0.5 * uNight * step( -0.5, vW.y ) * ( 1.0 - glowV );
   #endif
   #ifdef WINDOWS
     // A grid of windows on every wall face (vW.y = 1), lit at random, more
@@ -124,11 +142,13 @@ void main() {
     vec2 id = floor( vUv );
     float win = step( 0.16, cell.x ) * step( cell.x, 0.84 ) * step( 0.28, cell.y ) * step( cell.y, 0.82 );
     float px = max( fwidth( vUv.x ), fwidth( vUv.y ) );
-    win = mix( win, 0.42, clamp( px * 2.2 - 0.4, 0.0, 1.0 ) ) * max( vW.y, 0.0 );
+    win = mix( win, 0.42, clamp( px * 2.2 - 0.4, 0.0, 1.0 ) ) * clamp( vW.y, 0.0, 1.0 ) * ( 1.0 - glowV );
     float rnd = fract( sin( dot( id, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
     float lit = step( 0.82 - 0.42 * uNight, rnd );
     c = mix( c, uGlass * ( 0.85 + 0.3 * rnd ), win * 0.8 );
     c += uLit * win * lit * ( 0.25 + 0.75 * uNight );
+    // A merged beacon blinks as the GLOW ones do.
+    if ( glowV > 0.5 && vW.x > 0.0 ) c *= 0.15 + 0.85 * step( 0.55, fract( uTime * 0.7 + vW.x ) );
   #endif
   #ifdef GLOW
     // Beacons: vW.x > 0 is a blink phase (aircraft warning lights).
@@ -145,6 +165,12 @@ interface CityLook {
   lit: Color
   night: number
 }
+
+/** The haze a light takes (the glow material's, and a light merged into
+ *  the skyline's one mesh). */
+const GLOW_HAZE = 0.32
+/** `aW.y` of a light merged into the skyline's mesh (`mergeSkyline`). */
+const GLOW_MARK = 2
 
 const cityMat = (look: CityLook, kind: 'body' | 'glow' | 'vehicle', hazeMax: number, hazeLit = hazeMax): ShaderMaterial =>
   new ShaderMaterial({
@@ -164,6 +190,8 @@ const cityMat = (look: CityLook, kind: 'body' | 'glow' | 'vehicle', hazeMax: num
       uHazeFar: { value: 320 },
       uHazeMax: { value: hazeMax },
       uHazeLit: { value: hazeLit },
+      // A light merged into the skyline's mesh (`GLOW_MARK`): the glow haze.
+      uHazeGlow: { value: GLOW_HAZE },
       // How much of the haze the clouds take (see VERT): the palette's.
       uCloudHaze: { value: 0.3 },
       uReveal: { value: 1 }
@@ -1350,8 +1378,13 @@ export interface Cityscape {
   root: Group
   quality: SceneQuality
   /** Place the traffic, tick the beacons, fade in what streamed (s, the
-   *  mission clock). */
-  update(t: number): void
+   *  mission clock). `eye`: the lens this frame (what the walls hide is
+   *  drawn only while it is above them; none: as if at Flux's eye). */
+  update(t: number, eye?: { x: number; y: number; z: number }): void
+  /** Experiment (`CITY_BAKED`): bake the still skyline into a cube map
+   *  (`size` px a face) seen from the level's centre, and draw that as a
+   *  backdrop round the lens instead. Once; the traffic stays 3D. */
+  bake(renderer: WebGLRenderer, size: number): void
   /**
    * Build more of what streams in, for at most `budgetMs` of this frame
    * (at least one job). The mission calls it once play has begun: the far
@@ -1377,6 +1410,73 @@ export interface Cityscape {
    *  reach round it and below it. Places them, so it moves the lure clock. */
   probe(t: number, emit: (x: number, y: number, z: number, r: number, below: number, kind: string) => void): void
   dispose(): void
+}
+
+/** Where a lens of the mission can be: over the level's footprint (a disc
+ *  round its centre, radius `r`), from `y0` up to `y1`. */
+export interface CityView { cx: number; cz: number; r: number; y0: number; y1: number }
+
+/**
+ * The skyline's bodies and lights as ONE geometry, one draw call (each
+ * light marked `GLOW_MARK`, drawn by the body shader as a glow), its
+ * triangles sorted (2026-12-21):
+ * - first those some lens in `view` can face (`seen`);
+ * - then, on a walled map (`below` = its walls' top), those wholly under
+ *   the walls' top (`high`): a lens no higher than the walls never sees
+ *   them, as the line from it to such a point crosses the outer wall below
+ *   its top. Drawn only while the lens is above the walls (`drawRange`);
+ * - none that no lens anywhere in `view` ever faces (its back face from
+ *   every point of the disc and band: the side of a tower turned away from
+ *   the level, a roof above every lens): the GPU culled those anyway, after
+ *   running them through the vertex shader.
+ * `view` null: merged and every triangle kept, in its order.
+ */
+export const mergeSkyline = (
+  body: BufferGeometry[], glow: BufferGeometry[], view: CityView | null, below: number | null
+): { geo: BufferGeometry; seen: number; high: number; dropped: number } => {
+  for (const g of glow) {
+    const aw = g.attributes.aW!
+    for (let i = 0; i < aw.count; i++) aw.setY(i, GLOW_MARK)
+  }
+  const geo = mergeGeometries([...body, ...glow])
+  const pos = geo.attributes.position!
+  if (!geo.index) {
+    const seq = new Uint32Array(pos.count)
+    for (let i = 0; i < seq.length; i++) seq[i] = i
+    geo.setIndex(new BufferAttribute(seq, 1))
+  }
+  const idx = geo.index!
+  if (!view) return { geo, seen: idx.count, high: 0, dropped: 0 }
+  const seen: number[] = []
+  const high: number[] = []
+  let dropped = 0
+  const { cx, cz, r, y0, y1 } = view
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2)
+    const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a)
+    const ux = pos.getX(b) - ax, uy = pos.getY(b) - ay, uz = pos.getZ(b) - az
+    const vx = pos.getX(c) - ax, vy = pos.getY(c) - ay, vz = pos.getZ(c) - az
+    // The face's normal (counter-clockwise front, as three culls).
+    const nx = uy * vz - uz * vy
+    const ny = uz * vx - ux * vz
+    const nz = ux * vy - uy * vx
+    // The most any lens in the view sees of its front: n . (lens - a),
+    // at its best over the disc and the band of heights.
+    const most = nx * (cx - ax) + nz * (cz - az) + r * Math.hypot(nx, nz) + Math.max(ny * (y0 - ay), ny * (y1 - ay))
+    if (!(most > 0)) {
+      dropped++
+      continue
+    }
+    const list = below !== null && Math.max(ay, pos.getY(b), pos.getY(c)) < below ? high : seen
+    list.push(a, b, c)
+  }
+  const n = seen.length + high.length
+  const out = pos.count > 65535 ? new Uint32Array(n) : new Uint16Array(n)
+  out.set(seen)
+  out.set(high, seen.length)
+  geo.setIndex(new BufferAttribute(out, 1))
+  geo.setDrawRange(0, seen.length)
+  return { geo, seen: seen.length, high: high.length, dropped }
 }
 
 const NIGHT: Record<string, number> = { scrapyard: 0.15, blaze: 0.45, cryo: 0.1, volt: 1, gale: 0.1, magnet: 0.55, drill: 0.35, tide: 0.1, neon: 1, rotor: 0.05, fortress: 0.9 }
@@ -1427,7 +1527,7 @@ export const buildCityscape = async (
   }
   const litBase = look.lit.clone()
   const bodyMat = cityMat(look, 'body', 0.6)
-  const glowMat = cityMat(look, 'glow', 0.32)
+  const glowMat = cityMat(look, 'glow', GLOW_HAZE)
   const vehMat = cityMat(look, 'vehicle', 0.5, 0.3)
   const vehLight = cityMat(look, 'glow', 0.3)
   // The rockets' smoke: the vehicles' shading, see-through.
@@ -1531,13 +1631,35 @@ export const buildCityscape = async (
     if (i % 12 === 11) await slice()
   }
   await slice()
-  const bodyMesh = new Mesh(mergeGeometries(kit.body), bodyMat)
+  // Every lens of the mission stands over the level (the camera's cut-ins and
+  // the beam-in included); a walled map (no terrain: rooms and their outer
+  // walls, all WALL_H tall) hides what stands below its walls' top.
+  const view: CityView | null = SKYLINE_LEGACY ? null : { cx, cz, r: reach + 2, y0: -3, y1: top + 40 }
+  const below = !SKYLINE_LEGACY && !map.terrain ? WALL_H - 0.05 : null
+  /** The skyline's meshes, each with its triangle counts (`mergeSkyline`). */
+  const skyline: Array<{ mesh: Mesh; seen: number; high: number }> = []
+  const addSkyline = (b: BufferGeometry[], g: BufferGeometry[], mat: ShaderMaterial, glow: ShaderMaterial): void => {
+    if (SKYLINE_LEGACY) {
+      for (const [list, m] of [[b, mat], [g, glow]] as const) {
+        const mesh = new Mesh(mergeGeometries(list), m)
+        mesh.frustumCulled = false
+        root.add(mesh)
+      }
+      return
+    }
+    const sk = mergeSkyline(b, g, view, below)
+    const mesh = new Mesh(sk.geo, mat)
+    mesh.frustumCulled = false
+    // After the level's own solids: whatever of it the walls hide is never
+    // shaded (2026-12-21: drawn in the level's order, before walls nearer the
+    // lens, it was shaded and then painted over).
+    mesh.renderOrder = 1
+    mesh.name = 'skyline'
+    root.add(mesh)
+    skyline.push({ mesh, seen: sk.seen, high: sk.high })
+  }
+  addSkyline(kit.body, kit.glow, bodyMat, glowMat)
   await slice()
-  const glowMesh = new Mesh(mergeGeometries(kit.glow), glowMat)
-  await slice()
-  bodyMesh.frustumCulled = false
-  glowMesh.frustumCulled = false
-  root.add(bodyMesh, glowMesh)
 
   // ── What streams in: the far band and the landmarks, a piece per job ──
   const jobs: Array<() => void> = []
@@ -1562,23 +1684,16 @@ export const buildCityscape = async (
   const reveals: Array<{ mats: ShaderMaterial[]; at: number }> = []
   // Merged in two jobs (bodies, then lights), each with its own copy of the
   // material: same program, but its own haze to rise out of.
-  let farBody: ShaderMaterial | null = null
+  // (One job: the far band's bodies and lights merged into one mesh, as
+  // the near band's; `?perf=skyline-legacy` two, as before.)
   if (farToo) jobs.push(() => {
-    farBody = bodyMat.clone()
+    const farBody = bodyMat.clone()
     farBody.uniforms.uReveal!.value = 0
-    const m = new Mesh(mergeGeometries(farKit.body), farBody)
-    m.frustumCulled = false
-    root.add(m)
-    mats.push(farBody)
-  })
-  if (farToo) jobs.push(() => {
     const farGlow = glowMat.clone()
     farGlow.uniforms.uReveal!.value = 0
-    const m = new Mesh(mergeGeometries(farKit.glow), farGlow)
-    m.frustumCulled = false
-    root.add(m)
-    mats.push(farGlow)
-    reveals.push({ mats: [farBody!, farGlow], at: lastT })
+    addSkyline(farKit.body, farKit.glow, farBody, farGlow)
+    mats.push(farBody, farGlow)
+    reveals.push({ mats: [farBody, farGlow], at: lastT })
     farKit.body.length = 0
     farKit.glow.length = 0
   })
@@ -1785,8 +1900,15 @@ export const buildCityscape = async (
   }
 
   let placedAt = -Infinity
-  const update = (t: number): void => {
+  let backdrop: Mesh | null = null
+  const update = (t: number, eye?: { x: number; y: number; z: number }): void => {
     lastT = t
+    if (backdrop && eye) backdrop.position.set(eye.x, eye.y, eye.z)
+    // What the walls hide is drawn only while the lens is above them.
+    if (below !== null) {
+      const under = !eye || eye.y <= below
+      for (const sk of skyline) sk.mesh.geometry.setDrawRange(0, under ? sk.seen : sk.seen + sk.high)
+    }
     for (const mat of mats) if (mat.uniforms.uTime) mat.uniforms.uTime.value = t
     for (const rv of reveals) {
       const kr = Math.min(1, (t - rv.at) / REVEAL)
@@ -1839,10 +1961,53 @@ export const buildCityscape = async (
     return jobAt >= jobs.length && countActive() >= total
   }
 
+  const bake = (renderer: WebGLRenderer, size: number): void => {
+    if (backdrop || !skyline.length) return
+    const rt = new WebGLCubeRenderTarget(size)
+    rt.texture.colorSpace = SRGBColorSpace
+    const cam = new CubeCamera(1, 1000, rt)
+    cam.position.set(cx, 1.5, cz)
+    const tmp = new Scene()
+    tmp.add(cam)
+    // Every triangle, the ground under the walls' top too.
+    for (const sk of skyline) {
+      sk.mesh.geometry.setDrawRange(0, sk.seen + sk.high)
+      tmp.add(sk.mesh)
+    }
+    const clear = renderer.getClearColor(new Color())
+    const alpha = renderer.getClearAlpha()
+    renderer.setClearColor(look.fog, 0)
+    cam.update(renderer, tmp)
+    renderer.setClearColor(clear, alpha)
+    for (const sk of skyline) {
+      root.add(sk.mesh)
+      sk.mesh.visible = false
+    }
+    const mat = new ShaderMaterial({
+      uniforms: { tCube: { value: rt.texture } },
+      vertexShader: 'varying vec3 vDir;\nvoid main() {\n  vDir = position;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}',
+      fragmentShader: 'uniform samplerCube tCube;\nvarying vec3 vDir;\nvoid main() {\n  gl_FragColor = textureCube( tCube, vDir );\n  #include <colorspace_fragment>\n}',
+      side: BackSide,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false
+    })
+    backdrop = new Mesh(new SphereGeometry(700, 48, 24), mat)
+    backdrop.frustumCulled = false
+    backdrop.renderOrder = 1
+    backdrop.name = 'skyline-baked'
+    root.add(backdrop)
+    mats.push(mat)
+    disposeRt = () => rt.dispose()
+  }
+  let disposeRt = (): void => {}
+
   return {
     root,
     quality,
     update,
+    bake,
     stream,
     // `look.lit` is the one colour every city material's `uLit` points at.
     setLight: (k01: number) => { look.lit.copy(litBase).multiplyScalar(Math.max(0, Math.min(1, k01))) },
@@ -1865,6 +2030,7 @@ export const buildCityscape = async (
         if (o instanceof InstancedMesh) o.dispose()
       })
       for (const mat of mats) mat.dispose()
+      disposeRt()
     }
   }
 }

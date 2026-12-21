@@ -204,13 +204,14 @@ export const buildTrailPath = (nav: Nav, px: number, pz: number, tx: number, tz:
   return out.n > 1
 }
 
-/** Arc length of the point on the path's first stretch nearest (px, pz). */
-export const projectOnPath = (p: TrailPath, px: number, pz: number): number => {
+/** Arc length of the point on the path's first stretch (`span` m) nearest
+ *  (px, pz). `offPath`, when given, gets that point's distance from (px, pz). */
+export const projectOnPath = (p: TrailPath, px: number, pz: number, span = PROJECT_SPAN, offPath?: { d: number }): number => {
   let best = 0
   let bestD = Infinity
   for (let i = 1; i < p.n; i++) {
     const s0 = p.s[i - 1]!
-    if (s0 > PROJECT_SPAN) break
+    if (s0 > span) break
     const ax = p.x[i - 1]!
     const az = p.z[i - 1]!
     const dx = p.x[i]! - ax
@@ -225,6 +226,7 @@ export const projectOnPath = (p: TrailPath, px: number, pz: number): number => {
       best = s0 + (p.s[i]! - s0) * t
     }
   }
+  if (offPath) offPath.d = Math.sqrt(bestD)
   return best
 }
 

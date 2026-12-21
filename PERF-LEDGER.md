@@ -682,3 +682,80 @@ the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
   beam-in 0–8 fps on both builds, because the 3D frame itself is that slow
   there. It can't separate the freeze from ordinary rendering. Use the
   hardware-GL run for compiles and uploads, and software GL for paint cost.
+
+## 2026-12-21 — 1.1.0 vs 2.6.6, same machine (after the 2.6.6 Fit Test: 47 fps, 5:46)
+
+- **The 60 → 47 is the audience.**
+  - The 1.1.0 Fit Test was desktop-only, and every desktop-only test reads
+    the 60 cap.
+  - 1.1.1 on "any device" the next day read 47, the same as 2.6.6.
+- **Lab, 4× CPU, interleaved, three sessions each.** 2.6.6 ≥ 1.1.0 on
+  real GPU, SwiftShader and a 2.625× phone screen.
+  - Quiet run: HW 43.9 → 54.6 idle, 50.4 → 59.6 play; SW 7.4 → 12.0 and
+    5.3 → 12.4; phone 41.8 → 47.5 and 39.8 → 55.0.
+  - SwiftShader with 2.6.6 forced to full tier: 8.6 / 7.2 → 12.0 / 13.8.
+  - Draws 110 → 41, vertices 1.46 M → 0.62 M; JS per frame 13.3 → 7.1 ms.
+- **Lesson boards off camera: 0 canvas uploads.** 360° sweep in room 1;
+  the boards in rooms 6, 11 and 15 never go live.
+- **Slippage (CPU profiles diffed by original source file, still open):**
+  - HudLayout forced layout every frame (2.6 ms SW, 1.3 ms HW at 4×);
+  - level-progress A* every 0.4 s (~1.35 ms average SW);
+  - backfill geometry in the first minute (1.1–1.6 ms SW idle);
+  - AI and navigation (+1.3 ms SW).
+  - Details and the fix order: `perf-optimizations.md`,
+    `reports/perf-analysis-2.6.6.html`.
+
+## 2026-12-21 (later) — slippage fixes P1–P3, measured — KEPT
+
+- **HUD layout event-driven on every device.** A 4 Hz poll, plus an
+  observer that reacts only to zone pieces (`touchesZone`).
+  - Layout incl. reads 0.99 → 0.08 ms/frame (HW), 1.90 → 0.71 (SW).
+  - `?perf=hud-legacy`.
+- **Level progress:** a new search only on a room change, a stray of
+  2.5 m, after 24 m walked or after 4 s; in between, a projection onto
+  the last walk. 1.2 → 0.2–0.3 ms/frame (SW).
+- **Backfill:** door hops cached per room; nothing built further on during
+  a fight; 1 ms slices on weak devices.
+  - `stepBackfill` 0.73 → 0.11 ms/frame (SW idle).
+  - Long tasks (SW, 20 s): idle 60 / 3.7 s → 28 / 1.8 s, play
+    54 / 3.1 s → 25 / 1.4 s.
+- **AI:** 12 Hz thinking for unseen machines now on the medium tier too;
+  an unmoved machine's `keepClear` runs at 15 Hz. −0.2 ms/frame on
+  medium, under the −0.5 estimated.
+- **Caches:** objective params get a new object only on a change; static
+  HUD labels are translated once per language; coach tip keys are built
+  once and read raw. 0.84 → 0.17 ms/frame (SW).
+- **Whole JS frame:** HW 6.9 / 5.9 → 4.7 / 4.6 ms; medium 7.5 / 7.2 →
+  6.6 / 6.4; SW 36.3 / 27.5 → 29.8 / 24.0 (idle / play).
+  - Lab fps is capped (HW) or raster-bound (SW): +0.4–0.6 fps on SW.
+  - The verdict comes from two "any device" Fit Tests.
+
+## 2026-12-21 (later) — skyline merge + cull: KEPT (neutral); baked backdrop: REJECTED
+
+- **Merge and cull:** skyline bodies and lights merged into one draw;
+  faces no camera over the level ever faces are dropped (−19 to −36 % of
+  skyline triangles); wall-hidden triangles are drawn only for a camera
+  above the walls (walled maps); drawn after the level's solids.
+  - `?perf=skyline-legacy`.
+  - fps within noise on SW-weak, SW-medium and HW at 4×; kept as a free
+    triangle and draw saving.
+- **Upper bound:** the whole city off vs on in one session is within noise
+  on every tier (weak city 2.8k tris, medium 9.8k, desktop 114k).
+  Fewer buildings or less traffic would not help weak devices.
+- **Correction:** the earlier census "124k city triangles on weak" was a
+  desktop full city; `?tier=` does not change scene quality.
+- **Baked cube backdrop** (`?perf=city-baked`): no fps gain; wrong
+  parallax off-centre; about twice the soft regions in the blur probe;
+  25 MB at 1024. REJECTED, left behind the flag.
+
+## 2026-12-21 (later) — per-room merging: door frames, plain doors, cranes: KEPT (draws −3 to −10 %)
+
+- Terrain door frames in one set of three draws (`?perf=frames-legacy`);
+  all plain doors in one skinned set of four draws (`?perf=doors-legacy`);
+  each room crane one skinned mesh plus outline (`?perf=cranes-legacy`).
+- Bounds follow the shown items so the sets are still frustum-culled.
+  Without that the merge added draws (48 vs 44 at spawn).
+- Tutorial draws per frame: idle 43.9 → 39.4, play 44.7 → 43.3. Throttled
+  fps A/B not yet run.
+- Side fix: door halves shrank toward the floor while opening (morph lost
+  its relative flag in a merge); fixed for every door.

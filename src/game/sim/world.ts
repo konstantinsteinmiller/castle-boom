@@ -234,6 +234,12 @@ export interface Enemy {
   shattered?: boolean
   /** Time saved up while it thinks at the slow rate (`enemies.aiStep`). */
   aiAcc?: number
+  /** Where `keepClear` last found it clear, and when (`world.time`): an
+   *  unmoved machine is checked again only KEEP_CLEAR_IDLE s later. */
+  clearX?: number
+  clearY?: number
+  clearZ?: number
+  clearT?: number
 }
 
 export type ShotKind = 'pellet' | 'charge1' | 'charge2' | 'charge3' | 'enemy' | 'shell' | 'reflect' | 'special' | 'rock'

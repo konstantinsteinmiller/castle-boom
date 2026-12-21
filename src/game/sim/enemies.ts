@@ -585,6 +585,15 @@ export const tooTallFor = (map: MapData, e: Enemy, x: number, z: number): boolea
   return g > body + STEP_UP && g > f + STEP_UP
 }
 
+/** An unmoved machine's wall test runs at most this often (s), 15 Hz. */
+export const KEEP_CLEAR_IDLE = 1 / 15
+const markClear = (w: World, e: Enemy): void => {
+  e.clearX = e.x
+  e.clearY = e.y
+  e.clearZ = e.z
+  e.clearT = w.time
+}
+
 /**
  * After every update, whatever moved the machine (its walk, a strafe, the
  * pack's spacing, a pull, a knockback, its spawn): out of any wall its body
@@ -592,11 +601,21 @@ export const tooTallFor = (map: MapData, e: Enemy, x: number, z: number): boolea
  * that did. A flyer placed over a block with no such spot rises over it.
  */
 export const keepClear = (w: World, e: Enemy): void => {
+  // Unmoved since the last check, and checked within KEEP_CLEAR_IDLE: still
+  // clear (2026-12-21: the wall test on every machine every step was 0.15 s
+  // of a 20 s profile). A moved machine is checked the same step, and a door
+  // shutting on a still one is caught within KEEP_CLEAR_IDLE.
+  if (e.x === e.clearX && e.z === e.clearZ && e.y === e.clearY && e.clearT !== undefined &&
+      w.time >= e.clearT && w.time - e.clearT < KEEP_CLEAR_IDLE) return
   settle(w, e)
-  if (!w.map.terrain || e.offstage || e.buried) return
+  if (!w.map.terrain || e.offstage || e.buried) {
+    if (!e.offstage && !e.buried) markClear(w, e)
+    return
+  }
   if (!tooTallFor(w.map, e, e.x, e.z)) {
     e.safeX = e.x
     e.safeZ = e.z
+    markClear(w, e)
     return
   }
   if (e.safeX !== undefined && !tooTallFor(w.map, e, e.safeX, e.safeZ!)) {

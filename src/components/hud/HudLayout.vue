@@ -5,29 +5,34 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
-import { COLUMN, ZONE_GAP, stackColumn, zones, type Rect, type ZoneId } from './hudLayout'
-import { deviceClass } from '@/use/deviceProfile'
+import { COLUMN, ZONE_GAP, stackColumn, touchesZone, zones, type Rect, type ZoneId } from './hudLayout'
 import { perfFlag } from '@/use/perfVariants'
 
 /**
- * The HUD's one layout (`hudLayout.ts`), applied every frame from the HUD
- * ticker: measures every piece marked `data-zone`, pushes the top-centre
+ * The HUD's one layout (`hudLayout.ts`), applied from the HUD ticker when
+ * something changed: measures every piece marked `data-zone`, pushes the top-centre
  * column apart (a margin, so each piece's own transforms and animations are
  * left alone) and publishes the zones for the per-frame pieces that keep off
  * them (Atlas's bubble, the call-outs). Renders nothing.
  */
 const root = ref<HTMLElement | null>(null)
 /**
- * Seconds between layouts on a phone, a tablet or a weak device (0: every
- * frame). Each layout reads every zone's box, which makes the browser lay the
- * page out there and then (#perf-Analysis 2026-12-19: 2.4 s of an 88 s weak
- * phone profile in `getBoundingClientRect` alone). There, a piece that comes,
- * goes or changes size lays the HUD out at once (`dirty`, from the observers
- * below), and the poll only catches fades and moves, 4 times a second
- * (#perf-Analysis 2026-12-20). `?perf=hud-legacy`: every frame.
+ * Seconds between polled layouts, on every device (0: every frame). Each
+ * layout reads every zone's box, which makes the browser lay the page out
+ * there and then (#perf-Analysis 2026-12-19: 2.4 s of an 88 s weak phone
+ * profile in `getBoundingClientRect` alone). A piece that comes, goes or
+ * changes size lays the HUD out at once (`dirty`, from the observers below),
+ * and the poll only catches fades and moves, 4 times a second.
+ *
+ * 2026-12-21 (1.1.0 vs 2.6.6 profiles): desktops still laid out every frame
+ * (1.3 ms a frame at 4x CPU), and on phones the poll was beaten by the
+ * observer, which flagged ANY class change under the scene root: compass pins
+ * and cooldown buttons change theirs several times a second (2.6 ms a frame
+ * on a software-GL profile). Now every device polls, and only a change that
+ * touches a zone piece (`touchesZone`) lays out at once.
+ * `?perf=hud-legacy`: every frame.
  */
-const SLOW_DEVICE = typeof window !== 'undefined' && (deviceClass() === 'weak' || !!window.matchMedia?.('(pointer: coarse)').matches)
-const LAYOUT_EVERY = SLOW_DEVICE && !perfFlag('hud-legacy') ? 1 / 4 : 0
+const LAYOUT_EVERY = perfFlag('hud-legacy') ? 0 : 1 / 4
 let since = Infinity
 let dirty = true
 let ro: ResizeObserver | null = null
@@ -104,8 +109,14 @@ onMounted(() => {
   const scope = root.value?.closest('.scene-root') ?? document.body
   ro = new ResizeObserver(() => { dirty = true })
   // A piece added or taken away (a card, the boss bar), or shown and hidden by
-  // a class: lay out next frame, and watch the new ones.
-  mo = new MutationObserver(() => { dirty = true; rewatch(scope) })
+  // a class on it or on a box around it: lay out next frame, and watch the new
+  // ones. A pin moving inside the compass is not one (its size is the
+  // ResizeObserver's).
+  mo = new MutationObserver((records) => {
+    if (!touchesZone(records)) return
+    dirty = true
+    rewatch(scope)
+  })
   mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-zone'] })
   rewatch(scope)
 })

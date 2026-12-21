@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import { profile, saveProfile } from '../state/profile'
 
 /**
@@ -205,11 +206,17 @@ interface HintState {
   shown: boolean
 }
 
-const key = (id: HintId, family: InputFamily): string => `hint:${id}:${family}`
+/** The tips key per glyph and hand, built once (the coach asks several times
+ *  a step: 0.3 ms a frame at 4x CPU in string building and reactive reads,
+ *  2026-12-21). */
+const keys: Partial<Record<InputFamily, Partial<Record<HintId, string>>>> = {}
+const key = (id: HintId, family: InputFamily): string =>
+  ((keys[family] ??= {})[id] ??= `hint:${id}:${family}`)
 
-/** Persisted successes for a glyph (monotonic). */
+/** Persisted successes for a glyph (monotonic). A plain read: nothing
+ *  reactive waits on it, and the writes still go through `profile`. */
 export const hintProgress = (id: HintId, family: InputFamily): number => {
-  const v = profile.tips[key(id, family)]
+  const v = toRaw(profile).tips[key(id, family)]
   return typeof v === 'number' ? v : 0
 }
 

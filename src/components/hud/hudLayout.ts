@@ -167,3 +167,22 @@ export const placeBubble = (
  */
 export const bossBarShown = (name: string, hp01: number, filled: boolean): boolean =>
   !!name && !(filled && hp01 <= 0)
+
+/**
+ * A DOM change the HUD layout answers at once: a zone piece (`data-zone`)
+ * added or taken away, or a class / `data-zone` change on a piece or on a box
+ * holding one (it can show or hide it). Everything else (a compass pin, a
+ * cooldown digit, a button's class) waits for the 4 Hz poll, or for the
+ * ResizeObserver if it changes a piece's size.
+ */
+export const touchesZone = (records: Iterable<MutationRecord>): boolean => {
+  const holdsZone = (n: Node): boolean => n.nodeType === 1 &&
+    ((n as Element).hasAttribute('data-zone') || (n as Element).querySelector('[data-zone]') !== null)
+  for (const r of records) {
+    if (r.type === 'childList') {
+      for (const n of r.addedNodes) if (holdsZone(n)) return true
+      for (const n of r.removedNodes) if (holdsZone(n)) return true
+    } else if (holdsZone(r.target)) return true
+  }
+  return false
+}

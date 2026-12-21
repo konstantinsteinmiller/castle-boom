@@ -1,14 +1,14 @@
 <template lang="pug">
   div.bars(ref="barsEl" data-zone="vitals")
     div.bar-col(aria-hidden="true")
-      div.bar.hp(ref="hpEl" :title="t('hud.hp')" :class="{ low: hpLow && holdPct === null, beat: lowHealthLive && holdPct === null, refilling: holdPct !== null }")
+      div.bar.hp(ref="hpEl" :title="labels.hp" :class="{ low: hpLow && holdPct === null, beat: lowHealthLive && holdPct === null, refilling: holdPct !== null }")
         span.cap(ref="capEl")
           GameIcon(name="heart")
         div.track
           div.ghost(ref="ghostEl")
           div.fill(:style="{ height: (holdPct ?? hpPct) + '%' }")
           div.refill(ref="refillEl")
-      div.bar.we(:title="t('hud.we')" :style="{ '--we': weColor }")
+      div.bar.we(:title="labels.we" :style="{ '--we': weColor }")
         span.cap
           GameIcon(name="bolt")
         div.track
@@ -62,6 +62,9 @@ import { HpGhost, KICK_GAP, claimFirstHit, rateGate } from './hpCues'
  * places.
  */
 const { t } = useI18n()
+/** The bars' labels, translated once per language: the bars re-render on
+ *  every hit and energy tick (2026-12-21 profile). */
+const labels = computed(() => ({ hp: t('hud.hp'), we: t('hud.we') }))
 const SEG = 28
 const seg = (v: number, max: number) =>
   (max > 0 ? (Math.ceil(Math.min(1, Math.max(0, v / max)) * SEG) / SEG) * 100 : 0)

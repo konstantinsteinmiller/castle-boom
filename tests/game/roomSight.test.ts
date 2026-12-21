@@ -19,7 +19,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), levelAtlas: () => new Texture() }
 })
 
-import { Group, PerspectiveCamera, Scene } from 'three'
+import { Group, PerspectiveCamera, Scene, Mesh } from 'three'
 import { CELL, Cell, generateMap, type MapData } from '@/game/world/levelGen'
 import { cellOwners } from '@/game/world/levelMesh'
 import { buildClimbLevel } from '@/game/world/climbMesh'
@@ -142,30 +142,43 @@ describe('roomSight: a room sees what stands in plain view', () => {
 })
 
 describe('nothing of a culled room shows', () => {
-  it('a stage level is rooms, room shells and door frames only: one frame group per door, none always on', async () => {
+  it('a stage level is rooms, room shells and door frames only: each frame drawn with its door, none always on', async () => {
     const m = generateSkyDocks(1)
     const level = await buildClimbLevel(m, THEMES.gale)
     expect(level.doorFrames).toHaveLength(m.doors.length)
+    const set = level.root.getObjectByName('doorFrames')!
+    expect(set).toBeTruthy()
     for (const c of level.root.children) {
       const room = level.rooms.indexOf(c as Group)
       const shell = level.shells!.indexOf(c as Group)
       const frame = level.doorFrames!.indexOf(c)
-      expect(room >= 0 || shell >= 0 || frame >= 0, `stray level part ${c.name || c.type}`).toBe(true)
+      expect(room >= 0 || shell >= 0 || frame >= 0 || c === set, `stray level part ${c.name || c.type}`).toBe(true)
     }
-    // Each frame stands at its own door (not in a room's group).
+    // Every frame in one set of meshes (three draw calls in all, 2026-12-21):
+    // with only door n's stand-in shown, what the set draws stands at door n.
+    const meshes = set.children as Mesh[]
+    expect(meshes.length).toBe(3)
     m.doors.forEach((d, n) => {
-      const f = level.doorFrames![n]!
-      expect(level.rooms.some(r => r.children.includes(f))).toBe(false)
-      let near = false
-      f.traverse(o => {
-        const g = (o as { geometry?: { computeBoundingSphere(): void; boundingSphere: { center: { x: number; z: number } } | null } }).geometry
-        if (!g) return
-        g.computeBoundingSphere()
-        const c = g.boundingSphere!.center
-        if (Math.hypot(c.x - (d.i + 0.5) * CELL, c.z - (d.j + 0.5) * CELL) < CELL * 1.5) near = true
-      })
-      expect(near, `door ${n}`).toBe(true)
+      expect(level.rooms.some(r => r.children.includes(level.doorFrames![n]!))).toBe(false)
+      level.doorFrames!.forEach((f, k) => { f.visible = k === n })
+      level.syncFrames!()
+      for (const mesh of meshes) {
+        const g = mesh.geometry
+        const count = g.drawRange.count
+        expect(count, `door ${n}`).toBeGreaterThan(0)
+        const p = g.attributes.position!
+        let x = 0, z = 0
+        for (let k = 0; k < count; k++) { const v = g.index!.getX(k); x += p.getX(v); z += p.getZ(v) }
+        expect(Math.hypot(x / count - (d.i + 0.5) * CELL, z / count - (d.j + 0.5) * CELL), `door ${n}`).toBeLessThan(CELL * 1.5)
+      }
     })
+    // None shown: nothing drawn; all shown: every frame.
+    level.doorFrames!.forEach(f => { f.visible = false })
+    level.syncFrames!()
+    for (const mesh of meshes) expect(mesh.geometry.drawRange.count).toBe(0)
+    level.doorFrames!.forEach(f => { f.visible = true })
+    level.syncFrames!()
+    for (const mesh of meshes) expect(mesh.geometry.drawRange.count).toBe(mesh.geometry.index!.count)
   })
 
   it('portal culling hides a door frame with its door, and shows a seen room over its wall', () => {

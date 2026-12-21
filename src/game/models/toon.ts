@@ -138,6 +138,20 @@ export const morphTwin = <M extends Material>(m: M): M => {
   return t
 }
 
+/** The same for SKINNED meshes (a crane's moving parts, the batched doors'
+ *  halves, 2026-12-21): their own twin, so plain, morphing and skinned meshes
+ *  never share one material's programs. */
+const skinTwins = new WeakMap<Material, Material>()
+export const skinTwin = <M extends Material>(m: M): M => {
+  let t = skinTwins.get(m) as M | undefined
+  if (!t) {
+    t = m.clone() as M
+    if (sharedMats.has(m)) sharedMats.add(t)
+    skinTwins.set(m, t)
+  }
+  return t
+}
+
 const basicCache = new Map<string, MeshBasicMaterial>()
 export const glow = (hex: string): MeshBasicMaterial => {
   const hit = basicCache.get(hex)

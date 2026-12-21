@@ -11,7 +11,8 @@ import {
   Frustum, Matrix4, Sphere, WebGLRenderTarget, Quaternion, Euler, Shape, ShapeGeometry, type Object3D
 } from 'three'
 import type { GameMode } from '../engine/app'
-import { buildCityscape, type Cityscape } from '../world/cityscape'
+import { buildCityscape, CITY_BAKED, type Cityscape } from '../world/cityscape'
+import { batchDoors, type DoorBatch } from '../models/doorBatch'
 import { buildMoltenCore, type MoltenCore } from '../models/moltenCore'
 import { weakSpotUnderRay } from '../data/weakspots'
 import { AtlasDirector, atlasKey, leapLineAllowed, type AtlasTick, type AtlasLine, type AtlasMemory } from './atlas'
@@ -480,8 +481,16 @@ const EYE_WALL_NEAR = 1.35
 /** …and the eye eases back from it up to this far (m). */
 const EYE_BACK_MAX = 0.45
 const COMPASS_REPATH = 0.4
-/** The level track's walk to the boss door is searched this often (s). */
+/** The level track's fill is updated this often (s): Flux's place along the
+ *  last searched walk to the boss door, which costs a few segments. */
 const PROGRESS_REPATH = 0.4
+/** The walk itself (A* plus smoothing, ~9 ms at 4x CPU on the tutorial) is
+ *  searched again only when Flux changes room, strays this far off it (m),
+ *  has walked PROGRESS_SPAN m along it, or after PROGRESS_RESEARCH s
+ *  (2026-12-21: it ran every 0.4 s, 1.35 ms a frame on a software-GL profile). */
+const PROGRESS_STRAY = 2.5
+const PROGRESS_SPAN = 24
+const PROGRESS_RESEARCH = 4
 /** After a manual look, the soft lock-on stands aside this long (s)… */
 const LOCK_YIELD = 1.1
 /** …and only turns the camera again after this long (s): the playtests of
@@ -533,6 +542,11 @@ const SIGHT_LEGACY = perfFlag('sight-legacy')
 /** Baseline arm (`?perf=backfill-legacy`): the staged level's rooms built
  *  from the landing on, back to back, each uploaded in one render (2.6.2). */
 const BACKFILL_LEGACY = perfFlag('backfill-legacy')
+/** Baseline arm (`?perf=doors-legacy`): every plain door its own four
+ *  meshes, as before 2026-12-21 (`models/doorBatch.ts`). */
+const DOORS_LEGACY = perfFlag('doors-legacy')
+/** A backfill time slice (ms) for a room further on than the next door. */
+const backfillSliceMs = (): number => (deviceTier() === 'weak' ? 1 : 2)
 const SCREENS_ALWAYS = perfFlag('screens-legacy')
 /** Baseline arm (`?perf=ai-legacy`): every machine thinks every step, on a
  *  weak device too (2.6.3). */
@@ -641,6 +655,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     playing: false, combat: false, hp01: 1, tanks: 0, we01: -1, level: 1, objectiveDone: false, trapNear: -1, plateNear: false
   }
   private cityDone = false
+  /** Every plain door's halves and lamp, batched (`models/doorBatch.ts`). */
+  private doorBatch: DoorBatch | null = null
+  /** Experiment (`?perf=city-baked`): when the skyline is baked (s). */
+  private cityBakeAt = -1
   doors: DoorState[] = []
   /** Per room group: visible this frame (portal culling). */
   private roomVis = new Uint8Array(0)
@@ -761,6 +779,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   lessons!: LessonDirector
   private lessonTick: LessonTick = { playing: false, combat: false, controls: false, hp01: 1, tanks: 0 }
   private lessonSig = ''
+  /** The objective params last written to the HUD (`writeHud`). */
+  private objectiveSig = ''
   /** The tutorial's guided walk along the main path (`sim/walkthrough.ts`);
    *  null in every other mission. */
   walk: Walkthrough | null = null
@@ -797,6 +817,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private readonly progressPath = createTrailPath()
   private progressTotal = -1
   private progressAt = -Infinity
+  private progressSearchAt = -Infinity
+  private progressRoom = -2
+  private readonly progressOff = { d: 0 }
   /** The eye's ease back from a wall ahead (m, `wallEyeBack`). */
   private eyeBack = 0
   private trailIn: TrailInput = { enabled: false, px: 0, pz: 0, target: null, time: 0 }
@@ -830,8 +853,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private fireBufferT = 0
   /** The Store room's optional drones are in play (`chestRoomDrones`). */
   private optionalUp = false
-  /** Machines nobody sees think at 12 Hz (a weak device, `enemies.aiStep`). */
-  private readonly aiSlow = deviceTier() === 'weak' && !AI_LEGACY
+  /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
+   *  since 2.6.4, medium ones too since 2026-12-21. */
+  private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
   /** A charged shot let go while Flux could not fire (`CHARGE_KEEP`). */
   private keptRelease: { level: 1 | 2 | 3; perfect: boolean; t: number } | null = null
   private lookSens: number
@@ -1153,6 +1177,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       })
       await slice()
     }
+    // Every plain door in one skinned body, outline and glow and one mesh of
+    // lamps: four draw calls for all of them (`models/doorBatch.ts`).
+    this.doorBatch = DOORS_LEGACY ? null : batchDoors(this.doors.map(d => d.mesh))
+    if (this.doorBatch) this.scene.add(this.doorBatch.root)
     performance.mark('mb:doors')
     onProgress(0.62)
 
@@ -1605,6 +1633,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /** Seconds of play so far, and the wait before the next backfilled room. */
   private playT = 0
   private backfillGap = 0
+  /** `roomHops` from Flux's room, kept until he changes room (the doors
+   *  never change), and that room. */
+  private backfillHops: number[] = []
+  private backfillHopsRoom = -2
 
   /**
    * The rest of a staged build, once the player has landed: the unbuilt room
@@ -1617,7 +1649,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (!pend || !pend.size || this.backfillBusy || this.disposed) return
     if (hud.phase === 'play') this.playT += dt
     this.backfillGap -= dt
-    const hops = this.roomHops(this.roomAtXZ(this.player.x, this.player.z))
+    // The search by doors only when he changes room (it ran every frame,
+    // 0.2 ms at 4x CPU on a software-GL profile, 2026-12-21).
+    const at = this.roomAtXZ(this.player.x, this.player.z)
+    if (at !== this.backfillHopsRoom) {
+      this.backfillHops = this.roomHops(at)
+      this.backfillHopsRoom = at
+    }
+    const hops = this.backfillHops
     let best = -1
     for (const r of pend) if (best < 0 || (hops[r] ?? Infinity) < (hops[best] ?? Infinity)) best = r
     if (best < 0) return
@@ -1626,16 +1665,20 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // Otherwise none during the beam-in and the first seconds of play (the
     // landing, the ambush: the tutorial's first ~8 s ran at 27 fps on a
     // desktop, 7 on a weak phone, 2026-12-17), then one room at a time with a
-    // breath between, so the uploads never stack up into a hitch.
+    // breath between, so the uploads never stack up into a hitch. Nor during
+    // a fight (2026-12-21): a room further on is built while he walks, not
+    // while machines shoot at him, where a dropped frame hurts most.
     if (!BACKFILL_LEGACY && near > 1) {
-      if (hud.phase !== 'play' || this.playT < BACKFILL_HOLD || this.backfillGap > 0) return
+      if (hud.phase !== 'play' || this.playT < BACKFILL_HOLD || this.backfillGap > 0 || this.fighting) return
     }
     if (BACKFILL_LEGACY && hud.phase !== 'play' && near > 1) return
     this.backfillBusy = true
     const room = best
     void (async () => {
       try {
-        await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : 2))
+        // A weak device builds in 1 ms slices (2 elsewhere): more, shorter
+        // breaks in its frames instead of fewer long ones.
+        await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : near <= 1 ? 2 : backfillSliceMs()))
         if (!this.disposed) await this.warmRoom(room)
       } catch (e) {
         console.warn('[mission] backfill of room', room, 'failed', e)
@@ -4242,8 +4285,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         e.st = 0
         e.path = null
       }
-      // A weak device: a machine nobody sees, outside Flux's room, thinks at
-      // 12 Hz on the time it saved up (`enemies.aiStep`).
+      // A weak or medium device: a machine nobody sees, outside Flux's room,
+      // thinks at 12 Hz on the time it saved up (`enemies.aiStep`).
       const edt = slowOn ? aiStep(e, fdt, slowAi(e, fluxRoom, roomAt(this.map, e.x, e.z))) : fdt
       if (edt > 0) {
         if (e.boss) updateBoss(this, e, edt, this.bossRoom)
@@ -7087,6 +7130,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       d.mesh.root.visible = (vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN) && Math.hypot(d.x - p.x, d.z - p.z) < far + CELL
       if (d.frame) d.frame.visible = d.mesh.root.visible
     }
+    this.level.syncFrames?.()
+    this.doorBatch?.sync()
     this.climb?.cull(vis)
     for (const e of this.enemies) {
       const alive = e.state !== 'dead' || e.deathT < 0.2
@@ -7205,7 +7250,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // The cliff hall between two gates: its drone, then its kick (not the boss beyond).
     const hall = !step && this.setup.tutorial ? this.climb?.objective(this.player) ?? null : null
     hud.objectiveKey = step ? `objective.walk.${step}` : hall ? `objective.hall.${hall}` : `objective.${objectiveLine(ob.template)}`
-    hud.objectiveParams = {
+    let objParams: Record<string, string | number> = {
       n: ob.progress, total: ob.count,
       target: this.quest?.target ? (ob.template === 'kill' ? `enemyPlural.${this.quest.target}` : `enemy.${this.quest.target}`) : ''
     }
@@ -7217,12 +7262,19 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (hud.beamBlocked !== beamBlocked) hud.beamBlocked = beamBlocked
     if (ob.done && this.weaponOwed) {
       hud.objectiveKey = 'objective.learnWeapon'
-      hud.objectiveParams = { weapon: `weapon.${this.exitWeapon}.name` }
+      objParams = { weapon: `weapon.${this.exitWeapon}.name` }
     }
     // Vex down, the Grand Master up: the objective names the giant (#150).
     if (ob.done && grandMasterUp(this.finale?.state ?? null)) {
       hud.objectiveKey = 'objective.grandMaster'
-      hud.objectiveParams = { boss: 'boss.grandMaster' }
+      objParams = { boss: 'boss.grandMaster' }
+    }
+    // A new params object only when one changed: each one re-translated the
+    // objective card (2026-12-21 profile: it was a fresh object every step).
+    const osig = `${objParams.n}|${objParams.total}|${objParams.target}|${objParams.weapon}|${objParams.boss}`
+    if (osig !== this.objectiveSig) {
+      this.objectiveSig = osig
+      hud.objectiveParams = objParams
     }
     const it = this.interact
     hud.interactKey = !it ? '' : it.kind === 'chest' ? 'interact.chest' : it.kind === 'npc' ? 'interact.rescue' : 'interact.bossDoor'
@@ -7327,17 +7379,30 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.bossStarted || this.map.room[cell] === door.to) { hud.levelProgress = 1; return }
     if (this.time - this.progressAt < PROGRESS_REPATH) return
     this.progressAt = this.time
-    const dx = cellCenter(door.i)
-    const dz = cellCenter(door.j)
     const path = this.progressPath
-    if (this.progressTotal < 0) {
-      // Once: the whole walk, from where the mission starts.
-      const s = this.map.start
-      if (!buildTrailPath(this.nav, s.x, s.z, dx, dz, path) || path.len <= 0) return
-      this.progressTotal = path.len
+    const here = this.map.room[cell] ?? -1
+    let left = -1
+    if (this.progressTotal > 0 && here === this.progressRoom && path.n > 1 &&
+        this.time - this.progressSearchAt < PROGRESS_RESEARCH) {
+      // Between searches: how far along the last walk he has come.
+      const s = projectOnPath(path, p.x, p.z, PROGRESS_SPAN, this.progressOff)
+      if (this.progressOff.d <= PROGRESS_STRAY && s < PROGRESS_SPAN - 1) left = path.len - s
     }
-    if (!buildTrailPath(this.nav, p.x, p.z, dx, dz, path)) return
-    hud.levelProgress = Math.max(0, Math.min(1, 1 - path.len / this.progressTotal))
+    if (left < 0) {
+      const dx = cellCenter(door.i)
+      const dz = cellCenter(door.j)
+      if (this.progressTotal < 0) {
+        // Once: the whole walk, from where the mission starts.
+        const s = this.map.start
+        if (!buildTrailPath(this.nav, s.x, s.z, dx, dz, path) || path.len <= 0) return
+        this.progressTotal = path.len
+      }
+      this.progressSearchAt = this.time
+      this.progressRoom = here
+      if (!buildTrailPath(this.nav, p.x, p.z, dx, dz, path)) return
+      left = path.len
+    }
+    hud.levelProgress = Math.max(0, Math.min(1, 1 - left / this.progressTotal))
   }
 
   /**
@@ -7488,7 +7553,17 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.level.sky.position.copy(cam.position)
     // Once play has begun, the rest of the city streams in: a few ms a frame.
     if (this.city && hud.phase === 'play' && !this.cityDone) this.cityDone = this.city.stream(CITY_STREAM_MS)
-    this.city?.update(this.time)
+    // Experiment: the still skyline baked into a backdrop once it is all in
+    // and risen out of the haze (`?bake=` px a cube face, 1024 by default).
+    if (CITY_BAKED && this.city && this.cityDone) {
+      if (this.cityBakeAt < 0) this.cityBakeAt = this.time + 3
+      else if (this.time >= this.cityBakeAt && this.cityBakeAt > 0) {
+        this.cityBakeAt = 0
+        const px = Number(new URLSearchParams(window.location.search).get('bake')) || 1024
+        this.city.bake(getRenderer(), px)
+      }
+    }
+    this.city?.update(this.time, cam.position)
     this.city?.sinking(this.skySmoke)
 
     for (const e of this.enemies) {
