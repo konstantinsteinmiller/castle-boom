@@ -56,7 +56,7 @@ const seedRandom = (seed: number): void => {
 
 
 import { Vector3 } from 'three'
-import { AMBUSH_AT, AWAY_LEN, DROP_HOLD, OVER_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
+import { OPENING_LEAD, AMBUSH_AT, AWAY_LEN, DROP_HOLD, OVER_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
 import { CELL } from '@/game/world/levelGen'
 
 describe("Vex's ship drops the ambush, then flies off over the way on", () => {
@@ -72,10 +72,12 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
     const run = (until: number, each?: () => void) => {
       for (; t < until; t += STEP) { each?.(); m.update(STEP, true); consumeEdges(input) }
     }
-    // Until control: the opening's own clock starts with it.
-    run(1)
-    while (hud.phase !== 'play') run(t + STEP)
+    // The opening's own clock starts OPENING_LEAD before control (owner,
+    // 2026-12-21: 2 s sooner, so a player who runs straight on still sees it).
+    run(STEP)
     const op = m.opening
+    while (op.t <= 0) run(t + STEP)
+    expect(hud.phase).toBe('beamIn')
     // 10 % smaller than the model: it filled the sky over the pad.
     expect(SHIP_SCALE).toBeCloseTo(0.9)
     expect(op.ship.scale.x).toBeCloseTo(SHIP_SCALE)
@@ -87,8 +89,10 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
     expect(ambush).toHaveLength(2)
     // Hanging at its drop spot, in front of him and up over the pad's walls.
     let dropSeen = false
-    runOp(SHIP_AT + SHIP_ARRIVE + 0.2, () => {
-      if (op.flight !== 'hold' || dropSeen) return
+    // (It sweeps in behind the beam-in's opening shot, which faces Flux; the
+    // check is the moment he has control: hanging in front of him, dropping.)
+    runOp(AMBUSH_AT - 0.1, () => {
+      if (op.flight !== 'hold' || dropSeen || hud.phase !== 'play') return
       dropSeen = true
       m.render(1, STEP)
       const ship = op.ship.position as Vector3
@@ -99,6 +103,8 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
       expect(ndc.z).toBeLessThan(1)
     })
     expect(dropSeen).toBe(true)
+    // The drones are down within half a second of control.
+    expect(AMBUSH_AT - OPENING_LEAD).toBeLessThan(0.5)
     // Still offstage while the dropped ones fly down…
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(ambush.every((e: any) => e.offstage)).toBe(true)

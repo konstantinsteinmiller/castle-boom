@@ -64,7 +64,7 @@ import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy
 import { spawnEncounters, spawnTutorial, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
-import { TutorialOpening, OVER_H, type ShipWay } from './tutorialOpening'
+import { TutorialOpening, OVER_H, OPENING_LEAD, type ShipWay } from './tutorialOpening'
 import { ChestLift, storeLiftSpot, fullyIn } from './chestLift'
 import { Particles } from '../fx/particles'
 import { FloorMarkers, ShockRings, makeBlobShadow } from '../fx/markers'
@@ -4418,8 +4418,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.stepBackfill(dt)
     ladderPlaying(hud.phase === 'play' && !this.disposed)
     // The tutorial's opening (#Event-Analysis): the ship, the ambush, the crash.
+    // Its clock starts OPENING_LEAD before the beam-in ends (owner,
+    // 2026-12-21): players who ran straight on had their backs to the drop.
     const op = this.opening
-    if (op && first && hud.phase === 'play') {
+    if (op && first && (hud.phase === 'play' || (hud.phase === 'beamIn' && this.phaseT >= BEAM_IN_END - OPENING_LEAD))) {
       const er = this.map.encoreRoom ?? -1
       if (op.needsDrop) op.planDrop(this.planAmbushDrop(), { x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw })
       op.update(dt, {

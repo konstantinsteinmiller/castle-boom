@@ -36,6 +36,12 @@ import { VexHologram } from '../fx/vexHologram'
 /** (Owner, 2026-12-15: landing in an empty room felt unsatisfying; #223: the
  *  ship drops the ambush) The ship is in view right after he gets control. */
 export const SHIP_AT = 0.15
+/** (Owner, 2026-12-21) The opening's clock starts this long before the
+ *  beam-in ends (`Mission`): the ship sweeps in while Flux is still landing
+ *  and the drones are down 0.35 s after he has control, 2 s sooner than
+ *  before — players who ran straight on had their backs to the drop and
+ *  missed the Shade's pass after it. A skipped beam-in just ends it sooner. */
+export const OPENING_LEAD = 2
 /** Its sweep in to the drop spot (s), the drones' flight down (s), and how
  *  long it hangs there after they have landed (s) before it goes. */
 export const SHIP_ARRIVE = 1.3
