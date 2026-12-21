@@ -28,6 +28,8 @@ import {
 /** The pinned locator (#119): its fade (s) and height over the floor (m). */
 const PIN_FADE = 0.3
 const PIN_HEIGHT = 2.7
+/** The Scrapper's chest over its feet, in its rig's units (`buildScrapper`): its clones hop out there. */
+const SCRAPPER_CHEST_Y = 1.5
 /** Main-thread budget per frame for streaming the city in (ms). */
 const CITY_STREAM_MS = 3
 import { getRenderer, fovForAspect } from '../engine/renderer'
@@ -855,6 +857,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private optionalUp = false
   /** The Store room's floor lift (`sim/chestLift.ts`): its Bulwark rides it up. */
   private chestLift: ChestLift | null = null
+  /** The Scrapper's two clones are out (`stepScraplings`). */
+  private scraplingsOut = false
   /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
    *  since 2.6.4, medium ones too since 2026-12-21. */
   private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
@@ -2447,6 +2451,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // yet (`sim/borrowed.ts`) never ranks up.
     if (e.lastWeapon && profile.hero.weapons.includes(e.lastWeapon as WeaponId)) this.weapons.onKill(e.lastWeapon)
     if (e.boss) {
+      // Its little clones fall apart with it.
+      for (const o of this.enemies) if (o.kind === 'scrapling' && o.state !== 'dead') this.system.killEnemy(o)
       // The shutter stays shut: the way out is the beam, from inside the
       // arena, where the exit drone has room (a corridor clipped its camera).
       pushHud({ t: 'toast', key: 'mission.bossDown', params: { boss: e.nameKey }, color: '#ffd84a' })
@@ -2713,6 +2719,55 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.addEnemy(e)
     lift.start(e)
     this.optionalUp = true
+  }
+
+  /**
+   * The Scrapper opens its fight with two little clones of itself (owner,
+   * 2026-12-21): the moment its entrance is over it spits them out of its
+   * chest, one to each side, a step toward Flux; they hop down and run at him
+   * (`enemies.ts` 'scrapling'). They fall apart when it does.
+   */
+  private stepScraplings(): void {
+    const b = this.boss
+    if (this.scraplingsOut || !b || b.bossId !== 'scrapper' || !this.bossStarted) return
+    if (b.state === 'idle' || b.state === 'alert' || b.state === 'dead' || b.offstage) return
+    this.scraplingsOut = true
+    const room = this.bossRoom
+    const p = this.player
+    const a = Math.atan2(p.x - b.x, p.z - b.z)
+    const fy = floorAt(this.nav, b.x, b.z)
+    const chest = SCRAPPER_CHEST_Y * b.rig.root.scale.x
+    const leash: [number, number, number, number] | undefined = room
+      ? [room.x0 * CELL + 0.6, room.z0 * CELL + 0.6, (room.x0 + room.w) * CELL - 0.6, (room.z0 + room.h) * CELL - 0.6]
+      : undefined
+    for (const s of [-1, 1]) {
+      let spot: [number, number] = [b.x + Math.sin(a) * 1.5, b.z + Math.cos(a) * 1.5]
+      for (const r of [2.4, 1.8, 3, 1.3]) {
+        const x = b.x + Math.sin(a) * 1.4 + Math.cos(a) * s * r
+        const z = b.z + Math.cos(a) * 1.4 - Math.sin(a) * s * r
+        if (!isSolidAt(this.nav, x, z) && (!room || roomAt(this.map, x, z) === room.id)) { spot = [x, z]; break }
+      }
+      const e = createEnemy('scrapling', this.setup.enemyLevel, b.x + Math.sin(a) * 0.6, b.z + Math.cos(a) * 0.6, b.room)
+      e.floor = fy
+      e.leash = leash
+      e.yaw = a
+      e.awake = true
+      // Out of step: the second swings a beat after the first.
+      e.cd = s > 0 ? 1.3 : 0
+      e.state = 'act'
+      e.attack = 'hop'
+      e.st = 0
+      e.sx = e.x
+      e.sz = e.z
+      e.tx = spot[0]
+      e.tz = spot[1]
+      e.hopY = chest
+      e.y = e.py = chest
+      this.addEnemy(e)
+    }
+    this.fx.sparks(b.x + Math.sin(a) * 0.7, fy + chest, b.z + Math.cos(a) * 0.7, '#ffc21a', 16, 6, 0.2)
+    this.fx.flash(b.x + Math.sin(a) * 0.7, fy + chest, b.z + Math.cos(a) * 0.7, '#ffd56a', 1.4, 0.14)
+    this.sfx('liftOff', b.x, b.z)
   }
 
   /** The Store room's lift: Flux all the way in starts it (the chest does too). */
@@ -3081,6 +3136,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       },
       showCams: (c) => { hud.spyCams = c },
       craneLow: (room) => self.craneLow(room),
+      shipAway: () => self.opening?.shipAway ?? true,
       onCamCaught: (n) => playtest.spyCam(n)
     }, path, resumed)
   }
@@ -4324,6 +4380,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.stepCraneSupply()
     this.stepGolemDrop(dt)
     this.stepChestLift(dt)
+    this.stepScraplings()
     this.arenaDressing(dt)
     this.applyStageLight(dt)
     // Low health: a heartbeat, quicker the lower it gets (#114 sound pass).

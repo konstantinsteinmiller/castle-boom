@@ -366,6 +366,11 @@ export class TutorialOpening {
     if (!this.dropTo.length) this.ambushDue = true
   }
 
+  /** The opening's ship has turned for home (or there was none to wait for). */
+  get shipAway(): boolean {
+    return this.flight === 'leave' || this.flight === 'gone'
+  }
+
   /** The ambush has been revealed (the mission's part). */
   ambushDone(): void {
     this.ambushDue = false

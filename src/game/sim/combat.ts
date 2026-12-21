@@ -9,7 +9,7 @@ import { Ricochets } from '../fx/ricochets'
 import { SHOT_LOOK, CHARGE_AURA, buildAura, tintAura, poseAura, type ChargeKind } from '../fx/chargedShot'
 import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
-import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, bulwarkParries, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
+import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
 import { Rubble } from '../fx/rubble'
 import { planToss, tossStep } from './pickupToss'
 import { buildShotProp, poseShotProp, isShotStyle, type ShotStyle } from '../fx/weaponShots'
@@ -1055,6 +1055,8 @@ export class CombatSystem {
     this.look(back, 'enemy', '#ff8a4a')
     if (charged) back.sprite.scale.setScalar(1.6)
     e.flash = Math.max(e.flash, 0.5)
+    // The shove (`bulwarkShove`): its shield punched out at the shot.
+    e.parryAnim = BULWARK_PARRY_ANIM
     h.fx.flash(x, ey, z, '#ff6a3a', 1.8, 0.16)
     h.fx.sparks(x, ey, z, '#ffd0a0', 12, 6, 0.16)
     pushHud({ t: 'text', x: e.x, y: ey + 1.1, z: e.z, key: 'combat.parry', color: '#ff8a4a' })
@@ -1390,6 +1392,8 @@ export class CombatSystem {
     // A set share left (`CombatHost.reflectShare`): exactly that, whatever the
     // guard, the stun or the armour made of the hit.
     if (o.share !== undefined) dmg = Math.max(1, e.hp - Math.floor(e.maxHp * o.share))
+    // A Scrapling: one charged shot, or ten quick ones (`scraplingHit`).
+    if (e.kind === 'scrapling') dmg = scraplingHit(e, o.charge, !!o.special)
     e.hp -= dmg
     e.flash = 1
     // The body's reaction (view-only): a chip shot small, a charge or a guard break full

@@ -412,10 +412,12 @@ export const generateWakeUpCall = (seed: number): MapData => {
     ],
     // The Perfect Block room's Trooper: at its far wall, facing the door.
     [blockRoom]: [{ kind: 'trooper', i: BLOCK_DOOR[0] + 1, j: BLOCK_ROOM[1] + BLOCK_ROOM[3] - 2, hpMul: 3, rooted: true }],
+    // The den (owner, 2026-12-21): a Shade in a drone's place, the one that
+    // ran through the start pad met again on the hidden way.
     // The long corridor down the east edge (i = 55, j = 9..27) was empty for 57 m:
     // two Hardhats in its middle, held to its cells (`leash`: cell bounds).
     [den]: [
-      { kind: 'golem', i: 53, j: 3 }, { kind: 'roller', i: 50, j: 6 }, { kind: 'heli', i: 48, j: 3 }, { kind: 'heli', i: 52, j: 7 },
+      { kind: 'golem', i: 53, j: 3 }, { kind: 'roller', i: 50, j: 6 }, { kind: 'heli', i: 48, j: 3 }, { kind: 'shade', i: 52, j: 7 },
       { kind: 'hardhat', i: 55, j: L(14), leash: [55, L(11), 55, L(17)] }, { kind: 'hardhat', i: 55, j: L(21), leash: [55, L(18), 55, L(25)] }
     ],
     [supply]: [

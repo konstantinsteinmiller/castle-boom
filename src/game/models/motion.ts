@@ -203,6 +203,8 @@ export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   trooper: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
   // The Shade walks on Flux's legs (`HERO_GAIT`, the same rig).
   shade: { L: 0.46, A: 0.42, beta: 0.5, knee: 0.95, hipW: 0.125 },
+  // The Scrapper's own legs (`BOSS_GAIT.scrapper`, inlined: it is declared below).
+  scrapling: { L: 1.04, A: 0.4, beta: 0.55, knee: 0.8, hipW: 0.28, side: 0.6 },
   // The Bulwark walks on the Shield Trooper's legs (the same bones).
   bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
   brute: { L: 1.03, A: 0.38, beta: 0.55, knee: 0.8, hipW: 0.22 },
@@ -314,6 +316,7 @@ export const FIDGET_LEN: Record<EnemyKind, readonly number[]> = {
   stalker: [],
   // None: it bounces on its toes, saber low (its pose's idle).
   shade: [],
+  scrapling: [],
   // The Shield Trooper's: look-around, check gun, shield shrug, antenna twitch.
   bulwark: [2.6, 1.8, 1.2, 0.5],
   // None: it flickers and bobs (its pose's idle).

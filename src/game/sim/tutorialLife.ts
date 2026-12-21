@@ -12,6 +12,7 @@ import { buildGuideRoute, guideAt, guideProgress, guideTarget, GUIDE_GREET_AHEAD
 import { createEnemy, wake } from './enemies'
 import type { Enemy, World, PickupKind } from './world'
 import { ScrapperCameo } from './scrapperCameo'
+import { ShadeCameo, shadeGate } from './shadeCameo'
 import type { Crate } from './objectives'
 import type { AtlasLine } from './atlas'
 import { roomAt } from './lessons'
@@ -85,6 +86,9 @@ export interface LifeHost {
   /** How low a crane's hanging load reaches in `room` (null: no crane): a
    *  spy cam there perches under it, never in it. */
   craneLow?(room: number): number | null
+  /** Has Vex's opening ship flown off (absent: there is none)? The Shade's
+   *  pass through the pad waits for it (`ShadeCameo`). */
+  shipAway?(): boolean
   /** The playtest rows (`game/playtestLog.ts`), kept out of this module so it
    *  loads without a window: a spy cam was caught (`n` of five this save). */
   onCamCaught?(n: number): void
@@ -406,6 +410,9 @@ export class TutorialLife {
   private beat: { kind: number; t: number; x: number; z: number; nx: number; nz: number } | null = null
   private bulge: Mesh | null = null
   private cameo: ScrapperCameo | null = null
+  /** The Shade's pass through the start pad, and the pad's machines down so far. */
+  private shadeIn: ShadeCameo | null = null
+  private padKills = 0
   private shadow: Mesh | null = null
   // Waves
   private waves: Wave[] = []
@@ -455,6 +462,10 @@ export class TutorialLife {
     this.route = buildGuideRoute(h.map, path)
     if (this.route) this.buildPup(resumed)
     this.buildCameo()
+    if (!resumed) {
+      const g = shadeGate(h.map, h.nav, path)
+      if (g && path[0] !== undefined) this.shadeIn = new ShadeCameo(h, g, path[0])
+    }
     this.warmFlare()
   }
 
@@ -508,6 +519,24 @@ export class TutorialLife {
     this.stepBeat(dt)
     this.stepCams(dt)
     this.stepPup(dt)
+    this.stepShadeIn(dt, k)
+  }
+
+  /** The Shade's pass (`ShadeCameo`): once the ship is off and a pad machine
+   *  is down, with Flux still in the pad; past the pad, it never comes. */
+  private stepShadeIn(dt: number, k: number): void {
+    const s = this.shadeIn
+    if (!s || s.done) return
+    const p = this.h.player
+    if (!s.started) {
+      if (k > 0) {
+        s.finish()
+        return
+      }
+      if (this.padKills < 1 || !(this.h.shipAway?.() ?? true) || !s.canStart(this.h.map, p.x, p.z)) return
+      s.start(this.h.map, this.h.nav, p.x, p.z)
+    }
+    s.update(dt, p.x, p.z)
   }
 
   /** A walkthrough door opened: a lesson's lets a reward wave out. */
@@ -550,6 +579,7 @@ export class TutorialLife {
 
   /** A machine fell (`Mission.onEnemyKilled`). */
   onKill(e: Enemy): void {
+    if (e.room === this.path[0] && !e.spyCam) this.padKills++
     // The pup spins for every fall it sees.
     if (this.pup && Math.hypot(e.x - this.pupX, e.z - this.pupZ) < 16) this.spinT = 0.55
     const cam = this.cams.find(c => c.e === e)
@@ -583,6 +613,7 @@ export class TutorialLife {
     for (const p of this.podProps) { const i = props.indexOf(p); if (i >= 0) props.splice(i, 1) }
     for (const m of [this.bulge, this.shadow]) m?.removeFromParent()
     this.cameo?.dispose()
+    this.shadeIn?.dispose()
   }
 
   // ─── STALKER ──────────────────────────────────────────────────────────────

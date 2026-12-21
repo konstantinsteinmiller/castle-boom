@@ -59,6 +59,7 @@ export const ENEMY_WEAK: Record<EnemyKind, WeakSpot> = {
   stalker: spot('head', 1.05, 0.2, 0.18),
   // The Shade: Flux's big head.
   shade: spot('head', 1.22, 0.04, 0.24),
+  scrapling: spot('head', 1.95, 0.1, 0.3),
   // The Bulwark: the power pack on its back (its front is all shield).
   bulwark: spot('back', 1.08, -0.3, 0.2),
   // Its white-hot heart, low on its front.

@@ -9,7 +9,9 @@ import { CELL, WALL_H, type CameoSpec, type MapData, type Terrain } from '../../
 import { hasLineOfSight, isSolidAt, type Nav } from '../../world/nav'
 import { roomAt } from '../lessons'
 import { CAMEO_CRATES, CAMEO_QUEUE_GAP, crateSpots, leverSpot } from '../../world/cameoSpots'
-import { leapTop, poseScratch } from '../scrapperCameo'
+import { leapTop } from '../scrapperCameo'
+import { CameoGait, walkEase } from '../cameoGait'
+import { BOSS_GAIT } from '../../models/motion'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { PickupKind } from '../world'
 import type { StageFeature } from '../stageFeatures'
@@ -221,6 +223,21 @@ export const poseLever = (rig: Rig, k: number): void => {
   pose(rig, 'chest', 0.12 * k, -0.15, 0)
 }
 
+/**
+ * Caught: the right hand up behind its head, scratching (on top of the
+ * gait). Built for a Master's narrow shoulders and big round head: the upper
+ * arm goes up and OUT to the side, the elbow folds the hand back over the
+ * helmet's side (the Scrapper's inward reach put a Master's fist in its own
+ * face), the head tilts into the hand, sheepish.
+ */
+export const poseMasterScratch = (rig: Rig, t: number): void => {
+  const s = Math.sin(t * 14)
+  pose(rig, 'shoulderR', -2.25 + s * 0.06, -0.72, 0.92)
+  pose(rig, 'elbowR', -2.22 + Math.sin(t * 14 + 1.2) * 0.2, 0, 0)
+  pose(rig, 'head', 0.15, 0.15, -0.25)
+  pose(rig, 'chest', 0.02, 0.06, -0.05)
+}
+
 /** A panicked wave: the right hand high and flapping, the head shaking. */
 export const posePanic = (rig: Rig, t: number): void => {
   pose(rig, 'shoulderR', -2.85, 0, -0.35 + Math.sin(t * 24) * 0.35)
@@ -254,6 +271,8 @@ export class MasterCameo implements StageFeature {
   /** It has left; its actor and crates are gone (the machine stays). */
   done = false
   private released = false
+  /** Its legs, stepped by how far it really goes (`CameoGait`). */
+  private readonly gait: CameoGait
 
   constructor(private readonly h: Host, private readonly c: CameoSpec, t: Terrain) {
     this.land = cameoLanding(h.map, h.nav, c)
@@ -292,14 +311,16 @@ export class MasterCameo implements StageFeature {
     // The Master.
     this.rig = buildBossRig(c.boss)
     this.rig.root.scale.setScalar(BOSSES[c.boss].scale)
+    this.gait = new CameoGait(BOSS_GAIT[c.boss]!, BOSSES[c.boss].speed, BOSSES[c.boss].scale)
     this.actor.add(this.rig.root)
     this.actor.position.set(c.x, this.y0, c.z)
     this.yaw = lv.face
     this.actor.rotation.y = this.yaw
+    this.gait.place(c.x, c.z, this.yaw)
     this.shade = makeBlobShadow(1.3)
     this.shade.position.set(c.x, this.y0 + 0.02, c.z)
     parent.add(this.actor, this.shade)
-    poseBoss(this.rig, c.boss, 0, 'idle', 0)
+    poseBoss(this.rig, c.boss, 0, 'idle', 0, this.gait.m)
     this.pose(0)
   }
 
@@ -315,7 +336,8 @@ export class MasterCameo implements StageFeature {
         return
       }
       this.idleT += dt
-      poseBoss(this.rig, this.c.boss, this.idleT, 'idle', 0)
+      this.gait.step(this.actor.position.x, this.actor.position.z, this.yaw, dt)
+      poseBoss(this.rig, this.c.boss, this.idleT, 'idle', 0, this.gait.m)
       this.pose(0)
       if (here === this.c.room) this.started = true
       return
@@ -343,11 +365,13 @@ export class MasterCameo implements StageFeature {
     const t = this.t
     const r = this.actor
     const id = this.c.boss
+    const m = this.gait.m
     if (t < NOTICE_AT) {
       // At work: one crate a second.
       const n = Math.floor(t / WORK_EVERY)
       const u = (t % WORK_EVERY) / WORK_EVERY
-      poseBoss(this.rig, id, t, 'idle', 0)
+      this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+      poseBoss(this.rig, id, t, 'idle', 0, m)
       const pull = n < WORK_CRATES ? (u < 0.25 ? u / 0.25 : u < 0.6 ? 1 - (u - 0.25) / 0.35 : 0) : 0
       poseLever(this.rig, pull)
       this.lever.handle.rotation.x = -0.6 + pull * 1.2
@@ -362,7 +386,9 @@ export class MasterCameo implements StageFeature {
     if (t < NOTICE_AT + PANIC_FOR) {
       // It turns to Flux and waves, panicked.
       this.turnTo(Math.atan2(p.x - r.position.x, p.z - r.position.z), dt, 9)
-      poseBoss(this.rig, id, t, 'idle', 0)
+      // Turning on the spot: the feet shuffle round with it.
+      this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+      poseBoss(this.rig, id, t, 'idle', 0, m)
       posePanic(this.rig, t)
       if (t0 < NOTICE_AT) {
         this.h.sfx('alert', r.position.x, r.position.z)
@@ -374,13 +400,15 @@ export class MasterCameo implements StageFeature {
     if (t < awayEnd) {
       // Caught: it backs off toward the way out, its eyes on Flux.
       const u = (t - NOTICE_AT - PANIC_FOR) / AWAY_FOR
-      const e = u * u * (3 - 2 * u)
+      // Steps off, keeps a pace, stops: the legs step by the distance covered.
+      const e = walkEase(u)
       r.position.x = this.c.x + (this.c.away.x - this.c.x) * e
       r.position.z = this.c.z + (this.c.away.z - this.c.z) * e
       this.shade.position.set(r.position.x, this.y0 + 0.02, r.position.z)
       this.turnTo(Math.atan2(p.x - r.position.x, p.z - r.position.z), dt, 8)
-      poseBoss(this.rig, id, t * 0.6, 'walk', 0)
-      poseScratch(this.rig, t)
+      this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+      poseBoss(this.rig, id, t, 'idle', 0, m)
+      poseMasterScratch(this.rig, t)
       return
     }
     // The turn, the crouch, the leap over the wall.
@@ -393,7 +421,8 @@ export class MasterCameo implements StageFeature {
     this.turnTo(Math.atan2(land[0] - bx, land[1] - bz), dt, 12)
     const s = t - awayEnd
     if (s < CROUCH) {
-      poseBoss(this.rig, id, t, 'tele', s / CROUCH)
+      this.gait.step(bx, bz, this.yaw, dt)
+      poseBoss(this.rig, id, t, 'tele', s / CROUCH, m)
       return
     }
     if (!this.leapt) {
@@ -406,7 +435,10 @@ export class MasterCameo implements StageFeature {
       this.release()
     }
     const u = Math.min(1, (s - CROUCH) / LEAP)
-    poseBoss(this.rig, id, t, 'air', 0)
+    // Off the ground: legs tucked (the arc's distance is no walk).
+    this.gait.air(1, dt)
+    this.gait.place(r.position.x, r.position.z, this.yaw)
+    poseBoss(this.rig, id, t, 'air', 1, m)
     r.position.set(bx + (land[0] - bx) * u, this.y0 + (this.y1 - this.y0) * u + this.top * 4 * u * (1 - u), bz + (land[1] - bz) * u)
     if (u >= 1) {
       this.h.sfx('stomp', land[0], land[1])

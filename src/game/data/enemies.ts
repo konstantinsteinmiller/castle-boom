@@ -84,6 +84,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'shade', hp: 85, dmg: 16, speed: 3.3, radius: 0.45, hitR: 0.6, aimY: 0.85, fly: 0,
     aggro: 18, range: [1, 2.2], xp: 28, bolts: [7, 12], cooldown: 1.5, tele: 0.45, unblockable: false, armor: 1
   },
+  // The Scrapling (owner, 2026-12-21): one of the two little Scrapper clones
+  // the Scrapper opens its fight with — its own rig at a Rotor Drone's size.
+  // It runs at Flux and swings its hammer (orange: blockable, parryable).
+  // One charged shot puts it down, or ten quick ones (`scraplingHit`): its
+  // health is only the bar's.
+  scrapling: {
+    kind: 'scrapling', hp: 40, dmg: 7, speed: 3.1, radius: 0.38, hitR: 0.5, aimY: 0.55, fly: 0,
+    aggro: 60, range: [0.6, 1.3], xp: 6, bolts: [1, 3], cooldown: 1.1, tele: 0.45, unblockable: false, armor: 1
+  },
   // The Bulwark (owner, 2026-12-21): a red guard droid behind an energy
   // shield. One shot per attack; its shield PARRIES half of Flux's shots back
   // at him (three in four charged ones) — not a special weapon's, and not

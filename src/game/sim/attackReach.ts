@@ -3,7 +3,7 @@ import type { World } from './world'
 import type { EnemyKind } from '../models/enemies'
 import {
   ROLLER_LUNGE_MAX, HOPPER_LEAP_R, BRUTE_RUSH_MAX, BRUTE_STOMP_MAX, STALKER_LUNGE_R, PUFFER_SWELL_R, MOLE_STRIKE, MOLE_LUNGE_R,
-  GOLEM_RAM_R, GATE_STOMP_R, SHADE_REACH
+  GOLEM_RAM_R, GATE_STOMP_R, SHADE_REACH, SCRAPLING_REACH
 } from './enemies'
 import { PLAYER_R } from './constants'
 
@@ -43,6 +43,7 @@ const KINDS: Partial<Record<EnemyKind, Record<string, number>>> = {
   stalker: { lunge: STALKER_LUNGE_R },
   // The Shade's slash (its leap is a move, not an attack: no wind-up ring).
   shade: { slash: SHADE_REACH + 0.5 + PLAYER_R },
+  scrapling: { swing: SCRAPLING_REACH + 0.35 + PLAYER_R },
   bulwark: { shot: ANYWHERE },
   ember: { lunge: STALKER_LUNGE_R },
   spotter: { lock: ANYWHERE },

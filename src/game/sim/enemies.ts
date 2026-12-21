@@ -7,6 +7,7 @@ import {
   BASE_COLORS, SPOTTER_LENS, type EnemyKind, type EnemyColors
 } from '../models/enemies'
 import { poseShade, type ShadeAct } from '../models/newFoes'
+import { poseAdd, nudge } from '../models/kit'
 import { makeTeleRing, setTeleRing, makeBlobShadow } from '../fx/markers'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '../fx/searchBeam'
 import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorAt, groundAt, isSolidAt, STEP_UP } from '../world/nav'
@@ -108,6 +109,25 @@ export const STALKER_LUNGE_R = 6.5
 
 // ─── The Shade (owner, 2026-12-21) ──────────────────────────────────────────
 /** It leaps at Flux from this far (m)… */
+// ── The Scrapling (owner, 2026-12-21): the Scrapper's little clones ──
+/** Drawn at this share of the Scrapper's rig: a Rotor Drone's size. */
+export const SCRAPLING_SCALE = 0.42
+/** Quick hits that put one down (a charged shot or a weapon: one). */
+export const SCRAPLING_HITS = 10
+/** Its hammer's reach (m, from its centre), and the swing's moment and length (s). */
+export const SCRAPLING_REACH = 1.15
+const SCRAPLING_HIT = 0.12
+const SCRAPLING_SWING = 0.32
+const SCRAPLING_RECOVER = 0.45
+/** The hop out of the Scrapper's chest onto the floor (s, m). */
+export const SCRAPLING_HOP_T = 0.55
+const SCRAPLING_HOP_H = 1.3
+
+/** What one hit takes off a Scrapling: all of it for a charged shot or a
+ *  weapon, a tenth of its health (rounded up) for a quick one. */
+export const scraplingHit = (e: Pick<Enemy, 'hp' | 'maxHp'>, charge: number, special: boolean): number =>
+  charge >= 1 || special ? Math.max(1, e.hp) : Math.ceil(e.maxHp / SCRAPLING_HITS)
+
 export const SHADE_LEAP_MIN = 3.6
 /** …to this far (m), at most every SHADE_LEAP_CD (s). */
 export const SHADE_LEAP_MAX = 10
@@ -149,6 +169,16 @@ export const BULWARK_ARC = 1.2
  *  damage for a charged one (its plain shot's damage for a quick one). */
 export const BULWARK_RETURN_SPEED = 15
 export const BULWARK_RETURN_CHARGED = 1.6
+/** The shield shove that sends a shot back (s): out fast, back slower. */
+export const BULWARK_PARRY_ANIM = 0.42
+
+/** How far into its parry shove a Bulwark is: 0 at rest, 1 at full reach
+ *  (a third of the way through), easing back to 0. */
+export const bulwarkShove = (left: number): number => {
+  if (left <= 0) return 0
+  const k = 1 - left / BULWARK_PARRY_ANIM
+  return k < 0.3 ? Math.sin((k / 0.3) * Math.PI / 2) : Math.cos(((k - 0.3) / 0.7) * Math.PI / 2) ** 2
+}
 
 /** Whether the Bulwark's shield parries a shot of Flux's coming from
  *  (fromX, fromZ) now. `roll` 0..1 (a random draw; tests pass their own). */
@@ -490,7 +520,7 @@ export const createEnemy = (
   const weak = !!opts.weak && !elite
   const scale = elite ? 1.18 : weak ? (kind === 'heli' && opts.small !== false ? SMALL_DRONE_SCALE : WEAK_SCALE) : 1
   // An elite golem sleeps crate-sized and grows as it unfolds (syncEnemyVisual)
-  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : scale)
+  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : scale)
   const champion = !!opts.champion && !elite && !weak
   const hp = Math.max(1, Math.round(scaleHp(def.hp, level) * (elite ? 2.5 : weak ? WEAK_HP : champion ? CHAMPION_HP : 1)))
   const id = nextId++
@@ -1615,7 +1645,7 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       // A dazed Searchlight Drone sags, but stays over the cover
       else if (e.kind === 'spotter') e.y = Math.max(e.def.fly - 0.9, e.y - dt * 3)
       // A Guardroid knocked out of its stomp falls back to the floor
-      else if ((e.kind === 'brute' || e.kind === 'shade') && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
+      else if ((e.kind === 'brute' || e.kind === 'shade' || e.kind === 'scrapling') && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
       if (e.stunT <= 0) {
         e.cd = Math.max(e.cd, 0.6)
         enterState(e, 'engage')
@@ -2081,6 +2111,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
     // ── Bulwark: the Trooper's guard and range, ONE shot an attack; its
     //    shield parries his shots back (`bulwarkParries`, in combat) ──
     case 'bulwark': {
+      e.parryAnim = Math.max(0, (e.parryAnim ?? 0) - dt)
       if (e.state === 'engage') {
         e.guard = Math.min(1, e.guard + dt * 4)
         e.aim = Math.max(0, e.aim - dt * 4)
@@ -2119,6 +2150,55 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
 
     // ── Shade: runs in, LEAPS at Flux from range, then two saber slashes;
     //    a perfect block parries a slash and stuns it (`Mission.hitPlayer`) ──
+    // ── The Scrapling: hops out of the Scrapper, runs in, swings its hammer ──
+    case 'scrapling': {
+      if (e.state === 'act' && e.attack === 'hop') {
+        const k = Math.min(1, e.st / SCRAPLING_HOP_T)
+        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        // From the Scrapper's chest (its start height) down in an arc.
+        e.y = (1 - k) * (e.hopY ?? 0) + Math.sin(k * Math.PI) * SCRAPLING_HOP_H
+        faceTo(e, px, pz, 6, dt)
+        if (k >= 1) {
+          e.y = 0
+          w.fx.sparks(e.x, 0.12, e.z, '#ffc21a', 6, 3, 0.14)
+          w.sfx('deckLand', e.x, e.z)
+          e.cd = Math.max(e.cd, 0.35)
+          enterState(e, 'engage')
+        }
+        break
+      }
+      if (e.state === 'engage') {
+        faceTo(e, px, pz, 8, dt)
+        if (d > SCRAPLING_REACH * 0.8) seek(w, e, px, pz, def.speed, dt)
+        if (canAttack && d < SCRAPLING_REACH + 0.35) startTele(e, 'swing', def.tele, false)
+      } else if (e.state === 'tele') {
+        faceTo(e, px, pz, 9, dt)
+        if (d > SCRAPLING_REACH * 0.7) seek(w, e, px, pz, def.speed * 0.6, dt)
+        if (e.st >= e.teleDur) {
+          e.hitPlayer = false
+          enterState(e, 'act')
+          w.sfx('bladeWhoosh', e.x, e.z)
+        }
+      } else if (e.state === 'act') {
+        faceTo(e, px, pz, 4, dt)
+        if (!e.hitPlayer && e.st >= SCRAPLING_HIT) {
+          e.hitPlayer = true
+          const off = Math.abs(angDiff(Math.atan2(px - e.x, pz - e.z), e.yaw))
+          if (d < SCRAPLING_REACH + PLAYER_R && off < 1.2) {
+            const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
+            if (r === 'parry') break
+          }
+        }
+        if (e.st >= SCRAPLING_SWING) enterState(e, 'recover')
+      } else if (e.state === 'recover') {
+        if (e.st > SCRAPLING_RECOVER) {
+          e.cd = cooldown()
+          enterState(e, 'engage')
+        }
+      }
+      break
+    }
+
     case 'shade': {
       const s = e.shade!
       s.leapCd = Math.max(0, s.leapCd - dt)
@@ -3163,6 +3243,14 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     case 'gatekeeper':
       poseGatekeeper(r, 1 - e.guard, e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : 0, e.b, t, m)
       break
+    case 'scrapling': {
+      // The Scrapper's own poses: its hammer drawn back in the wind-up, swung.
+      const hop = e.state === 'act' && e.attack === 'hop'
+      const act = hop ? 'air' : e.state === 'tele' ? 'tele' : e.state === 'act' || e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
+      const k = e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0
+      poseBoss(r, 'scrapper', t, act, k, m)
+      break
+    }
     case 'echo': {
       const act = e.state === 'tele' ? 'tele' : e.state === 'act' || e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
       const k = e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0
@@ -3175,6 +3263,16 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     case 'bulwark': {
       const g = e.guardBreakT > 0 ? 0 : e.guard
       poseTrooper(r, g, e.aim, t, m.walk, m)
+      // A shot parried back: the shield shoved out at it, the body twisting
+      // in behind it, then settling back.
+      const sh = bulwarkShove(e.parryAnim ?? 0)
+      if (sh > 0) {
+        poseAdd(r, 'shoulderL', -0.7 * sh, -0.3 * sh, 0.25 * sh)
+        poseAdd(r, 'elbowL', 0.55 * sh, 0, 0)
+        poseAdd(r, 'chest', -0.1 * sh, 0.45 * sh, 0)
+        poseAdd(r, 'head', 0.05 * sh, -0.2 * sh, 0)
+        nudge(r, 'hips', 0, -0.04 * sh, 0.06 * sh)
+      }
       break
     }
     case 'shade': {

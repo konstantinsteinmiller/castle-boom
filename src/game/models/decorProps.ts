@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, TubeGeometry, Vector3, type BufferGeometry } from 'three'
-import { asPlain, cap, dome, lathe, paint, paintBy, rbox, rcone, rcyl, rock, sph, stripUv, torus, xform, type V3 } from './kit'
+import { asPlain, cap, dome, ell, lathe, paint, paintBy, rbox, rcone, rcyl, rock, sph, stripUv, torus, xform, type V3 } from './kit'
 import type { SectorId } from '../world/themes'
 
 /**
@@ -521,16 +521,44 @@ const ivStand = (): DecorParts => P(
   [at(paint(rbox(0.13, 0.17, 0.04, 0.6, 6, 4), '#ff2d3f'), [0.08, 1.58, 0.02])]
 )
 
-/** Vex's skull emblem on the wall, red-veined. */
-const skullEmblem = (): DecorParts => {
+/** Dr. Vex's portrait on the wall (owner, 2026-12-21: the skull plate with its
+ *  two red light bars read as nothing): a low-poly bust on a round plate with
+ *  a crimson rim — his bone-white skull under a crimson cap, a gold monocle
+ *  on his right eye, a grin, the crimson collar and black shoulders of his
+ *  Mk-I. Few faces (8-sided at most), each part a solid of its own, none
+ *  sharing a plane with another. */
+export const vexBust = (): DecorParts => {
   const y = 3.0
-  const z = WALL_GAP + 0.1
-  const sk = skull(1.0, VEX_RED)
+  const z0 = WALL_GAP + 0.06
+  const BONE = '#f2f5fb'
+  const CRIMSON = '#b3223b'
+  const GOLD = '#ffd36a'
+  // The plate: a 10-sided disc, its axis out of the wall; the rim a 10-sided ring on its edge.
+  const plate = at(paint(rcyl(0.62, 0.1, 0.03, 10, 1), '#2a1a24'), [0, y, z0], [Math.PI / 2, 0, 0])
+  const rim = at(paint(torus(0.63, 0.045, 4, 10), CRIMSON), [0, y, z0 + 0.02], [0, 0, -Math.PI / 2])
+  const f = z0 + 0.05
   return P(
-    [at(paint(rbox(1.0, 1.0, 0.1, 0.35, 12, 10), '#2a1a24'), [0, y, z]), ...sk.toon.map(g => at(g, [0, y, z + 0.1]))],
     [
-      ...sk.glow.map(g => at(g, [0, y, z + 0.1])),
-      ...[-1, 1].map(s => at(paint(rbox(0.04, 1.6, 0.03, 0.5, 4, 8), VEX_RED), [s * 0.7, y - 0.3, WALL_GAP + 0.05], [0, 0, s * 0.15]))
+      plate,
+      rim,
+      // Black shoulders, the crimson collar over them.
+      at(paint(ell(0.48, 0.17, 0.16, 8, 4), '#2b2e3a'), [0, y - 0.42, f + 0.1]),
+      at(paint(ell(0.36, 0.08, 0.2, 8, 4), CRIMSON), [0, y - 0.29, f + 0.14]),
+      // The skull, the crimson cap on its crown.
+      at(paint(ell(0.27, 0.25, 0.19, 8, 6), BONE), [0, y + 0.06, f + 0.2]),
+      at(paint(dome(0.29, Math.PI / 2.6, 8, 3), CRIMSON), [0, y + 0.09, f + 0.18], [-0.25, 0, 0], [1, 0.95, 0.8]),
+      // Eye sockets, the jaw and its teeth.
+      at(paint(ell(0.075, 0.065, 0.04, 6, 4), '#22101a'), [-0.1, y + 0.06, f + 0.37]),
+      at(paint(ell(0.075, 0.065, 0.04, 6, 4), '#22101a'), [0.1, y + 0.06, f + 0.37]),
+      at(paint(rbox(0.26, 0.1, 0.12, 0.3, 6, 4), BONE), [0, y - 0.15, f + 0.26]),
+      ...[-0.075, -0.025, 0.025, 0.075].map(x => at(paint(rbox(0.03, 0.05, 0.04, 0.3, 4, 4), '#22101a'), [x, y - 0.14, f + 0.325])),
+      // The monocle on his right eye (the viewer's left), its chain down to the collar.
+      at(paint(torus(0.085, 0.017, 4, 8), GOLD), [-0.1, y + 0.06, f + 0.405]),
+      at(paint(rbox(0.018, 0.22, 0.018, 0.3, 4, 4), GOLD), [-0.2, y - 0.08, f + 0.33], [0.3, 0, 0.35])
+    ],
+    [
+      at(paint(sph(0.04, 6, 4), VEX_RED), [-0.1, y + 0.06, f + 0.395]),
+      at(paint(sph(0.04, 6, 4), VEX_RED), [0.1, y + 0.06, f + 0.395])
     ]
   )
 }
@@ -582,7 +610,7 @@ export const DECOR: Readonly<Record<DecorKind, DecorDef>> = {
   parcels: { mount: 'floor', r: 0.65, build: parcels },
   assemblyBay: { mount: 'floor', r: 0.85, build: assemblyBay },
   ivStand: { mount: 'floor', r: 0.3, build: ivStand },
-  skullEmblem: { mount: 'wall', r: 0, build: skullEmblem },
+  skullEmblem: { mount: 'wall', r: 0, build: vexBust },
   vexScreenFortress: { mount: 'wall', r: 0, build: () => vexScreen(3.0, 1.4, 0.9, '#3a2a40') }
 }
 

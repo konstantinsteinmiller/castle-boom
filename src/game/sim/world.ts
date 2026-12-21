@@ -56,6 +56,10 @@ export interface Enemy {
   /** Held offstage until Vex's ship drops it (`sim/stages/vexDrop.ts`); its
    *  room's way on waits for it like for the rest of the room. */
   awaitDrop?: boolean
+  /** A Bulwark's parry shove, the time left in it (s, `BULWARK_PARRY_ANIM`). */
+  parryAnim?: number
+  /** A Scrapling's hop out of the Scrapper: the height it starts from (m). */
+  hopY?: number
   /** Under the floor (a Mole Driller between surfacings, the Drill Master's
    *  burrow): not drawn, hit or aimed at; it still moves and acts. */
   buried?: boolean

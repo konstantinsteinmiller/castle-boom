@@ -27,7 +27,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 
 import { baseStats, chargeInfo, chargeMul, CHARGE_L2, OVERLOAD_EXTRA, PERFECT_DELAY, PERFECT_LEN } from '@/game/sim/stats'
 import { Mission, CHARGE_KEEP, spyCamLockable, SPYCAM_KEEP_ANG, SPYCAM_LOCK_ANG, type MissionSetup } from '@/game/sim/mission'
-import { BOSS_INTRO_T } from '@/game/sim/bosses'
+import { BOSS_INTRO_T, createBoss } from '@/game/sim/bosses'
 import { roomEmpty, planWalkthrough } from '@/game/sim/walkthrough'
 import { roomAt } from '@/game/sim/lessons'
 import { createInput, consumeEdges } from '@/game/engine/input'
@@ -156,6 +156,49 @@ describe('a spy cam and the lock-on', () => {
 describe('the boss entrance', () => {
   it('is 2 s long', () => {
     expect(BOSS_INTRO_T).toBe(2)
+  })
+})
+
+describe('the Scrapper\'s two little clones', () => {
+  const map = generateWakeUpCall(1)
+  const nav = createNav(map)
+  const room = map.rooms.find(r => r.role === 'boss')!
+  type Spit = { stepScraplings(): void }
+  const rig = (state: string) => {
+    const enemies: Enemy[] = []
+    const cx = (room.x0 + room.w / 2) * CELL
+    const cz = (room.z0 + room.h / 2) * CELL
+    const boss = createBoss('scrapper', 1, cx, cz, room.id)
+    boss.state = state as Enemy['state']
+    // On stage (a boss is offstage until its entrance).
+    boss.offstage = false
+    const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, {
+      map, nav, enemies, player: { x: cx, y: 0, z: cz + 6 }, time: 0,
+      boss, bossStarted: true, bossRoom: room, scraplingsOut: false,
+      setup: { enemyLevel: 1 },
+      fx: { sparks: noop, flash: noop }, sfx: noop,
+      addEnemy: (e: Enemy) => { enemies.push(e) }
+    }) as unknown as Spit
+    return { m, enemies, boss }
+  }
+
+  it('none during its entrance; two, once, the moment it fights, hopping out toward Flux', () => {
+    const a = rig('idle')
+    a.m.stepScraplings()
+    expect(a.enemies.length).toBe(0)
+    const b = rig('engage')
+    b.m.stepScraplings()
+    b.m.stepScraplings()
+    expect(b.enemies.map(e => e.kind)).toEqual(['scrapling', 'scrapling'])
+    for (const e of b.enemies) {
+      expect(e.awake).toBe(true)
+      expect(e.attack).toBe('hop')
+      expect(e.y).toBeGreaterThan(1)
+      expect(roomAt(map, e.tx, e.tz)).toBe(room.id)
+      // A step toward Flux, one to each side of the Scrapper.
+      expect(e.tz).toBeGreaterThan(b.boss.z)
+    }
+    expect(Math.sign(b.enemies[0]!.tx - b.boss.x)).not.toBe(Math.sign(b.enemies[1]!.tx - b.boss.x))
   })
 })
 

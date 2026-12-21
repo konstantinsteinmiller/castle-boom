@@ -201,9 +201,10 @@ describe('Wake-Up Call: the hidden way (#220)', () => {
     expect(map.rooms[11]!.door).toBe(map.doors.find(d => d.to === 11 && !d.shortcut)!.id)
   })
 
-  it('casts a golem, a roller and two drones in the first room, two cannons and a Hardhat in the long one', () => {
+  // (Owner, 2026-12-21) A Shade in one drone's place: the one that ran through the start pad.
+  it('casts a golem, a roller, a drone and a Shade in the first room, two cannons and a Hardhat in the long one', () => {
     const cast = map.sideCast!
-    expect(cast[den]!.filter(c => !c.leash).map(c => c.kind).sort()).toEqual(['golem', 'heli', 'heli', 'roller'])
+    expect(cast[den]!.filter(c => !c.leash).map(c => c.kind).sort()).toEqual(['golem', 'heli', 'roller', 'shade'])
     expect(cast[supply]!.map(c => c.kind).sort()).toEqual(['hardhat', 'turret', 'turret'])
     for (const c of [...cast[den]!.filter(c => !c.leash), ...cast[supply]!]) {
       const r = map.rooms[map.room[idx(c.i, c.j)]!]!

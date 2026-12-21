@@ -18,7 +18,8 @@ vi.mock('@/game/world/textures', async (orig) => {
 
 import {
   createEnemy, updateEnemy, syncEnemyVisual, bulwarkParries, BULWARK_CLOSE, BULWARK_PARRY, BULWARK_PARRY_CHARGED,
-  SHADE_LEAP_MIN, SHADE_REACH
+  SHADE_LEAP_MIN, SHADE_REACH, SCRAPLING_SCALE, SCRAPLING_HITS, SCRAPLING_REACH, SCRAPLING_HOP_T, scraplingHit,
+  BULWARK_PARRY_ANIM, bulwarkShove
 } from '@/game/sim/enemies'
 import { BLOCK_CUT } from '@/game/sim/combat'
 import { ENEMY_REACH } from '@/game/sim/attackReach'
@@ -60,7 +61,7 @@ const world = (answer: 'hit' | 'parry' = 'hit') => {
   return { w, hits, shots }
 }
 
-const foe = (w: World, kind: 'shade' | 'bulwark', x: number, z: number): Enemy => {
+const foe = (w: World, kind: 'shade' | 'bulwark' | 'scrapling', x: number, z: number): Enemy => {
   const e = createEnemy(kind, 5, x, z, 0)
   e.awake = true
   e.state = 'engage'
@@ -171,6 +172,89 @@ describe('the Bulwark', () => {
     const e = foe(w, 'bulwark', w.player.x - 7, w.player.z)
     expect(e.guard).toBe(1)
     run(w, e, 1, () => syncEnemyVisual(e, 1, w.time))
+  })
+})
+
+describe('the Bulwark\'s parry shove', () => {
+  it('punches out fast, eases back, and is over when its time is', () => {
+    expect(bulwarkShove(0)).toBe(0)
+    expect(bulwarkShove(BULWARK_PARRY_ANIM)).toBeCloseTo(0, 5)
+    expect(bulwarkShove(BULWARK_PARRY_ANIM * 0.7)).toBeCloseTo(1, 5)
+    expect(bulwarkShove(BULWARK_PARRY_ANIM * 0.2)).toBeLessThan(0.3)
+  })
+
+  it('a parried-back shot starts it; the pose bends the shield arm', () => {
+    const { w } = world()
+    const e = foe(w, 'bulwark', 20.5 * CELL, 15.5 * CELL)
+    syncEnemyVisual(e, 1, 0)
+    const rest = e.rig.bones.shoulderL!.quaternion.clone()
+    e.parryAnim = BULWARK_PARRY_ANIM * 0.7
+    syncEnemyVisual(e, 1, 0)
+    expect(e.rig.bones.shoulderL!.quaternion.angleTo(rest)).toBeGreaterThan(0.2)
+    run(w, e, BULWARK_PARRY_ANIM)
+    expect(e.parryAnim).toBe(0)
+  })
+})
+
+describe('the Scrapling', () => {
+  it('one charged shot or a weapon puts it down; quick shots take ten', () => {
+    const e = { hp: 40, maxHp: 40 }
+    expect(scraplingHit(e, 1, false)).toBe(40)
+    expect(scraplingHit(e, 0, true)).toBe(40)
+    let n = 0
+    while (e.hp > 0) { e.hp -= scraplingHit(e, 0, false); n++ }
+    expect(n).toBe(SCRAPLING_HITS)
+  })
+
+  it('wears the Scrapper\'s rig at a Rotor Drone\'s size, on the ground', () => {
+    const { w } = world()
+    const e = foe(w, 'scrapling', 20.5 * CELL, 15.5 * CELL)
+    expect(e.rig.root.scale.x).toBe(SCRAPLING_SCALE)
+    expect(e.def.fly).toBe(0)
+    // The Scrapper's own bones: a magnet claw arm and a hammer arm.
+    expect(e.rig.bones.elbowR).toBeDefined()
+    expect(2.6 * SCRAPLING_SCALE).toBeLessThan(1.2)
+    syncEnemyVisual(e, 1, 0)
+  })
+
+  it('hops down out of the boss, runs in and swings a blockable hammer', () => {
+    const { w, hits } = world()
+    const e = foe(w, 'scrapling', 20.5 * CELL, 16.5 * CELL)
+    e.state = 'act'
+    e.attack = 'hop'
+    e.st = 0
+    e.sx = e.x
+    e.sz = e.z
+    e.tx = e.x + 1.5
+    e.tz = e.z
+    e.hopY = 2
+    e.y = 2
+    run(w, e, SCRAPLING_HOP_T + 0.05)
+    expect(e.y).toBe(0)
+    expect(e.state).toBe('engage')
+    run(w, e, 6)
+    const d = Math.hypot(e.x - w.player.x, e.z - w.player.z)
+    expect(d).toBeLessThan(SCRAPLING_REACH + 0.6)
+    expect(hits.length).toBeGreaterThan(0)
+    for (const h of hits) {
+      expect(h.o.blockable).toBe(true)
+      expect(h.o.kind).toBe('melee')
+    }
+  })
+
+  it('a perfect block stuns it', () => {
+    const { w } = world('parry')
+    const e = foe(w, 'scrapling', 20.5 * CELL, 19.6 * CELL)
+    run(w, e, 2.5)
+    expect(e.state).toBe('stun')
+  })
+
+  it('two of them do not stand in each other', () => {
+    const { w } = world()
+    const a = foe(w, 'scrapling', 20.5 * CELL, 14.5 * CELL)
+    const b = foe(w, 'scrapling', 20.5 * CELL + 0.1, 14.5 * CELL)
+    for (let t = 0; t < 3; t += DT) { w.time += DT; updateEnemy(w, a, DT); updateEnemy(w, b, DT) }
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.def.radius)
   })
 })
 

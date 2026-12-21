@@ -6,6 +6,9 @@ import { makeBlobShadow } from '../fx/markers'
 import { THEMES } from '../world/themes'
 import type { Particles } from '../fx/particles'
 import type { PickupKind } from './world'
+import { CameoGait } from './cameoGait'
+import { BOSS_GAIT } from '../models/motion'
+import { BOSSES } from '../data/bosses'
 
 /**
  * ─── #224: the Scrapper in the Shield hall ──────────────────────────────────
@@ -118,6 +121,8 @@ export class ScrapperCameo {
   private yaw: number
   private said = false
   private leapt = false
+  /** Its legs: they shuffle round as it turns to Flux (`CameoGait`). */
+  private readonly gait = new CameoGait(BOSS_GAIT.scrapper!, BOSSES.scrapper.speed, 1)
   /** Flux is in: the crates go (`start`). */
   started = false
   /** It has left (and its pieces are gone). */
@@ -141,6 +146,7 @@ export class ScrapperCameo {
     this.root.position.set(bx, 0, bz)
     this.yaw = this.layout.face
     this.root.rotation.y = this.yaw
+    this.gait.place(bx, bz, this.yaw)
     this.shade = makeBlobShadow(1.4)
     this.shade.position.set(bx, 0.02, bz)
     // In the hall's own room group, not the scene root: it stood there from
@@ -156,7 +162,7 @@ export class ScrapperCameo {
       parent.add(p.root)
       this.crates.push({ p, x, z, broken: false })
     }
-    poseBoss(this.rig, 'scrapper', 0, 'idle', 0)
+    poseBoss(this.rig, 'scrapper', 0, 'idle', 0, this.gait.m)
   }
 
   /** Flux is in the room: the moment begins. */
@@ -174,7 +180,8 @@ export class ScrapperCameo {
     if (this.done) return
     if (!this.started) {
       this.idleT += dt
-      poseBoss(this.rig, 'scrapper', this.idleT, 'idle', 0)
+      this.gait.step(this.root.position.x, this.root.position.z, this.yaw, dt)
+      poseBoss(this.rig, 'scrapper', this.idleT, 'idle', 0, this.gait.m)
       return
     }
     const t0 = this.t
@@ -189,8 +196,9 @@ export class ScrapperCameo {
       const u = (t % CAMEO_SMASH_EVERY) / CAMEO_SMASH_EVERY
       const n = Math.floor(t / CAMEO_SMASH_EVERY)
       const left = this.crates.some(c => !c.broken)
-      if (left) poseBoss(this.rig, 'scrapper', t, u < 0.55 ? 'tele' : 'attack', u < 0.55 ? u / 0.55 : (u - 0.55) / 0.45)
-      else poseBoss(this.rig, 'scrapper', t, 'idle', 0)
+      this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+      if (left) poseBoss(this.rig, 'scrapper', t, u < 0.55 ? 'tele' : 'attack', u < 0.55 ? u / 0.55 : (u - 0.55) / 0.45, this.gait.m)
+      else poseBoss(this.rig, 'scrapper', t, 'idle', 0, this.gait.m)
       if (n < CAMEO_CRATES && at(n * CAMEO_SMASH_EVERY + CAMEO_SMASH_EVERY * 0.6)) this.smash(n)
     } else if (t < leapAt) {
       // He turns to Flux, and scratches his head.
@@ -200,7 +208,8 @@ export class ScrapperCameo {
       while (d < -Math.PI) d += Math.PI * 2
       this.yaw += d * Math.min(1, dt * 7)
       r.rotation.y = this.yaw
-      poseBoss(this.rig, 'scrapper', t, 'idle', 0)
+      this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+      poseBoss(this.rig, 'scrapper', t, 'idle', 0, this.gait.m)
       if (t - look > 0.3) poseScratch(this.rig, t)
       if (!this.said && t - look > 0.25) {
         this.said = true
@@ -218,7 +227,8 @@ export class ScrapperCameo {
       r.rotation.y = this.yaw
       const s = t - leapAt
       if (s < CAMEO_CROUCH) {
-        poseBoss(this.rig, 'scrapper', t, 'tele', s / CAMEO_CROUCH)
+        this.gait.step(r.position.x, r.position.z, this.yaw, dt)
+        poseBoss(this.rig, 'scrapper', t, 'tele', s / CAMEO_CROUCH, this.gait.m)
       } else {
         if (!this.leapt) {
           this.leapt = true
@@ -228,7 +238,8 @@ export class ScrapperCameo {
           this.shade.visible = false
         }
         const u = Math.min(1, (s - CAMEO_CROUCH) / CAMEO_LEAP)
-        poseBoss(this.rig, 'scrapper', t, 'air', 0)
+        this.gait.air(1, dt)
+        poseBoss(this.rig, 'scrapper', t, 'air', 1, this.gait.m)
         // Up over the wall and down past it, out of sight; gone as it lands.
         r.position.set(bx + (tx - bx) * u, this.top * 4 * u * (1 - u), bz + (tz - bz) * u)
         if (u >= 1) this.land()
