@@ -12,7 +12,10 @@
   //- A tap on the film jumps to the next line.
   div.debrief(v-if="debriefUi.on" @pointerdown="debriefLive?.advance()")
     HubHologram(v-if="holo" :id="holo" :stage="hubSceneUi.stage")
-    SkipButton.skip(@skip="debriefLive?.skip()")
+    //- #227: the game's mute left of Skip, so a muted player can hear the lines.
+    div.corner
+      GameMuteButton
+      SkipButton(@skip="debriefLive?.skip()")
     Transition(name="card" mode="out-in")
       div.card.weapon(v-if="debriefUi.stage === 'weapon' && weapon" key="weapon")
         span.w-icon
@@ -35,6 +38,7 @@ import MasterPortrait from '@/components/atoms/MasterPortrait.vue'
 import HubHologram from './HubHologram.vue'
 import { debriefUi } from '@/game/story/debriefUi'
 import SkipButton from '@/components/atoms/SkipButton.vue'
+import GameMuteButton from '@/components/atoms/GameMuteButton.vue'
 import { hubSceneUi } from '@/game/story/hubSceneUi'
 import { debriefLive } from '@/game/flow'
 import { SECTOR_BY_ID } from '@/game/data/regions'
@@ -103,11 +107,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   color: #fff
   font-family: var(--font-ui)
   pointer-events: auto
-.skip
+.corner
   position: absolute
   top: calc(env(safe-area-inset-top, 0px) + 12px)
   inset-inline-end: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 12px)
   z-index: 2
+  display: flex
+  align-items: center
+  gap: 10px
 .card
   position: absolute
   left: 50%

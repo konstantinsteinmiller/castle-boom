@@ -9,7 +9,7 @@ import { Ricochets } from '../fx/ricochets'
 import { SHOT_LOOK, CHARGE_AURA, buildAura, tintAura, poseAura, type ChargeKind } from '../fx/chargedShot'
 import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
-import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP } from './enemies'
+import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, bulwarkParries, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
 import { Rubble } from '../fx/rubble'
 import { planToss, tossStep } from './pickupToss'
 import { buildShotProp, poseShotProp, isShotStyle, type ShotStyle } from '../fx/weaponShots'
@@ -868,6 +868,11 @@ export class CombatSystem {
           // Close enough, but the wall it stopped short of stands between:
           // a (fat, charged) shot must not reach a machine behind it
           if (!hasLineOfSight(h.nav, s.x, s.z, e.x, e.z)) continue
+          // A Bulwark's shield parries it back at him (`bulwarkParries`).
+          if (e.kind === 'bulwark' && bulwarkParries(e, chargeLevel(s), !!s.weapon, s.px, s.pz, h.player.x, h.player.z, Math.random())) {
+            this.returnShot(s, e)
+            break
+          }
           s.hitIds.push(e.id)
           // A shot that only TINKs off a sleeping golem stops there, piercing or not
           const bounced = golemShielded(e)
@@ -1030,6 +1035,31 @@ export class CombatSystem {
       this.damageEnemy(e, Math.round(s.dmg * DRILL_SPLASH), { crit: false, charge: 2, fromX: s.x, fromZ: s.z, x: e.x, y: ey, z: e.z, color: '#ffb12a', special: true, weapon: 'drillBomb' })
     }
     h.shotHitsProp?.(s.x, s.y, s.z, DRILL_BLAST, s.dmg, 2)
+  }
+
+  /**
+   * A Bulwark's shield parries a shot of Flux's: it flies back at him as the
+   * Bulwark's own (blockable, and a perfect block sends it back again), with
+   * a flare on the shield and the parry's ring.
+   */
+  private returnShot(s: Shot, e: Enemy): void {
+    const h = this.host
+    const charged = chargeLevel(s) >= 1
+    const ey = e.y + (e.floor ?? 0) + e.def.aimY * (e.elite ? 1.18 : 1)
+    // From the shield's face, a little in front of the droid.
+    const x = e.x + Math.sin(e.yaw) * 0.8
+    const z = e.z + Math.cos(e.yaw) * 0.8
+    this.kill(s)
+    const back = this.spawnEnemyShot(e, x, ey, z, h.player.x - x, feetOf(h) + EYE_H - 0.45 - ey, h.player.z - z, BULWARK_RETURN_SPEED, Math.round(e.dmg * (charged ? BULWARK_RETURN_CHARGED : 1)))
+    back.life = 2
+    this.look(back, 'enemy', '#ff8a4a')
+    if (charged) back.sprite.scale.setScalar(1.6)
+    e.flash = Math.max(e.flash, 0.5)
+    h.fx.flash(x, ey, z, '#ff6a3a', 1.8, 0.16)
+    h.fx.sparks(x, ey, z, '#ffd0a0', 12, 6, 0.16)
+    pushHud({ t: 'text', x: e.x, y: ey + 1.1, z: e.z, key: 'combat.parry', color: '#ff8a4a' })
+    h.sfx('parry', e.x, e.z)
+    noteHit(e.mo, e.anim, charged ? 0.8 : 0.45, e.x, e.z, e.yaw, s.px, s.pz, true)
   }
 
   /** Parried enemy shot flies back at its owner, twice as hard. */

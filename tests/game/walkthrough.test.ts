@@ -1269,7 +1269,7 @@ describe('the scripted cast', () => {
     expect(LESSON_OF.chest).toBeUndefined()
   })
 
-  it('the built tutorial casts its fighting rooms itself: the pad ambush, a hall Trooper, Burst Drones, a wheel and a Trooper, a crate golem that calls for help, the cliff Hardhat and Guardroid', async () => {
+  it('the built tutorial casts its fighting rooms itself: the pad ambush, a hall Trooper, a Shade, a wheel and a Trooper, a crate golem that calls for help, the cliff Hardhat and Guardroid', async () => {
     const { generateWakeUpCall } = await import('@/game/world/stages/tutorial')
     const map = generateWakeUpCall(1)
     const plan = planWalkthrough(map)
@@ -1305,13 +1305,11 @@ describe('the scripted cast', () => {
     expect(kinds(9)).toEqual(['golem'])
     expect(kinds(10)).toEqual([])
     // (Event-Analysis 2.1.3) The Shield hall: a plain Trooper fight. The
-    // Crossing hall: a Wall Cannon and two Burst Drones (violet, ranged). The
-    // cliff hall: a Hardhat that lowers the bridges and the Guardroid.
+    // Crossing hall: a Wall Cannon and a Shade (2026-12-21: it was two Burst
+    // Drones). The cliff hall: a Hardhat that lowers the bridges and the Guardroid.
     expect(kinds(3)).toEqual(['trooper'])
     const crossing = enemies.filter(e => e.room === plan.gates[4]!.room)
-    expect(crossing.map(e => e.kind).sort()).toEqual(['heli', 'heli', 'turret'])
-    expect(crossing.filter(e => e.burst).length).toBe(2)
-    expect(crossing.find(e => e.burst)!.nameKey).toBe('enemy.burstHeli')
+    expect(crossing.map(e => e.kind).sort()).toEqual(['shade', 'turret'])
     expect(kinds(11)).toEqual(['brute', 'hardhat'])
     expect(enemies.filter(e => e.opensBridge && !e.ambush).map(e => e.kind)).toEqual(['hardhat'])
     expect(enemies.filter(e => e.callsDrone).map(e => e.kind)).toEqual(['golem'])

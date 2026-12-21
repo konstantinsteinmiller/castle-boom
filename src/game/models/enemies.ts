@@ -9,6 +9,7 @@ import {
 } from './motion'
 import { legL, legR, gaitDir, gaitLegs, stanceDrop, poseLegs } from './gait'
 import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooperAct } from './trooperAct'
+import { buildShade, buildBulwark } from './newFoes'
 
 /**
  * ─── Machine enemies ─────────────────────────────────────────────────────────
@@ -25,7 +26,7 @@ import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooper
 
 /** `miniboss`: a challenge room's mini-boss (`sim/miniBosses.ts`); its rig,
  *  stats and AI are its registry entry's, like an `echo`'s are its Master's. */
-export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss'
+export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark'
 
 export interface EnemyColors {
   main: string
@@ -56,6 +57,10 @@ export const BASE_COLORS: Record<EnemyKind, EnemyColors> = {
   puffer: { main: '#ffc94a', deep: '#a8661a', accent: '#ff5a3a', eye: '#2a3a5a', metal: '#d8dde8' },
   // The Glow Stalker: near-black plating, magenta seams, eyes that burn.
   stalker: { main: '#22223a', deep: '#14141f', accent: '#ff3fd2', eye: '#3ff4ff', metal: '#3a3a52' },
+  // The Shade (owner, 2026-12-21): Flux in graphite black, red eyes, a red saber.
+  shade: { main: '#2a2a36', deep: '#121219', accent: '#34343f', eye: '#ff2a3a', metal: '#3a3a4c' },
+  // The Bulwark: a red guard droid, an amber trim, its energy shield red-orange.
+  bulwark: { main: '#cf3a2c', deep: '#6e1914', accent: '#ffb02a', eye: '#ffe14a', metal: '#59617a' },
   // The Ember Sprite (the Meltdown's hidden run): a coal-red flame body, a yellow heart.
   ember: { main: '#ff5a2a', deep: '#a82a14', accent: '#ffd23a', eye: '#fff6b0', metal: '#5a2a1a' },
   // The Searchlight Drone: a violet hull, a magenta radio tip, a warm lamp.
@@ -1401,6 +1406,8 @@ export const buildEnemyRig = (kind: EnemyKind, colors?: EnemyColors): Rig => {
     case 'mole': return buildMole(c)
     case 'puffer': return buildPuffer(c)
     case 'stalker': return buildStalker(c)
+    case 'shade': return buildShade(c)
+    case 'bulwark': return buildBulwark(c)
     case 'ember': return buildEmber(c)
     case 'spotter': return buildSpotter(c)
     case 'hornet': return buildHornet(c)

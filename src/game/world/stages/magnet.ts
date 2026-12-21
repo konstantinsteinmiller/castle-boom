@@ -205,7 +205,8 @@ export const generatePolarityWorks = (seed: number): MapData => {
   b.chest(9, 32, YAW_PZ)
   b.checkpoint(2, 29, YAW_PZ, cells(1, 29, 4, 29))
   b.checkpoint(8, 30, YAW_PX, cells(6, 29, 8, 31))
-  b.foe('turret', 10, 29, YAW_NX, [10, 29, 10, 29])
+  // A Bulwark Droid for the terraces' wall cannon (owner, 2026-12-21).
+  b.foe('ground', 10, 30, YAW_NX, [9, 29, 10, 32], undefined, 'bulwark')
   b.foe('ground', 8, 31, YAW_NX, [6, 29, 10, 32])
   // Simon says (#143): the panel runs an order of four buttons, two on
   // each floor, so the answer takes the steps twice.

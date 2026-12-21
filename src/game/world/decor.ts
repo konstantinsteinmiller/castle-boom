@@ -1,4 +1,5 @@
 import { CELL, Cell, cellCenter, type MapData, type Terrain } from './levelGen'
+import { crateSpots, leverSpot } from './cameoSpots'
 import { mulberry32 } from './rng'
 import { DECOR, SECTOR_DECOR, type DecorKind } from '../models/decorProps'
 import type { SectorId } from './themes'
@@ -163,6 +164,16 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
   for (const s of t.neonSwitches ?? []) ij(s.i, s.j)
   for (const s of t.levers ?? []) ij(s.i, s.j)
   for (const s of t.windows ?? []) ij(s.i, s.j)
+  // A Master caught at work (#225/#226): its machine, lever and crates, and
+  // its way back toward the room's way out.
+  if (t.cameo) {
+    const c = t.cameo
+    cellAt(c.bed.x, c.bed.z)
+    for (const [x, z] of crateSpots(c)) cellAt(x, z)
+    const lv = leverSpot(c)
+    cellAt(lv.x, lv.z)
+    seg(c.x, c.z, c.away.x, c.away.z)
+  }
   for (const r of t.rails ?? []) {
     for (let n = 1; n < r.points.length; n++) seg(r.points[n - 1]!.x, r.points[n - 1]!.z, r.points[n]!.x, r.points[n]!.z)
     box(r.boardAt.i, r.boardAt.j, r.boardAt.i, r.boardAt.j, 1)
@@ -261,6 +272,12 @@ const reservedFaces = (map: MapData): Set<string> => {
     for (const [di, dj] of DIRS) out.add(`${k}:${di},${dj}`)
   }
   for (const p of t.icePillars ?? []) for (const [di, dj] of DIRS) out.add(`${p.j * W + p.i}:${di},${dj}`)
+  // The wall a Master's machine backs onto (#225/#226): no prop hung over it.
+  if (t.cameo) {
+    const b = t.cameo.bed
+    const k = Math.floor(b.z / CELL) * W + Math.floor(b.x / CELL)
+    for (const [di, dj] of DIRS) out.add(`${k}:${di},${dj}`)
+  }
   return out
 }
 

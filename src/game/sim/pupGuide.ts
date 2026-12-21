@@ -20,10 +20,10 @@ import { CELL, cellCenter, corridorMouth, type Door, type MapData } from '../wor
  * nothing here knows a scene (tests: tests/game/pupGuide.test.ts).
  */
 
-/** How far ahead of Flux the pup keeps (m along the way). */
-export const GUIDE_LEAD = 5
-/** It comes back for him only when he is this far behind its target (m). */
-export const GUIDE_BACK = 7
+/** How far ahead of Flux the pup keeps (m along the way): 8-10 m, so it
+ *  reads as leading him rather than trotting at his heel (owner, 2026-12-21).
+ *  It never turns back for him: it waits where it is until he comes on. */
+export const GUIDE_LEAD = 9
 /** The wait spot before a shut door: this far into the room, this far aside (m). */
 export const GUIDE_WAIT_IN = 1.0
 export const GUIDE_WAIT_SIDE = 0.7

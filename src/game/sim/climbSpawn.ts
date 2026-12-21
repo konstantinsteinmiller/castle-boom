@@ -71,12 +71,18 @@ export const spawnClimb = async (
     const repair = kind === 'heli' && !burst && !f.kind && !f.weak && !f.elite && !golem && repairs.next(f.room)
     const e = golem
       ? createEnemy('golem', level, f.x, f.z, f.room, { theme: THEMES[table.theme!] })
-      : createEnemy(kind, level, f.x, f.z, f.room, { element: table.element, echo: f.echo as BossId | undefined, elite: f.elite, weak: f.weak, burst, repair })
+      : createEnemy(kind, level, f.x, f.z, f.room, { element: table.element, echo: f.echo as BossId | undefined, elite: f.elite, weak: f.weak, champion: f.champion, burst, repair })
     // Posts face the game's way (forward = −sin, −cos); machines face (sin, cos).
     e.yaw = f.yaw + Math.PI
     e.floor = f.y
     e.leash = f.leash
     if (f.fly) e.hover = f.fly
+    // Vex's ship brings it later (`sim/stages/vexDrop.ts`): offstage till then.
+    if (f.drop === 'ship') {
+      e.offstage = true
+      e.awaitDrop = true
+      e.hold = true
+    }
     out.push(e)
     await opts.slice?.()
     opts.onProgress?.((n + 1) / t.foes.length)

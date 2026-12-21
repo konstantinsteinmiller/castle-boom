@@ -8,7 +8,7 @@ import { staticProp } from '../models/kit'
 import { toonVC, glowVC } from '../models/toon'
 import { cargoPodParts, POD_SMOKE } from '../models/cargoPod'
 import { buildScrapPup, posePup, type PupRig } from '../models/scrapPup'
-import { buildGuideRoute, guideAt, guideProgress, guideTarget, GUIDE_BACK, GUIDE_GREET_AHEAD, GUIDE_GREET_SIT, GUIDE_LEAP_H, GUIDE_ON_WAY, type GuideRoute } from './pupGuide'
+import { buildGuideRoute, guideAt, guideProgress, guideTarget, GUIDE_GREET_AHEAD, GUIDE_GREET_SIT, GUIDE_LEAP_H, GUIDE_ON_WAY, type GuideRoute } from './pupGuide'
 import { createEnemy, wake } from './enemies'
 import type { Enemy, World, PickupKind } from './world'
 import { ScrapperCameo } from './scrapperCameo'
@@ -1101,9 +1101,10 @@ export class TutorialLife {
           if (!first) this.h.fx.riseRing(a.x, Math.max(0, floorAt(this.h.nav, a.x, a.z)) + 0.1, a.z, '#7ff4ff', 0.5, 10)
         }
         const target = guideTarget(r, this.playerS, this.pupS, (d) => this.doorOpen(d))
-        // On ahead to the target; back only when he has fallen well behind it.
+        // On ahead to the target, never back: he walked back, it waits for him
+        // where it is, looking at him (owner, 2026-12-21).
         const ahead = target - this.pupS
-        if (ahead > 0.15 || ahead < -GUIDE_BACK) {
+        if (ahead > 0.15) {
           const want = Math.min(PUP_SPEED, Math.max(PUP_TROT, Math.abs(ahead) * 2.5))
           this.pupSpeed += (want - this.pupSpeed) * Math.min(1, dt * 6)
           const step = Math.min(Math.abs(ahead), this.pupSpeed * dt) * Math.sign(ahead)

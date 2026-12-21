@@ -76,6 +76,22 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'stalker', hp: 70, dmg: 18, speed: 3.6, radius: 0.5, hitR: 0.6, aimY: 0.85, fly: 0,
     aggro: 16, range: [1, 3], xp: 26, bolts: [6, 11], cooldown: 1.8, tele: 0.6, unblockable: false, armor: 1
   },
+  // The Shade (owner, 2026-12-21): Flux in black with red eyes and a laser
+  // saber. From range it LEAPS at him (a squashy crouch, an arc, a squash on
+  // landing), then slashes, twice in a row: orange rings, so a block takes a
+  // fifth (`BLOCK_CUT`) and a perfect block parries and stuns it.
+  shade: {
+    kind: 'shade', hp: 85, dmg: 16, speed: 3.3, radius: 0.45, hitR: 0.6, aimY: 0.85, fly: 0,
+    aggro: 18, range: [1, 2.2], xp: 28, bolts: [7, 12], cooldown: 1.5, tele: 0.45, unblockable: false, armor: 1
+  },
+  // The Bulwark (owner, 2026-12-21): a red guard droid behind an energy
+  // shield. One shot per attack; its shield PARRIES half of Flux's shots back
+  // at him (three in four charged ones) — not a special weapon's, and not
+  // from up close, where it has no time to react (`BULWARK_CLOSE`).
+  bulwark: {
+    kind: 'bulwark', hp: 95, dmg: 13, speed: 1.4, radius: 0.6, hitR: 0.75, aimY: 1.0, fly: 0,
+    aggro: 18, range: [5, 10], xp: 30, bolts: [8, 13], cooldown: 2.0, tele: 0.6, unblockable: false, armor: 1
+  },
   // The Ember Sprite (#219): a fire elemental of the Meltdown's hidden run. A pack
   // of them chases Flux, so each is put out by one or two shots and bites for little.
   ember: {

@@ -173,7 +173,8 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   const canal = b.pool(4, 20, 9, 23, TOP, 'e')
   water({ i0: 4, j0: 20, i1: 9, j1: 23, lo: canal, hi: canal, dx: -1, dz: 0, strength: 2.0 })
   b.checkpoint(2, 21, YAW_PX, cells(1, 20, 3, 21))
-  b.foe('turret', 10, 20, YAW_NX, [10, 20, 10, 20])
+  // A Bulwark Droid for the canal's wall cannon (owner, 2026-12-21).
+  b.foe('ground', 9, 21, YAW_NX, [1, 20, 10, 23], undefined, 'bulwark')
   b.foe('flyer', 7, 22, YAW_NX, [1, 20, 10, 23], [TOP, TOP + 2], 'puffer')
   b.corridor(11, 22, 1, 0, 2, TOP)
 
@@ -228,7 +229,8 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   b.addRoom(12, 30, 10, 5, 'combat', 'hall', LOW)
   b.chest(21, 30, YAW_PX)
   b.checkpoint(20, 33, YAW_NX, cells(19, 32, 20, 33))
-  b.foe('ground', 16, 31, YAW_PX, [13, 30, 19, 34])
+  // A champion Shade holds the pump room (owner, 2026-12-21).
+  b.foe('ground', 16, 31, YAW_PX, [13, 30, 19, 34], undefined, 'shade', undefined, undefined, { champion: true })
   b.foe('flyer', 14, 33, YAW_PX, [12, 30, 21, 34], [LOW, LOW + 2], 'puffer')
   // Floor plates (#143): light all eight in one walk, never one twice and
   // never off them. Along the north wall, off the way between the doors

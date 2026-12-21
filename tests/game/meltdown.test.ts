@@ -509,8 +509,9 @@ describe('generateMeltdown', () => {
     // crumbling slabs, the lorry and its drones (#212, last: older saves
     // keep their slots).
     // …and the hammer gallery's levers (#219, after them all).
-    // …then the blue drone over the hidden path's tower.
-    expect(feats).toHaveLength(8)
+    // …then the blue drone over the hidden path's tower, and Vex's ship
+    // that drops the yard's Shade (2026-12-21).
+    expect(feats).toHaveLength(9)
     // A Tower Run in the same sector builds neither: only its secret and its
     // crumbling path.
     expect(buildStageFeatures(host, generateClimb(7).terrain!, run)).toHaveLength(2)
@@ -530,11 +531,11 @@ describe('generateMeltdown', () => {
   it('runs under ClimbRun: the features ride in its save', () => {
     const m = generateMeltdown(11)
     const run = new ClimbRun(hostFor(m), 3)
-    // Vents, Atlas's tips, the secret rooms' puzzles, the crumbling slabs, the lorry and its drones.
-    expect(run.features).toHaveLength(8)
+    // Vents, Atlas's tips, the secret rooms' puzzles, the crumbling slabs, the lorry and its drones, Vex's drop.
+    expect(run.features).toHaveLength(9)
     const p = body(m.start.x, m.start.z, 21)
     for (let n = 0; n < 30; n++) run.update(DT, n * DT, p, true)
-    expect(run.save().feat).toHaveLength(8)
+    expect(run.save().feat).toHaveLength(9)
   })
 })
 
@@ -598,9 +599,11 @@ describe('the lorry ride (#212)', () => {
       const mortars = t.foes.filter(f => f.role === 'turret' && f.room <= 2)
       expect(mortars.length).toBeGreaterThanOrEqual(3)
       for (const f of mortars) expect(Math.abs(groundAt(m, f.x, f.z) - f.y)).toBeLessThan(1e-6)
-      // The yard: exactly one machine, a plain Guardroid; the way on is shut until it is down.
+      // The yard: a plain Guardroid, and a Shade Vex's ship drops once it is
+      // down; the way on is shut until both are.
       const yard = t.foes.filter(f => f.room === 3)
-      expect(yard.map(f => f.kind)).toEqual(['brute'])
+      expect(yard.map(f => f.kind)).toEqual(['brute', 'shade'])
+      expect(yard[1]!.drop).toBe('ship')
       expect(yard[0]!.elite).toBeFalsy()
       expect(t.guards).toContain(3)
       const hat = t.foes.filter(f => f.room === 4)

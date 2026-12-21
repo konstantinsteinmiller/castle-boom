@@ -195,6 +195,8 @@ export interface ClimbHost {
   skyFlash?(amount: number): void
   shake(amount: number): void
   onPickup(kind: PickupKind, value: number): void
+  /** A pickup dropped into the world to be collected (a crate's spill, #225). */
+  spawnPickup?(kind: PickupKind, value: number, x: number, y: number, z: number): void
   propParent(x: number, z: number): Object3D
   /** A secret's prize is taken (`sim/secrets.ts`): 'tank' one Repair Gel
    *  more, even over the cap; 'weapon' / 'power' a borrowed Core Master

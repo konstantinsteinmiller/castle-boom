@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ladderVerdict, windowFps, sampleLadderFrame, ladderPlaying, ladderRoomEntry, qualityStep,
-  __resetQualityLadder, LADDER_MIN_FPS, LADDER_TOP
+  __resetQualityLadder, initQualityLadder, LADDER_MIN_FPS, LADDER_TOP, OUTLINE_KEEP_FPS
 } from '@/game/engine/qualityLadder'
 import { liteDecor, setLiteDecor } from '@/game/engine/sceneTier'
 import { outlineMat, setOutlinesVisible } from '@/game/models/toon'
 
 // Fix 3 of the 2.6.2 analysis: every device steps down while it runs under
 // 50 fps, keeps a rung only if it helped, and never touches the pixel ratio.
-const feed = (ms: number, total = 4100): void => { for (let t = 0; t < total; t += ms) sampleLadderFrame(ms) }
+const feed = (ms: number, total = 5100): void => { for (let t = 0; t < total; t += ms) sampleLadderFrame(ms) }
 
 describe('the quality ladder', () => {
   const store = new Map<string, string>()
@@ -26,6 +26,9 @@ describe('the quality ladder', () => {
     expect(ladderVerdict(LADDER_MIN_FPS - 1, 0, null)).toBe('down')
     expect(ladderVerdict(LADDER_MIN_FPS + 1, 0, null)).toBe('hold')
     expect(ladderVerdict(30, LADDER_TOP, null)).toBe('hold')
+    // The outlines (rung 2) go only under 35 fps.
+    expect(ladderVerdict(OUTLINE_KEEP_FPS + 1, 1, null)).toBe('hold')
+    expect(ladderVerdict(OUTLINE_KEEP_FPS - 1, 1, null)).toBe('down')
     expect(ladderVerdict(40, 1, 35)).toBe('keep')
     expect(ladderVerdict(31, 1, 30)).toBe('undo')
     expect(windowFps([10, 20, 30])).toBeCloseTo(50)
@@ -45,12 +48,31 @@ describe('the quality ladder', () => {
     expect(qualityStep()).toBe(1)
     expect(liteDecor()).toBe(true)
     feed(24) // 42 fps: +25 %, kept
-    expect(localStorage.getItem('megadroid.quality')).toBe('1')
-    feed(24) // still under 50: the outlines go
+    expect(localStorage.getItem('megadroid.quality2')).toBe('1')
+    feed(24, 20_000) // under 50 but over 35: the outlines stay (owner, 2026-12-21)
+    expect(qualityStep()).toBe(1)
+    expect(outlineMat(0.0123).visible).toBe(true)
+  })
+
+  it('a device under 35 fps on rung 1 loses the outlines, keeps that if it helped', () => {
+    __resetQualityLadder()
+    ladderPlaying(true)
+    feed(40) // 25 fps
+    feed(34) // 29 fps: +18 %, kept rung 1
+    expect(qualityStep()).toBe(1)
+    feed(34) // still under 35: the outlines go
     expect(qualityStep()).toBe(2)
     expect(outlineMat(0.0123).visible).toBe(false)
-    feed(17) // kept, the top
-    expect(localStorage.getItem('megadroid.quality')).toBe('2')
+    feed(25) // kept, the top
+    expect(localStorage.getItem('megadroid.quality2')).toBe('2')
+  })
+
+  it('a rung 2 remembered under the old 50 fps rule starts on rung 1 instead', () => {
+    localStorage.setItem('megadroid.quality', '2')
+    __resetQualityLadder()
+    initQualityLadder()
+    expect(qualityStep()).toBe(1)
+    expect(outlineMat(0.0123).visible).toBe(true)
   })
 
   it('a display capped at 30 Hz takes its rung back and stops', () => {
@@ -60,7 +82,7 @@ describe('the quality ladder', () => {
     expect(qualityStep()).toBe(1)
     feed(33.3) // no gain
     expect(qualityStep()).toBe(0)
-    expect(localStorage.getItem('megadroid.quality')).toBe('0')
+    expect(localStorage.getItem('megadroid.quality2')).toBe('0')
     feed(33.3, 20_000)
     expect(qualityStep()).toBe(0)
   })
@@ -71,9 +93,9 @@ describe('the quality ladder', () => {
     feed(40, 20_000)
     expect(qualityStep()).toBe(0)
     ladderPlaying(true)
-    feed(40, 3000)
+    feed(40, 4000)
     ladderRoomEntry()
-    feed(40, 3000)
+    feed(40, 4000)
     expect(qualityStep()).toBe(0)
     feed(40, 1200)
     expect(qualityStep()).toBe(1)

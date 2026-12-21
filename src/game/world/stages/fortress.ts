@@ -110,7 +110,8 @@ export const generateVexFortress = (seed: number): MapData => {
   b.level(15, 5, 15, 5, BASE + COVER_H)
   b.checkpoint(10, 3, YAW_PX, cells(9, 2, 11, 4))
   b.foe('turret', 9, 7, YAW_PZ, [9, 7, 9, 7])
-  b.foe('turret', 18, 1, YAW_NX, [18, 1, 18, 1])
+  // An elite Shade for the court's second wall cannon (owner, 2026-12-21).
+  b.foe('ground', 17, 2, YAW_NX, [11, 1, 18, 7], undefined, 'shade', undefined, true)
   b.foe('ground', 14, 4, YAW_NX, [12, 3, 16, 5], undefined, 'warden')
   b.foe('ground', 16, 6, YAW_NX, [14, 5, 18, 7], undefined, 'warden')
   b.foe('flyer', 15, 2, YAW_NX, [11, 1, 18, 7], [BASE + 1, BASE + 4], 'hornet')

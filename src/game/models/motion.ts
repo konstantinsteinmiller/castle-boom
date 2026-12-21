@@ -201,6 +201,10 @@ export interface GaitSpec {
 export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   hardhat: { L: 1, A: 0.1, beta: 0.5, knee: 0.05, hipW: 0.16 },
   trooper: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
+  // The Shade walks on Flux's legs (`HERO_GAIT`, the same rig).
+  shade: { L: 0.46, A: 0.42, beta: 0.5, knee: 0.95, hipW: 0.125 },
+  // The Bulwark walks on the Shield Trooper's legs (the same bones).
+  bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
   brute: { L: 1.03, A: 0.38, beta: 0.55, knee: 0.8, hipW: 0.22 },
   // Stubby stone legs under a crate: hip → knee 0.3, knee → sole 0.315
   golem: { L: 0.615, A: 0.32, beta: 0.55, knee: 0.7, hipW: 0.27 }
@@ -308,6 +312,10 @@ export const FIDGET_LEN: Record<EnemyKind, readonly number[]> = {
   puffer: [],
   // None: it sways on its wheel (its pose's idle).
   stalker: [],
+  // None: it bounces on its toes, saber low (its pose's idle).
+  shade: [],
+  // The Shield Trooper's: look-around, check gun, shield shrug, antenna twitch.
+  bulwark: [2.6, 1.8, 1.2, 0.5],
   // None: it flickers and bobs (its pose's idle).
   ember: [],
   // None: it hovers, its fans hum and its lamp searches (its pose's idle).

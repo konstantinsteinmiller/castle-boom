@@ -296,6 +296,8 @@ export const generateRailRush = (seed: number): MapData => {
   b.checkpoint(11, 30, YAW_PX, [[11, 28], [11, 29], [11, 30], [11, 31], [11, 32]])
   b.foe('turret', 15, 32, YAW_NZ, [15, 32, 15, 32])
   b.foe('ground', 17, 28, YAW_NX, [16, 27, 18, 32])
+  // A Bulwark Droid holds the middle terrace (owner, 2026-12-21).
+  b.foe('ground', 14, 29, YAW_NX, [14, 28, 15, 31], undefined, 'bulwark')
   // The last checkpoint: the floor in front of the boss shutter.
   b.checkpoint(17, 30, YAW_PX, [[16, 29], [16, 30], [16, 31], [17, 29], [17, 30], [17, 31], [18, 29], [18, 30], [18, 31]])
   b.corridor(19, 30, 1, 0, 2, L(0), true)

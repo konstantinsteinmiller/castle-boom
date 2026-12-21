@@ -22,6 +22,8 @@ import { DrawbridgeFeature } from './stages/drawbridge'
 import { LeverFeature } from './stages/levers'
 import { DummyDrones } from './stages/dummyDrones'
 import { WindowShow } from './stages/windowShow'
+import { MasterCameo } from './stages/masterCameo'
+import { VexDrop } from './stages/vexDrop'
 
 /**
  * ─── Stage features: the platform stages' mechanics, one file each ───────────
@@ -169,6 +171,12 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
   // Pure scenery (it draws on canvas textures): a headless run of the sim, with no page, goes without.
   // The map has the window only where the show runs (`fightShowOn`: not on a weak device).
   if (t.windows?.length && typeof document !== 'undefined') out.push(new WindowShow(host, t))
+
+  // ── the Blaze and Frost stages' first rooms: the Master caught at work (#225/#226), after that ──
+  // Pure scenery like the window (a blob shadow on a canvas): a headless run goes without.
+  if (t.cameo && typeof document !== 'undefined') out.push(new MasterCameo(host, t.cameo, t))
+  // A machine Vex's ship drops (owner, 2026-12-21: the Blaze Yard's Shade). Last: saves go by place.
+  if (t.foes.some(f => f.drop === 'ship')) out.push(new VexDrop(host, t))
 
 
   return out

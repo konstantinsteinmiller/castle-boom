@@ -41,7 +41,7 @@ import {
   SHOW_TROOP_SHOTS, SHOW_TROOP_FLIGHT, SHOW_TROOP_BACK,
   SHOW_ANSWER, SHOW_ANSWER_HIT, SHOW_SLAM, SHOW_SLIDE_FROM, SHOW_RING_OVER, SHOW_SLIDE_TO, SHOW_FINISH, SHOW_FINISH_HIT,
   SHOW_GEL, SHOW_GEL_BURST, SHOW_BIG_DROP, SHOW_BIG_LAND, SHOW_BIG_STEPS, SHOW_FLEE_FROM, SHOW_FLEE_TO, SHOW_OVER_FIRE,
-  SHOW_OVER_HIT, OVER_SHOT, OVER_STATS, overCharge, bigOn, SPIRE_FLASH, VEX_ON, CUTIN_FROM, CUTIN_TO, LAB_FROM, ALARM_TO, GAUSS_TURN,
+  SHOW_OVER_HIT, OVER_SHOT, OVER_STATS, overCharge, bigOn, SPIRE_FLASH, VEX_ON, CUTIN_FROM, CUTIN_TO, LAB_FROM, ALARM_TO, shortCutDue, GAUSS_TURN,
   DISC_FROM, DISC_TO, STAGGER_AT, LEVER_AT, SAFE_FROM, SEAL_AT, FROST_FROM, FROST_TO, HEART_FROM, WAKE_FROM,
   PIP_POP, GLYPH_ON, LV_POP, HOLO_FROM, SCRAP_BLINK, TURN_FROM, HOLO_FOLD_FROM, HOLO_FOLD_TO, STEP_FROM, STEP_TO, WALK_FROM, BEAM_RISE,
   FLASH_FROM, FLASH_FULL
@@ -817,7 +817,7 @@ export class IntroMode implements GameMode {
     this.shatter?.update(dt)
     if (this.t >= INTRO_END) this.end(false)
     // The short cut: the valley and Vex's red signal, then the handover flash.
-    else if (SHORT_INTRO && !this.opts.replay && this.t >= LAB_FROM) this.finishShort()
+    else if (shortCutDue(SHORT_INTRO, !!this.opts.replay, this.t)) this.finishShort()
   }
 
   /** The shortened intro's end: straight to the flash, as a skip lands. */

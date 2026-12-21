@@ -53,6 +53,9 @@ export interface Enemy {
   offstage?: boolean
   /** The tutorial's ambush (#Event-Analysis): held offstage until it strikes. */
   ambush?: boolean
+  /** Held offstage until Vex's ship drops it (`sim/stages/vexDrop.ts`); its
+   *  room's way on waits for it like for the rest of the room. */
+  awaitDrop?: boolean
   /** Under the floor (a Mole Driller between surfacings, the Drill Master's
    *  burrow): not drawn, hit or aimed at; it still moves and acts. */
   buried?: boolean
@@ -83,6 +86,8 @@ export interface Enemy {
   golem?: import('./enemies').GolemState
   /** Searchlight Drone only: its pool of light, its lamp, a called strike. */
   spot?: import('./enemies').SpotState
+  /** Shade only: its leap clock, its slash combo, its squash (view). */
+  shade?: import('./enemies').ShadeState
   state: EnemyState
   st: number
   cd: number

@@ -180,7 +180,8 @@ export const generateRotorRun = (seed: number): MapData => {
   b.level(17, 44, 17, 44, L(1) + 2.5)
   b.checkpoint(12, 43, YAW_PX, cells(11, 42, 12, 44))
   b.foe('flyer', 15, 41, YAW_NX, [11, 40, 19, 45], [L(1), L(2)], 'hornet')
-  b.foe('flyer', 18, 43, YAW_NX, [11, 40, 19, 45], [L(1), L(2)], 'hornet')
+  // Bulwark Droids for two of the red drones (owner, 2026-12-21).
+  b.foe('ground', 18, 43, YAW_NX, [15, 40, 19, 45], undefined, 'bulwark')
   b.foe('ground', 16, 45, YAW_NX, [15, 44, 19, 45])
   b.foe('turret', 19, 40, YAW_NX, [19, 40, 19, 40])
   b.corridor(20, 42, 1, 0, 2, L(1))
@@ -218,7 +219,7 @@ export const generateRotorRun = (seed: number): MapData => {
   b.chest(32, 37, YAW_NX)
   b.checkpoint(38, 36, YAW_NZ, cells(37, 35, 39, 37))
   b.foe('ground', 35, 33, YAW_PZ, [32, 30, 39, 37])
-  b.foe('flyer', 34, 35, YAW_NZ, [32, 30, 39, 37], [LOW, LOW + 3], 'hornet')
+  b.foe('ground', 34, 35, YAW_NZ, [32, 30, 39, 37], undefined, 'bulwark')
   // Floor plates (#143): ten, two gaps in the grid; one walk lights them
   // all only from two corners. In the room's north-west, off the way
   // between its doors (the east side): only Flux who means to walks them.

@@ -63,6 +63,7 @@ import { spawnEncounters, spawnTutorial, TUTORIAL_HP_MUL, type EncounterTable } 
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
 import { TutorialOpening, OVER_H, type ShipWay } from './tutorialOpening'
+import { ChestLift, storeLiftSpot, fullyIn } from './chestLift'
 import { Particles } from '../fx/particles'
 import { FloorMarkers, ShockRings, makeBlobShadow } from '../fx/markers'
 import { ObjectiveTrail, type TrailInput, createTrailPath, buildTrailPath, projectOnPath } from '../fx/objectiveTrail'
@@ -582,7 +583,6 @@ export const BLAZE_RIDE_HP = 0.5
 export const BLAZE_START_GELS = 2
 export const BLAZE_CHEST_GEL = 0.5
 /** The Store room's drones come in from this high over their spots (m). */
-const CHEST_DRONE_UP = 6
 const SLIDE_CD = 1.5
 /** No Slide Boosters rank may cut the cooldown below this (s): at rank 3 the
  *  plain 1.5 × 0.55 = 0.825 s let the dodge be spammed again. */
@@ -851,8 +851,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private frozenT = 0
   /** A click kept for the moment the buster may fire (`FIRE_BUFFER`). */
   private fireBufferT = 0
-  /** The Store room's optional drones are in play (`chestRoomDrones`). */
+  /** The Store room's optional Bulwark is in play (`chestRoomGuard`). */
   private optionalUp = false
+  /** The Store room's floor lift (`sim/chestLift.ts`): its Bulwark rides it up. */
+  private chestLift: ChestLift | null = null
   /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
    *  since 2.6.4, medium ones too since 2026-12-21. */
   private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
@@ -1374,6 +1376,17 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (plan) this.walk = new Walkthrough(this, plan, chest)
     if (setup.tutorial) this.xpPace = new TutorialXpPace(profile.level)
     if (setup.tutorial && plan) this.life = this.makeLife(plan.path, !!setup.snapshot)
+    // The Store room's lift: its hatch in the floor from the start.
+    if (setup.tutorial && plan) {
+      const g = plan.gates.find(x => x.steps.includes('chest'))
+      const at = g && storeLiftSpot(this.map, this.nav, g.room, g.door)
+      if (at) {
+        this.chestLift = new ChestLift(this.scene, at[0], at[1], Math.max(0, floorAt(this.nav, at[0], at[1])), (n, x, z) => this.sfx(n, x, z), e => {
+          e.hold = false
+          wake(this, e)
+        })
+      }
+    }
     if (setup.snapshot) this.applySnapshot(setup.snapshot)
     // The Wake-Up Call's first seconds (#Event-Analysis): the ship, the ambush,
     // the crash. A resume skips the show; its ambush is in the room at once.
@@ -2671,74 +2684,46 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       pushHud({ t: 'toast', key: 'loot.tank', color: '#8dff7a' })
     }
     sfx('chestOpen')
-    this.chestRoomDrones(c)
+    this.chestRoomGuard()
     this.dirty = true
   }
 
   /**
-   * The tutorial's Store room comes alive once its chest is open (2026-12-14):
-   * a violet Burst Drone drops in by the way on, two green Repair Drones to
-   * the chest's left (as Flux faces it) — a first look at the pair the Drone
-   * room asks him to break up. They fight, but hold no door and no objective
-   * (`Enemy.optional`): the way on opens with the chest as before.
+   * The tutorial's Store room meets its first Bulwark Droid (owner,
+   * 2026-12-21; it was a violet and two green drones, 2026-12-14): once its
+   * chest is open, or once Flux is all the way in, the droid rides the floor
+   * lift up (`sim/chestLift.ts`) and wakes. It fights, but holds no door and
+   * no objective (`Enemy.optional`): the way on opens with the chest as before.
    */
-  private chestRoomDrones(c: Chest): void {
+  private chestRoomGuard(): void {
     const g = this.walk?.current
-    if (!this.setup.tutorial || !g || !g.steps.includes('chest')) return
-    const room = roomAt(this.map, c.x, c.z)
+    const lift = this.chestLift
+    if (!this.setup.tutorial || !g || !g.steps.includes('chest') || !lift || lift.started || this.optionalUp) return
+    const room = g.room
     const r = this.map.rooms[room]
-    const d = this.map.doors[g.door]
-    if (room !== g.room || !r || !d) return
-    const ok = (x: number, z: number) => roomAt(this.map, x, z) === room && !isSolidAt(this.nav, x, z)
-    const pick = (spots: Array<[number, number]>): [number, number] | null => spots.find(([x, z]) => ok(x, z)) ?? null
-    // The violet one: a few metres inside the room from its way out, to a side.
-    const dx = (d.i + 0.5) * CELL
-    const dz = (d.j + 0.5) * CELL
-    const cx = (r.x0 + r.w / 2) * CELL
-    const cz = (r.z0 + r.h / 2) * CELL
-    const il = Math.hypot(cx - dx, cz - dz) || 1
-    const ix = (cx - dx) / il
-    const iz = (cz - dz) / il
-    // (The door can stand down a corridor: measured from where the room begins.)
-    let k0 = -1
-    for (let k = 0; k < 16 && k0 < 0; k += 0.5) if (roomAt(this.map, dx + ix * k, dz + iz * k) === room) k0 = k
-    const violet = k0 < 0 ? null : pick([2.5, 2, 3.2, 1.5, 4].flatMap(k => [1.6, -1.6, 0.8, -0.8, 0].map((s): [number, number] => [dx + ix * (k0 + k) - iz * s, dz + iz * (k0 + k) + ix * s])))
-    // The green ones: left of the chest, seen from where Flux opened it.
+    if (!r) return
     const p = this.player
-    const fl = Math.hypot(c.x - p.x, c.z - p.z) || 1
-    const fx = (c.x - p.x) / fl
-    const fz = (c.z - p.z) / fl
-    const lx = fz
-    const lz = -fx
-    // Along the left, then a step back toward Flux (a chest in a corner has
-    // its wall there); the second one a metre and more past the first.
-    const left = (ks: number[]) => pick(ks.flatMap(k => [0.4, 1, -0.2, 1.6, 2.2].map((b): [number, number] => [c.x + lx * k - fx * b, c.z + lz * k - fz * b])))
-    const g1 = left([1.7, 1.3, 2.2])
-    const g2 = left([3, 3.5, 2.6, 4]) ?? (g1 ? pick([[g1[0] - fx * 1.3, g1[1] - fz * 1.3], [g1[0] + lx * 1.2, g1[1] + lz * 1.2]]) : null)
-    const greens = [g1, g2]
-    const leash: [number, number, number, number] = [r.x0 * CELL, r.z0 * CELL, (r.x0 + r.w) * CELL, (r.z0 + r.h) * CELL]
-    const drop = (spot: [number, number] | null, opts: { burst?: boolean; repair?: boolean }) => {
-      if (!spot) return
-      const [x, z] = spot
-      const fy = Math.max(0, floorAt(this.nav, x, z))
-      const e = createEnemy('heli', this.setup.enemyLevel, x, z, room, opts)
-      e.hp = e.maxHp = Math.round(e.maxHp * TUTORIAL_HP_MUL)
-      e.optional = true
-      e.floor = fy
-      e.y = e.def.fly + CHEST_DRONE_UP
-      e.sinking = true
-      e.awake = true
-      e.state = 'engage'
-      e.st = 0
-      e.leash = leash
-      e.yaw = Math.atan2(p.x - x, p.z - z)
-      this.addEnemy(e)
-      this.fx.riseRing(x, fy + CHEST_DRONE_UP, z, opts.burst ? '#b07aff' : '#6cc94a', 0.9, 16)
-      this.sfx('beamIn', x, z)
-    }
-    drop(violet, { burst: true })
-    for (const s of greens) drop(s, { repair: true })
+    const e = createEnemy('bulwark', this.setup.enemyLevel, lift.x, lift.z, room)
+    e.hp = e.maxHp = Math.round(e.maxHp * TUTORIAL_HP_MUL)
+    e.optional = true
+    e.hold = true
+    e.floor = lift.floorY
+    e.leash = [r.x0 * CELL, r.z0 * CELL, (r.x0 + r.w) * CELL, (r.z0 + r.h) * CELL]
+    e.yaw = Math.atan2(p.x - lift.x, p.z - lift.z)
+    this.addEnemy(e)
+    lift.start(e)
     this.optionalUp = true
+  }
+
+  /** The Store room's lift: Flux all the way in starts it (the chest does too). */
+  private stepChestLift(dt: number): void {
+    const lift = this.chestLift
+    if (!lift) return
+    if (!lift.started && !this.optionalUp) {
+      const g = this.walk?.current
+      if (g && g.steps.includes('chest') && fullyIn(this.map, g.room, this.player.x, this.player.z)) this.chestRoomGuard()
+    }
+    lift.update(dt, this.time)
   }
 
   onCrateBroken(c: Crate): void {
@@ -4338,6 +4323,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     for (const c of this.roomCranes) c.update(dt, this.time)
     this.stepCraneSupply()
     this.stepGolemDrop(dt)
+    this.stepChestLift(dt)
     this.arenaDressing(dt)
     this.applyStageLight(dt)
     // Low health: a heartbeat, quicker the lower it gets (#114 sound pass).
@@ -4992,7 +4978,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     for (let n = this.guardDoors.length - 1; n >= 0; n--) {
       const g = this.guardDoors[n]!
-      if (this.enemies.some(e => e.room === g.room && e.state !== 'dead' && (!e.offstage || e.ambush) && !this.guardWaived.has(e))) continue
+      if (this.enemies.some(e => e.room === g.room && e.state !== 'dead' && (!e.offstage || e.ambush || e.awaitDrop) && !this.guardWaived.has(e))) continue
       // Spawned and all down (a room still waiting on its spawns has none).
       if (!this.enemies.some(e => e.room === g.room)) continue
       this.guardDoors.splice(n, 1)
@@ -8165,6 +8151,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.disposed = true
     this.opening?.dispose()
     this.opening = null
+    this.chestLift?.dispose()
+    this.chestLift = null
     this.life?.dispose()
     this.life = null
     this.repairs.clear()

@@ -213,7 +213,8 @@ export const generateBlackoutBoulevard = (seed: number): MapData => {
   b.checkpoint(27, 26, YAW_PZ, cells(26, 25, 30, 26))
   b.checkpoint(29, 32, YAW_PZ, cells(26, 32, 31, 32))
   b.foe('ground', 30, 30, YAW_NZ, [25, 29, 32, 30], undefined, 'stalker')
-  b.foe('turret', 32, 25, YAW_NX, [32, 25, 32, 25])
+  // A Bulwark Droid for the fire escape's wall cannon (owner, 2026-12-21).
+  b.foe('ground', 31, 26, YAW_NX, [25, 25, 32, 30], undefined, 'bulwark')
   b.corridor(28, 33, 0, 1, 6, LOW)
 
   // ── 11 Gutter leaps ───────────────────────────────────────────────────────

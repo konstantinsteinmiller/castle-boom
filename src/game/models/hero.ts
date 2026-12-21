@@ -4,7 +4,7 @@ import {
   MeshToonMaterial, type Material
 } from 'three'
 import {
-  RigBuilder, sph, cap, torus, xform, paint, merge, stripUv, type Rig, type V3, pose, nudge
+  RigBuilder, sph, cap, torus, rcyl, xform, paint, merge, stripUv, type Rig, type V3, pose, nudge
 } from './kit'
 import { PAL } from './palette'
 import { toonVC, glowVC, outlineMat } from './toon'
@@ -818,7 +818,22 @@ export const fluxFist = (b: RigBuilder, bone: string, suit: string, dy = 0): voi
  * limbs on dark ball joints, dark fists, chunky rounded boots, and the right
  * forearm a fat pearl cannon with black bands and a glowing muzzle.
  */
-export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS): Rig => {
+/** A body built on Flux's (`buildHero`'s second argument): the Shade (owner,
+ *  2026-12-21) is Flux in black with red eyes and a laser saber for a cannon. */
+export interface HeroBuildOpts {
+  /** A saber in the right fist in place of the arm cannon: blade and hilt colours. */
+  saber?: { blade: string; hilt: string }
+  /** The head painted otherwise (eyes, visor). */
+  head?: Partial<FluxHeadLook>
+  /** Flux's own glossy material (default); false keeps the plain toon one. */
+  gloss?: boolean
+}
+
+/** The saber's blade: how long, and where it leaves the fist (the elbowR bone's frame). */
+export const SABER_LEN = 0.78
+export const SABER_GRIP: V3 = [0, -0.215, 0.02]
+
+export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts = {}): Rig => {
   const b = new RigBuilder()
   b.bone('hips', null, [0, 0.51, 0])
     .bone('spine', 'hips', [0, 0.1, 0])
@@ -855,7 +870,7 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS): Rig => {
   b.part('chest', hexGlow(0.04, 0.02), c.core, { p: [0, 0.052, 0.187], glow: true, outline: false })
 
   // ── Head ──
-  fluxHead(b, { ...FLUX_HEAD, main: c.main, ...(c.visor ? { visor: c.visor } : {}) })
+  fluxHead(b, { ...FLUX_HEAD, main: c.main, ...(c.visor ? { visor: c.visor } : {}), ...o.head })
 
   // ── Arms: round pearl caps, dark ball joints, pearl limbs, dark fists ──
   b.mirror((s, t) => {
@@ -873,13 +888,25 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS): Rig => {
   b.part('shoulderL', pill(0.068, 0.04), c.main, { p: [0, -0.088, 0] })
   b.part('elbowL', pill(0.074, 0.03), c.main, { p: [0, -0.075, 0] })
   fluxFist(b, 'elbowL', suit)
-  // Right: a dark upper arm into the cannon
-  b.part('shoulderR', pill(0.062, 0.04), suit, { p: [0, -0.088, 0] })
-  const MZ: V3 = [HERO_MUZZLE_X, HERO_MUZZLE_Y, 0]
-  b.painted('elbowR', clathe(busterProfile(c), 28), { p: MZ })
-  b.painted('elbowR', busterSlot(), { p: MZ })
-  b.part('elbowR', muzzleRing(c), c.core, { p: MZ, glow: true, outline: false })
-  b.part('elbowR', sph(0.066, 14, 10), c.core, { p: [MZ[0], MZ[1] + 0.05, 0], glow: true, outline: false })
+  if (o.saber) {
+    // Right: an arm like the left, the fist round a hilt, the blade forward
+    // (the forearm's +Z) and a little up: a slash swings the whole arm.
+    b.part('shoulderR', pill(0.068, 0.04), c.main, { p: [0, -0.088, 0] })
+    b.part('elbowR', pill(0.074, 0.03), c.main, { p: [0, -0.075, 0] })
+    fluxFist(b, 'elbowR', suit)
+    const [gx, gy, gz] = SABER_GRIP
+    b.part('elbowR', xform(rcyl(0.026, 0.2, 0.008, 12), [0, 0, 0], [Math.PI / 2, 0, 0]), o.saber.hilt, { p: [gx, gy, gz] })
+    b.part('elbowR', xform(torus(0.034, 0.011, 6, 14), [0, 0, 0], [0, 0, 0]), o.saber.blade, { p: [gx, gy, gz + 0.1], glow: true, outline: false })
+    b.part('elbowR', xform(cap(0.03, SABER_LEN - 0.06, 10), [0, 0, 0], [Math.PI / 2, 0, 0]), o.saber.blade, { p: [gx, gy, gz + 0.1 + SABER_LEN / 2], glow: true, outline: false })
+  } else {
+    // Right: a dark upper arm into the cannon
+    b.part('shoulderR', pill(0.062, 0.04), suit, { p: [0, -0.088, 0] })
+    const MZ: V3 = [HERO_MUZZLE_X, HERO_MUZZLE_Y, 0]
+    b.painted('elbowR', clathe(busterProfile(c), 28), { p: MZ })
+    b.painted('elbowR', busterSlot(), { p: MZ })
+    b.part('elbowR', muzzleRing(c), c.core, { p: MZ, glow: true, outline: false })
+    b.part('elbowR', sph(0.066, 14, 10), c.core, { p: [MZ[0], MZ[1] + 0.05, 0], glow: true, outline: false })
+  }
 
   // ── Legs: pearl thighs on dark joints into chunky rounded boots ──
   const shaft: Ring[] = ([
@@ -908,10 +935,12 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS): Rig => {
 
   const rig = b.build({ outline: 0.014, height: 1.62 })
   // The glossy pearl: Flux's own lit material in place of the plain toon one
-  const gloss = heroGloss()
-  rig.material.dispose()
-  rig.material = gloss
-  ;(rig.mesh.material as Material[])[0] = gloss
+  if (o.gloss !== false) {
+    const gloss = heroGloss()
+    rig.material.dispose()
+    rig.material = gloss
+    ;(rig.mesh.material as Material[])[0] = gloss
+  }
   // The rig is authored with its "R" bones at +X, which on a body facing +Z
   // is his LEFT. Mirror the whole model once, here, inside its root: every
   // bone keeps its name and its pose code, and the cannon hangs on his right

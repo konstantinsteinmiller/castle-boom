@@ -3,7 +3,7 @@ import {
   type Ladder, type Lift, type Crusher, type RollerLane, type Checkpoint, type RewardSpot, type FoePost,
   type ChestSpot, type SecretSpec, type PitKind, type WindZone, type RailSpec, type WaveSpec, type VentSpec, type NavLink,
   type IcePillar, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type NeonBridge, type NeonSwitch, type LeverSpec, type WindowSpec, type BlackoutSpec, type ChestLoot,
-  type Pillar, type ClimbSpot, challengeSpot
+  type Pillar, type ClimbSpot, type CameoSpec, challengeSpot
 } from '../levelGen'
 
 /**
@@ -93,6 +93,8 @@ export class Builder {
   craneRooms: number[] = []
   /** Blue Rotor Drones held in the air, harmless (`Terrain.dummyDrones`). */
   dummyDrones: Array<{ x: number; y: number; z: number; room: number }> = []
+  /** A Core Master caught at its machine (`Terrain.cameo`, #225/#226). */
+  cameo: CameoSpec | null = null
   /** Rooms whose way out stays shut until their machines are down. */
   guards: number[] = []
   rails: RailSpec[] = []
@@ -495,7 +497,7 @@ export class Builder {
   }
 
   /** A machine's post, leashed to a rectangle of cells (inclusive). */
-  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean): void {
+  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop'>): void {
     const [i0, j0, i1, j1] = box
     const pad = 0.75
     this.foes.push({
@@ -503,7 +505,9 @@ export class Builder {
       leash: [i0 * CELL + pad, j0 * CELL + pad, (i1 + 1) * CELL - pad, (j1 + 1) * CELL - pad], fly,
       ...(kind ? { kind } : {}),
       ...(echo ? { echo } : {}),
-      ...(elite ? { elite } : {})
+      ...(elite ? { elite } : {}),
+      ...(more?.champion ? { champion: true } : {}),
+      ...(more?.drop ? { drop: more.drop } : {})
     })
   }
 
@@ -783,6 +787,7 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
   if (b.windows.length) terrain.windows = b.windows
   if (b.craneRooms.length) terrain.craneRooms = b.craneRooms
   if (b.dummyDrones.length) terrain.dummyDrones = b.dummyDrones
+  if (b.cameo) terrain.cameo = b.cameo
   if (b.blackout) terrain.blackout = b.blackout
   if (b.bossStages.length) terrain.bossStages = b.bossStages
   if (b.rails.length) terrain.rails = b.rails
@@ -890,6 +895,16 @@ export const mirrorX = (m: MapData): MapData => {
     terrain.windows = t.windows.map(s => ({ ...s, i: mi(s.i), side: side[s.side] }))
   }
   if (t.dummyDrones) terrain.dummyDrones = t.dummyDrones.map(d => ({ ...d, x: X - d.x }))
+  if (t.cameo) {
+    const c = t.cameo
+    terrain.cameo = {
+      ...c, x: X - c.x,
+      bed: { x: X - c.bed.x, z: c.bed.z, yaw: -c.bed.yaw },
+      queue: { dx: -c.queue.dx, dz: c.queue.dz },
+      away: { x: X - c.away.x, z: c.away.z },
+      aim: { x: X - c.aim.x, z: c.aim.z }
+    }
+  }
   if (t.levers) {
     const side = { n: 'n', s: 's', e: 'w', w: 'e' } as const
     terrain.levers = t.levers.map(s => ({ ...s, i: mi(s.i), side: side[s.side] }))

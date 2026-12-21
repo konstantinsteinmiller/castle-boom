@@ -582,16 +582,30 @@ describe('the scrap pup: out of the pad door, in view, then ahead of him', () =>
     const at = { x: 0, z: 0, leap: -1 }
     const arena = map.rooms.find(r => r.role === 'boss')!.id
     const leapAt = route.pts.find(q => q.leap)!.s
+    let lastS = o.pupS
     for (let s = 0; s < route.endS - 8; s += 4 * dt) {
       guideAt(route, s, at)
       h.player.x = at.x
       h.player.z = at.z
       L.update(dt, true)
+      // It only ever goes on toward the next goal, never back (owner, 2026-12-21).
+      expect(o.pupS).toBeGreaterThanOrEqual(lastS - 1e-6)
+      lastS = o.pupS
       expect(roomOf(o.pupX, o.pupZ)).not.toBe(arena)
       if (s > 10) expect(o.pupS).toBeGreaterThan(s)
       // (The cliff's leap is taken whole: it may then be a pit ahead of him.)
       if (s + GUIDE_LEAD < leapAt) expect(o.pupS - s).toBeLessThan(GUIDE_LEAD + 1)
     }
+    // He turns back a long way: it stays where it is.
+    const held = o.pupS
+    guideAt(route, Math.max(0, held - 30), at)
+    h.player.x = at.x
+    h.player.z = at.z
+    for (let t = 0; t < 3; t += dt) L.update(dt, true)
+    expect(o.pupS).toBeCloseTo(held, 3)
+    guideAt(route, route.endS - 8, at)
+    h.player.x = at.x
+    h.player.z = at.z
     for (let t = 0; t < 6; t += dt) L.update(dt, true)
     // Over the cliff, on the far ledge, waiting.
     const end = route.pts[route.pts.length - 1]!

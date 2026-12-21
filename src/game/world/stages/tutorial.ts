@@ -155,9 +155,11 @@ export const TUTORIAL_STEPS: string[][] = [
 /** Who stands in each walkthrough room (by its place on the path), where the
  *  lesson's own teacher is not enough: the fighting rooms after the lessons. */
 /** (Event-Analysis 2.1.3) The Crossing hall's Guardroid was a step too big
- *  three minutes in: it waits in the cliff hall now (`sideCast`), and two
- *  Burst Drones ('burst': violet, ranged, `BURST_DEF`) are the new thing here. */
-export const TUTORIAL_CAST: string[][] = [['heli', 'heli'], [], [], ['trooper'], ['turret', 'burst', 'burst'], [], [], ['*heli', '*burst', '*armored', '*repair'], ['roller', 'trooper'], ['golem'], [], []]
+ *  three minutes in: it waits in the cliff hall now (`sideCast`). Its two
+ *  Burst Drones made three drone rooms in a row with the Store room and the
+ *  Drone room (owner, 2026-12-21): a Shade is the new thing here instead, a
+ *  black Flux that leaps in and slashes (a perfect block stuns it). */
+export const TUTORIAL_CAST: string[][] = [['heli', 'heli'], [], [], ['trooper'], ['turret', 'shade'], [], [], ['*heli', '*burst', '*armored', '*repair'], ['roller', 'trooper'], ['golem'], [], []]
 
 /**
  * Every room its own look (#118): a wall colour, an accent and a wall prop it

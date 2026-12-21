@@ -10,7 +10,9 @@
 //   1. Room outlines only in Flux's own room (`Mission.updateRoomCulling`),
 //      and every level built from here on without its pure decoration
 //      (`liteDecor`).
-//   2. No cartoon outlines at all.
+//   2. No cartoon outlines at all — only while the window runs under 35 fps
+//      (owner, 2026-12-21: the outlines are the game's look; a device that
+//      holds 35 fps over a 5 s window keeps them, rung 1 is as far as it goes).
 //
 // A rung that did not lift the next window by 8 % is taken back and the
 // ladder stops there for the session: a display capped at 30 Hz (a phone's
@@ -33,8 +35,13 @@ export const LADDER_MIN_FPS = 50
 /** A rung must lift the next window's median by this much, or it is undone. */
 export const LADDER_GAIN = 1.08
 export const LADDER_TOP = 2
-const WINDOW_MS = 4000
-const KEY = 'megadroid.quality'
+/** The outlines (rung 2) go only under this median frame rate. */
+export const OUTLINE_KEEP_FPS = 35
+const WINDOW_MS = 5000
+// v2 (2026-12-21): a rung 2 remembered under the old rule (outlines off under
+// 50 fps) is not trusted; the device starts on rung 1 at most and is judged again.
+const KEY = 'megadroid.quality2'
+const OLD_KEY = 'megadroid.quality'
 
 const param = (name: string): string | null => {
   try { return new URLSearchParams(window.location.search).get(name) } catch { return null }
@@ -53,7 +60,7 @@ const load = (): number => {
   if (forced !== null) return forced
   if (LADDER_LEGACY) return 0
   try {
-    const n = Number(localStorage.getItem(KEY) ?? 0)
+    const n = Number(localStorage.getItem(KEY) ?? Math.min(1, Number(localStorage.getItem(OLD_KEY) ?? 0)))
     return Number.isInteger(n) && n >= 0 && n <= LADDER_TOP ? n : 0
   } catch { return 0 }
 }
@@ -96,7 +103,8 @@ export const windowFps = (intervals: readonly number[]): number => {
  */
 export const ladderVerdict = (fps: number, at: number, before: number | null): 'down' | 'undo' | 'keep' | 'hold' => {
   if (before !== null) return fps >= before * LADDER_GAIN ? 'keep' : 'undo'
-  if (fps < LADDER_MIN_FPS && at < LADDER_TOP) return 'down'
+  if (fps < LADDER_MIN_FPS && at < LADDER_TOP - 1) return 'down'
+  if (fps < OUTLINE_KEEP_FPS && at === LADDER_TOP - 1) return 'down'
   return 'hold'
 }
 

@@ -37,6 +37,8 @@ import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { createNav } from '@/game/world/nav'
 import { CELL, type MapData } from '@/game/world/levelGen'
 import type { Enemy } from '@/game/sim/world'
+import { ChestLift, storeLiftSpot, fullyIn, LIFT_TOP, LIFT_WARN, LIFT_RISE } from '@/game/sim/chestLift'
+import { Scene } from 'three'
 
 const DT = 1 / 60
 const noop = (): void => {}
@@ -157,55 +159,74 @@ describe('the boss entrance', () => {
   })
 })
 
-describe('the Store room\'s drones after its chest', () => {
+describe('the Store room\'s Bulwark on its floor lift', () => {
   const map = generateWakeUpCall(1)
   const nav = createNav(map)
   const plan = planWalkthrough(map)
   const gate = plan.gates.find(g => g.steps.includes('chest'))!
   const r = map.rooms[gate.room]!
-  const chest = { x: (r.x0 + r.w / 2) * CELL, z: (r.z0 + r.h / 2) * CELL }
-  type Drop = { chestRoomDrones(c: unknown): void }
+  type Guard = { chestRoomGuard(): void; stepChestLift(dt: number): void }
   const rig = (tutorial: boolean, steps = gate.steps) => {
     const enemies: Enemy[] = []
-    // Flux south of the chest, facing north (−z): his left is −x.
-    const player = { x: chest.x, y: 0, z: chest.z + 2.5 }
+    const at = storeLiftSpot(map, nav, gate.room, gate.door)!
+    const woke: Enemy[] = []
+    const lift = new ChestLift(new Scene(), at[0], at[1], 0, noop, e => { e.hold = false; woke.push(e) })
+    const player = { x: (r.x0 + r.w / 2) * CELL, y: 0, z: (r.z0 + r.h / 2) * CELL }
     const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, {
-      map, nav, enemies, player, time: 0,
+      map, nav, enemies, player, time: 0, chestLift: lift, optionalUp: false,
       setup: { tutorial, enemyLevel: 1 },
       walk: { active: true, current: { ...gate, steps } },
-      fx: { riseRing: noop, emit: noop, sparks: noop, flash: noop }, sfx: noop,
       addEnemy: (e: Enemy) => { enemies.push(e) }
-    }) as unknown as Drop
-    return { m, enemies }
+    }) as unknown as Guard
+    return { m, enemies, woke, at }
   }
 
-  it('one violet by the way on, two green to the chest\'s left; none holds the door', () => {
-    const { m, enemies } = rig(true)
-    m.chestRoomDrones({ ...chest, y: 0 })
-    expect(enemies.length).toBe(3)
-    const violet = enemies.filter(e => e.burst)
-    const green = enemies.filter(e => e.repair)
-    expect(violet.length).toBe(1)
-    expect(green.length).toBe(2)
-    for (const e of enemies) {
-      expect(e.optional).toBe(true)
-      expect(e.awake).toBe(true)
-      expect(roomAt(map, e.x, e.z)).toBe(gate.room)
-    }
+  it('the lift stands in the room, clear of walls, nearer the way on than the room\'s middle', () => {
+    const at = storeLiftSpot(map, nav, gate.room, gate.door)!
+    expect(at).toBeTruthy()
+    expect(roomAt(map, at[0], at[1])).toBe(gate.room)
     const d = map.doors[gate.door]!
     const dx = (d.i + 0.5) * CELL
     const dz = (d.j + 0.5) * CELL
-    expect(Math.hypot(violet[0]!.x - dx, violet[0]!.z - dz)).toBeLessThan(Math.hypot(chest.x - dx, chest.z - dz))
-    for (const g of green) expect(g.x).toBeLessThan(chest.x)
-    expect(roomEmpty(enemies, gate.room)).toBe(true)
+    const cx = (r.x0 + r.w / 2) * CELL
+    const cz = (r.z0 + r.h / 2) * CELL
+    expect(Math.hypot(at[0] - dx, at[1] - dz)).toBeLessThan(Math.hypot(cx - dx, cz - dz))
   })
 
-  it('only in the tutorial\'s chest room', () => {
+  it('one Bulwark rides up from under the floor and wakes; it holds no door', () => {
+    const { m, enemies, woke } = rig(true)
+    m.chestRoomGuard()
+    expect(enemies.length).toBe(1)
+    const e = enemies[0]!
+    expect(e.kind).toBe('bulwark')
+    expect(e.optional).toBe(true)
+    expect(e.y).toBeLessThan(-1)
+    // Under the floor it is out of play.
+    expect(e.offstage).toBe(true)
+    expect(roomAt(map, e.x, e.z)).toBe(gate.room)
+    for (let n = 0; n < 60 * (LIFT_WARN + LIFT_RISE) + 5; n++) m.stepChestLift(1 / 60)
+    expect(woke).toEqual([e])
+    expect(e.offstage).toBe(false)
+    expect(e.y).toBeCloseTo(LIFT_TOP, 3)
+    expect(roomEmpty(enemies, gate.room)).toBe(true)
+    // Once only.
+    m.chestRoomGuard()
+    expect(enemies.length).toBe(1)
+  })
+
+  it('Flux walking all the way in starts it without the chest', () => {
+    const { m, enemies } = rig(true)
+    m.stepChestLift(1 / 60)
+    expect(enemies.length).toBe(1)
+  })
+
+  it('not at the room\'s edge, and only in the tutorial\'s chest room', () => {
+    expect(fullyIn(map, gate.room, r.x0 * CELL + 0.5, (r.z0 + r.h / 2) * CELL)).toBe(false)
     const a = rig(false)
-    a.m.chestRoomDrones({ ...chest, y: 0 })
+    a.m.chestRoomGuard()
     expect(a.enemies.length).toBe(0)
     const b = rig(true, ['slide'])
-    b.m.chestRoomDrones({ ...chest, y: 0 })
+    b.m.chestRoomGuard()
     expect(b.enemies.length).toBe(0)
   })
 })

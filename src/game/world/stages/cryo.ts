@@ -57,10 +57,23 @@ export const generateGlacier = (seed: number): MapData => {
   b.addRoom(2, 2, 6, 5, 'start', 'hall', TOP)
   b.ice(4, 3, 6, 4)
   b.foe('turret', 7, 2, YAW_NX, [7, 2, 7, 2])
-  b.foe('ground', 6, 6, YAW_NX, [5, 5, 7, 6])
+  b.foe('ground', 5, 5, YAW_NX, [5, 5, 7, 6])
   b.chest(2, 2, YAW_NX)
   b.checkpoint(3, 5, YAW_PX, [[2, 5], [3, 5], [2, 6], [3, 6]])
   lobbySecret(b, rng)
+  // #226: the Frost Master at a freezer in the south-east corner, by the way
+  // out, blasting supply crates to ice and shattering them; caught, it backs
+  // off toward the corridor and leaps the east wall into the Ice bridge
+  // (`sim/stages/masterCameo.ts`).
+  b.cameo = {
+    boss: 'frostMaster', machine: 'freezer', room: 0, next: 1,
+    // North-west of the pad, so from the door Flux sees the pad beside it.
+    x: 19.6, z: 17.4,
+    bed: { x: 8 * CELL - 2.1, z: cellCenter(6), yaw: -Math.PI / 2 },
+    queue: { dx: 0, dz: -1 },
+    away: { x: 20.6, z: 15.2 },
+    aim: { x: cellCenter(10), z: cellCenter(2) }
+  }
   b.corridor(8, 4, 1, 0, 2, TOP)
 
   // ── 2 Ice bridge ──────────────────────────────────────────────────────────
@@ -113,7 +126,8 @@ export const generateGlacier = (seed: number): MapData => {
   b.rewards.push({ x: cellCenter(22), z: cellCenter(8), y: TOP, room: 3, kind: 'we' })
   b.checkpoint(27, 8, YAW_PZ, [[26, 8], [27, 8], [28, 8]])
   b.foe('flyer', 24, 10, YAW_PX, [22, 8, 28, 13], [TOP, TOP + 3])
-  b.foe('flyer', 27, 13, YAW_NZ, [22, 8, 28, 13], [TOP, TOP + 3])
+  // A Shade among the pillars (owner, 2026-12-21): it leaps them to reach Flux.
+  b.foe('ground', 27, 13, YAW_NZ, [22, 8, 28, 13], undefined, 'shade')
   b.foe('ground', 23, 12, YAW_PX, [22, 11, 24, 13])
   b.corridor(21, 11, -1, 0, 2, TOP)
 

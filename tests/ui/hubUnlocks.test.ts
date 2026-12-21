@@ -60,7 +60,7 @@ vi.mock('@/game/audio/sfx', () => ({ sfx: vi.fn() }))
 vi.mock('@/use/useQaAdTrigger', () => ({ registerQaAdTap: () => false }))
 vi.mock('@/use/useLeaderboard', async () => {
   const { ref } = await import('vue')
-  return { leaderboardListEnabled: true, boardModalEnabled: ref(true) }
+  return { leaderboardListEnabled: true, boardModalEnabled: ref(true), ensureBoard: async () => {}, rankFor: () => 0, rankTotalFor: () => 0 }
 })
 vi.mock('@/use/useAdGate', async () => {
   const { ref } = await import('vue')

@@ -132,10 +132,23 @@ const lorryRide = (p: Builder, rng: () => number): void => {
   // whole ride (a fall, or a death on the lorry, puts Flux back here).
   p.addRoom(40, 2, 7, 5, 'start', 'hall', L7)
   p.checkpoint(40, 4, YAW_NX, [[40, 3], [40, 4], [40, 5], [41, 3], [41, 4], [41, 5]])
-  p.foe('turret', 46, 2, YAW_NX, [46, 2, 46, 2])
+  // A Bulwark Droid where the wall cannon stood (owner, 2026-12-21): its
+  // shield sends half of Flux's shots back; close in or use a weapon.
+  p.foe('ground', 45, 3, YAW_NX, [43, 2, 46, 6], undefined, 'bulwark')
   p.foe('flyer', 44, 4, YAW_NX, [41, 2, 46, 6], [L7 + 1.5, L7 + 3])
   p.rewards.push({ x: cellCenter(45), z: cellCenter(5), y: L7, room: 0, kind: 'bolts' })
   p.corridor(39, 4, -1, 0, 2, L7)
+  // #225: the Blaze Master at a press in the depot's north-west corner, by
+  // the way out, crunching supply crates; caught, it backs off toward the
+  // corridor and leaps the west wall onto the hill (`sim/stages/masterCameo.ts`).
+  p.cameo = {
+    boss: 'blazeMaster', machine: 'press', room: 0, next: 1,
+    x: 121.9, z: 9.0,
+    bed: { x: cellCenter(41), z: 2 * CELL + 1.55, yaw: 0 },
+    queue: { dx: 1, dz: 0 },
+    away: { x: 121.6, z: 11.4 },
+    aim: { x: cellCenter(36), z: cellCenter(3) }
+  }
 
   // ── 1 Hill up ─────────────────────────────────────────────────────────────
   // Rows 3..5 are the hill, rows 2 and 6 the drop either side. Cells 36..28
@@ -176,6 +189,10 @@ const lorryRide = (p: Builder, rng: () => number): void => {
   p.addRoom(2, 2, 8, 5, 'combat', 'cart', L7)
   p.checkpoint(8, 4, YAW_NX, [[8, 3], [8, 4], [8, 5], [9, 3], [9, 4], [9, 5]])
   p.foe('ground', 4, 4, YAW_PX, [2, 3, 7, 5], undefined, 'brute')
+  // With the Guardroid down, Vex's ship crosses the yard and beams a Shade
+  // down onto it (owner, 2026-12-21; `sim/stages/vexDrop.ts`): the way on
+  // waits for it too.
+  p.foe('ground', 5, 4, YAW_PX, [2, 3, 7, 5], undefined, 'shade', undefined, undefined, { drop: 'ship' })
   p.guards.push(3)
   // Three lamps on the walls and the panel beside the false wall: shoot the
   // lamps to match it (the alcove is on the north wall, off the Guardroid's

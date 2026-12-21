@@ -93,7 +93,8 @@ export const generateDeepMine = (seed: number): MapData => {
   b.chest(9, 4, YAW_NX)
   b.checkpoint(9, 2, YAW_PX, cells(9, 1, 10, 3))
   b.foe('ground', 16, 3, YAW_NX, [14, 1, 18, 4], undefined, 'mole')
-  b.foe('turret', 18, 1, YAW_NX, [18, 1, 18, 1])
+  // A Bulwark Droid for the gallery's wall cannon (owner, 2026-12-21).
+  b.foe('ground', 17, 2, YAW_NX, [14, 1, 18, 4], undefined, 'bulwark')
   b.corridor(21, 2, 1, 0, 2, L(0))
 
   // ── 3 Terraces ────────────────────────────────────────────────────────────
@@ -143,7 +144,8 @@ export const generateDeepMine = (seed: number): MapData => {
   rockfall(31, 17, tb, tb * 0.33)
   rockfall(30, 18, tb, tb * 0.66)
   b.checkpoint(31, 15, YAW_PZ, cells(29, 15, 32, 15))
-  b.foe('turret', 32, 20, YAW_NZ, [32, 20, 32, 20])
+  // A Shade under the rockfall (owner, 2026-12-21): it leaps between the stones.
+  b.foe('ground', 31, 20, YAW_NZ, [29, 16, 32, 20], undefined, 'shade')
   b.corridor(28, 18, -1, 0, 2, L(4))
 
   // ── 6 Chasm ───────────────────────────────────────────────────────────────

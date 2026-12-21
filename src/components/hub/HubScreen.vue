@@ -23,6 +23,8 @@
         template(v-if="keyHint")
           KeyCap.pip-key(code="KeyF")
           span.pip-open {{ t('hub.act.open') }}
+      //- #227: the game's mute, right of Pip's pill (the HUD's is not up here).
+      GameMuteButton(pill)
       div.pill.bolts(data-lesson="bolts" @pointerdown="registerQaAdTap()")
         GameIcon.pi(name="nut")
         span {{ fmt(profile.bolts) }}
@@ -31,17 +33,26 @@
       //- rank badge alone). It opens after four finished missions; until then
       //- it is a dimmed pill with a lock. The Hall of Fame terminal in the
       //- hall opens the same board.
+      //- Open, it previews the player's place: "#1,130 / 2,345" on a gold
+      //- plate with a medal and a glint (owner, 2026-12-21: like the
+      //- leaderboard-badge rank chip, and it must stand out as a ranking).
       button.pill.ranks(
         v-if="boardModalEnabled"
         type="button"
-        :class="menuClass('leaderboard')"
-        :aria-label="locked('leaderboard') ? lockedAria('leaderboard', t('leaderboard.title')) : t('leaderboard.title')"
+        :class="[menuClass('leaderboard'), { ranked: !!rankLabel }]"
+        :aria-label="locked('leaderboard') ? lockedAria('leaderboard', t('leaderboard.title')) : rankAria"
         :aria-disabled="locked('leaderboard') || undefined"
         @pointerenter="hoverLocked('leaderboard', $event)"
         @pointerleave="leaveLocked('leaderboard', $event)"
         @click="openBoard"
       )
-        GameIcon.pi(name="leaderboard")
+        span.rk-medal(v-if="rankLabel" aria-hidden="true")
+          GameIcon.pi(name="leaderboard")
+        GameIcon.pi(v-else name="leaderboard")
+        span.rk-text(v-if="rankLabel" aria-hidden="true")
+          span.rk-rank {{ rankLabel }}
+          span.rk-of(v-if="rankTotal") {{ rankTotal }}
+        span.rk-glint(v-if="rankLabel" aria-hidden="true")
         span.lock(v-if="locked('leaderboard')")
           GameIcon(name="lock")
         span.new-chip(v-if="fresh('leaderboard')") {{ t('gear.new') }}
@@ -109,6 +120,7 @@ import PipNotice from './PipNotice.vue'
 import HubMarkers from './HubMarkers.vue'
 import HubPrompt from './HubPrompt.vue'
 import PipDialog from './PipDialog.vue'
+import GameMuteButton from '@/components/atoms/GameMuteButton.vue'
 import Joystick from '@/components/hud/Joystick.vue'
 import KeyCap from '@/components/hud/KeyCap.vue'
 import HubSceneLayer from '@/components/story/HubSceneLayer.vue'
@@ -120,7 +132,7 @@ import {
 import { usePipSupplies } from './pipSupplies'
 import { profile, xp01, lifetimeXp, saveProfile, markTip } from '@/game/state/profile'
 import LeaderboardModal from '@/components/organisms/LeaderboardModal.vue'
-import { boardModalEnabled } from '@/use/useLeaderboard'
+import { boardModalEnabled, ensureBoard, rankFor, rankTotalFor } from '@/use/useLeaderboard'
 import { isAnyModalOpen } from '@/use/useModalState'
 import { flow } from '@/game/flow'
 import { currentHub, input } from '@/game/boot'
@@ -162,6 +174,24 @@ const signIn = (): void => {
   openKongSignIn()
 }
 
+/**
+ * The pill's preview of the player's place (open pill only): "#1,130" over
+ * "/ 2,345", grouped for the locale. Nothing until there is an honest number
+ * (`rankFor` is 0 while unranked or still loading): then it is the plain icon.
+ */
+const rankLabel = computed(() => {
+  if (locked('leaderboard')) return ''
+  const r = rankFor(lifetimeXp())
+  return r > 0 ? `#${fmt(r)}` : ''
+})
+const rankTotal = computed(() => {
+  const n = rankLabel.value ? rankTotalFor(lifetimeXp()) : 0
+  return n > 0 ? `/ ${fmt(n)}` : ''
+})
+const rankAria = computed(() => rankLabel.value && rankTotal.value
+  ? `${t('leaderboard.title')}: ${t('leaderboard.yourRank', { n: fmt(rankFor(lifetimeXp())), total: fmt(rankTotalFor(lifetimeXp())) })}`
+  : t('leaderboard.title'))
+
 /** The leaderboard modal (the pill, or the Hall of Fame terminal). It
  *  fetches the board when it opens, not before. */
 const showBoard = computed({
@@ -191,6 +221,9 @@ const openPip = (): void => {
 // ── Unlocks ──
 const count = computed(() => unlockCount(profile))
 const locked = (id: HubMenu) => !isUnlocked(id, count.value)
+// The live board, once per page load (cached, idempotent): the pill's rank is
+// fresh rather than the build's snapshot. Only once the pill is open.
+watch(() => boardModalEnabled.value && !locked('leaderboard'), (on) => { if (on) void ensureBoard() }, { immediate: true })
 const left = (id: HubMenu) => missionsLeft(id, count.value)
 const fresh = (id: HubMenu) => isFresh(profile, id)
 const menuClass = (id: HubMenu) => ({ locked: locked(id), fresh: fresh(id) })
@@ -499,6 +532,66 @@ onUnmounted(() => {
   --pill-tone: var(--ui-gold)
   .pi
     color: var(--ui-gold)
+// Ranked: a gold plate, a medal socket, the place over the population, and a
+// glint that sweeps across now and then (transform only: the compositor's).
+.ranks.ranked
+  gap: 7px
+  padding: 4px 13px 4px 5px
+  &::before
+    +tech-plate(var(--ui-gold-hi), linear-gradient(180deg, #8a5e12 0%, #4a300a 58%, #2b1b05 100%), 0.55rem, 2px, false)
+    filter: drop-shadow(0 0 0.35em rgba(255, 205, 0, 0.45))
+  .rk-medal
+    display: grid
+    place-items: center
+    flex: 0 0 auto
+    width: clamp(26px, 5.6vmin, 32px)
+    aspect-ratio: 8 / 7
+    +tech-hex(#fff3b8, linear-gradient(180deg, #ffe98f 0%, #ffcd00 55%, #c98a00 100%), 2px)
+    .pi
+      width: 62%
+      height: 62%
+      color: var(--ui-ink)
+.rk-text
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  gap: 1px
+  line-height: 1
+  font-variant-numeric: tabular-nums
+.rk-rank
+  color: #fff6d8
+  font-family: var(--font-ui)
+  font-weight: 800
+  font-size: clamp(13px, 2.9vmin, 16px)
+  text-shadow: var(--ui-text-outline)
+.rk-of
+  color: #ffe08a
+  font-family: var(--font-ui)
+  font-weight: 700
+  font-size: clamp(9px, 2vmin, 11px)
+  text-shadow: var(--ui-text-outline)
+.rk-glint
+  position: absolute
+  inset: 0
+  z-index: -1
+  overflow: hidden
+  pointer-events: none
+  +tech-cut(0.55rem)
+  &::after
+    content: ''
+    position: absolute
+    top: 0
+    bottom: 0
+    left: 0
+    width: 40%
+    background: linear-gradient(100deg, rgba(255, 240, 180, 0) 0%, rgba(255, 240, 180, 0.38) 50%, rgba(255, 240, 180, 0) 100%)
+    transform: translateX(-120%) skewX(-18deg)
+    animation: rk-glint 5.5s ease-in-out 1.2s infinite
+@keyframes rk-glint
+  0%
+    transform: translateX(-120%) skewX(-18deg)
+  22%, 100%
+    transform: translateX(320%) skewX(-18deg)
 // Pip's supplies: his purple, a "!" that pulses.
 .pip
   position: relative
@@ -730,7 +823,7 @@ onUnmounted(() => {
     transform: translateY(4px)
 
 @media (prefers-reduced-motion: reduce)
-  .pill.fresh, .pip, .attr
+  .pill.fresh, .pip, .attr, .rk-glint::after
     animation: none
   .pill.fresh
     filter: drop-shadow(0 0 0.5em rgba(255, 216, 74, 0.85))

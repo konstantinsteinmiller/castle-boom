@@ -6,6 +6,7 @@ import {
   buildEnemyRig, poseHardhat, poseTrooper, poseHeli, posePolar, poseMole, posePuffer, poseStalker, poseEmber, poseSpotter, poseHornet, poseWarden, poseGatekeeper, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem,
   BASE_COLORS, SPOTTER_LENS, type EnemyKind, type EnemyColors
 } from '../models/enemies'
+import { poseShade, type ShadeAct } from '../models/newFoes'
 import { makeTeleRing, setTeleRing, makeBlobShadow } from '../fx/markers'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '../fx/searchBeam'
 import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorAt, groundAt, isSolidAt, STEP_UP } from '../world/nav'
@@ -104,6 +105,60 @@ export const HORNET_DIVE = 13
 
 /** The Glow Stalker lunges from this close (m). */
 export const STALKER_LUNGE_R = 6.5
+
+// ─── The Shade (owner, 2026-12-21) ──────────────────────────────────────────
+/** It leaps at Flux from this far (m)… */
+export const SHADE_LEAP_MIN = 3.6
+/** …to this far (m), at most every SHADE_LEAP_CD (s). */
+export const SHADE_LEAP_MAX = 10
+export const SHADE_LEAP_CD = 2.6
+/** It lands this far short of him (m): in reach, not on top of him. */
+export const SHADE_LAND_SHORT = 1.6
+/** The crouch before the leap and the flight (s); the arc's height (m). */
+export const SHADE_CROUCH = 0.28
+export const SHADE_AIR = 0.55
+export const SHADE_LEAP_H = 1.5
+/** Its saber reaches this far (m, from its middle to his edge). */
+export const SHADE_REACH = 2.2
+/** The slash lands this far into its swing (s); the swing lasts SHADE_SLASH_T. */
+export const SHADE_SLASH_HIT = 0.07
+export const SHADE_SLASH_T = 0.26
+/** Two slashes a run; the second's wind-up is quicker (s). */
+export const SHADE_COMBO = 2
+export const SHADE_TELE2 = 0.34
+export const SHADE_RECOVER = 0.6
+
+export interface ShadeState {
+  leapCd: number
+  combo: number
+  /** 0..1: the squash of a landing, springing back (view). */
+  squash: number
+}
+
+// ─── The Bulwark (owner, 2026-12-21) ────────────────────────────────────────
+/** Its shield parries Flux's shots back at him: half his quick shots… */
+export const BULWARK_PARRY = 0.5
+/** …three in four of his charged ones… */
+export const BULWARK_PARRY_CHARGED = 0.75
+/** …but never from closer than this (m, to Flux): no time to react — and
+ *  never a special weapon's, never from behind, never mid-shot or stunned. */
+export const BULWARK_CLOSE = 3.4
+/** Its front: a shot from within this of where it faces (rad). */
+export const BULWARK_ARC = 1.2
+/** A parried shot flies back at this speed (m/s), at this share of its own
+ *  damage for a charged one (its plain shot's damage for a quick one). */
+export const BULWARK_RETURN_SPEED = 15
+export const BULWARK_RETURN_CHARGED = 1.6
+
+/** Whether the Bulwark's shield parries a shot of Flux's coming from
+ *  (fromX, fromZ) now. `roll` 0..1 (a random draw; tests pass their own). */
+export const bulwarkParries = (e: Enemy, charge: number, special: boolean, fromX: number, fromZ: number, playerX: number, playerZ: number, roll: number): boolean => {
+  if (e.kind !== 'bulwark' || special || !e.awake) return false
+  if (e.state === 'stun' || e.state === 'act' || e.state === 'dead' || e.state === 'idle') return false
+  if (Math.hypot(playerX - e.x, playerZ - e.z) < BULWARK_CLOSE) return false
+  if (Math.abs(angDiff(Math.atan2(fromX - e.x, fromZ - e.z), e.yaw)) > BULWARK_ARC) return false
+  return roll < (charge >= 1 ? BULWARK_PARRY_CHARGED : BULWARK_PARRY)
+}
 
 // ─── Searchlight Drone ────────────────────────────────────────────────────────
 //
@@ -465,6 +520,9 @@ export const createEnemy = (
   }
   // The Fortress's armour starts shut.
   if (kind === 'warden' || kind === 'gatekeeper') e.guard = 1
+  // The Bulwark stands behind its shield; the Shade waits on its toes.
+  if (kind === 'bulwark') e.guard = 1
+  if (kind === 'shade') e.shade = { leapCd: 0.8, combo: 0, squash: 0 }
   if (burst) {
     e.burst = true
     e.nameKey = 'enemy.burstHeli'
@@ -1557,7 +1615,7 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       // A dazed Searchlight Drone sags, but stays over the cover
       else if (e.kind === 'spotter') e.y = Math.max(e.def.fly - 0.9, e.y - dt * 3)
       // A Guardroid knocked out of its stomp falls back to the floor
-      else if (e.kind === 'brute' && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
+      else if ((e.kind === 'brute' || e.kind === 'shade') && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
       if (e.stunT <= 0) {
         e.cd = Math.max(e.cd, 0.6)
         enterState(e, 'engage')
@@ -2013,6 +2071,125 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         e.aim = Math.max(0, e.aim - dt * 3)
         e.guard = Math.min(1, e.guard + dt * 3)
         if (e.st > 0.45) {
+          e.cd = cooldown()
+          enterState(e, 'engage')
+        }
+      }
+      break
+    }
+
+    // ── Bulwark: the Trooper's guard and range, ONE shot an attack; its
+    //    shield parries his shots back (`bulwarkParries`, in combat) ──
+    case 'bulwark': {
+      if (e.state === 'engage') {
+        e.guard = Math.min(1, e.guard + dt * 4)
+        e.aim = Math.max(0, e.aim - dt * 4)
+        faceTo(e, px, pz, 5, dt)
+        keepRange(w, e, dt, 0.5)
+        if (canAttack && inReach(w, e, d, 16)) startTele(e, 'shot', def.tele, false)
+      } else if (e.state === 'tele') {
+        // The gun comes up; the shield stays (half lowered) in front.
+        e.guard = Math.max(0.6, e.guard - dt * 2)
+        e.aim = Math.min(1, e.aim + dt * 5)
+        faceTo(e, px, pz, 8, dt)
+        if (e.st >= e.teleDur) {
+          if (seesPlayer(w, e)) {
+            const a = Math.atan2(px - e.x, pz - e.z)
+            const ox = e.x + Math.sin(e.yaw) * 0.3 + Math.cos(e.yaw) * 0.32
+            const oz = e.z + Math.cos(e.yaw) * 0.3 - Math.sin(e.yaw) * 0.32
+            w.fireEnemyShot(e, ox, 1.08, oz, Math.sin(a), 0, Math.cos(a), 13, e.dmg)
+            w.sfx('enemyShot', e.x, e.z)
+            noteShot(e.mo, e.anim)
+          }
+          enterState(e, 'act')
+        }
+      } else if (e.state === 'act') {
+        // The shot's kick: the one moment its shield is not up to parry.
+        if (e.st > 0.3) enterState(e, 'recover')
+      } else if (e.state === 'recover') {
+        e.aim = Math.max(0, e.aim - dt * 3)
+        e.guard = Math.min(1, e.guard + dt * 3)
+        if (e.st > 0.4) {
+          e.cd = cooldown()
+          enterState(e, 'engage')
+        }
+      }
+      break
+    }
+
+    // ── Shade: runs in, LEAPS at Flux from range, then two saber slashes;
+    //    a perfect block parries a slash and stuns it (`Mission.hitPlayer`) ──
+    case 'shade': {
+      const s = e.shade!
+      s.leapCd = Math.max(0, s.leapCd - dt)
+      s.squash = Math.max(0, s.squash - dt * 3.2)
+      if (e.state === 'engage') {
+        faceTo(e, px, pz, 7, dt)
+        if (d > SHADE_REACH * 0.8) seek(w, e, px, pz, def.speed, dt)
+        if (s.leapCd <= 0 && d > SHADE_LEAP_MIN && d < SHADE_LEAP_MAX && seesPlayer(w, e)) {
+          const l = d || 1
+          const at = hopperLanding(w, e, px - (px - e.x) / l * SHADE_LAND_SHORT, pz - (pz - e.z) / l * SHADE_LAND_SHORT, _land)
+          if (at) {
+            e.tx = at[0]
+            e.tz = at[1]
+            e.sx = e.x
+            e.sz = e.z
+            e.attack = 'leap'
+            s.leapCd = SHADE_LEAP_CD
+            enterState(e, 'act')
+          } else s.leapCd = 0.5
+        } else if (canAttack && d < SHADE_REACH + 0.5) {
+          s.combo = 0
+          startTele(e, 'slash', def.tele, false)
+          w.sfx('alert', e.x, e.z)
+        }
+      } else if (e.state === 'tele') {
+        faceTo(e, px, pz, 9, dt)
+        if (d > SHADE_REACH * 0.7) seek(w, e, px, pz, def.speed * 0.8, dt)
+        if (e.st >= e.teleDur) {
+          e.hitPlayer = false
+          enterState(e, 'act')
+          w.sfx('bladeWhoosh', e.x, e.z)
+        }
+      } else if (e.state === 'act' && e.attack === 'leap') {
+        // A squashy crouch, then the arc (never through a wall: `step`).
+        if (e.st < SHADE_CROUCH) {
+          faceTo(e, e.tx, e.tz, 10, dt)
+          if (e.st + dt >= SHADE_CROUCH) w.sfx('jump', e.x, e.z)
+          break
+        }
+        const dist = Math.hypot(e.tx - e.sx, e.tz - e.sz)
+        const k = Math.min(1, (e.st - SHADE_CROUCH) / SHADE_AIR)
+        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        e.y = Math.sin(k * Math.PI) * (SHADE_LEAP_H + dist * 0.05)
+        faceTo(e, px, pz, 6, dt)
+        if (k >= 1) {
+          e.y = 0
+          s.squash = 1
+          w.fx.sparks(e.x, 0.15, e.z, '#ff8a90', 8, 4, 0.18)
+          w.sfx('deckLand', e.x, e.z)
+          // In reach: straight into the slash.
+          e.cd = Math.min(e.cd, 0.12)
+          enterState(e, 'engage')
+        }
+      } else if (e.state === 'act') {
+        faceTo(e, px, pz, 4, dt)
+        if (!e.hitPlayer && e.st >= SHADE_SLASH_HIT) {
+          e.hitPlayer = true
+          const off = Math.abs(angDiff(Math.atan2(px - e.x, pz - e.z), e.yaw))
+          if (d < SHADE_REACH + PLAYER_R && off < 1.3) {
+            const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
+            // Parried: the shield's own answer has stunned it.
+            if (r === 'parry') break
+          }
+        }
+        if (e.st >= SHADE_SLASH_T) {
+          s.combo++
+          if (s.combo < SHADE_COMBO && d < SHADE_REACH + 0.8) startTele(e, 'slash', SHADE_TELE2, false)
+          else enterState(e, 'recover')
+        }
+      } else if (e.state === 'recover') {
+        if (e.st > SHADE_RECOVER) {
           e.cd = cooldown()
           enterState(e, 'engage')
         }
@@ -2995,6 +3172,23 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     case 'stalker':
       poseStalker(r, e.b, e.state === 'act' ? 1 : 0, t, m)
       break
+    case 'bulwark': {
+      const g = e.guardBreakT > 0 ? 0 : e.guard
+      poseTrooper(r, g, e.aim, t, m.walk, m)
+      break
+    }
+    case 'shade': {
+      const s = e.shade!
+      const leap = e.attack === 'leap' && e.state === 'act'
+      const act: ShadeAct = leap ? (e.st < SHADE_CROUCH ? 'crouch' : 'air')
+        : e.state === 'tele' ? 'windup' : e.state === 'act' ? 'slash' : e.state === 'recover' ? 'recover' : 'idle'
+      const k = leap ? (e.st < SHADE_CROUCH ? e.st / SHADE_CROUCH : (e.st - SHADE_CROUCH) / SHADE_AIR)
+        : e.state === 'tele' ? e.st / e.teleDur : e.state === 'act' ? e.st / SHADE_SLASH_T : e.state === 'recover' ? e.st / SHADE_RECOVER : 0
+      // The crouch squashes it too; a landing springs it back.
+      const sq = Math.max(s.squash, act === 'crouch' ? 0.7 * Math.min(1, k) : 0)
+      poseShade(r, act, Math.min(1, Math.max(0, k)), sq, e.elite ? 1.18 : 1, t, m)
+      break
+    }
     case 'ember':
       poseEmber(r, e.b, e.state === 'act' ? 1 : 0, t, m)
       break

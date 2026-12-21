@@ -50,7 +50,8 @@ const SEEDS = [0, 1, 2, 3, 7, 11]
 const HOVER: Record<string, Hover> = {
   'climb reward': { reason: 'a pickup spins over its glowing pad (the pad stands on the floor)', over: 1.0 },
   'secret prize': { reason: 'a pickup over the alcove floor, shown once the wall is open', over: 1.2 },
-  'data core': { reason: 'a data core is a hovering hologram cube over its blob shadow', over: 1.3 }
+  'data core': { reason: 'a data core is a hovering hologram cube over its blob shadow', over: 1.3 },
+  'MasterCameo.crates.p.root': { reason: 'a Master cameo\'s first crate (#225/#226) waits on its machine\'s bed plate, 0.25 m up; the others on the floor', over: 0.3 }
 }
 
 /** Left out entirely: one mesh along a whole line or basin, with no single
@@ -69,7 +70,9 @@ const TOUCHING = new Set<string>([
   // An icicle's root is set into the roof it hangs from.
   pairKey('icicle', 'icicle roof'),
   // An ice column runs on up into an icicle hall's roof, as a column would.
-  pairKey('ice pillar', 'icicle roof')
+  pairKey('ice pillar', 'icicle roof'),
+  // A Master cameo's first crate sits on its machine's bed, under the press head (#225/#226).
+  pairKey('MasterCameo.crates.p.root', 'MasterCameo.mach.root')
 ])
 
 /** Floor inlays: a thing may stand on them (a pickup on a magnet rail). */
@@ -346,7 +349,7 @@ describe('placement audit: every object stands, hangs or is carried', () => {
   })
 
   it('the whitelist stays short, every entry with its reason', () => {
-    expect(Object.keys(HOVER).length + Object.keys(EXEMPT).length + TOUCHING.size).toBeLessThanOrEqual(12) // (the window set piece, #221, is the eleventh; the boss window, #Event-Analysis, the twelfth)
+    expect(Object.keys(HOVER).length + Object.keys(EXEMPT).length + TOUCHING.size).toBeLessThanOrEqual(14) // (the window set piece, #221, is the eleventh; the boss window, #Event-Analysis, the twelfth; a Master cameo's crate on its machine's bed, #225/#226, the last two)
     for (const h of Object.values(HOVER)) expect(h.reason.length).toBeGreaterThan(10)
     for (const r of Object.values(EXEMPT)) expect(r.length).toBeGreaterThan(10)
   })

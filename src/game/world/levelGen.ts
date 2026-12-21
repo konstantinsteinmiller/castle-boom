@@ -306,6 +306,11 @@ export interface FoePost {
   elite?: boolean
   /** A swarm machine (#219): smaller, and put out by one or two shots (`createEnemy`'s weak). */
   weak?: boolean
+  /** A champion (silver frame, half again the health: `createEnemy`'s champion). */
+  champion?: boolean
+  /** Held offstage until Vex's ship drops it (`sim/stages/vexDrop.ts`): once
+   *  the rest of its room is down and Flux is there. */
+  drop?: 'ship'
   x: number
   z: number
   y: number
@@ -677,6 +682,33 @@ export interface ClimbSpot {
   shortcut?: { room: number; doorIn: number; doorOut: number; to: number; skips: number[]; sign?: SignPost }
 }
 
+/**
+ * #225/#226: a Core Master at its machine in the room after the beam-in (a
+ * press crunching supply crates, a freezer blasting them to ice), caught by
+ * Flux: it panics, backs off toward the way out and leaps the wall into
+ * `next`, gone where it lands (`sim/stages/masterCameo.ts`). Placed by hand
+ * by the stage, in world metres; yaws face along atan2(dx, dz) (a rig's +z).
+ */
+export interface CameoSpec {
+  boss: 'blazeMaster' | 'frostMaster'
+  machine: 'press' | 'freezer'
+  room: number
+  /** Where it stands (it faces the bed; its lever is at its right hand). */
+  x: number
+  z: number
+  /** The machine's bed (the crate's place), the machine's back to a wall;
+   *  `yaw` the way it faces, into the room. */
+  bed: { x: number; z: number; yaw: number }
+  /** The crates waiting their turn line up from the bed along (dx, dz). */
+  queue: { dx: number; dz: number }
+  /** Where it backs off to, toward the way out. */
+  away: { x: number; z: number }
+  /** Where it means to come down past the wall, in room `next` (the nearest
+   *  floor there that no spot of `room` can see is taken). */
+  aim: { x: number; z: number }
+  next: number
+}
+
 export interface Terrain {
   /** Floor height per cell (m); a ramp's height at its low edge. */
   floor: Float32Array
@@ -730,6 +762,9 @@ export interface Terrain {
   craneRooms?: number[]
   /** Blue Rotor Drones held where they hover, harmless (#220): a target, nothing else. */
   dummyDrones?: Array<{ x: number; y: number; z: number; room: number }>
+  /** A Core Master caught at work in the first room after the beam-in
+   *  (#225/#226, `sim/stages/masterCameo.ts`). */
+  cameo?: CameoSpec
   /** The stage's lights go out on this clock (the Blackout Boulevard). */
   blackout?: BlackoutSpec
   /** The final boss's stages, in order (room ids): the Fortress's Core

@@ -58,6 +58,9 @@ export const AFTER = -11
 /** Where each shot starts (s). */
 export const VALLEY_FROM = 11 + AFTER
 export const LAB_FROM = 21 + AFTER
+/** The shortened build (`VITE_APP_SHORTENED_INTRO`) ends the film at the lab;
+ *  a replay from Options always plays it whole (owner, 2026-12-21). */
+export const shortCutDue = (short: boolean, replay: boolean, t: number): boolean => short && !replay && t >= LAB_FROM
 export const SAFE_FROM = 31 + AFTER
 export const WAKE_FROM = 36 + AFTER
 export const BEAM_FROM = 49 + AFTER
