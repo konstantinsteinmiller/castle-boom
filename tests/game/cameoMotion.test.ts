@@ -10,9 +10,9 @@ import { CameoGait, walkEase } from '@/game/sim/cameoGait'
 import { BOSS_GAIT } from '@/game/models/motion'
 import { buildBossRig, poseBoss } from '@/game/models/bosses'
 import { poseMasterScratch } from '@/game/sim/stages/masterCameo'
-import { ShadeCameo, shadeFrom, shadeGate, SHADE_IN, SHADE_STAND, SHADE_CROUCH, SHADE_OUT } from '@/game/sim/shadeCameo'
+import { ShadeCameo, seesOpen, shadeDue, shadeFrom, shadeGate, SHADE_IN, SHADE_STAND, SHADE_CROUCH, SHADE_OUT } from '@/game/sim/shadeCameo'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
-import { createNav, hasLineOfSight } from '@/game/world/nav'
+import { createNav } from '@/game/world/nav'
 import { CELL, WALL_H } from '@/game/world/levelGen'
 import { roomAt } from '@/game/sim/lessons'
 import type { Particles } from '@/game/fx/particles'
@@ -107,9 +107,26 @@ describe('the Shade through the start pad', () => {
     expect(Math.floor(plan.gate[0] / CELL)).toBe(door.i - 1)
     expect(Math.floor(plan.gate[1] / CELL)).toBe(door.j)
     expect(roomAt(map, plan.land[0], plan.land[1])).toBe(1)
-    // Unseen from inside the pad's mouth.
-    expect(hasLineOfSight(nav, plan.gate[0] - CELL * 1.5, plan.gate[1], plan.land[0], plan.land[1])).toBe(false)
+    // Left of the doorway as Flux looks through it (east: left is −z)…
+    expect(plan.land[1]).toBeLessThan(plan.gate[1] - CELL)
+    // …and unseen from anywhere in the pad with its door OPEN (it opens on the first kill).
+    const pad = map.rooms[0]!
+    for (let j = pad.z0; j < pad.z0 + pad.h; j++) {
+      for (let i = pad.x0; i < pad.x0 + pad.w; i++) {
+        for (const [u, v] of [[0.5, 0.5], [0.05, 0.05], [0.95, 0.95], [0.05, 0.95], [0.95, 0.05]]) {
+          expect(seesOpen(map, (i + u!) * CELL, (j + v!) * CELL, plan.land[0], plan.land[1])).toBe(false)
+        }
+      }
+    }
+    // (The check sees through the open doorway: straight down the corridor it sees.)
+    expect(seesOpen(map, plan.gate[0] - CELL * 2, plan.gate[1], plan.gate[0] + CELL * 3, plan.gate[1])).toBe(true)
     expect(plan.top).toBeGreaterThan(WALL_H)
+  })
+
+  it('comes on the first pad kill or the ship flying off, whichever is first', () => {
+    expect(shadeDue(0, false)).toBe(false)
+    expect(shadeDue(1, false)).toBe(true)
+    expect(shadeDue(0, true)).toBe(true)
   })
 
   it('leaps in from behind Flux, past the pad\'s wall', () => {

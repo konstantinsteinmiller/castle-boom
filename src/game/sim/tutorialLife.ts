@@ -12,7 +12,7 @@ import { buildGuideRoute, guideAt, guideProgress, guideTarget, GUIDE_GREET_AHEAD
 import { createEnemy, wake } from './enemies'
 import type { Enemy, World, PickupKind } from './world'
 import { ScrapperCameo } from './scrapperCameo'
-import { ShadeCameo, shadeGate } from './shadeCameo'
+import { ShadeCameo, shadeDue, shadeGate } from './shadeCameo'
 import type { Crate } from './objectives'
 import type { AtlasLine } from './atlas'
 import { roomAt } from './lessons'
@@ -86,8 +86,8 @@ export interface LifeHost {
   /** How low a crane's hanging load reaches in `room` (null: no crane): a
    *  spy cam there perches under it, never in it. */
   craneLow?(room: number): number | null
-  /** Has Vex's opening ship flown off (absent: there is none)? The Shade's
-   *  pass through the pad waits for it (`ShadeCameo`). */
+  /** Has Vex's opening ship flown off (absent: there is none)? It, or a pad
+   *  machine down, starts the Shade's pass through the pad (`ShadeCameo`). */
   shipAway?(): boolean
   /** The playtest rows (`game/playtestLog.ts`), kept out of this module so it
    *  loads without a window: a spy cam was caught (`n` of five this save). */
@@ -522,7 +522,7 @@ export class TutorialLife {
     this.stepShadeIn(dt, k)
   }
 
-  /** The Shade's pass (`ShadeCameo`): once the ship is off and a pad machine
+  /** The Shade's pass (`ShadeCameo`): once the ship is off or a pad machine
    *  is down, with Flux still in the pad; past the pad, it never comes. */
   private stepShadeIn(dt: number, k: number): void {
     const s = this.shadeIn
@@ -533,7 +533,7 @@ export class TutorialLife {
         s.finish()
         return
       }
-      if (this.padKills < 1 || !(this.h.shipAway?.() ?? true) || !s.canStart(this.h.map, p.x, p.z)) return
+      if (!shadeDue(this.padKills, this.h.shipAway?.() ?? false) || !s.canStart(this.h.map, p.x, p.z)) return
       s.start(this.h.map, this.h.nav, p.x, p.z)
     }
     s.update(dt, p.x, p.z)

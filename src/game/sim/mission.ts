@@ -7169,8 +7169,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // A door stands between two rooms, at the scene root: drawn while either
     // of them is drawn (a shell too: its wall would show a hole). Seven draw calls a door (a boss gate fifteen),
     // and the doors of every room behind the walls were all drawn every frame.
+    // No distance cut of its own (owner, 2026-12-21): past the fog the wall
+    // round it was still drawn, so the doorway showed as a hole onto the sky
+    // (the Charge room's way out, seen from the start pad, read as open).
     for (const d of this.doors) {
-      d.mesh.root.visible = (vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN) && Math.hypot(d.x - p.x, d.z - p.z) < far + CELL
+      d.mesh.root.visible = vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN
       if (d.frame) d.frame.visible = d.mesh.root.visible
     }
     this.level.syncFrames?.()

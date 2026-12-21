@@ -4,11 +4,10 @@ import { poseShade, type ShadeAct } from '../models/newFoes'
 import { GAIT, HERO_GAIT } from '../models/motion'
 import { ENEMIES } from '../data/enemies'
 import { makeBlobShadow } from '../fx/markers'
-import { CELL, WALL_H, cellCenter, type MapData } from '../world/levelGen'
+import { CELL, WALL_H, Cell, cellCenter, type MapData } from '../world/levelGen'
 import { isSolidAt, type Nav } from '../world/nav'
 import { roomAt } from './lessons'
 import { leapTop } from './scrapperCameo'
-import { hiddenLanding } from './tutorialLife'
 import { CameoGait } from './cameoGait'
 import type { Rig } from '../models/kit'
 import type { Particles } from '../fx/particles'
@@ -16,17 +15,24 @@ import type { Particles } from '../fx/particles'
 /**
  * ─── The Shade passes through the start pad (owner, 2026-12-21) ─────────────
  *
- * Once Vex's ship has flown off and the first of its two red drones is down,
- * a Shade (the black melee Flux) leaps in over the pad's wall from BEHIND
+ * Once Vex's ship has flown off OR the first of its two red drones is down
+ * (whichever comes first: owner, 2026-12-21), a Shade (the black melee Flux) leaps in over the pad's wall from BEHIND
  * Flux, over his head, and lands in the corridor at the way out, in front of
  * its door. It stands there a second, looking back at him, then leaps over
  * the door into the Charge room and is gone as it lands, out of sight. The
  * hook: it is met again as a machine in the Crossing hall (the hidden way's
  * entrance), and another waits in the hidden way's den.
  *
+ * It comes down to the LEFT of the doorway (as Flux looks through it), in a
+ * cell of the next room no cell of the pad can see with every door OPEN —
+ * the pad's opens on the first kill — so it drops behind the wall.
+ *
  * Scenery only: nothing hits it and it hits nothing. Once a mission, never
  * on a resume.
  */
+
+/** Is its pass due? A pad machine down, or the ship off (either, not both). */
+export const shadeDue = (padKills: number, shipAway: boolean): boolean => padKills >= 1 || shipAway
 
 /** The beats (s): the leap in, stood at the door, the crouch, the leap out. */
 export const SHADE_IN = 1.15
@@ -51,6 +57,53 @@ export interface ShadeCameoPlan {
   top: number
 }
 
+/** Can (ax, az) see (bx, bz) through open doors? Only the map's empty
+ * cells block (a door is a corridor cell; a slab, shut or not, does not count). */
+export const seesOpen = (map: MapData, ax: number, az: number, bx: number, bz: number): boolean => {
+  const L = Math.hypot(bx - ax, bz - az)
+  const n = Math.ceil(L / 0.25)
+  for (let s = 1; s < n; s++) {
+    const x = ax + ((bx - ax) * s) / n
+    const z = az + ((bz - az) * s) / n
+    const i = Math.floor(x / CELL)
+    const j = Math.floor(z / CELL)
+    if (i < 0 || j < 0 || i >= map.w || j >= map.h || map.cell[j * map.w + i] === Cell.Void) return false
+  }
+  return true
+}
+
+/**
+ * Where it comes down past the door (pure, tests): of room `next`'s floor
+ * cells, the nearest to the aim that no point of room
+ * `room` (nor its corridor up to the door) sees with the doors open; null if none.
+ */
+export const unseenLanding = (map: MapData, room: number, next: number, gate: readonly [number, number], ax: number, az: number): [number, number] | null => {
+  const from = map.rooms[room]
+  const to = map.rooms[next]
+  if (!from || !to) return null
+  // The pad's cells (corners and middles: a player stands anywhere), and the gate.
+  const eyes: Array<[number, number]> = [[gate[0], gate[1]]]
+  for (let j = from.z0; j < from.z0 + from.h; j++) {
+    for (let i = from.x0; i < from.x0 + from.w; i++) {
+      for (const [u, v] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]] as const) eyes.push([(i + u) * CELL, (j + v) * CELL])
+    }
+  }
+  let best: [number, number] | null = null
+  let bd = Infinity
+  for (let j = to.z0; j < to.z0 + to.h; j++) {
+    for (let i = to.x0; i < to.x0 + to.w; i++) {
+      const x = (i + 0.5) * CELL
+      const z = (j + 0.5) * CELL
+      if (map.room[j * map.w + i] !== next) continue
+      const d = (x - ax) ** 2 + (z - az) ** 2
+      if (d >= bd || eyes.some(([ex, ez]) => seesOpen(map, ex, ez, x, z))) continue
+      bd = d
+      best = [x, z]
+    }
+  }
+  return best
+}
+
 /**
  * The pad's way out (pure, tests): the corridor cell before the door from
  * room `path[0]` to `path[1]`, where it lands; and where it comes down past
@@ -67,9 +120,12 @@ export const shadeGate = (map: MapData, nav: Nav, path: readonly number[]): Omit
   const di = d.axis === 'x' ? dir : 0
   const dj = d.axis === 'z' ? dir : 0
   const gate: [number, number] = [cellCenter(d.i - di), cellCenter(d.j - dj)]
-  // Seen from just inside the pad's mouth (where Flux would look from).
-  const eye: [number, number] = [gate[0] - di * CELL * 1.5, gate[1] - dj * CELL * 1.5]
-  const land = hiddenLanding(map, nav, next, eye, gate[0] + di * CELL * 3, gate[1] + dj * CELL * 3)
+  // Aimed past the door and to its left as Flux looks through it (owner,
+  // 2026-12-21): it drops behind the wall beside the doorway.
+  const lx = dj
+  const lz = -di
+  const land = unseenLanding(map, room, next, gate, gate[0] + di * CELL * 3 + lx * CELL * 2, gate[1] + dj * CELL * 3 + lz * CELL * 2)
+  if (!land) return null
   const top = leapTop(gate, land, WALL_H, (x, z) => isSolidAt(nav, x, z))
   return { gate, land, top }
 }
