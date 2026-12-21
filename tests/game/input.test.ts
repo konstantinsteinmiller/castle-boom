@@ -281,3 +281,77 @@ describe('a touch\'s own mouse events', () => {
     expect(input.device).toBe('mouse')
   })
 })
+
+// CrazyGames feedback 2026-12-21 (macOS Safari): one refused capture put the
+// mouse on drag-look for the whole session. A refusal on a desktop browser is
+// now only until the next click on the scene, which asks again.
+describe('a refused capture on a desktop browser', () => {
+  let asks = 0
+  let grant = false
+  let lockedEl: Element | null = null
+  const proto = HTMLElement.prototype as HTMLElement & { requestPointerLock?: unknown }
+  const realReq = proto.requestPointerLock
+  beforeEach(() => {
+    detach()
+    asks = 0
+    grant = false
+    lockedEl = null
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => lockedEl })
+    proto.requestPointerLock = function (this: HTMLElement) {
+      asks++
+      if (grant) { lockedEl = this; document.dispatchEvent(new Event('pointerlockchange')) }
+      else document.dispatchEvent(new Event('pointerlockerror'))
+    }
+    input = createInput()
+    detach = attachInput(surface, input, { fireMode: () => fireMode, canLock: () => true })
+  })
+  afterEach(() => {
+    proto.requestPointerLock = realReq
+    delete (document as unknown as Record<string, unknown>).pointerLockElement
+  })
+
+  it('drags to look until a later click is granted the capture, then the mouse looks again', () => {
+    expect(input.lockBlocked).toBe(false)
+    expect(input.lockRefused).toBe(false)
+    mouse('mousedown', { button: 0 })
+    mouse('mouseup', { button: 0 })
+    expect(asks).toBe(1)
+    expect(input.lockRefused).toBe(true)
+    // Refused: the next click still drag-looks, and asks again.
+    mouse('mousedown', { button: 0, clientX: 100, clientY: 100 })
+    mouse('mousemove', { clientX: 130, clientY: 100 })
+    expect(input.lookDX).toBe(30)
+    mouse('mouseup', { button: 0, clientX: 130, clientY: 100 })
+    expect(asks).toBe(2)
+    expect(input.lockRefused).toBe(true)
+    // This time Safari says yes: captured, mouse-look, and the asking click fires nothing.
+    grant = true
+    consumeEdges(input)
+    mouse('mousedown', { button: 0, clientX: 50, clientY: 50 })
+    expect(asks).toBe(3)
+    expect(input.locked).toBe(true)
+    expect(input.lockRefused).toBe(false)
+    expect(input.fireHeld).toBe(false)
+    expect(input.fireCancelled).toBe(true)
+    mouse('mouseup', { button: 0 })
+    expect(input.fireReleased).toBe(false)
+  })
+
+  it('a right-button block in drag-look asks again too', () => {
+    mouse('mousedown', { button: 0 })
+    mouse('mouseup', { button: 0 })
+    expect(input.lockRefused).toBe(true)
+    grant = true
+    mouse('mousedown', { button: 2 })
+    expect(input.locked).toBe(true)
+    expect(input.blockHeld).toBe(true)
+  })
+
+  it('never asks where the capture cannot work at all (jsdom: no API)', () => {
+    proto.requestPointerLock = realReq
+    detach()
+    input = createInput()
+    detach = attachInput(surface, input, { fireMode: () => fireMode, canLock: () => true })
+    expect(input.lockBlocked).toBe(input.lockRefused)
+  })
+})

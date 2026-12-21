@@ -108,6 +108,10 @@ export interface Input {
   locked: boolean
   /** The capture is refused here (or unsupported): the mouse drags to look. */
   lockRefused: boolean
+  /** The capture can never work here (no Pointer Lock API, a phone or
+   *  tablet): drag-look for good. A refusal on a desktop browser is NOT this
+   *  — the next click on the scene asks again (`retryPointerLock`). */
+  lockBlocked: boolean
 }
 
 /** Best first guess before any pointer event arrives, so the very first
@@ -153,7 +157,8 @@ export const createInput = (): Input => ({
   interactQueued: false, fireKeyQueued: false, beamQueued: false, swipe: 0, pauseQueued: false, mapQueued: false, anyPressed: false,
   joyActive: false, joyOriginX: 0, joyOriginY: 0, joyX: 0, joyY: 0, joyHomeX: 0, joyHomeY: 0, joyHomeR: 0,
   // A phone never captures the mouse: there, a mouse is a finger.
-  touched: false, keyed: false, device: guessDevice(), locked: false, lockRefused: !lockSupported() || touchFirst()
+  touched: false, keyed: false, device: guessDevice(), locked: false,
+  lockRefused: !lockSupported() || touchFirst(), lockBlocked: !lockSupported() || touchFirst()
 })
 
 /**
@@ -241,12 +246,31 @@ export const releasePointerLock = (): void => {
 /**
  * Capture the mouse, if the platform allows it. Must run inside a user
  * gesture (a click or a key press, or within a few seconds of one). A refusal
- * right after the player released the capture is Chrome's cooldown, so only
- * a refusal with no recent release switches the mouse to drag-look for good.
+ * right after the player released the capture is Chrome's cooldown and does
+ * not count; any other refusal switches the mouse to drag-look — until the
+ * next click on the scene, which asks again (`retryPointerLock`).
+ *
+ * (CrazyGames feedback 2026-12-21, macOS Safari: "I need to drag to look
+ * around … not like the last time I played". One refused request — Safari
+ * refuses some that Chrome grants, and the 2.6.4 "click to continue" card
+ * and the re-captures after menus and ads ask far more often — used to put
+ * the mouse on drag-look for the rest of the session.)
  */
 export const requestPointerLock = (input: Input): void => {
+  if (input.lockRefused) return
+  askPointerLock(input)
+}
+
+/** Ask again after a refusal: every click on the scene in drag-look does
+ *  (never where the capture cannot work at all, `lockBlocked`). */
+export const retryPointerLock = (input: Input): void => {
+  if (input.lockBlocked) return
+  askPointerLock(input)
+}
+
+const askPointerLock = (input: Input): void => {
   const el = lockEl
-  if (!el || input.lockRefused || isPointerLocked()) return
+  if (!el || input.lockBlocked || isPointerLocked()) return
   // Without a live gesture (e.g. the pause menu closed by Esc, which is not
   // one) the browser says no by rule; do not ask, and do not count it.
   const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
@@ -503,7 +527,10 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
       // never see this cancel: the navigation guard (`useBrowserGuard`) makes
       // their back / close harmless while captured.
       e.preventDefault()
-      if (!input.locked && !input.lockRefused && (opts.canLock?.() ?? false)) requestPointerLock(input)
+      if (!input.locked && (opts.canLock?.() ?? false)) {
+        if (input.lockRefused) retryPointerLock(input)
+        else requestPointerLock(input)
+      }
       blockButtons |= e.button === 1 ? 1 : 2
       input.blockHeld = true
       input.blockPressed = true
@@ -523,9 +550,12 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
       requestPointerLock(input)
       return
     }
+    // Drag-look after a refusal: this click asks for the capture again, and
+    // works as a drag-look click meanwhile (a grant cancels its shot).
     const r = rect()
     mouseDrag = true
     gestureDown(e.clientX - r.left, e.clientY - r.top, true)
+    if (opts.canLock?.() ?? false) retryPointerLock(input)
   }
 
   const onMouseMove = (e: MouseEvent) => {
@@ -581,6 +611,13 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     if (locked) {
       lastLockAt = performance.now()
       skipNextLook = true
+      // Granted after a refusal: mouse-look again. The drag-look click that
+      // asked fires nothing, like any capturing click.
+      input.lockRefused = false
+      if (mouseDrag && input.fireHeld) {
+        input.fireHeld = false
+        input.fireCancelled = true
+      }
       mouseDrag = false
       input.device = 'mouse'
       opts.onLockChange?.(true, false)
