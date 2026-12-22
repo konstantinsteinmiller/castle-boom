@@ -183,13 +183,22 @@ const captureSdkProfile = async (): Promise<void> => {
 
   // Player display name. `sdk.user.getUser()` resolves to `null` for
   // anonymous sessions, so we only fill the ref when a real username comes
-  // back.
+  // back. The auth listener follows a login (or logout, or a renamed
+  // account) later in the session: the leaderboard name follows the ref.
   try {
     const u = await sdk?.user?.getUser?.()
     const name = typeof u?.username === 'string' ? u.username.trim() : ''
     if (name) crazyPlayerName.value = name
   } catch (e) {
     console.warn('[crazygames] getUser failed', e)
+  }
+  try {
+    sdk?.user?.addAuthListener?.((u: { username?: unknown } | null) => {
+      const name = typeof u?.username === 'string' ? u.username.trim() : ''
+      crazyPlayerName.value = name || null
+    })
+  } catch (e) {
+    console.warn('[crazygames] addAuthListener failed', e)
   }
 
   // Locale. Newer SDK builds expose `systemInfo` as a property; older ones

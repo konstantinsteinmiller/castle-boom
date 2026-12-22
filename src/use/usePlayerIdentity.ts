@@ -132,20 +132,24 @@ const resolveId = (): { id: string; source: PlayerIdentity['source'] } => {
  * The display name, in strict precedence. Never collapse these into one slot:
  * whichever wrote first would then own the name forever.
  *
- *   1. chosen by the player
- *   2. handed over by a platform SDK, REMEMBERED — so an offline session does
- *      not flip the row back to a generated name
- *   3. generated once, and kept
+ *   1. the username of the player LOGGED IN on the portal right now (the
+ *      CrazyGames account): the board shows the name they are known by there
+ *      (owner, 2026-12-23)
+ *   2. chosen by the player
+ *   3. the portal username REMEMBERED from an earlier session, so an offline
+ *      or signed-out session does not flip the row back to a generated name
+ *   4. generated once, and kept
  */
 const resolveName = (sdkName: string | null): string => {
-  const chosen = cleanName(getState<string>(PLAYER_NAME_KEY, ''))
-  if (chosen) return chosen
-
   const fresh = cleanName(sdkName)
   if (fresh) {
     if (getState<string>(SDK_NAME_KEY, '') !== fresh) setState(SDK_NAME_KEY, fresh)
     return fresh
   }
+
+  const chosen = cleanName(getState<string>(PLAYER_NAME_KEY, ''))
+  if (chosen) return chosen
+
   const remembered = cleanName(getState<string>(SDK_NAME_KEY, ''))
   if (remembered) return remembered
 
@@ -170,7 +174,7 @@ const resolveName = (sdkName: string | null): string => {
  *     setSdkNameSource(() => crazyPlayerName.value)
  *
  * Unset is the normal state — most portals expose no username at all — and it
- * simply means tier 2 is skipped. A source that throws or hangs is treated the
+ * simply means tier 1 is skipped. A source that throws or hangs is treated the
  * same way: this runs on the path that ends a run, and a name is a decoration
  * on a decoration.
  */
@@ -187,7 +191,7 @@ const readSdkName = async (): Promise<string | null> => {
   try {
     return (await sdkNameSource()) ?? null
   } catch {
-    // Signed out, offline, an SDK that never initialised. Tier 3 covers it.
+    // Signed out, offline, an SDK that never initialised. The tiers below cover it.
     return null
   }
 }

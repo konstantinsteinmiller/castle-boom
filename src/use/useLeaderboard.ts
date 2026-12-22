@@ -176,6 +176,23 @@ export const boardProvenance = (): 'live' | 'cache' | 'snapshot' | null => board
 let identityPromise: Promise<PlayerIdentity> | null = null
 const identity = (): Promise<PlayerIdentity> => (identityPromise ??= resolveIdentity())
 
+/** The flair of the last run reported this session (a relabel resends it). */
+let lastFlair = 0
+
+/**
+ * The portal account changed mid-session: the player logged in on CrazyGames
+ * (or out, or renamed their account). The cached identity is dropped, so the
+ * next read takes the new name, and a row already on the board is relabelled
+ * now (`reportRun`'s rename path: the posted best again, name only), not
+ * after their next finished run. The id never changes: it is the device's.
+ */
+export const refreshPlayerName = async (): Promise<void> => {
+  identityPromise = null
+  if (!LIVE) return
+  const posted = Math.max(0, Math.trunc(Number(getState(SUBMITTED_SCORE_KEY, 0)) || 0))
+  if (posted > 0) await reportRun(posted, lastFlair, { force: true })
+}
+
 // ─── Transport ──────────────────────────────────────────────────────────────
 
 /** `fetch` with a hard deadline. An `AbortController` rather than a racing
@@ -496,6 +513,7 @@ export const reportRun = async (
     // anything for, and the worker rejects a non-integer outright.
     const score = Math.max(0, Math.trunc(Number(bestScore) || 0))
     const flair = Math.max(0, Math.trunc(Number(bestFlair) || 0))
+    if (flair > 0) lastFlair = flair
     const posted = Math.max(0, Math.trunc(Number(getState(SUBMITTED_SCORE_KEY, 0)) || 0))
     const { name } = await identity()
 

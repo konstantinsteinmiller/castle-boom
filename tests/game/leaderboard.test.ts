@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { POSTED_NAME_KEY, PLAYER_NAME_KEY, SUBMITTED_SCORE_KEY } from '@/keys'
+import { POSTED_NAME_KEY, PLAYER_NAME_KEY, SDK_NAME_KEY, SUBMITTED_SCORE_KEY } from '@/keys'
 import { drainAndResetModules, drainPersist, holdGameState } from '../stubs/drainPersist'
 
 /**
@@ -362,5 +362,73 @@ describe('a player with no runs has no rank', () => {
     expect(lb.rankFor(-1)).toBe(0)
     // …and a real run still ranks.
     expect(lb.rankFor(1)).toBeGreaterThan(0)
+  })
+})
+
+describe('a player logged in on CrazyGames is on the board under their username', () => {
+  it('the logged-in username wins; signed out, the old order stands', async () => {
+    const lb = await load(ENDPOINT, async () => reply({ rank: 3, best: 42, total: 250, board: BOARD }))
+    const who = await import('@/use/usePlayerIdentity')
+    lb.state.setState(PLAYER_NAME_KEY, 'Chosen')
+    let cg: string | null = 'CrazyFan'
+    who.setSdkNameSource(() => cg)
+
+    expect((await who.resolveIdentity()).name).toBe('CrazyFan')
+    // Signed out: the name the player chose, as before.
+    cg = null
+    expect((await who.resolveIdentity()).name).toBe('Chosen')
+    // No chosen name either: the username remembered from the logged-in session.
+    lb.state.setState(PLAYER_NAME_KEY, '')
+    expect((await who.resolveIdentity()).name).toBe('CrazyFan')
+    expect(lb.state.getState(SDK_NAME_KEY, '')).toBe('CrazyFan')
+  })
+
+  it('with no account at all, the generated name is posted, as before', async () => {
+    const lb = await load(ENDPOINT, async () => reply({ rank: 3, best: 42, total: 250, board: BOARD }))
+    const who = await import('@/use/usePlayerIdentity')
+    who.setSdkNameSource(() => null)
+
+    await lb.reportRun(42, 900)
+
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0]!.body.name).toMatch(/^(Android|Cannon|Circuit|Blaster|Rivet|Piston|Servo|Sprocket|Dynamo|Gizmo)\d{6}$/)
+  })
+
+  it('a login mid-session relabels the row already on the board, once, at its posted best', async () => {
+    const lb = await load(ENDPOINT, async () => reply({ rank: 3, best: 42, total: 250, board: BOARD }))
+    const who = await import('@/use/usePlayerIdentity')
+    let cg: string | null = null
+    who.setSdkNameSource(() => cg)
+
+    await lb.reportRun(42, 900)
+    expect(posts()).toHaveLength(1)
+    const anon = posts()[0]!.body.name
+
+    // The CrazyGames auth listener fills the username; main.ts calls this.
+    cg = 'CrazyFan'
+    await lb.refreshPlayerName()
+
+    expect(posts()).toHaveLength(2)
+    expect(anon).not.toBe('CrazyFan')
+    expect(posts()[1]!.body).toMatchObject({ name: 'CrazyFan', score: 42, flair: 900 })
+    expect(lb.state.getState(POSTED_NAME_KEY, '')).toBe('CrazyFan')
+
+    // Nothing changed since: no write.
+    await lb.refreshPlayerName()
+    expect(posts()).toHaveLength(2)
+  })
+
+  it('a login before any run posts nothing; the first run goes out under the username', async () => {
+    const lb = await load(ENDPOINT, async () => reply({ rank: 3, best: 42, total: 250, board: BOARD }))
+    const who = await import('@/use/usePlayerIdentity')
+    let cg: string | null = null
+    who.setSdkNameSource(() => cg)
+
+    cg = 'CrazyFan'
+    await lb.refreshPlayerName()
+    expect(posts()).toHaveLength(0)
+
+    await lb.reportRun(42, 900)
+    expect(posts()[0]!.body).toMatchObject({ name: 'CrazyFan', score: 42 })
   })
 })

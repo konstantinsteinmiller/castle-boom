@@ -155,6 +155,10 @@ const bootstrap = async () => {
     // in from here rather than imported by `usePlayerIdentity`, so a build
     // without CrazyGames never resolves the CG module.
     setSdkNameSource(() => cg.crazyPlayerName.value)
+    // Logged in (or out) mid-session: the board row takes the new name now.
+    watch(cg.crazyPlayerName, () => {
+      void import('@/use/useLeaderboard').then((lb) => lb.refreshPlayerName())
+    })
     // Explicit `loadingStart` immediately after SDK init. The SDK
     // technically auto-enters the "loading" state on init, but CG QA's
     // tooling does NOT register the load window unless we fire the
