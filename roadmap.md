@@ -596,15 +596,31 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Done: the game's own mute (the HUD's speaker, F2) now also sits in the Lab's top bar right of Pip's supply pill (there whether or not Pip has supplies) and in the debrief left of Skip; muted, it shows the crossed-out speaker on a dim plate, as in the HUD. Same switch everywhere, same labels. Tests: tests/ui/muteReach.test.ts.
 - [x] #228 the leaderboard button is not previewing the players leaderboard position like the leaderboard-badge skill does it, see Merge Legion for reference, it should show the #X /XXX position of the player and the leaderboard badge should be a bit more fancy to stand out as a leaderboard ranking. if the weak device has more than 35fps for 5+ seconds, do not hide the toon look outlines, as it gives the game a nice look and should not deteriorate the fps too much. Make the robot dog in the tutorial level walk ahead further like 8-10 meters instead of staying closeby to Flux, so that it looks like the dog leads the player, also the dog never walks backwards, only towards the next objective. there is a bit too much rotor drone repitition in the tutorial room from the hidden path entrance room over the chest tutorial room and the following 4 color rotor drone room, therefore replace the rotor drones in the hidden path entrance room (where Vex ship reappears in the sky) with 1 squishy new melee robot design that jumps at the player to get in melee range and than starts slashing with his laser saber (can be parried with a perfect block(stunning enemy) and blocked for only 20% of original damage). This melee robot should look like a black version of Flux and also appears in the Frost Master level in the ice pillar room and in Blaze Master room after the lore ride (beams down from Vex Ship  after the big guard droid was defeated in the lore exit room of Blaze Master level) and in the dig masters icicle from the ceiling room and in the tide masters level(find a good room to place him at, champion version) and in Vex Fortress level as an elite version somewhere early. Replaying the Intro from the Options is always playing the Full Intro, never the cut down intro. add a nwe reddish shielded guard droid machine unit which shoots only 1 bullet per attack but has the specialty of blocking 50% of all incoming bullets with a perfect parry and returning them to the player(75% charge to perfectly block a charged shot), making this enemy most easily beatable with special weapons  or very up close(melee range) where he does not have enough time to react to the attacks and cannot block(similar to how the crate golem cant dodge charged shots up close), place the red shielded guard droid the first time in the  chest tutorial room in the tutorial level as replacement for the rotor drones that spawn there. The red shielded guard droid appears with a lift from below ground by driving up to the ground level and appearing that way in the chest lesson room either after the player has opened the chest or the player got entering the room fully(past the entrance corridor). Also place the red shielded guard droid in the room1 of Blaze Master level replacing the wall cannon enemy and 1 in the volt master level on any of the empty platforms, in rotor masters level replace some of the red rotor drones with this new unit and 1 in each of the later stages 6-10 (mostly replacing a weaker unit like a rotor drone or a bee drone or a wall cannon).
   Done: the Lab's leaderboard pill shows "#178 / 1,479" on a gold plate with a medal and a slow shine (the live board, read once a visit; plain until there is an honest rank). Weak devices keep the ink outlines while they hold 35 fps or more over a 5 s window (the ladder's last rung only drops under 35). Pip's dog leads 9 m ahead and never walks back. New machines: the Shade (a black Flux with a red saber: leaps in, slashes twice; a perfect block stuns it, a block takes 20 %) in the Crossing hall (for the two Burst Drones), the Frost pillar hall, the Drill rockfall tunnel, the Tide pump room (champion), the Fortress gate court (elite), and the Blaze yard, where Vex's ship crosses and beams it down once the Guardroid is down (the way on waits for it); the Bulwark Droid (red, one shot an attack, its shield returns half of Flux's shots, three quarters of charged ones; never a special weapon's, never from up close or behind) rides a floor lift up in the tutorial's Store room (chest opened or Flux all the way in; for the three drones), and holds the Blaze depot (for its wall cannon), the Volt drop descent's middle terrace (the pylon islands are all on the cart's path), the Magnet slag terraces, the Drill rock gallery, the Tide canal, the Neon fire escape and two of the Rotor hangar's red drones. The intro replay from Options plays the whole film (already so; now pinned by a test). Tests: newFoes, vexShipDrop, chargeFixes1214, qualityLadder, tutorialLife, introReplay.
-- [ ] #229
-- [ ] #230
-- [ ] #23
-- [ ] #23
-- [ ] #23
-- [ ] #23
-- [ ] #23
-- [ ] #23
-- [ ] #23
+- [ ] #229 compared to blaze masters level the frost masters level is quite short, just  
+  like the volt master and the air master level, lets add a few more rooms filling with boss related mechanics and props, but also with all of the       
+  newly added enemy types like the violet rotor drone, the Flux Shade enemy, the Bullwark, some stompers, some wall kick areas leading to power capsules,  
+  repair gels, this level additions should be extra rooms between the current rooms to extend the levels in terms of level
+- [ ] #230 Should I run a clean A/B of 2.7.0 against the current build when the
+           machine is otherwise idle? That's the only way to put a firm number on the drop.
+           Shall I commit, split into gameplay, rows, Blaze, and frame rate?
+
+- [ ] #231
+- [ ] #232
+- [ ] #233
+- [ ] #234
+- [ ] #235
+- [ ] #236
+- [ ] #237
+- [ ] #238
+- [ ] #239
+- [ ] #240
+- [ ] #24
+- [ ] #24
+- [ ] #24
+- [ ] #24
+- [ ] #24
+- [ ] #24
+- [ ] #24
 
 - [ ] #Mobile do the Age rating form for me, you know the game, it should be 13+ as no
   direct data is collected aside from the ad networks, find out which data
@@ -743,6 +759,7 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   P1–P3 (2026-12-08): the start gate is see-through with the valley and the Blaze Master cut-in looping silently behind it (the press starts the film from the top with sound); new rows gate|shown and gate|pressed-<secs>. No lesson holds a player for good: from 12 s in a lesson room (its machines down) the chevrons lead to the door out and it opens as soon as Flux faces it, at 15 s regardless; the lesson then stands down quietly once he has left (never learned), the gel corridor the same; fight rooms are never waived. Row lesson|r<room>-<done|waived>-<secs>. Blaze Master stage: a third less damage from hits and pit falls under 75 % health, half under 50 %; after a down to the Blaze Master and a revive in its arena, the Master deals 40 %. Story stages now send room|<mission>-r<room> once per room, and every down sends down-at|<mission>-r<room>.
   2.1.3 (2026-12-12): reports/event-analysis-2.1.3.html (two Fit tests, 5:49 and 5:53). The first minute holds (92% of 30 s players reach 1 min); minutes 1–3 lose ~17%/min in the lesson rooms 1–3 (10–15% per room vs 1–3% in the fight rooms 6–7). The Shield hall's frozen block cue loses 27% of desktop players vs 11% on touch. 13% of Crossing-hall players found the untaught hidden tower. Tutorial: 45 retreats on the defeat screen, 43 cliff-hall pit falls (new). Lesson-door rows for rooms 1–3/5/6 never reach Poki (instrumentation to check). Ten proposals, NOT built: parry demo + any-input release for frozen cues; the Scrapper stalking rooms 1–4; reward drone waves after each lesson; Vex's spy-cam to catch in rooms 0–4; a smoke-trailing cargo pod holding the flame capsule; level 2 at ~70 s with a pick-1-of-3 perk; one secret per early room with a counter; a rescued scrap pup; no Retreat and no pit-fall downs in the tutorial; style stamps + Atlas reacting to the player.
   2.3.1 (2026-12-14): reports/event-analysis-2.3.1.html (1,151 loads; Fit test 5:51, flat). Desktop up (3-min retention 53% vs 38%, clears 37 vs 22), phones and tablets down (49% vs 57%; clears 87 vs 121). The Scrapper is no longer the wall (83% of arena visitors win, 3 boss downs vs 96), but only 15% of loads reach it (26%): the tutorial got ~3 min longer. Three touch traps, two found by a bot run on a landscape phone: the slide lesson's Stomper pounced into the doorway stayed shielded for good with Flux in the corridor (Store room → Stomper yard lost 20.5% vs 5.8%); quick shots TINK off the Drone room's Armour Drone forever (room lost 9.9% vs 1.6%; bot stuck 2½ min); spy cams could hold the touch lock-on (= the aim) while the ambush fought. Built, nothing cut: the slide shield lifts after 5 s of Flux within 12 m in sight, anywhere; the Armour Drone's plating cracks after 6 quick shots (GUARD BREAK!, short stun; a charge still gets through at once); spy cams yield the lock to any awake machine within 22 m and tire after two darts (3 s dazed); DOUBLE / TRIPLE / MEGA chains on every tutorial kill (bolt burst from the third; MEGA! in 39 locales); a one-shot scout drone out of a vent in front of Flux after 14 s of dead air on the walk (max 4, 25 s apart). New Poki rows: dwell|r<room>-<secs>, scout|r<room>, spycam|caught-<n>, slide-shield|lifted. Tests: tests/game/eventAnalysis231.test.ts, armourWear.test.ts, tutorialLife.test.ts, playtestLog.test.ts.
+  2.8.3 (2026-12-22): reports/event-analysis-2.8.3.html (Fit tests 2.6.3–2.8.3: 5:40, 5:46, 5:07, 5:29; ten tests since 2.3.1 between 4:47 and 5:51; median player 3:20, the tutorial ~8 min). The first six rooms lose 9–15% each (fight rooms after them 2–9%), unchanged across every hook added; the idle nudge fires in 77% of start-pad visits and 58–69% in rooms 1–4. The tutorial's second level-up (shutter, every machine down) came for 2 of 176, so the XP bar sits a point short of level 3 from ~1:15 to the boss. After the boss 148 → 120 cleared → 97 start Blaze, no rows for those screens. 2.8 made Blaze's start harder (Depot Bulwark 27 downs, 0 before; Yard Shade 28 vs 10–16); Blaze's old leaks: Vent walkway 19%, Furnace floor 25%, Blaze Master 31%. fps median 50 (2.7.0) → 43. Desktop: 26% of loads never start the intro; the gate rows arrive for 11 of 661 loads. Six proposals, NOT built: (1) level 3 at a fixed beat ~3 min in and level 4 at the shutter, sweep as a bonus; (2) room-clear payoff in rooms 0–5 (ROOM CLEAR stamp + stars, bolt trail to the way on, a teaser in the next doorway); (3) rows for weapon room → beam-out → results → debrief → level picks → Lab → Blaze, then a first-clear straight path to Blaze; (4) a first-attempt Blaze (wall cannon in the Depot, no Yard Shade drop, Furnace Guardroid not elite, the Scrapper's safety net on the Blaze Master); (5) profile the 2.8 additions for fps; (6) gate and boot rows that arrive.
 
 - [x] #playtest-flaws Run a different type of playtesters with 3 opus playtester subagents, 1
   desktop, 1 mobile phone, one tablet, all play in landscape mode. They only play through levels 1-5 and report on whether the pacing of the levels is good or boring or too hard or to repetitive or have other flaws, which flaws
@@ -793,3 +810,14 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 - [] #press-kit please create a press kit with the new neon covers, the standard covers in    
   /src/assets/promotion and the preview videos and the lastest v2 trailer and   
   the shorts trailers and include all full-hd screenshots of the game from /src/assets/promotion and put it under src/assets/promotion
+
+- [] #short-generation make an ultra-high engaging short video that blasts through the roof on       
+  tiktok and youtube reusing the other video content and trimming the short to  
+  max 15 seconds and the end card ends on the big Mega Droid logo and the cta   
+  to Crazygames. do 5 different variations of this short and make it a          
+  smash-success-hit on the short form content platforms, do a web-search on     
+  how to reach the most players with such content first. 
+
+- [ ] #msn-platform submit to msn
+- [ ] #gamesnacks-platform submit to gamesnacks(google)
+- [ ] #instantgames-platform submit to instantgames(facebook)
