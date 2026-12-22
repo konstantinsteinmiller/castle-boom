@@ -55,6 +55,10 @@ const { CUT, BAR_S, VOICE_DIR } = await import(CUT_FILE ? `./${CUT_FILE}` : SHOR
 const DRAFT = has('--draft')
 const ASSEMBLE = has('--assemble')
 const SHEET = has('--sheet')
+// --record-only: record the takes and render their sound, no cut (takes for another assembler).
+const RECORD_ONLY = has('--record-only')
+// --work <name>: the takes' folder under preview-videos/ (default by cut kind).
+const WORK_NAME = val('--work')
 const ONLY = val('--shots')?.split(/[,+]/).filter(Boolean) ?? null
 const FPS = DRAFT ? 15 : 30
 const ORIENT = SHORT ? 'portrait' : 'landscape'
@@ -64,7 +68,7 @@ const [W, H] = SHORTS ? (DRAFT ? [360, 640] : [1080, 1920]) : SHORT ? (DRAFT ? [
 const DPR = DRAFT ? 1 : SHORTS ? 3 : 2
 const NAME = SHORTS ? 'trailer-shorts' : SHORT ? 'trailer-short' : V2 ? 'trailer-v2' : 'trailer'
 const TAG = SHORTS ? '-shorts-1080x1920' : SHORT ? '-short-720x1280' : V2 ? '-v2' : ''
-const WORK = join(ROOT, 'preview-videos', NAME + (DRAFT ? '-draft' : ''))
+const WORK = join(ROOT, 'preview-videos', (WORK_NAME ?? NAME) + (DRAFT ? '-draft' : ''))
 const FINAL = DRAFT
   ? join(WORK, `mega-droid-cinematic-trailer${TAG}-draft.mp4`)
   : join(ROOT, 'preview-videos', `mega-droid-cinematic-trailer${TAG}.mp4`)
@@ -144,6 +148,8 @@ try {
       '--quality', DRAFT ? 'balanced' : 'lossless', '--no-poster',
       // Our server, by URL: the recorder never starts (or second-guesses) its own.
       '--url', server.url, '--no-serve',
+      // A story film is filmed with its interface (its captions and overlays are DOM).
+      ...(s.clean === false ? ['--no-clean'] : []),
       '--out', dir
     ], { env: { TRAILER_SHOT: s.id, TRAILER_AUDIO_LOG: join(dir, 'audio-log.json') } })
     if (!existsSync(clip)) throw new Error(`shot ${s.id}: the recorder wrote no clip`)
@@ -158,10 +164,13 @@ try {
   // ── 2. Sound effects, per shot, through the game's synth ──
   const { browser, close } = await launchBrowser({ log: { info: () => {}, ok: () => {}, warn: (m) => say('!', m) } })
   try {
-    for (const s of timeline) {
-      const dir = join(WORK, 'shots', s.id)
-      const r = await renderShotSfx(browser, server.url ?? originFor(config.server.port), join(dir, 'audio-log.json'), (s.skipFrames + s.frames) / FPS + 0.05, join(dir, 'sfx.wav'))
-      say(`sfx ${s.id}: ${r.sounds} sounds`)
+    // One render per take, as long as its longest use (a take may be cut twice).
+    const takeS = new Map()
+    for (const s of timeline) takeS.set(s.id, Math.max(takeS.get(s.id) ?? 0, (s.skipFrames + s.frames) / FPS + 0.05))
+    for (const [id, sec] of takeS) {
+      const dir = join(WORK, 'shots', id)
+      const r = await renderShotSfx(browser, server.url ?? originFor(config.server.port), join(dir, 'audio-log.json'), sec, join(dir, 'sfx.wav'))
+      say(`sfx ${id}: ${r.sounds} sounds`)
     }
     // A boom on every flash cut: the game's own heavy stomp, through the same synth.
     const hits = timeline.filter((s) => s.flash).map((s) => ({ t: s.startFrame / FPS, k: 's', n: 'stomp', p: 0, g: 1.3, m: 0 }))
@@ -172,6 +181,8 @@ try {
 } finally {
   await shutdown()
 }
+// The browser and the server are closed by now.
+if (RECORD_ONLY) { say('✓ takes recorded (--record-only)'); process.exit(0) }
 
 // ── 3. Music: the boss theme ("Overload", 140 BPM), from bar 0 ──
 const musicDir = join(WORK, 'music')

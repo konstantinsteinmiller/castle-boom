@@ -56,7 +56,7 @@ window.renderSfx = async (events, seconds) => {
       for (const e of list) {
         try {
           if (e.k === 's') sfx(e.n, e.p, e.g, e.m)
-          else chargeHum(e.v, e.f, e.o)
+          else if (e.k === 'h') chargeHum(e.v, e.f, e.o)
         } catch (err) { console.warn('sfx', e, err) }
       }
       off.resume()

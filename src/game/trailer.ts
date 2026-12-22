@@ -4,6 +4,7 @@ import { profile } from './state/profile'
 import type { WeaponId } from './data/weapons'
 import { setSfxTap } from './audio/sfx'
 import { setChargeHumTap } from './audio/synth'
+import { setVoiceTap } from './audio/voice'
 import { cellCenter, CELL } from './world/levelGen'
 import { floorAt, hasLineOfSight } from './world/nav'
 import type { Enemy, World } from './sim/world'
@@ -60,7 +61,7 @@ type M = Record<string, any>
 
 const mission = (): M | null => currentMission() as unknown as M | null
 
-interface SoundEvent { t: number; k: 's' | 'h'; n?: string; p?: number; g?: number; m?: number; v?: number | null; f?: boolean; o?: boolean }
+interface SoundEvent { t: number; k: 's' | 'h' | 'v'; n?: string; u?: string; p?: number; g?: number; m?: number; v?: number | null; f?: boolean; o?: boolean }
 
 export const installTrailerSeam = (): void => {
   if (!import.meta.env.DEV) return
@@ -107,6 +108,12 @@ export const installTrailerSeam = (): void => {
   const now = (): number => (performance.now() - t0) / 1000
   setSfxTap((name, pan, gain, muffle) => {
     if (logging) events.push({ t: now(), k: 's', n: name, p: pan, g: gain, m: muffle })
+  })
+  // Spoken lines (a cutscene's Atlas / Vex / Gauss): the recorder mixes the
+  // line's own file at this time. A retried line is logged twice; the mixer
+  // keeps the first of a pair.
+  setVoiceTap((id, url) => {
+    if (logging) events.push({ t: now(), k: 'v', n: id, u: url })
   })
   setChargeHumTap((k01, full, over) => {
     if (!logging) return

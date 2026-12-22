@@ -157,6 +157,40 @@ const faceGrandMaster = (ctx, dist, pitch) => T(ctx, ([dist, pitch]) => {
   m.player.pitch = pitch
 }, [dist, pitch])
 
+/**
+ * A story film (the intro, the ending) from its first frame: the late save,
+ * the lab, then the film started with the game loop held, its sets given
+ * real time to stream in, and released on the take's first frame. The skip
+ * button and the mute button are hidden and the captions lifted clear of the
+ * bottom fifth every Shorts app covers; the rest of the film's layer stays.
+ */
+const storyShot = (start) => ({
+  async stage(ctx) {
+    await boot(ctx, { level: 'stage', sector: 'magnet' })
+    await T(ctx, () => window.__trailer.lateSave())
+    await T(ctx, () => window.__game.goHub())
+    await until(ctx, () => window.__game.flow.screen === 'hub', undefined, 30_000)
+    await settle(ctx, 3000)
+    await T(ctx, () => {
+      window.__game.flow.modal = ''
+      const st = document.createElement('style')
+      st.textContent = '.skip-dock, .skip-anywhere, .cutscene-skip, .skip-btn, .ending .skip, .game-mute-button, .mute-btn { display: none !important }' +
+        // The films' captions sit low; every Shorts app covers the bottom fifth with its own text:
+        // The intro's Atlas line just above that; the ending's plates up in the
+        // third under the Shorts' hook caption, clear of Gauss walking below.
+        ' .atlas-line { bottom: 30% !important } .ending .caption { bottom: auto !important; top: 27% !important }'
+      document.head.appendChild(st)
+    })
+    await T(ctx, () => window.__trailer.hold(true))
+    await start(ctx)
+    await settle(ctx, 4000)
+    await T(ctx, () => { if (window.__game.app.mode) window.__game.app.mode.t = 0 })
+  },
+  async play(ctx) {
+    await T(ctx, () => window.__trailer.hold(false))
+  }
+})
+
 export const SHOTS = {
   // ── intro ───────────────────────────────────────────────────────────────
 
@@ -228,6 +262,20 @@ export const SHOTS = {
       await T(ctx, () => { window.__trailer.m().input.turn = 0.3 })
     }
   },
+
+  /** The intro film, "Wake-Up Call", whole, from its first frame (as Options →
+   *  Replay plays it). Filmed WITH its interface (`clean: false` in the cut
+   *  sheet): the eyelids, the flash, the logo and the speech bubbles are DOM. */
+  intro: storyShot(async (ctx) => {
+    await T(ctx, () => window.__game.replayIntro())
+    await until(ctx, () => window.__game.flow.screen === 'intro' && window.__game.app.mode?.started === true, undefined, 60_000)
+  }),
+
+  /** The ending, "First Free Morning": the relays come home, Gauss thaws. */
+  ending: storyShot(async (ctx) => {
+    await T(ctx, () => { void window.__game.startEnding() })
+    await until(ctx, () => window.__game.flow.screen === 'ending' && typeof window.__game.app.mode?.t === 'number', undefined, 60_000)
+  }),
 
   // ── A: the stages ──────────────────────────────────────────────────────
 

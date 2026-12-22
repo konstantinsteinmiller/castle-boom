@@ -55,7 +55,7 @@ import { actionForCode } from '@/game/engine/keyBindings'
 import { hubTab } from '@/components/hub/hubLesson'
 import { hubDialog, hubUi } from '@/game/state/hubUi'
 import { input, adoptBootMode, currentMission, currentHub } from '@/game/boot'
-import { flow, startMission, storyFor, goHub, replayIntro, INTRO_ENABLED } from '@/game/flow'
+import { flow, startMission, storyFor, goHub, replayIntro, startEnding, INTRO_ENABLED } from '@/game/flow'
 import { botActive } from '@/game/bot/state'
 import { toggleHelp } from '@/game/help'
 import { hud } from '@/game/state/hud'
@@ -253,7 +253,7 @@ onMounted(async () => {
   window.addEventListener('blur', onWindowBlur)
   if (import.meta.env.DEV) {
     const w = window as unknown as Record<string, unknown>
-    w.__game = { app, input, flow, startMission, storyFor, goHub, mission: currentMission }
+    w.__game = { app, input, flow, startMission, storyFor, goHub, replayIntro, startEnding, mission: currentMission }
     // The cinematic trailer's staging and autopilot seam (tools/cinematic-trailer).
     void import('@/game/trailer').then(t => t.installTrailerSeam())
     // A fumble on demand (QA, screenshots): the charge as held, else a full

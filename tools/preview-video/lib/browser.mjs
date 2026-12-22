@@ -97,7 +97,9 @@ export async function openPage(browser, { variant, url, initScripts = [], onCons
     // A preview video is all motion — a `prefers-reduced-motion` default would
     // quietly flatten every animation the clip exists to show.
     reducedMotion: 'no-preference',
-    locale: variant.locale,
+    // English unless a variant asks otherwise: the machine's own locale (a
+    // German Windows) would put the story films' captions in German.
+    locale: variant.locale ?? process.env.PREVIEW_LOCALE ?? 'en-US',
     colorScheme: 'dark'
   })
 

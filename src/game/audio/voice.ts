@@ -160,10 +160,16 @@ export const isSpeaking = (): boolean => current.line != null
  * for next time. Cuts off what the same channel is still saying: one speaker
  * at a time.
  */
+/** DEV only: hears every line the game asks to speak, played or not (the
+ *  trailer recorder logs them against video time; `game/trailer.ts`). */
+let voiceTap: ((id: string, url: string, channel: VoiceChannel) => void) | null = null
+export const setVoiceTap = (t: typeof voiceTap): void => { if (import.meta.env.DEV) voiceTap = t }
+
 export const playVoice = (id: string, channel: VoiceChannel = 'line'): number | null => {
   try {
     const url = voiceUrl(id)
     if (!url) return null
+    if (import.meta.env.DEV) voiceTap?.(id, url, channel)
     const buf = buffers.get(url)
     if (!buf) {
       void load(url)
