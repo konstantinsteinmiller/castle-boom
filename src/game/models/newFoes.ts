@@ -1,5 +1,7 @@
 import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, xform, type Rig, pose, nudge } from './kit'
-import { buildHero, animateHeroWalk, animateHeroHop, VEX_VISOR, FLUX_HEAD } from './hero'
+import { buildHero, buildHeroLite, animateHeroWalk, animateHeroHop, VEX_VISOR, FLUX_HEAD, type HeroBuildOpts } from './hero'
+import { deviceTier } from '@/game/engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
 import type { EnemyColors } from './enemies'
 import type { EnemyMotion } from './motion'
 
@@ -26,11 +28,17 @@ const SHADE_HALO: Array<[number, string]> = [[0, '#5c0612'], [0.64, '#5c0612'], 
 export const SHADE_BLADE = '#ff3048'
 const SHADE_HILT = '#9aa3b8'
 
-export const buildShade = (c: EnemyColors): Rig =>
-  buildHero(
-    { main: c.main, accent: c.accent, buster: c.main, core: c.eye },
-    { saber: { blade: SHADE_BLADE, hilt: SHADE_HILT }, head: { main: c.main, visor: VEX_VISOR, lens: SHADE_LENS, halo: SHADE_HALO, glass: FLUX_HEAD.glass }, gloss: false }
-  )
+/** Baseline arm (`?perf=shade-legacy`): the full Shade on a weak device too. */
+const SHADE_LEGACY = perfFlag('shade-legacy')
+
+/** The Shade: Flux's rig in black (~41k triangles with its outline), and on a
+ *  weak device a low-poly one on the same bones, at most 5k (owner,
+ *  2026-12-22). `lite` forces either (tests). */
+export const buildShade = (c: EnemyColors, lite = deviceTier() === 'weak' && !SHADE_LEGACY): Rig => {
+  const colors = { main: c.main, accent: c.accent, buster: c.main, core: c.eye }
+  const o: HeroBuildOpts = { saber: { blade: SHADE_BLADE, hilt: SHADE_HILT }, head: { main: c.main, visor: VEX_VISOR, lens: SHADE_LENS, halo: SHADE_HALO, glass: FLUX_HEAD.glass }, gloss: false }
+  return lite ? buildHeroLite(colors, o) : buildHero(colors, o)
+}
 
 /** What the Shade is doing, for its pose. */
 export type ShadeAct = 'idle' | 'crouch' | 'air' | 'windup' | 'slash' | 'recover'

@@ -546,6 +546,9 @@ const NO_PORTAL = perfFlag('noportal')
 /** Baseline arm (`?perf=sight-legacy`): every room seen over a wall drawn in
  *  full and off screen too, the whole level in full over the walls (2.6.2). */
 const SIGHT_LEGACY = perfFlag('sight-legacy')
+/** Baseline arm (`?perf=lift-legacy`): the tutorial's Store room lift drawn
+ *  from every room (2.8.0 to 2.8.3). */
+const LIFT_CULL_LEGACY = perfFlag('lift-legacy')
 /** Baseline arm (`?perf=backfill-legacy`): the staged level's rooms built
  *  from the landing on, back to back, each uploaded in one render (2.6.2). */
 const BACKFILL_LEGACY = perfFlag('backfill-legacy')
@@ -7310,6 +7313,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.level.syncFrames?.()
     this.doorBatch?.sync()
     this.climb?.cull(vis)
+    const lift = this.chestLift
+    if (lift && !LIFT_CULL_LEGACY) lift.show(vis[cellOwner(lift.x, lift.z)] === ROOM_FULL)
     for (const e of this.enemies) {
       const alive = e.state !== 'dead' || e.deathT < 0.2
       const near = Math.hypot(e.x - p.x, e.z - p.z) < far

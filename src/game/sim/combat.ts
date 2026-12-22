@@ -1538,6 +1538,12 @@ export class CombatSystem {
         p.x += (dx / (d || 1)) * Math.min(d, sp * dt)
         p.z += (dz / (d || 1)) * Math.min(d, sp * dt)
         p.y += (feetOf(h) + EYE_H - 0.6 - p.y) * Math.min(1, dt * 8)
+      } else if (p.trail && p.t > 1.5 && p.vy === 0 && Math.abs(p.vx) + Math.abs(p.vz) < 0.01) {
+        // A room's bolt trail lies on fixed floor waiting to be walked over:
+        // settled, it is not stepped again (two floor reads and a wall test a
+        // bolt, every frame, for nine bolts a room; 2.8.3 frame-rate pass).
+        p.vx = 0
+        p.vz = 0
       } else {
         // Toss, bounce, settle
         tossStep(h.nav, p, dt)

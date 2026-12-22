@@ -35,8 +35,9 @@ import { stoneGeo } from '@/game/fx/rubble'
 import { buildBoulder } from '@/game/models/stageProps/rock'
 import { pose, nudge, type Rig, type V3 } from '@/game/models/kit'
 import { buildBossRig, poseBoss, type BossAct, type BossId } from '@/game/models/bosses'
-import { buildEnemyRig, poseHardhat, poseTrooper, poseHeli, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem, poseSpotter, SPOTTER_LENS, type EnemyKind } from '@/game/models/enemies'
+import { BASE_COLORS, buildEnemyRig, poseHardhat, poseTrooper, poseHeli, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem, poseSpotter, SPOTTER_LENS, type EnemyKind } from '@/game/models/enemies'
 import { newMotion } from '@/game/models/motion'
+import { buildShade, poseShade } from '@/game/models/newFoes'
 import { golemColors, SPOT_R } from '@/game/sim/enemies'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '@/game/fx/searchBeam'
 import { SHOT_STYLES, buildShotProp, poseShotProp, type ShotProp } from '@/game/fx/weaponShots'
@@ -47,6 +48,7 @@ const BOSSES: BossId[] = ['scrapper', 'blazeMaster', 'frostMaster', 'voltMaster'
 const models = ['hero', 'hubview', 'turn', 'gear', 'viewmodel', 'fp', 'thumb', 'props', 'shots', 'rocks', 'enemies', 'bosses', ...ENEMIES, ...BOSSES]
 let bossRigs: Array<{ id: BossId; rig: Rig }> = []
 let enemyRigs: Array<{ kind: EnemyKind; rig: Rig }> = []
+const shadeMotion = newMotion(1, 'shade')
 const hashQuery = new URLSearchParams(location.hash.split('?')[1] ?? '')
 const current = ref(hashQuery.get('m') ?? 'hero')
 /** Fixed turntable angle in degrees (`#/models?m=hero&angle=0`); spins when absent. */
@@ -765,6 +767,16 @@ const show = (name: string) => {
     })
     camera.position.set(0, 2.2, ids.length > 1 ? 12 : 5.5)
     camera.lookAt(0, 1.2, 0)
+  } else if (name === 'shade') {
+    // `m=shade`: the full Shade (left) beside the weak device's lite one (right)
+    for (const [lite, x] of [[false, -0.75], [true, 0.75]] as const) {
+      const r = buildShade(BASE_COLORS.shade, lite)
+      r.root.position.set(x, 0, 0)
+      stage.add(r.root)
+      enemyRigs.push({ kind: 'shade', rig: r })
+    }
+    camera.position.set(0, 1.4, 4.2 / zoom)
+    camera.lookAt(0, 0.85, 0)
   } else if (name === 'enemies' || (ENEMIES as string[]).includes(name)) {
     const kinds = name === 'enemies' ? ENEMIES : [name as EnemyKind]
     kinds.forEach((kind, i) => {
@@ -889,6 +901,7 @@ const loop = () => {
     else if (kind === 'turret') poseTurret(r, 0.2 + Math.sin(t) * 0.2, 0)
     else if (kind === 'golem') poseGolemLab(r, still ? 0 : t)
     else if (kind === 'spotter') poseSpotter(r, Math.atan2(SPOTTER_LENS.y + 2.4, 3 - SPOTTER_LENS.z), spotLock, spotLamp, still ? 0 : t)
+    else if (kind === 'shade') poseShade(r, heroPose === 'windup' ? 'windup' : 'idle', 0.8, 0, 1, still ? 0 : t, shadeMotion)
   }
   for (const p of shotProps) {
     const x = p.root.position.x

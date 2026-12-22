@@ -155,6 +155,15 @@ export class ChestLift {
 
   get started(): boolean { return this.t >= 0 }
 
+  /** Drawn only while its room is (`Mission.updateRoomCulling`): it stands at
+   *  the scene root, and it was drawn from every room of the tutorial (2.8.3
+   *  frame-rate pass: ~28k triangles with its outline, on every frame). */
+  show(on: boolean): void {
+    if (this.frame.visible === on) return
+    this.frame.visible = on
+    this.plate.visible = on
+  }
+
   private setLamps(on: boolean): void {
     this.lampsLit = on
     const glow = this.frame.children.find(o => o instanceof Mesh && o.material === glowVC())

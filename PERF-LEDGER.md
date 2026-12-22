@@ -759,3 +759,39 @@ the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
   fps A/B not yet run.
 - Side fix: door halves shrank toward the floor while opening (morph lost
   its relative flag in a merge); fixed for every door.
+
+## 2026-12-22 — "Win back the 2.8 frame rate" (2.8.3 analysis, proposal 5): partly
+
+- **Method:** the bot plays the tutorial in headless Chrome on unminified
+  builds (current tree vs `761535f`, the 2.7.0 stand-in), `quality=1`;
+  per-second fps by room, a CPU profile, and a census of what is drawn
+  (visible triangles per mission field) on each room entry.
+- **fps A/B, HW at 3×:** 2.7.0 43.8 / 35.4 vs current 36.8 / 21.7
+  (interleaved). Current is slower in both pairs, but the machine's own load
+  moved runs by ±30 %, so the size is not settled.
+- **CPU:** the 2.8 additions' own logic is small (Shade pass, scraplings,
+  ship, lift, cameo steps: under 1 s of 330 s profiled). Per-frame CPU
+  comparisons between builds were inside the noise.
+- **Drawn census, new since 2.7.0:**
+  - The Store room lift (frame and plate, with outlines): 28k triangles at
+    the scene root, drawn from every tutorial room. Now culled with its room
+    (`?perf=lift-legacy`): drawn in rooms 5–6 only. KEPT (pure waste).
+    The SW-weak A/B is neutral (4.7/4.9 vs 4.5/4.7 fps); the saving is
+    triangles on HW (room 0 drawn 150k → 134k).
+  - Each Shade (machine and pad pass) is Flux's full rig: 22.7k triangles
+    plus 18.7k outline (a heli is 6.5k). Room 4 and the pad pass carry it.
+    It is spread over the whole rig (head ~12k, vertex-painted eyes), so a
+    lighter Shade is a look change: the owner's call, not done.
+  - Vex's ship, the Master cameos and Vex's drop hide or cull correctly.
+- **Settled trail bolts** (the room-clear payoff) skip the toss step, which
+  doubled `updatePickups` (0.55 → 1.06 ms a frame at 3×).
+- **Lighter Shade on weak devices** (owner, 2026-12-22: at most 5k
+  triangles): a low-poly body on Flux's skeleton (same bones and rest
+  places, posed by the same code), 2,840 triangles plus a 1,664 outline =
+  4,504, against 41,356 for the full one (−89 %). It is used for both the
+  machine and the pad pass on `deviceTier() === 'weak'`; medium and strong
+  keep the full Shade. `?perf=shade-legacy` gives weak the full one back.
+  Checked in game: the room 4 Shade draws 4,504 on `?tier=weak` and 41,356
+  on strong. A test holds the budget, the bones, the poses and no coplanar
+  parts. The model lab shows both (`#/models?m=shade`).
+- **Open:** a clean, idle-machine A/B of 2.7.0 vs current on HW and SW tiers.

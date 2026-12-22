@@ -833,8 +833,8 @@ export interface HeroBuildOpts {
 export const SABER_LEN = 0.78
 export const SABER_GRIP: V3 = [0, -0.215, 0.02]
 
-export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts = {}): Rig => {
-  const b = new RigBuilder()
+/** Flux's skeleton: his body and every body built on it (the Shade's two builds). */
+const heroBones = (b: RigBuilder): RigBuilder =>
   b.bone('hips', null, [0, 0.51, 0])
     .bone('spine', 'hips', [0, 0.1, 0])
     .bone('chest', 'spine', [0, 0.14, 0])
@@ -847,6 +847,19 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts 
     .bone('kneeL', 'hipL', [0, -0.16, 0])
     .bone('hipR', 'hips', [0.125, -0.05, 0])
     .bone('kneeR', 'hipR', [0, -0.16, 0])
+
+/** The rig is authored with its "R" bones at +X, his LEFT on a body facing
+ *  +Z: mirrored once inside its root (see `buildHero`). */
+const mirrorHero = (rig: Rig): Rig => {
+  const mirror = new Group()
+  mirror.scale.x = -1
+  for (const child of [...rig.root.children]) mirror.add(child)
+  rig.root.add(mirror)
+  return rig
+}
+
+export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts = {}): Rig => {
+  const b = heroBones(new RigBuilder())
 
   const suit = PAL.heroSuit
   const deep = PAL.heroSuitDeep
@@ -946,12 +959,119 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts 
   // bone keeps its name and its pose code, and the cannon hangs on his right
   // arm everywhere the body is drawn (#113). three.js flips the face culling
   // for the mirrored transform itself.
-  const mirror = new Group()
-  mirror.scale.x = -1
-  for (const child of [...rig.root.children]) mirror.add(child)
-  rig.root.add(mirror)
-  return rig
+  return mirrorHero(rig)
 }
+
+/** The lite body's triangle budget, outline included (owner, 2026-12-22). */
+export const HERO_LITE_TRIS = 5000
+
+/** A colour ramp over 0..1 from `[t, hex]` stops. */
+const ramp = (stops: Array<[number, string]>, end?: Color): ((t: number) => Color) => {
+  const s: Array<[number, Color]> = stops.map(([t, h]) => [t, new Color(h)])
+  if (end) s.push([1, end])
+  return (t) => {
+    let i = 1
+    while (i < s.length - 1 && t > s[i]![0]) i++
+    const [t0, c0] = s[i - 1]!
+    const [t1, c1] = s[i]!
+    return c0.clone().lerp(c1, Math.min(1, Math.max(0, (t - t0) / (t1 - t0))))
+  }
+}
+
+/**
+ * A low-poly body on Flux's skeleton: the Shade on a weak device (owner,
+ * 2026-12-22: at most `HERO_LITE_TRIS` triangles with its outline; the full
+ * build is ~41k). Same bones and proportions, so every pose of the full one
+ * drives it. The head a plain skull with the visor band, the ear pods and two
+ * glowing lenses; plain mitts for fists; the saber (or a plain cannon).
+ * The parts, unbuilt (the z-fighting test reads them): `buildHeroLite` builds.
+ */
+export const heroLiteParts = (c: HeroColors, o: HeroBuildOpts = {}): RigBuilder => {
+  const b = heroBones(new RigBuilder())
+  const suit = PAL.heroSuit
+  const deep = PAL.heroSuitDeep
+  const look: FluxHeadLook = { ...FLUX_HEAD, main: c.main, ...(c.visor ? { visor: c.visor } : {}), ...o.head }
+
+  // ── Torso ──
+  b.part('hips', blob((v) => { v.set(v.x * 0.186, v.y * (v.y < 0 ? 0.1 : 0.085), v.z * 0.148) }, 10, 5), c.accent, { p: [0, -0.008, -0.004] })
+  b.part('spine', oval(0.145, 0.1, 0.116, 8, 4), suit, { p: [0, 0.03, 0], outline: false })
+  b.part('chest', oval(0.19, 0.16, 0.152, 10, 6), suit, { p: [0, 0.03, 0] })
+  b.part('chest', blob((v) => {
+    v.set(v.x * 0.228, v.y * (v.y > 0 ? 0.13 : 0.142), v.z * (v.z > 0 ? 0.19 : 0.188))
+  }, 10, 6), c.accent, { p: [0, 0.07, 0] })
+  b.part('chest', hexGlow(0.04, 0.02), c.core, { p: [0, 0.052, 0.19], glow: true, outline: false })
+
+  // ── Head: the skull, the band round its brow, ear pods, two lenses ──
+  b.part('head', cap(0.058, 0.05, 6, 1), suit, { p: [0, 0.02, -0.01], outline: false })
+  b.part('head', blob((v) => { shellShape(v) }, 14, 9), look.main)
+  const R = 0.25 * HS
+  const lift = 0.012
+  const ring = (el: number): Ring => [(R + lift) * Math.cos(el), HC + (R + lift) * Math.sin(el), look.visor[1]]
+  b.painted('head', clathe([ring(BAND_LO), ring((BAND_LO + BAND_HI) / 2), ring(BAND_HI)], 16), { outline: false })
+  b.mirror((s) => {
+    const p = shellAt(s * (Math.PI / 2 + 0.3), 0.06, new Vector3())
+    b.part('head', xform(oval(0.078, 0.078, 0.05, 8, 5), [0, 0, 0], [0, -s * (Math.PI / 2 + 0.3), 0], [HS, HS, HS]), look.main, { p: [p.x, p.y, p.z] })
+  })
+  const lens = ramp(look.lens)
+  const halo = ramp(look.halo, new Color(look.glass))
+  const EX = 0.053 * HS
+  const EY = 0.056 * HS
+  b.mirror((s) => {
+    for (const [k, d, w, h, ws, hs] of [[1.5, 0.004, EX * 1.5, EY * 1.45, 18, 4], [1, 0.012, EX, EY, 18, 5]] as const) {
+      const { p, n } = skullFrame(s * 0.44, -0.43, lift)
+      const g = eyeLens(w, h, (x, y) => (k > 1 ? halo : lens)(Math.min(1, Math.hypot(x, y))), ws, hs)
+      b.painted('head', onSurface(g, p.clone().addScaledVector(n, d), n), { glow: true, outline: false })
+    }
+  })
+
+  // ── Arms ──
+  const fist = (bone: string): void => {
+    const sq = (x: number): number => Math.sign(x) * Math.abs(x) ** 0.55
+    b.part(bone, blob((v) => { v.set(sq(v.x) * 0.042, sq(v.y) * 0.052, sq(v.z) * 0.056) }, 8, 5), suit, { p: [-0.004, -0.214, 0.004] })
+  }
+  b.mirror((s, t) => {
+    b.part(`shoulder${t}`, blob((v) => {
+      const k = v.y < 0 ? 1 + 0.12 * v.y * v.y : 1
+      v.set(v.x * 0.124 * k, v.y * (v.y > 0 ? 0.104 : 0.075), v.z * 0.118 * k)
+    }, 10, 5), c.accent, { p: [s * 0.026, 0, 0] })
+    b.part(`shoulder${t}`, pill(0.064, 0.04, 0.064, 8, 5), c.main, { p: [0, -0.088, 0] })
+    b.part(`elbow${t}`, sph(0.05, 6, 4), deep, { outline: false })
+    b.part(`elbow${t}`, pill(0.07, 0.03, 0.07, 8, 5), c.main, { p: [0, -0.075, 0] })
+  })
+  fist('elbowL')
+  if (o.saber) {
+    fist('elbowR')
+    const [gx, gy, gz] = SABER_GRIP
+    b.part('elbowR', xform(rcyl(0.026, 0.2, 0.008, 8, 1), [0, 0, 0], [Math.PI / 2, 0, 0]), o.saber.hilt, { p: [gx, gy, gz], outline: false })
+    b.part('elbowR', torus(0.034, 0.011, 4, 8), o.saber.blade, { p: [gx, gy, gz + 0.1], glow: true, outline: false })
+    b.part('elbowR', xform(cap(0.03, SABER_LEN - 0.06, 6, 2), [0, 0, 0], [Math.PI / 2, 0, 0]), o.saber.blade, { p: [gx, gy, gz + 0.1 + SABER_LEN / 2], glow: true, outline: false })
+  } else {
+    const MZ: V3 = [HERO_MUZZLE_X, HERO_MUZZLE_Y, 0]
+    b.part('elbowR', rcyl(0.07, 0.2, 0.02, 10, 1), suit, { p: [MZ[0], MZ[1] + 0.1, 0] })
+    b.part('elbowR', sph(0.05, 8, 6), c.core, { p: [MZ[0], MZ[1] + 0.03, 0], glow: true, outline: false })
+  }
+
+  // ── Legs ──
+  const shaft: Ring[] = ([[0, -0.2], [0.096, -0.18], [0.105, -0.1], [0.106, -0.02], [0.07, 0.01], [0, 0.012]] as Array<[number, number]>)
+    .map(([r, y]) => [r, y, c.main])
+  b.mirror((s, t) => {
+    b.part(`hip${t}`, sph(0.056, 6, 4), deep, { outline: false })
+    b.part(`hip${t}`, pill(0.088, 0.03, 0.088, 8, 5), c.main, { p: [0, -0.072, 0] })
+    b.part(`knee${t}`, sph(0.056, 6, 4), deep, { outline: false })
+    b.painted(`knee${t}`, clathe(shaft, 8), { p: [0, -0.02, 0] })
+    b.part(`knee${t}`, blob((v) => {
+      const toe = Math.max(0, v.z)
+      v.set(v.x * 0.13 * (1 + 0.12 * toe), Math.max(-0.066, v.y * (v.y < 0 ? 0.076 : 0.12)), v.z * (v.z > 0 ? 0.232 : 0.142))
+    }, 10, 6), c.main, { p: [s * 0.002, -0.218, 0.05] })
+    b.part(`knee${t}`, blob((v) => {
+      v.set(v.x * 0.134 * (1 + 0.1 * Math.max(0, v.z)), v.y * 0.026, v.z * (v.z > 0 ? 0.238 : 0.146))
+    }, 10, 3), deep, { p: [s * 0.002, -0.274, 0.05], outline: false })
+  })
+  return b
+}
+
+export const buildHeroLite = (c: HeroColors, o: HeroBuildOpts = {}): Rig =>
+  mirrorHero(heroLiteParts(c, o).build({ outline: 0.014, height: 1.62 }))
 
 /** Idle breathing + gentle sway. `t` in seconds. */
 export const animateHeroIdle = (rig: Rig, t: number): void => {
