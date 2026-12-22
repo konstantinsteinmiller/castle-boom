@@ -311,6 +311,8 @@ export interface FoePost {
   /** Held offstage until Vex's ship drops it (`sim/stages/vexDrop.ts`): once
    *  the rest of its room is down and Flux is there. */
   drop?: 'ship'
+  /** A Bulwark's parried shots hit this hard (× what they would; absent 1). */
+  returnMul?: number
   x: number
   z: number
   y: number

@@ -497,7 +497,7 @@ export class Builder {
   }
 
   /** A machine's post, leashed to a rectangle of cells (inclusive). */
-  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop'>): void {
+  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop' | 'returnMul'>): void {
     const [i0, j0, i1, j1] = box
     const pad = 0.75
     this.foes.push({
@@ -507,7 +507,8 @@ export class Builder {
       ...(echo ? { echo } : {}),
       ...(elite ? { elite } : {}),
       ...(more?.champion ? { champion: true } : {}),
-      ...(more?.drop ? { drop: more.drop } : {})
+      ...(more?.drop ? { drop: more.drop } : {}),
+      ...(more?.returnMul !== undefined ? { returnMul: more.returnMul } : {})
     })
   }
 

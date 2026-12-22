@@ -396,6 +396,9 @@ export const CRANE_SUPPLY_HP = 0.75
 export const CRANE_SUPPLY_GAP = 18
 /** The machine kinds Atlas has a scan line for (`atlas.scan.<kind>`). */
 const SCAN_KINDS: ReadonlySet<string> = new Set(['hardhat', 'trooper', 'heli', 'hopper', 'roller', 'brute', 'turret', 'golem', 'polar', 'warden', 'hornet', 'stalker', 'spotter', 'puffer', 'mole'])
+/** The Blaze Master's hits on a first-timer's first run (× what they would be). */
+export const BLAZE_FIRST_DMG = 0.75
+
 /** True the first time ever a teaching line's flag is asked (kept in the profile's tips), false after. */
 const firstEver = (flag: string): boolean => {
   if (profile.tips[flag]) return false
@@ -2022,6 +2025,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // ── HIT ──
     let taken = dmg * this.stats.damageTakenMul
     if (this.setup.tutorial) taken *= 0.6
+    // The Blaze Master hits a first-timer 25 % softer, on the first run
+    // (not New Game+) until it has fallen once (Event-Analysis 2.8.3).
+    if (e?.boss && e.bossId === 'blazeMaster' && profile.world.ngPlus === 0 && this.blazeFirstClear) taken *= BLAZE_FIRST_DMG
     taken = Math.max(1, Math.round(taken))
     if (this.setup.tutorial) taken = tutorialHitFloor(taken, c.maxHp, e, o.kind)
     this.lastHitCause = e?.boss ? 'boss' : e ? 'machine' : o.hazard ? 'hazard' : 'other'
@@ -2179,6 +2185,20 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return !!this.setup.tutorial && this.bossStarted && !!b && b.state !== 'dead' && !this.finished
   }
 
+  /** The Blaze stage before its Master's first fall this run
+   *  (Event-Analysis 2.8.3: 90 % beat the Scrapper, 69 % the Blaze Master). */
+  private get blazeFirstClear(): boolean {
+    return this.quest?.kind === 'story' && this.setup.sector === 'blaze' && !profile.world.bosses.includes('blazeMaster')
+  }
+
+  /** A boss fight under the safety net (`sim/bossGuard.ts`): the first boss,
+   *  and the Blaze Master until it has fallen once (Event-Analysis 2.8.3). */
+  get guardedBossFight(): boolean {
+    if (this.firstBossFight) return true
+    const b = this.boss
+    return this.blazeFirstClear && b?.bossId === 'blazeMaster' && this.bossStarted && b.state !== 'dead' && !this.finished
+  }
+
   /**
    * The first boss's safety net (`sim/bossGuard.ts`), after every hit: in
    * danger, a gel from the pack goes in on its own; with none left, Atlas
@@ -2186,7 +2206,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    */
   private firstBossGuard(): boolean {
     const c = this.combat
-    if (c.dead || !this.firstBossFight) return false
+    if (c.dead || !this.guardedBossFight) return false
     const act = guardAction({ hp: c.hp, maxHp: c.maxHp, tanks: profile.inv.tanks, atlasUsed: this.guardAtlasUsed, hardest: this.guardHardest })
     if (!act) return false
     const caught = c.hp <= 0

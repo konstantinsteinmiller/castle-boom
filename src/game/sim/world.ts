@@ -60,6 +60,9 @@ export interface Enemy {
   /** Held offstage until Vex's ship drops it (`sim/stages/vexDrop.ts`); its
    *  room's way on waits for it like for the rest of the room. */
   awaitDrop?: boolean
+  /** A Bulwark's parried shots hit this hard (× what they would; absent 1):
+   *  the Blaze Depot's, 40 % softer (Event-Analysis 2.8.3). */
+  returnMul?: number
   /** A Bulwark's parry shove, the time left in it (s, `BULWARK_PARRY_ANIM`). */
   parryAnim?: number
   /** A Scrapling's hop out of the Scrapper: the height it starts from (m). */

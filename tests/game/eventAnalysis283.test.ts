@@ -5,7 +5,8 @@
 //     toward the way on, and the next room's first machine steps into its
 //     doorway and backs off as Flux comes (`sim/roomPayoff.ts`);
 //   - rows for every screen from the boss to the next level, and the rows
-//     that never arrived (sent at teardown) sent live.
+//     that never arrived (sent at teardown) sent live;
+//   - Blaze: the Depot Bulwark's parried shots 40 % softer.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const measured: string[] = []
@@ -26,6 +27,8 @@ vi.mock('@/game/world/textures', async (orig) => {
 import { xpToNext } from '@/game/data/progression'
 import { TutorialXpPace, SWEEP_BONUS } from '@/game/sim/tutorialXp'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
+import { generateStage } from '@/game/world/stages'
+import { BLAZE_DEPOT_RETURN } from '@/game/world/stages/blaze'
 import { planWalkthrough } from '@/game/sim/walkthrough'
 import { createNav, floorAt } from '@/game/world/nav'
 import { landable } from '@/game/sim/pickupToss'
@@ -233,6 +236,20 @@ describe('the rows from the boss to the next level', () => {
     for (const r of measured) {
       const [c, w, a] = r.split('|')
       expect(measureProblem(c!, w!, a!), r).toBeNull()
+    }
+  })
+})
+
+describe('Blaze: a gentler first run', () => {
+  it('the Depot’s Bulwark sends its parried shots back 40 % softer', () => {
+    const blaze = generateStage('blaze', 1)
+    const posts = blaze.terrain!.foes.filter(f => f.kind === 'bulwark' && f.room === 0)
+    expect(posts).toHaveLength(1)
+    expect(posts[0]!.returnMul).toBe(BLAZE_DEPOT_RETURN)
+    expect(BLAZE_DEPOT_RETURN).toBeCloseTo(0.6)
+    // Only there: the Bulwarks of the other stages keep their full return.
+    for (const s of ['cryo', 'volt'] as const) {
+      for (const f of generateStage(s, 1).terrain?.foes ?? []) if (f.kind === 'bulwark') expect(f.returnMul).toBeUndefined()
     }
   })
 })

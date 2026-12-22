@@ -77,6 +77,7 @@ export const spawnClimb = async (
     e.floor = f.y
     e.leash = f.leash
     if (f.fly) e.hover = f.fly
+    if (f.returnMul !== undefined) e.returnMul = f.returnMul
     // Vex's ship brings it later (`sim/stages/vexDrop.ts`): offstage till then.
     if (f.drop === 'ship') {
       e.offstage = true

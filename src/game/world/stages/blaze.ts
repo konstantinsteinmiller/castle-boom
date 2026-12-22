@@ -97,6 +97,9 @@ export const lorryY = (x: number, base: number): number => {
   return base
 }
 
+/** The Depot's Bulwark: its parried shots at this share of their damage. */
+export const BLAZE_DEPOT_RETURN = 0.6
+
 /**
  * ─── The lorry ride (#212) ────────────────────────────────────────────────
  *
@@ -133,8 +136,10 @@ const lorryRide = (p: Builder, rng: () => number): void => {
   p.addRoom(40, 2, 7, 5, 'start', 'hall', L7)
   p.checkpoint(40, 4, YAW_NX, [[40, 3], [40, 4], [40, 5], [41, 3], [41, 4], [41, 5]])
   // A Bulwark Droid where the wall cannon stood (owner, 2026-12-21): its
-  // shield sends half of Flux's shots back; close in or use a weapon.
-  p.foe('ground', 45, 3, YAW_NX, [43, 2, 46, 6], undefined, 'bulwark')
+  // shield sends half of Flux's shots back; close in or use a weapon. The
+  // shots it sends back hit 40 % softer here (Event-Analysis 2.8.3: 27 downs
+  // in the Depot on 2.8.3, none on any build before it).
+  p.foe('ground', 45, 3, YAW_NX, [43, 2, 46, 6], undefined, 'bulwark', undefined, undefined, { returnMul: BLAZE_DEPOT_RETURN })
   p.foe('flyer', 44, 4, YAW_NX, [41, 2, 46, 6], [L7 + 1.5, L7 + 3])
   p.rewards.push({ x: cellCenter(45), z: cellCenter(5), y: L7, room: 0, kind: 'bolts' })
   p.corridor(39, 4, -1, 0, 2, L7)

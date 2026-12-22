@@ -1053,7 +1053,7 @@ export class CombatSystem {
     const x = e.x + Math.sin(e.yaw) * 0.8
     const z = e.z + Math.cos(e.yaw) * 0.8
     this.kill(s)
-    const back = this.spawnEnemyShot(e, x, ey, z, h.player.x - x, feetOf(h) + EYE_H - 0.45 - ey, h.player.z - z, BULWARK_RETURN_SPEED, Math.round(e.dmg * (charged ? BULWARK_RETURN_CHARGED : 1)))
+    const back = this.spawnEnemyShot(e, x, ey, z, h.player.x - x, feetOf(h) + EYE_H - 0.45 - ey, h.player.z - z, BULWARK_RETURN_SPEED, Math.max(1, Math.round(e.dmg * (charged ? BULWARK_RETURN_CHARGED : 1) * (e.returnMul ?? 1))))
     back.life = 2
     this.look(back, 'enemy', '#ff8a4a')
     if (charged) back.sprite.scale.setScalar(1.6)
