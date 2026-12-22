@@ -89,6 +89,7 @@ import { ATTR_GAIN, ATTR_ICON, type Attr } from '@/game/data/progression'
 import type { PlayerStats } from '@/game/sim/stats'
 import { currentHub } from '@/game/boot'
 import { sfx } from '@/game/audio/sfx'
+import * as playtest from '@/game/playtestLog'
 import { formatCount } from '@/utils/localeNumber'
 import { PICK_PACE, PICK_PACE_REDUCED, pickLevels, pipWindow, type PickPace } from './levelUpPick'
 
@@ -250,6 +251,8 @@ const pick = (a: Attr): void => {
     return
   }
   const to = statOf(computeStats(), a)
+  // The pick's row (Event-Analysis 2.8.3): the level it was for, and the stat.
+  playtest.levelPick(levels.value[spent.value] ?? profile.level, a)
   chosen.value[spent.value] = a
   spent.value++
   const last = profile.hero.pendingAttrs <= 0

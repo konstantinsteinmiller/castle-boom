@@ -68,6 +68,15 @@ export type AnalyticsEvent =
   | 'boss_guard'
   | 'tutorial_sweep'
   | 'break'
+  // Event-Analysis 2.8.3: every screen from the boss to the next level, and the load
+  | 'weapon_lesson_done'
+  | 'beam_out'
+  | 'results_shown'
+  | 'debrief_shown'
+  | 'level_pick'
+  | 'lab_reached'
+  | 'level_deployed'
+  | 'boot_loaded'
 
 export type AnalyticsValue = string | number | boolean
 export type AnalyticsProps = Record<string, AnalyticsValue | undefined>

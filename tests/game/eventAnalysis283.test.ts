@@ -3,9 +3,17 @@
 //     in the Store room, the next one at the shutter whatever the sweep;
 //   - an early room's clear pays off: its last machine's bolts lie as a trail
 //     toward the way on, and the next room's first machine steps into its
-//     doorway and backs off as Flux comes (`sim/roomPayoff.ts`).
-import { describe, expect, it, vi } from 'vitest'
+//     doorway and backs off as Flux comes (`sim/roomPayoff.ts`);
+//   - rows for every screen from the boss to the next level, and the rows
+//     that never arrived (sent at teardown) sent live.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const measured: string[] = []
+vi.mock('@/use/useUser', () => ({ isPoki: true }))
+vi.mock('@/utils/pokiPlugin', async (orig) => ({
+  ...(await orig<typeof import('@/utils/pokiPlugin')>()),
+  pokiMeasure: (c: string, w: string, a: string) => { measured.push(`${c}|${w}|${a}`) }
+}))
 vi.mock('@/game/fx/markers', async () => {
   const { Mesh, Group } = await import('three')
   return { makeBlobShadow: () => new Mesh(), makeTeleRing: () => new Group(), setTeleRing: () => {} }
@@ -24,7 +32,10 @@ import { landable } from '@/game/sim/pickupToss'
 import { BACK_OFF_R, DoorTease, PAYOFF_ROOMS, doorCentre, ownStanding, peekSpot, planTease, teaseable, trailSpots } from '@/game/sim/roomPayoff'
 import { createEnemy, updateEnemy } from '@/game/sim/enemies'
 import { BANNER_HOLD } from '@/game/state/banner'
+import { measureProblem } from '@/utils/pokiPlugin'
+import * as log from '@/game/playtestLog'
 import type { Enemy, World } from '@/game/sim/world'
+import type { Quest } from '@/game/data/quests'
 
 const map = generateWakeUpCall(1)
 const nav = createNav(map)
@@ -163,5 +174,65 @@ describe('the doorway teaser', () => {
     e.awake = true
     expect(tease.update(0, 0, 1)).toBe('done')
     expect(e.tease).toBeUndefined()
+  })
+})
+
+describe('the rows from the boss to the next level', () => {
+  const quest = (over: Partial<Quest> = {}): Quest => ({
+    id: 'q', kind: 'story', template: 'tutorial', sector: 'scrapyard', seed: 1, level: 1, target: null, count: 0, rooms: 12,
+    reward: { xp: 0, bolts: 0, rarityBias: 0 }, ...over
+  } as Quest)
+  beforeEach(() => {
+    measured.length = 0
+    log.__resetPlaytestLog()
+  })
+
+  it('one row per screen, by the mission it follows, each a row the SDK takes', () => {
+    log.missionStart(quest(), false)
+    log.weaponLessonDone(24)
+    log.beamOutRow('start')
+    log.beamOutRow('end')
+    log.missionEnd('clear', 500, 1, 2)
+    log.resultsShown(true)
+    log.debriefShown()
+    log.labReached()
+    log.levelPick(4, 'hp')
+    log.levelDeployed(quest({ template: 'stage', sector: 'blaze' }))
+    // Twice is once (a screen reopened).
+    log.resultsShown(true)
+    const rows = measured.filter(r => /^(after|level-pick|deploy)\|/.test(r))
+    expect(rows).toEqual([
+      'after|tutorial-weapon-u30s|start', 'after|tutorial-weapon-u30s|complete',
+      'after|tutorial-beamout-start|start', 'after|tutorial-beamout-start|complete',
+      'after|tutorial-beamout-end|start', 'after|tutorial-beamout-end|complete',
+      'after|tutorial-results-clear|start', 'after|tutorial-results-clear|complete',
+      'after|tutorial-debrief|start', 'after|tutorial-debrief|complete',
+      'after|tutorial-lab|start', 'after|tutorial-lab|complete',
+      'level-pick|lv4-hp|start', 'level-pick|lv4-hp|complete',
+      'deploy|blaze|start', 'deploy|blaze|complete'
+    ])
+    for (const r of measured) {
+      const [c, w, a] = r.split('|')
+      expect(measureProblem(c!, w!, a!), r).toBeNull()
+    }
+  })
+
+  it('the teardown rows’ news goes live: the loading’s end, each level, each Master', () => {
+    log.bootLoaded(6.2)
+    log.bootLoaded(9) // once a page
+    log.levelReached(2)
+    log.levelReached(2)
+    log.levelReached(3)
+    log.mastersReached(1)
+    expect(measured).toEqual([
+      'boot|loaded-u8s|start', 'boot|loaded-u8s|complete',
+      'peak-level|lv2|start', 'peak-level|lv2|complete',
+      'peak-level|lv3|start', 'peak-level|lv3|complete',
+      'peak-masters|m1|start', 'peak-masters|m1|complete'
+    ])
+    for (const r of measured) {
+      const [c, w, a] = r.split('|')
+      expect(measureProblem(c!, w!, a!), r).toBeNull()
+    }
   })
 })

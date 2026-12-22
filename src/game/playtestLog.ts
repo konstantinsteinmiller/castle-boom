@@ -275,6 +275,100 @@ export const tutorialSweep = (all: boolean): void => {
   milestone('sweep', all ? 'all' : 'missed')
 }
 
+// ─── After the boss: every screen to the next level (Event-Analysis 2.8.3) ──
+//
+// 148 players beat the Scrapper on 2.8.3, 120 cleared the tutorial and 97
+// started Blaze, and no row said which screen in between lost them. One
+// `after` row per screen, by the mission it follows: the weapon lesson done
+// (seconds from the boss's fall), the beam-out's start and end, the results,
+// the debrief, the Lab; and each level-up pick and each level deployed.
+
+/** The mission the after-rows are named by: the live one, else the last. */
+const afterKey = (): string => current?.key ?? (lastKey || 'none')
+/** Rows already sent this page (each screen once per mission it follows). */
+const afterSent = new Set<string>()
+const afterOnce = (what: string): void => {
+  if (afterSent.has(what)) return
+  afterSent.add(what)
+  milestone('after', what)
+}
+
+/** The copied weapon's lesson was passed, `seconds` after the boss fell. */
+export const weaponLessonDone = (seconds: number): void => {
+  track('weapon_lesson_done', { mission: afterKey(), seconds })
+  afterOnce(`${afterKey()}-weapon-${lessonBucket(seconds)}`)
+}
+
+/** The beam-out (the exit drone) started, or ended on the results. */
+export const beamOutRow = (what: 'start' | 'end'): void => {
+  track('beam_out', { mission: afterKey(), what })
+  afterOnce(`${afterKey()}-beamout-${what}`)
+}
+
+/** The results screen opened. */
+export const resultsShown = (success: boolean): void => {
+  track('results_shown', { mission: afterKey(), success })
+  afterOnce(`${afterKey()}-results-${success ? 'clear' : 'fail'}`)
+}
+
+/** The debrief film went up. */
+export const debriefShown = (): void => {
+  track('debrief_shown', { mission: afterKey() })
+  afterOnce(`${afterKey()}-debrief`)
+}
+
+/** A level-up pick was spent: the level it was for, and the stat. */
+export const levelPick = (level: number, attr: string): void => {
+  track('level_pick', { level, attr })
+  milestone('level-pick', `lv${level}-${attr}`)
+}
+
+/** The Lab came up (after a mission, or at boot). */
+export const labReached = (): void => {
+  track('lab_reached', { after: lastKey || 'boot' })
+  afterOnce(`${lastKey || 'boot'}-lab`)
+}
+
+/** A level was deployed from the Lab (`blaze`: the Blaze Master's stage). */
+export const levelDeployed = (quest: Pick<Quest, 'kind' | 'template' | 'sector'>): void => {
+  const key = missionKey(quest)
+  track('level_deployed', { mission: key, after: lastKey || 'boot' })
+  milestone('deploy', key)
+}
+
+// ─── Rows that arrive (Event-Analysis 2.8.3) ────────────────────────────────
+//
+// The session-end rows (`sessionEnd`) are sent as the tab closes: the SDK
+// hands them to poki.com's page, which is closing too, and 116 of 661 loads'
+// arrived on 2.8.3. What they said is sent LIVE now, while the player is
+// still there: the loading's end (with its seconds), each new level and each
+// Core Master down. The teardown rows stay as they were (the same labels).
+
+/** Seconds from the page's start to the loading's end. */
+export const loadBucket = (seconds: number): string => upTo(seconds, [3, 5, 8, 12, 20, 40], 's')
+let bootSent = false
+/** The loading finished (the splash resolved), `seconds` into the page. */
+export const bootLoaded = (seconds: number): void => {
+  if (bootSent) return
+  bootSent = true
+  track('boot_loaded', { seconds })
+  milestone('boot', `loaded-${loadBucket(seconds)}`)
+}
+
+const peak = { level: 0, masters: -1 }
+/** Flux is at `level` (sent once per level a session reaches). */
+export const levelReached = (level: number): void => {
+  if (level <= peak.level) return
+  peak.level = level
+  milestone('peak-level', `lv${level}`)
+}
+/** `n` Core Masters down in this save (sent once per count a session reaches). */
+export const mastersReached = (n: number): void => {
+  if (n <= peak.masters) return
+  peak.masters = n
+  milestone('peak-masters', `m${n}`)
+}
+
 /** A commercial break played before a mission. */
 export const breakBefore = (missionId: string): void => {
   track('break', { before: missionId })
@@ -403,6 +497,10 @@ export const __resetPlaytestLog = (): void => {
   current = null
   lastKey = ''
   live = null
+  afterSent.clear()
+  bootSent = false
+  peak.level = 0
+  peak.masters = -1
   gateSent = 0
   alarmState = 'none'
 }

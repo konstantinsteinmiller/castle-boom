@@ -185,6 +185,7 @@ export const startDebrief = async (plan: DebriefPlan): Promise<void> => {
   flow.modal = ''
   flow.screen = 'debrief'
   hud.phase = 'done'
+  playtest.debriefShown()
   hud.combat = false
   hud.bossName = ''
   // Seen at the start: a quit mid-film never replays it. Pip's welcome is for the very first one.
@@ -428,6 +429,7 @@ export const createBootMode = async (onProgress?: (p01: number) => void): Promis
   hud.phase = 'hub'
   setMusicTrack('hub')
   const h = hubFactory!({ kind: 'home' })
+  playtest.labReached()
   onProgress?.(1)
   oweDebriefAtBoot()
   return h
@@ -685,6 +687,7 @@ let lastPad: string | null = null
 /** A pedestal's Deploy (#173): remember where Flux left from, then go. */
 export const deployFromPad = (pad: string, quest: Quest): Promise<void> => {
   lastPad = pad
+  playtest.levelDeployed(quest)
   return startMission(quest)
 }
 
@@ -705,6 +708,7 @@ export const goHub = (arrival?: HubArrival): void => {
   app.setMode(h)
   app.setWanted(true)
   ensureJobs()
+  playtest.labReached()
 }
 
 /** The shortest the Lab-return beam stays up: long enough to be seen. */
@@ -830,6 +834,9 @@ export const finishMission = async (success: boolean, tally: MissionTally): Prom
   if (success) triggerHappytime()
   playJingle(success ? 'victory' : 'defeat')
   flow.modal = 'results'
+  playtest.resultsShown(success)
+  playtest.levelReached(profile.level)
+  playtest.mastersReached(profile.world.bosses.length)
   // A level-lab test run posts nowhere: its XP is thrown away on the way out.
   if (import.meta.env.DEV && testRun) return
   // A save a dev cheat touched (`cheatPanel.ts`) posts no score anywhere.

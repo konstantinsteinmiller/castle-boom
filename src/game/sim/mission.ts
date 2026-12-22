@@ -974,6 +974,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private exitWeapon: WeaponId | null = null
   private exitLit = false
   private exitStarted = false
+  /** When the boss fell (mission clock), for the weapon lesson's row; -1 none. */
+  private bossFellAt = -1
+  /** When Flux walked into the weapon room (mission clock); -1 not yet. */
+  private weaponRoomAt = -1
   /** Since when the exit room's weapon lesson has had nothing to shoot (-1). */
   private exitIdleFrom = -1
   private exitShut = false
@@ -1790,6 +1794,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     if (this.quest) {
       playtest.missionStart(this.quest, !!this.setup.snapshot)
+      playtest.levelReached(profile.level)
+      playtest.mastersReached(profile.world.bosses.length)
       playtest.setLiveMission(() => ({ room: this.playtestRoom(), rooms: this.level?.rooms?.length ?? 0 }))
     }
     hud.phase = 'beamIn'
@@ -2468,6 +2474,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (!this.bossBannered.has(e)) {
         this.bossBannered.add(e)
         showBanner('bossDown')
+        this.bossFellAt = this.time
         if (e.bossId === 'vexMk1') {
           // Vex sinks ("a second opinion…"); Atlas's "We did it!" waits for the Grand Master.
           this.playScene(mk1DefeatBeats(), 'title', null)
@@ -2653,6 +2660,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.fx.riseRing(p.x, p.y + 0.1, p.z, '#ffd84a', 1.1, 26)
       pushHud({ t: 'flash', color: '#ffd84a', strength: 0.45 })
       pushHud({ t: 'toast', key: 'progress.levelUp', params: { n: profile.level }, color: '#ffd84a' })
+      playtest.levelReached(profile.level)
       // The Hard Hat's level-up act; it plays the sting as it starts.
       pushHud({ t: 'celebrate', kind: 'levelUp' })
     }
@@ -4075,6 +4083,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.finale && this.finale.state !== 'done') return
     hud.phase = 'beamOut'
     this.phaseT = 0
+    playtest.beamOutRow('start')
     const c = this.combat
     c.charging = false
     c.blocking = false
@@ -4124,6 +4133,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         if (this.finished) return
         this.finished = true
         writeSnapshot(null)
+        playtest.beamOutRow('end')
         playtest.missionEnd('clear', this.time, this.chestsOpened, this.objects?.chests?.length ?? 0)
         void finishMission(true, this.tally())
         break
@@ -5304,6 +5314,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.exitLit || !this.exitPad) return
     const owed = this.weaponOwed
     this.exitLit = true
+    // The weapon lesson passed (Event-Analysis 2.8.3): its seconds from the boss's fall.
+    if (owed) playtest.weaponLessonDone(this.time - (this.bossFellAt >= 0 ? this.bossFellAt : this.weaponRoomAt >= 0 ? this.weaponRoomAt : this.time))
     // The weapon learned: now the objective is done (it waited, #110).
     if (owed && this.objects.objective.done) this.onObjectiveDone()
     const at = this.exitPad.root.position
@@ -5341,6 +5353,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     if (!this.exitStarted && roomAt(this.map, p.x, p.z) === ex.room) {
       this.exitStarted = true
+      this.weaponRoomAt = this.time
       if (!this.exitLit) {
         if (this.lessons.teachWeapon(ex.room, id)) tr.enter('weapon', this.time)
         else this.lightExit()

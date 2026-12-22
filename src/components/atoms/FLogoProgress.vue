@@ -183,6 +183,11 @@ const signalGameReadyToPoki = () => {
   void import('@/utils/pokiPlugin').then(({ pokiGameLoadingFinished }) => {
     try { pokiGameLoadingFinished() } catch (e) { console.warn('[FLogoProgress] Poki gameLoadingFinished failed', e) }
   })
+  // The loading's end as a live row, with its seconds (Event-Analysis 2.8.3:
+  // a quarter of desktop loads never reached the intro, and no row said
+  // whether the load or the gate lost them).
+  const at = performance.now() / 1000
+  void import('@/game/playtestLog').then(({ bootLoaded }) => bootLoaded(at)).catch(() => {})
 }
 
 let yandexLoadSignaled = false
