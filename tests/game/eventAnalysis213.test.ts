@@ -71,12 +71,18 @@ describe('the placed level-ups', () => {
     expect(p.firstHardhat(2, 0)).toBe(0)
   })
 
-  it('the shutter tops up only when every machine on the way is down, once', () => {
+  it('the shutter tops up to the next level whatever was left standing, once (2.8.3)', () => {
     const p = new TutorialXpPace(1)
-    expect(p.beforeBoss(2, 5, true)).toBe(xpToNext(2) - 5)
-    expect(p.beforeBoss(2, 5, true)).toBe(0)
-    const q = new TutorialXpPace(1)
-    expect(q.beforeBoss(2, 5, false)).toBe(0)
+    expect(p.beforeBoss(3, 5)).toBe(xpToNext(3) - 5)
+    expect(p.beforeBoss(3, 5)).toBe(0)
+  })
+
+  it('the Store room tops up to level 3, once (2.8.3)', () => {
+    const p = new TutorialXpPace(1)
+    expect(p.storeRoom(2, 7)).toBe(xpToNext(2) - 7)
+    expect(p.storeRoom(2, 7)).toBe(0)
+    // Past level 3 already: nothing.
+    expect(new TutorialXpPace(1).storeRoom(3, 0)).toBe(0)
   })
 
   it('the boss pays the bank out, and a replaying hero is never paced', () => {

@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'शटर घरघराते हुए खुल रहा है…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'आसमान साफ़! +{n} बोल्ट',
+    'sweepBonus': 'सारी मशीनें ढेर! +{n} बोल्ट',
     'skyFail': 'बहुत धीमे! ड्रोन वापस आ गए।',
     'skyStart': 'बोनस राउंड! समय खत्म होने से पहले सभी {n} ड्रोन गिराओ।'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'दुश्मन परास्त!',
     'gameOver': 'गेम ओवर!',
     'rebooting': 'रीबूट हो रहा है…',
-    'grandMaster': 'ग्रैंड मास्टर!'
+    'grandMaster': 'ग्रैंड मास्टर!',
+    'roomCleared': 'कमरा साफ़'
   },
   'pause': {
     'title': 'रुका हुआ',

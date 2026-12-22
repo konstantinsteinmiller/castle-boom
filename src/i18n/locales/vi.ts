@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Cửa sập kẽo kẹt mở ra…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Bầu trời sạch bóng! +{n} bu lông',
+    'sweepBonus': 'Hạ gục mọi cỗ máy! +{n} bu lông',
     'skyFail': 'Chậm quá! Drone quay lại rồi.',
     'skyStart': 'Vòng thưởng! Bắn hạ cả {n} drone trước khi hết giờ.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Hạ gục kẻ địch!',
     'gameOver': 'Trò chơi kết thúc!',
     'rebooting': 'Đang khởi động lại…',
-    'grandMaster': 'Đại Chúa Tể!'
+    'grandMaster': 'Đại Chúa Tể!',
+    'roomCleared': 'Đã dọn sạch phòng'
   },
   'pause': {
     'title': 'TẠM DỪNG',

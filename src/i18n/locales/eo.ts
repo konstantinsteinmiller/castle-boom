@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'La kurteno grince malfermiĝas…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Ĉielo klara! +{n} boltoj',
+    'sweepBonus': 'Ĉiuj maŝinoj faligitaj! +{n} boltoj',
     'skyFail': 'Tro malrapide! La dronoj revenis.',
     'skyStart': 'Bonusa rondo! Faligu ĉiujn {n} dronojn antaŭ ol la tempo finiĝos.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Malamiko venkita!',
     'gameOver': 'Ludo finiĝis!',
     'rebooting': 'Rekomencante…',
-    'grandMaster': 'Grandmajstro!'
+    'grandMaster': 'Grandmajstro!',
+    'roomCleared': 'Ĉambro purigita'
   },
   'pause': {
     'title': 'PAŬZITA',

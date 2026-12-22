@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Щорът се отваря със скърцане…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Небето е чисто! +{n} болта',
+    'sweepBonus': 'Всички машини са унищожени! +{n} болта',
     'skyFail': 'Твърде бавно! Дроновете се върнаха.',
     'skyStart': 'Бонус рунд! Свали всичките {n} дрона, преди времето да изтече.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Врагът е победен!',
     'gameOver': 'Край на играта!',
     'rebooting': 'Рестартиране…',
-    'grandMaster': 'Велик Майстор!'
+    'grandMaster': 'Велик Майстор!',
+    'roomCleared': 'Стаята е чиста'
   },
   'pause': {
     'title': 'ПАУЗА',

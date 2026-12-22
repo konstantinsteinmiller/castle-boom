@@ -317,6 +317,7 @@ export default {
     'bossDoor': 'The shutter grinds open…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Sky clear! +{n} bolts',
+    'sweepBonus': 'Every machine down! +{n} bolts',
     'skyFail': 'Too slow! The drones are back.',
     'skyStart': 'Bonus round! Down all {n} drones before the clock runs out.'
   },
@@ -462,7 +463,8 @@ export default {
     'bossDown': 'Enemy defeated!',
     'gameOver': 'Game Over!',
     'rebooting': 'Rebooting…',
-    'grandMaster': 'Grand Master!'
+    'grandMaster': 'Grand Master!',
+    'roomCleared': 'Room cleared'
   },
   'pause': {
     'title': 'PAUSED',

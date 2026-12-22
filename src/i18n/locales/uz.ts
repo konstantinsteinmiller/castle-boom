@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Darvoza gʻichirlab ochilmoqda…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Osmon toza! +{n} bolt',
+    'sweepBonus': 'Barcha mashinalar yiqitildi! +{n} bolt',
     'skyFail': 'Juda sekin! Dronlar qaytib keldi.',
     'skyStart': 'Bonus raund! Vaqt tugamasidan barcha {n} dronni urib tushir.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Dushman yengildi!',
     'gameOver': 'Oʻyin tugadi!',
     'rebooting': 'Qayta ishga tushirilmoqda…',
-    'grandMaster': 'Buyuk Usta!'
+    'grandMaster': 'Buyuk Usta!',
+    'roomCleared': 'Xona tozalandi'
   },
   'pause': {
     'title': 'PAUZA',

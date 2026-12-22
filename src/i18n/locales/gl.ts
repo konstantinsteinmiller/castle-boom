@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'A comporta ábrese cun chío…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Ceo despexado! +{n} parafusos',
+    'sweepBonus': 'Todas as máquinas abatidas! +{n} parafusos',
     'skyFail': 'Moi lento! Os drons volven.',
     'skyStart': 'Rolda extra! Derruba os {n} drons antes de que se acabe o tempo.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Inimigo derrotado!',
     'gameOver': 'Fin do xogo!',
     'rebooting': 'Reiniciando…',
-    'grandMaster': 'Gran Mestre!'
+    'grandMaster': 'Gran Mestre!',
+    'roomCleared': 'Sala despexada'
   },
   'pause': {
     'title': 'PAUSA',

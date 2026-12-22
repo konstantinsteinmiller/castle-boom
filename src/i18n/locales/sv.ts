@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Porten gnisslar upp…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Himlen rensad! +{n} bultar',
+    'sweepBonus': 'Alla maskiner nere! +{n} bultar',
     'skyFail': 'För långsamt! Drönarna är tillbaka.',
     'skyStart': 'Bonusrunda! Skjut ner alla {n} drönare innan tiden tar slut.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Fienden besegrad!',
     'gameOver': 'Game Over!',
     'rebooting': 'Startar om…',
-    'grandMaster': 'Stormästare!'
+    'grandMaster': 'Stormästare!',
+    'roomCleared': 'Rummet rensat'
   },
   'pause': {
     'title': 'PAUSAT',

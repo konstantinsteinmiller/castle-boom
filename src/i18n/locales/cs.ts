@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Vrata se se skřípěním otevírají…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Nebe čisté! +{n} šroubů',
+    'sweepBonus': 'Všechny stroje zničeny! +{n} šroubů',
     'skyFail': 'Moc pomalu! Drony jsou zpátky.',
     'skyStart': 'Bonusové kolo! Sestřel všech {n} dronů, než vyprší čas.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Nepřítel poražen!',
     'gameOver': 'Konec hry!',
     'rebooting': 'Restartuji…',
-    'grandMaster': 'Velmistr!'
+    'grandMaster': 'Velmistr!',
+    'roomCleared': 'Místnost vyčištěna'
   },
   'pause': {
     'title': 'PAUZA',

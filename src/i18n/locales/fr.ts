@@ -297,6 +297,7 @@ export default {
     'bossDoor': "La porte blindée s'ouvre en grinçant…",
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Ciel dégagé ! +{n} boulons',
+    'sweepBonus': 'Toutes les machines abattues ! +{n} boulons',
     'skyFail': 'Trop lent ! Les drones sont de retour.',
     'skyStart': 'Manche bonus ! Abats les {n} drones avant la fin du chrono.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Ennemi vaincu !',
     'gameOver': 'Partie terminée !',
     'rebooting': 'Redémarrage…',
-    'grandMaster': 'Grand Maître !'
+    'grandMaster': 'Grand Maître !',
+    'roomCleared': 'Salle nettoyée'
   },
   'pause': {
     'title': 'PAUSE',

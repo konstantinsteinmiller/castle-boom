@@ -1,17 +1,23 @@
 import { xpToNext } from '../data/progression'
 
 /**
- * ─── The tutorial's level-ups, placed (Event-Analysis 2.1.3) ────────────────
+ * ─── The tutorial's level-ups, placed (Event-Analysis 2.1.3, 2.8.3) ─────────
  *
  * Level 2 used to come around minute 3, wherever the XP happened to run out,
  * and 42 % of the Fit test's recorded sessions ended still at level 1. A new
- * hero's first mission now places its two level-ups:
+ * hero's first mission places its level-ups:
  *
  *   1. the first Hardhat down (the salvage bay, about a minute in) tops the
  *      bar up to level 2;
- *   2. the shutter to the first boss opening, with every machine on the way
- *      down (the optional Perfect Block room and the hidden way not
- *      counted), tops it up to the next level.
+ *   2. the Store room (its chest opened, or its door opening without it,
+ *      about three minutes in) tops it up to level 3 (Event-Analysis 2.8.3:
+ *      the bar sat frozen from ~1:15 to the boss, through the rooms where
+ *      players leave);
+ *   3. the shutter to the first boss opening tops it up to the next level,
+ *      whatever was left standing on the way. Every machine on the way down
+ *      (the optional Perfect Block room and the hidden way not counted) pays
+ *      a bonus on top (`SWEEP_BONUS`) instead of being the level-up's
+ *      condition (2.8.3: 2 of 176 shutters opened on a full sweep).
  *
  * In between, no other kill may level him up: XP that would cross the next
  * level is BANKED instead (the bar stops a point short) and paid out once the
@@ -21,13 +27,17 @@ import { xpToNext } from '../data/progression'
 
 /** The pacing applies to a hero at or under this level when the tutorial starts. */
 export const PACE_MAX_START = 2
+/** Bolts for the shutter opening with every machine on the way down. */
+export const SWEEP_BONUS = 30
 
 export class TutorialXpPace {
   /** XP held back from kills, paid when the boss falls (`release`). */
   bank = 0
   /** The first Hardhat's level-up has been given. */
   firstDone = false
-  /** The shutter's level-up has been decided (given or not). */
+  /** The Store room's level-up has been given. */
+  storeDone = false
+  /** The shutter's level-up has been given. */
   bossDone = false
   /** Off for good: the boss fell (or the pacing never applied). */
   off: boolean
@@ -57,12 +67,19 @@ export class TutorialXpPace {
     return level === 1 ? Math.max(0, xpToNext(level) - xp) : 0
   }
 
-  /** The shutter to the boss opened: the top-up to the next level when every
-   *  machine on the way is down, else nothing (once). */
-  beforeBoss(level: number, xp: number, killedAll: boolean): number {
+  /** The Store room's beat (its chest, or its door): the top-up to the next
+   *  level while that is level 3 or under (once). */
+  storeRoom(level: number, xp: number): number {
+    if (this.off || this.storeDone) return 0
+    this.storeDone = true
+    return level <= 2 ? Math.max(0, xpToNext(level) - xp) : 0
+  }
+
+  /** The shutter to the boss opened: the top-up to the next level (once). */
+  beforeBoss(level: number, xp: number): number {
     if (this.off || this.bossDone) return 0
     this.bossDone = true
-    return killedAll ? Math.max(0, xpToNext(level) - xp) : 0
+    return Math.max(0, xpToNext(level) - xp)
   }
 
   /** The boss fell: the banked XP, and the pacing ends. */

@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'ประตูเหล็กครูดเปิดออกช้าๆ…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'ท้องฟ้าโล่งแล้ว! +{n} โบลต์',
+    'sweepBonus': 'ล้มเครื่องจักรครบทุกตัว! +{n} โบลต์',
     'skyFail': 'ช้าไป! โดรนกลับมาแล้ว',
     'skyStart': 'รอบโบนัส! ยิงโดรนทั้ง {n} ลำให้ร่วงก่อนหมดเวลา'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'โค่นศัตรูได้แล้ว!',
     'gameOver': 'เกมโอเวอร์!',
     'rebooting': 'กำลังรีบูต…',
-    'grandMaster': 'แกรนด์มาสเตอร์!'
+    'grandMaster': 'แกรนด์มาสเตอร์!',
+    'roomCleared': 'เคลียร์ห้องแล้ว'
   },
   'pause': {
     'title': 'หยุดชั่วคราว',

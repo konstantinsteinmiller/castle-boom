@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Sklendė girgždėdama atsiveria…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Dangus švarus! +{n} varžtų',
+    'sweepBonus': 'Visos mašinos sunaikintos! +{n} varžtų',
     'skyFail': 'Per lėtai! Dronai sugrįžo.',
     'skyStart': 'Premijinis raundas! Numušk visus {n} dronus, kol nesibaigė laikas.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Priešas nugalėtas!',
     'gameOver': 'Žaidimas baigtas!',
     'rebooting': 'Paleidžiama iš naujo…',
-    'grandMaster': 'Didysis meistras!'
+    'grandMaster': 'Didysis meistras!',
+    'roomCleared': 'Kambarys išvalytas'
   },
   'pause': {
     'title': 'PAUZĖ',

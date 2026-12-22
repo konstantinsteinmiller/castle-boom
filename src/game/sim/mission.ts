@@ -73,7 +73,7 @@ import { sfx } from '../audio/sfx'
 import { setMusicTrack } from '@/use/useSound'
 import { Coach, type CoachContext, type HintView } from './coach'
 import { LessonDirector, roomAt, type LessonTick } from './lessons'
-import { Walkthrough, planWalkthrough, doorwayOf, helperSpot, ambushSpots, roomHoloSpot, type HoloSpot, type WalkChest, type WalkPlan, type GelPlan, type WalkNeed, STRAGGLE_AFTER } from './walkthrough'
+import { Walkthrough, planWalkthrough, doorwayOf, helperSpot, ambushSpots, roomHoloSpot, type HoloSpot, type WalkChest, type WalkPlan, type WalkGate, type GelPlan, type WalkNeed, STRAGGLE_AFTER } from './walkthrough'
 import { StrandedClock, exitStalled, strayGuards } from './lockSafety'
 import { DoorPrompt, IDLE_RANGE, CLOSE_RANGE, type DoorTick } from './doorPrompt'
 import { TrapSystem, planTraps, type TrapTick } from './traps'
@@ -102,7 +102,8 @@ import { isolateSceneMaterials } from '../models/toon'
 import { playfieldOffset } from '../engine/smallPlayfield'
 import * as playtest from '../playtestLog'
 import { guardAction } from './bossGuard'
-import { TutorialXpPace } from './tutorialXp'
+import { TutorialXpPace, SWEEP_BONUS } from './tutorialXp'
+import { DoorTease, PAYOFF_ROOMS, ownStanding, planTease, trailSpots } from './roomPayoff'
 import { BlockScreen } from '../fx/blockScreen'
 import { LessonScreen } from '../fx/lessonScreen'
 import { TutorialLife, quietAfter } from './tutorialLife'
@@ -724,6 +725,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private guardHardest = 0
   /** The tutorial's placed level-ups (`sim/tutorialXp.ts`); null elsewhere. */
   private xpPace: TutorialXpPace | null = null
+  /** The early tutorial rooms whose clear has paid off (`sim/roomPayoff.ts`). */
+  private payoffDone = new Set<number>()
+  /** Doorway teasers on their stroll. */
+  private teases: DoorTease[] = []
   /** The Perfect Block room's wall screen by its door (`MapData.blockRoom`). */
   private blockScreen: BlockScreen | null = null
   private blockScreenRoom = -1
@@ -2662,6 +2667,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   onChestOpened(c: Chest): void {
     this.chestsOpened++
     profile.stats.chests++
+    // The tutorial's Store room chest: level 3 (Event-Analysis 2.8.3).
+    if (this.xpPace && roomAt(this.map, c.x, c.z) === this.storeRoom()) this.gainXp(this.xpPace.storeRoom(profile.level, profile.hero.xp))
     const lvl = this.setup.enemyLevel
     // Bolts burst out of every chest; an item drops by rarity chance.
     const bolts = Math.round((12 + lvl * 6) * (c.supply ? 1.2 : 1) * this.stats.boltMul)
@@ -3697,11 +3704,99 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // every machine on the way is down (Event-Analysis 2.1.3).
     const plan = this.walk?.plan
     const pace = this.xpPace
+    // An early room's door opens: its payoff, if no machine paid it already
+    // (the charge room's drones are the lesson's, not machines), and the
+    // next room's teaser in its doorway (Event-Analysis 2.8.3).
+    const pg = this.payoffGate(room)
+    if (pg) {
+      if (!this.payoffDone.has(room) && !this.enemies.some(e => e.room === room && !e.boss && !e.spyCam && !e.bonus && !e.optional)) this.payRoom(room, pg, this.player.x, this.player.z)
+      this.startTease(room, pg)
+    }
+    // The Store room's door opening (its chest skipped): its level-up (2.8.3).
+    if (pace && room === this.storeRoom()) this.gainXp(pace.storeRoom(profile.level, profile.hero.xp))
+    // The shutter to the boss opens (the last gate): the next level-up
+    // whatever is left standing, and bolts for a full sweep (Event-Analysis 2.8.3).
     if (pace && plan && room === plan.gates[plan.gates.length - 1]?.room) {
       const all = this.wayCleared(plan.path)
       playtest.tutorialSweep(all)
-      this.gainXp(pace.beforeBoss(profile.level, profile.hero.xp, all))
+      this.gainXp(pace.beforeBoss(profile.level, profile.hero.xp))
+      if (all) this.sweepBonus()
     }
+  }
+
+  /** Room `room`'s walkthrough gate when it is one of the early rooms that
+   *  pay off their clear (`PAYOFF_ROOMS`), else null. */
+  private payoffGate(room: number): WalkGate | null {
+    const plan = this.walk?.plan
+    if (!this.setup.tutorial || !plan) return null
+    const at = plan.path.indexOf(room)
+    if (at < 0 || at >= PAYOFF_ROOMS) return null
+    return plan.gates.find(g => g.room === room) ?? null
+  }
+
+  /** `e` was the last machine of an early tutorial room: the ROOM CLEARED
+   *  card, and the spots its bolts land on toward the way on
+   *  (`CombatHost.boltTrail`). */
+  boltTrail(e: Enemy): Array<[number, number]> | null {
+    const g = this.payoffGate(e.room)
+    // Its last machine, fallen in the room (not one that chased Flux on).
+    if (!g || this.payoffDone.has(e.room) || ownStanding(this.enemies, e.room) || this.roomAtXZ(e.x, e.z) !== e.room) return null
+    return this.payRoom(e.room, g, e.x, e.z, false)
+  }
+
+  /** An early room's payoff: the card, and a trail from (sx, sz) toward its
+   *  door. `spill`: the bolts are spilled here (no machine shed them). */
+  private payRoom(room: number, g: WalkGate, sx: number, sz: number, spill = true): Array<[number, number]> | null {
+    this.payoffDone.add(room)
+    showBanner('roomCleared')
+    sfx('objective')
+    const d = this.map.doors[g.door]
+    const spots = d ? trailSpots(this.nav, sx, sz, room, d) : []
+    if (spill) for (const at of spots) this.system.spawnPickup('bolt', 1, sx, this.player.y + 1.2, sz, at)
+    return spots.length ? spots : null
+  }
+
+  /** Room `room`'s door opened: the next room's first machine steps into
+   *  its doorway, or is heard behind it. */
+  private startTease(room: number, g: WalkGate): void {
+    const plan = this.walk!.plan
+    const next = plan.path[plan.path.indexOf(room) + 1]
+    const d = this.map.doors[g.door]
+    if (next === undefined || !d) return
+    const t = planTease(this.nav, this.map, this.enemies, d, next)
+    if (t.kind === 'peek') {
+      this.teases.push(new DoorTease(t))
+      return
+    }
+    // Heard: a machine's footfall or a drone's hum behind the door (the
+    // charge room's are the lesson's drones); a room with none stays quiet.
+    const hum = t.e ? t.e.def.fly > 0 : !!plan.gates.find(x => x.room === next)?.steps.includes('charge')
+    if (t.e || hum) this.sfx(hum ? 'droneHum' : 'stomp', t.door[0], t.door[1])
+  }
+
+  private stepTeases(): void {
+    const p = this.player
+    const room = this.roomAtXZ(p.x, p.z)
+    for (const t of this.teases) {
+      // Its first look through the doorway: a beep, as it sees him.
+      if (t.update(p.x, p.z, room) === 'wait') this.sfx('alert', t.plan.spot[0], t.plan.spot[1])
+    }
+    this.teases = this.teases.filter(t => t.phase !== 'done')
+  }
+
+  /** The tutorial's Store room (the walkthrough's chest step), or -1. */
+  private storeRoom(): number {
+    return this.walk?.plan.gates.find(g => g.steps.includes('chest'))?.room ?? -1
+  }
+
+  /** Every machine on the way down when the shutter opened: bolts burst
+   *  around Flux, and the toast says why. */
+  private sweepBonus(): void {
+    const p = this.player
+    const n = SWEEP_BONUS
+    for (let k = 0; k < 6; k++) this.system.spawnPickup('bolt', Math.round(n / 6), p.x, p.y + 1.2, p.z)
+    pushHud({ t: 'toast', key: 'mission.sweepBonus', params: { n }, color: '#ffd84a' })
+    sfx('loot')
   }
 
   /** Every machine on the walkthrough's path is down: the fights, the lessons'
@@ -4466,6 +4561,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // the walls could not finish it, and so never beam out).
     if (this.lessons.weaponLive) this.combat.we = this.combat.maxWe
     this.walk?.update(lt.playing, hud.combat)
+    if (this.teases.length) this.stepTeases()
     if (this.setup.tutorial && lt.playing) this.stepGolemCall()
     this.life?.update(dt, lt.playing)
     if (lt.playing) this.repairs.update(dt)

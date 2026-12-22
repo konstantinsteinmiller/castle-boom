@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Жапқыш сықырлап ашылып жатыр…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Аспан таза! +{n} болт',
+    'sweepBonus': 'Барлық машиналар құлады! +{n} болт',
     'skyFail': 'Тым баяу! Дрондар қайта оралды.',
     'skyStart': 'Бонус раунд! Уақыт біткенше барлық {n} дронды түсір.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Жау жеңілді!',
     'gameOver': 'Ойын аяқталды!',
     'rebooting': 'Қайта қосылуда…',
-    'grandMaster': 'Ұлы Шебер!'
+    'grandMaster': 'Ұлы Шебер!',
+    'roomCleared': 'Бөлме тазартылды'
   },
   'pause': {
     'title': 'КІДІРІС',

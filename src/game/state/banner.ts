@@ -5,13 +5,14 @@ import { shallowReactive } from 'vue'
  *
  * Full-width headline cards over the game view, in the style of an Elden Ring
  * "ENEMY FELLED" or a GTA "WASTED": `cleared` (blue) when the exit drone lifts
- * off, `bossDown` (red) when a Core Master falls, and `gameOver` (red) when
+ * off, `roomCleared` (blue, half size) when an early tutorial room's last
+ * machine falls, `bossDown` (red) when a Core Master falls, and `gameOver` (red) when
  * Flux dies. The sim raises one with `showBanner` and paces its own follow-up
  * (results, defeat modal) on `BANNER_HOLD`; the HUD renders whatever is in
  * `banner` and replays its entrance whenever `seq` changes.
  */
 
-export type BannerKind = 'cleared' | 'bossDown' | 'gameOver' | 'rebooting' | 'grandMaster'
+export type BannerKind = 'cleared' | 'bossDown' | 'gameOver' | 'rebooting' | 'grandMaster' | 'roomCleared'
 
 export const banner = shallowReactive({
   kind: '' as BannerKind | '',
@@ -28,7 +29,10 @@ export const BANNER_HOLD: Record<BannerKind, number> = {
   // goes on (playtest 2026-12-14: a red GAME OVER! on a free respawn).
   rebooting: 2.6,
   // The giant wakes (#101): its name across the screen.
-  grandMaster: 2.6
+  grandMaster: 2.6,
+  // A tutorial room's last machine down (Event-Analysis 2.8.3): a short card
+  // at half the boss's size; nothing waits on it.
+  roomCleared: 1.6
 }
 
 /** How much sooner than `BANNER_HOLD` the card's own animation ends, so it

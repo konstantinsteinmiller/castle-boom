@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'A redőny csikorogva felnyílik…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Tiszta az ég! +{n} csavar',
+    'sweepBonus': 'Minden gép kiütve! +{n} csavar',
     'skyFail': 'Túl lassú! Visszajöttek a drónok.',
     'skyStart': 'Bónuszkör! Lődd le mind a(z) {n} drónt, mielőtt lejár az idő.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Ellenség legyőzve!',
     'gameOver': 'Vége a játéknak!',
     'rebooting': 'Újraindítás…',
-    'grandMaster': 'Nagymester!'
+    'grandMaster': 'Nagymester!',
+    'roomCleared': 'Terem megtisztítva'
   },
   'pause': {
     'title': 'SZÜNET',

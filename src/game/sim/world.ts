@@ -43,6 +43,10 @@ export interface Enemy {
   awake: boolean
   /** A lesson's machine: stays asleep whatever it sees until it is hurt. */
   hold?: boolean
+  /** A tutorial doorway teaser (`sim/roomPayoff.ts`): asleep, it walks to
+   *  (x, z), facing its way (`back`: facing lx, lz, backing off), and does
+   *  not wake from sight meanwhile. */
+  tease?: { x: number; z: number; lx: number; lz: number; back: boolean }
   /** The slide lesson's Stomper (`enemies.pounce`): it stands its ground, no
    *  hops and no attacks of its own, until the lesson sends it at Flux. */
   pounce?: boolean
@@ -347,6 +351,9 @@ export interface Pickup {
   hx: number
   hz: number
   ref: number
+  /** A room-clear's bolt trail (Event-Analysis 2.8.3): it lies on the way
+   *  on until Flux walks past it, never vacuumed after the fight. */
+  trail?: boolean
 }
 
 export interface CombatPlayer {

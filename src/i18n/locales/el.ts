@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Το ρολό ανοίγει τρίζοντας…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Καθαρός ουρανός! +{n} μπουλόνια',
+    'sweepBonus': 'Όλες οι μηχανές έπεσαν! +{n} μπουλόνια',
     'skyFail': 'Πολύ αργά! Τα ντρόουν γύρισαν.',
     'skyStart': 'Γύρος μπόνους! Ρίξε και τα {n} drones πριν τελειώσει ο χρόνος.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Ο εχθρός νικήθηκε!',
     'gameOver': 'Τέλος παιχνιδιού!',
     'rebooting': 'Επανεκκίνηση…',
-    'grandMaster': 'Μέγας Μάστορας!'
+    'grandMaster': 'Μέγας Μάστορας!',
+    'roomCleared': 'Το δωμάτιο καθάρισε'
   },
   'pause': {
     'title': 'ΠΑΥΣΗ',

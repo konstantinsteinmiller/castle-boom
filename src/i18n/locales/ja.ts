@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'シャッターがきしみながら開く…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '空がクリア！ +{n} ネジ',
+    'sweepBonus': '全マシン撃破！ +{n} ネジ',
     'skyFail': '遅すぎ！ドローンが戻ってきた。',
     'skyStart': 'ボーナスラウンド！時間内にドローン{n}機をすべて撃ち落とせ。'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': '敵を撃破！',
     'gameOver': 'ゲームオーバー！',
     'rebooting': '再起動中…',
-    'grandMaster': 'グランドマスター！'
+    'grandMaster': 'グランドマスター！',
+    'roomCleared': '部屋クリア'
   },
   'pause': {
     'title': 'ポーズ中',

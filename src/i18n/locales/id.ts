@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Pintu baja terbuka berderit…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Langit bersih! +{n} baut',
+    'sweepBonus': 'Semua mesin tumbang! +{n} baut',
     'skyFail': 'Terlalu lambat! Drone kembali lagi.',
     'skyStart': 'Ronde bonus! Jatuhkan semua {n} drone sebelum waktu habis.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Musuh dikalahkan!',
     'gameOver': 'Permainan berakhir!',
     'rebooting': 'Memulai ulang…',
-    'grandMaster': 'Master Agung!'
+    'grandMaster': 'Master Agung!',
+    'roomCleared': 'Ruangan bersih'
   },
   'pause': {
     'title': 'JEDA',

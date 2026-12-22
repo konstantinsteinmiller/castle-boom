@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Porten knirker opp…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Himmelen er ryddet! +{n} bolter',
+    'sweepBonus': 'Alle maskiner nede! +{n} bolter',
     'skyFail': 'For treg! Dronene er tilbake.',
     'skyStart': 'Bonusrunde! Skyt ned alle {n} dronene før tiden renner ut.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Fienden beseiret!',
     'gameOver': 'Game Over!',
     'rebooting': 'Starter på nytt…',
-    'grandMaster': 'Stormester!'
+    'grandMaster': 'Stormester!',
+    'roomCleared': 'Rommet er ryddet'
   },
   'pause': {
     'title': 'PAUSE',

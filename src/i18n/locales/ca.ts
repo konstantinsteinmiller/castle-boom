@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'La comporta s\'obre amb un grinyol…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Cel net! +{n} cargols',
+    'sweepBonus': 'Totes les màquines abatudes! +{n} cargols',
     'skyFail': 'Massa lent! Els drons tornen.',
     'skyStart': 'Ronda extra! Abat els {n} drons abans que s\'acabi el temps.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Enemic derrotat!',
     'gameOver': 'Fi del joc!',
     'rebooting': 'Reiniciant…',
-    'grandMaster': 'Gran Mestre!'
+    'grandMaster': 'Gran Mestre!',
+    'roomCleared': 'Sala netejada'
   },
   'pause': {
     'title': 'PAUSA',

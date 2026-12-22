@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'A comporta se abre rangendo…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Céu limpo! +{n} parafusos',
+    'sweepBonus': 'Todas as máquinas derrubadas! +{n} parafusos',
     'skyFail': 'Lento demais! Os drones voltaram.',
     'skyStart': 'Rodada bônus! Derrube os {n} drones antes que o tempo acabe.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Inimigo derrotado!',
     'gameOver': 'Fim de jogo!',
     'rebooting': 'Reiniciando…',
-    'grandMaster': 'Grão-Mestre!'
+    'grandMaster': 'Grão-Mestre!',
+    'roomCleared': 'Sala limpa'
   },
   'pause': {
     'title': 'PAUSADO',

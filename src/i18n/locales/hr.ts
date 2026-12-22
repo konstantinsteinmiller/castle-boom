@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Kapija se uz škripu otvara…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Nebo čisto! +{n} vijaka',
+    'sweepBonus': 'Svi strojevi oboreni! +{n} vijaka',
     'skyFail': 'Presporo! Dronovi su se vratili.',
     'skyStart': 'Bonus runda! Obori svih {n} dronova prije nego što istekne vrijeme.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Neprijatelj poražen!',
     'gameOver': 'Kraj igre!',
     'rebooting': 'Ponovno pokretanje…',
-    'grandMaster': 'Veliki Majstor!'
+    'grandMaster': 'Veliki Majstor!',
+    'roomCleared': 'Soba očišćena'
   },
   'pause': {
     'title': 'PAUZA',

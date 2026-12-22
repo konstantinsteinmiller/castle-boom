@@ -297,6 +297,7 @@ export default {
     'bossDoor': '闸门嘎吱作响地打开了…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '天空清空！+{n} 螺丝',
+    'sweepBonus': '所有机器全部击倒！+{n} 螺丝',
     'skyFail': '太慢了！无人机又回来了。',
     'skyStart': '奖励回合！在时间耗尽前击落全部 {n} 架无人机。'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': '击败敌人！',
     'gameOver': '游戏结束！',
     'rebooting': '重启中…',
-    'grandMaster': '至尊大师！'
+    'grandMaster': '至尊大师！',
+    'roomCleared': '房间已清空'
   },
   'pause': {
     'title': '已暂停',

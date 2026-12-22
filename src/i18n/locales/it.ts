@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'La saracinesca si apre cigolando…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Cielo libero! +{n} bulloni',
+    'sweepBonus': 'Tutte le macchine abbattute! +{n} bulloni',
     'skyFail': 'Troppo lento! I droni sono tornati.',
     'skyStart': 'Round bonus! Abbatti tutti i {n} droni prima che scada il tempo.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Nemico sconfitto!',
     'gameOver': 'Game Over!',
     'rebooting': 'Riavvio…',
-    'grandMaster': 'Gran Maestro!'
+    'grandMaster': 'Gran Maestro!',
+    'roomCleared': 'Stanza ripulita'
   },
   'pause': {
     'title': 'IN PAUSA',

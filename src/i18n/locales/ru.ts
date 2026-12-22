@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Заслонка со скрежетом открывается…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Небо чисто! +{n} болтов',
+    'sweepBonus': 'Все машины уничтожены! +{n} болтов',
     'skyFail': 'Слишком медленно! Дроны вернулись.',
     'skyStart': 'Бонусный раунд! Сбей все {n} дронов, пока не вышло время.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Враг повержен!',
     'gameOver': 'Игра окончена!',
     'rebooting': 'Перезагрузка…',
-    'grandMaster': 'Великий Мастер!'
+    'grandMaster': 'Великий Мастер!',
+    'roomCleared': 'Комната зачищена'
   },
   'pause': {
     'title': 'ПАУЗА',

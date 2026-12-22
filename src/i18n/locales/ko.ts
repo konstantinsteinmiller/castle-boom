@@ -297,6 +297,7 @@ export default {
     'bossDoor': '셔터가 삐걱거리며 열린다…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '하늘 정리 완료! +{n} 나사',
+    'sweepBonus': '모든 기계 격파! +{n} 나사',
     'skyFail': '너무 느려! 드론이 돌아왔다.',
     'skyStart': '보너스 라운드! 시간 안에 드론 {n}대를 모두 격추하세요.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': '적 처치!',
     'gameOver': '게임 오버!',
     'rebooting': '재부팅 중…',
-    'grandMaster': '그랜드 마스터!'
+    'grandMaster': '그랜드 마스터!',
+    'roomCleared': '방 클리어'
   },
   'pause': {
     'title': '일시정지',

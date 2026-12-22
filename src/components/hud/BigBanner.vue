@@ -44,7 +44,10 @@ import { stage } from './hudLayout'
 const { t, locale } = useI18n({ useScope: 'global' })
 
 /** The largest size each card wants, px. The red cards are the loud ones. */
-const DESIGN_MAX: Record<BannerKind, number> = { cleared: 112, bossDown: 150, gameOver: 150, rebooting: 130, grandMaster: 150 }
+const DESIGN_MAX: Record<BannerKind, number> = { cleared: 112, bossDown: 150, gameOver: 150, rebooting: 130, grandMaster: 150, roomCleared: 150 }
+/** A share of the fitted size: a tutorial room's clear is fitted like the
+ *  boss's card and drawn at half of it, on every screen (Event-Analysis 2.8.3). */
+const FIT_SHARE: Partial<Record<BannerKind, number>> = { roomCleared: 0.5 }
 /** Scripts without capitals. A Han, Hangul, Thai, Devanagari or Arabic glyph
  *  fills more of its em than a Latin capital does, so these set a size
  *  smaller to look as large, and they are never tracked (see index.sass). */
@@ -67,7 +70,7 @@ const text = computed(() => (banner.kind ? t(`banner.${banner.kind}`) : ''))
 
 const bandClass = computed(() => [
   `kind-${kind.value}`,
-  kind.value === 'cleared' ? 'tone-blue' : kind.value === 'rebooting' ? 'tone-amber' : 'tone-red',
+  kind.value === 'cleared' || kind.value === 'roomCleared' ? 'tone-blue' : kind.value === 'rebooting' ? 'tone-amber' : 'tone-red',
   { caseless: caseless.value, paused: isGamePaused.value }
 ])
 const bandStyle = computed(() => ({
@@ -87,7 +90,7 @@ const refit = (): void => {
   const insets = cs
     ? { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) }
     : undefined
-  fontSize.value = fitBannerFontSize({
+  fontSize.value = (FIT_SHARE[banner.kind] ?? 1) * fitBannerFontSize({
     measuredWidth: measure.value?.getBoundingClientRect().width ?? 0,
     refSize: BANNER_REF_SIZE,
     viewportWidth: vw,

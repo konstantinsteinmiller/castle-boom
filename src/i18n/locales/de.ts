@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Das Rolltor öffnet sich knirschend…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Himmel frei! +{n} Bolzen',
+    'sweepBonus': 'Alle Maschinen erledigt! +{n} Bolzen',
     'skyFail': 'Zu langsam! Die Drohnen sind zurück.',
     'skyStart': 'Bonusrunde! Hol alle {n} Drohnen runter, bevor die Zeit abläuft.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Gegner besiegt!',
     'gameOver': 'Game Over!',
     'rebooting': 'Neustart…',
-    'grandMaster': 'Großmeister!'
+    'grandMaster': 'Großmeister!',
+    'roomCleared': 'Raum gesäubert'
   },
   'pause': {
     'title': 'PAUSIERT',

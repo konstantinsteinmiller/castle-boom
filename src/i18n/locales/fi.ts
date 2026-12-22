@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Luukku narisee auki…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Taivas tyhjä! +{n} pulttia',
+    'sweepBonus': 'Kaikki koneet kaadettu! +{n} pulttia',
     'skyFail': 'Liian hidas! Droonit palasivat.',
     'skyStart': 'Bonuskierros! Ammu kaikki {n} lennokkia alas ennen kuin aika loppuu.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Vihollinen kukistettu!',
     'gameOver': 'Peli päättyi!',
     'rebooting': 'Käynnistetään…',
-    'grandMaster': 'Suurmestari!'
+    'grandMaster': 'Suurmestari!',
+    'roomCleared': 'Huone tyhjennetty'
   },
   'pause': {
     'title': 'TAUKO',

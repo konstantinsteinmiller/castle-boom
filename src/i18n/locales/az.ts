@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Qapı cırıldayaraq açılır…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Səma təmizdir! +{n} bolt',
+    'sweepBonus': 'Bütün maşınlar məhv edildi! +{n} bolt',
     'skyFail': 'Çox yavaş! Dronlar geri qayıtdı.',
     'skyStart': 'Bonus raund! Vaxt bitməmiş bütün {n} dronu vur.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Düşmən məğlub edildi!',
     'gameOver': 'Oyun bitdi!',
     'rebooting': 'Yenidən başladılır…',
-    'grandMaster': 'Böyük Usta!'
+    'grandMaster': 'Böyük Usta!',
+    'roomCleared': 'Otaq təmizləndi'
   },
   'pause': {
     'title': 'FASİLƏ',

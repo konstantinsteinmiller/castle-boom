@@ -11,7 +11,7 @@ import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
 import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
 import { Rubble } from '../fx/rubble'
-import { planToss, tossStep } from './pickupToss'
+import { planToss, planTossTo, tossStep } from './pickupToss'
 import { buildShotProp, poseShotProp, isShotStyle, type ShotStyle } from '../fx/weaponShots'
 import { pushHud } from '../state/hud'
 import { incomingShot } from '../state/damageFeed'
@@ -70,6 +70,9 @@ export interface CombatHost extends World {
   stats: PlayerStats
   hitStop: number
   onEnemyKilled(e: Enemy, xp: number): void
+  /** The spots `e`'s bolts land on as a trail (a tutorial room's last
+   *  machine, toward its way on), or null for the usual scatter. */
+  boltTrail?(e: Enemy): Array<[number, number]> | null
   onPickup(kind: PickupKind, value: number): void
   onPlayerHurt(amount: number): void
   onPlayerDown(): void
@@ -1464,11 +1467,22 @@ export class CombatSystem {
     // Drops
     const [b0, b1] = e.def.bolts
     let bolts = Math.round((b0 + Math.random() * (b1 - b0)) * h.stats.boltMul * (1 + (e.level - 1) * 0.12) * pay)
-    const chunks = Math.min(e.boss ? 10 : 6, Math.max(1, Math.ceil(bolts / 4)))
-    for (let k = 0; k < chunks; k++) {
-      const v = Math.max(1, Math.round(bolts / (chunks - k)))
-      bolts -= v
-      this.spawnPickup('bolt', v, e.x, cy, e.z)
+    const trail = e.boss ? null : h.boltTrail?.(e) ?? null
+    if (trail?.length) {
+      // A room's last machine (Event-Analysis 2.8.3): a bolt on every spot
+      // of the way on, a bolt each at least.
+      for (let k = 0; k < trail.length; k++) {
+        const v = Math.max(1, Math.round(bolts / (trail.length - k)))
+        bolts = Math.max(0, bolts - v)
+        this.spawnPickup('bolt', v, e.x, cy, e.z, trail[k])
+      }
+    } else {
+      const chunks = Math.min(e.boss ? 10 : 6, Math.max(1, Math.ceil(bolts / 4)))
+      for (let k = 0; k < chunks; k++) {
+        const v = Math.max(1, Math.round(bolts / (chunks - k)))
+        bolts -= v
+        this.spawnPickup('bolt', v, e.x, cy, e.z)
+      }
     }
     const roll = Math.random()
     if (e.elite) this.spawnPickup(Math.random() < 0.6 ? 'hpBig' : 'weBig', 0, e.x, cy, e.z)
@@ -1479,7 +1493,7 @@ export class CombatSystem {
 
   // ─── Pickups ───────────────────────────────────────────────────────────────
 
-  spawnPickup(kind: PickupKind, value: number, x: number, y: number, z: number): void {
+  spawnPickup(kind: PickupKind, value: number, x: number, y: number, z: number, at?: readonly [number, number]): void {
     let p = this.pickups.find(q => !q.active && q.kind === kind)
     if (!p) {
       const mesh = kind === 'bolt' ? buildBolt()
@@ -1493,7 +1507,9 @@ export class CombatSystem {
     // Aimed at open floor in the source's room, never through a wall
     // (`sim/pickupToss.ts`); a bolt shed over a pit still falls into it
     const h = this.host
-    planToss(h.nav, kind, x, y, z, { x: h.player.x, z: h.player.z, feet: feetOf(h) }, Math.random, p)
+    if (at) planTossTo(h.nav, kind, x, y, z, at[0], at[1], p)
+    else planToss(h.nav, kind, x, y, z, { x: h.player.x, z: h.player.z, feet: feetOf(h) }, Math.random, p)
+    p.trail = !!at
     p.active = true
     p.value = value
     p.x = x
@@ -1553,7 +1569,7 @@ export class CombatSystem {
   vacuum(r: number): void {
     const h = this.host
     for (const p of this.pickups) {
-      if (!p.active || p.magnet) continue
+      if (!p.active || p.magnet || p.trail) continue
       if (Math.hypot(p.x - h.player.x, p.z - h.player.z) > r) continue
       if (!hasLineOfSight(h.nav, h.player.x, h.player.z, p.x, p.z)) continue
       p.magnet = true

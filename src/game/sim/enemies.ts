@@ -14,6 +14,7 @@ import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorA
 import { CELL, type MapData } from '../world/levelGen'
 import { PLAYER_R, EYE_H, FREEZE_SLOW, FREEZE_SLOW_BOSS } from './constants'
 import { CHARGE_L2 } from './stats'
+import { TEASE_SPEED } from './roomPayoff'
 import { pushHud } from '../state/hud'
 import type { Theme } from '../world/themes'
 import type { Input } from '../engine/input'
@@ -601,6 +602,22 @@ const faceTo = (e: Enemy, x: number, z: number, rate: number, dt: number): void 
   const want = Math.atan2(x - e.x, z - e.z)
   const d = angDiff(want, e.yaw)
   e.yaw += Math.max(-rate * dt, Math.min(rate * dt, d))
+}
+
+/** A doorway teaser's walk (`Enemy.tease`): toward its spot at a stroll,
+ *  facing the way it goes, or the doorway once there or backing off. */
+const teaseStep = (e: Enemy, dt: number): void => {
+  const t = e.tease!
+  const dx = t.x - e.x
+  const dz = t.z - e.z
+  const dist = Math.hypot(dx, dz)
+  const step = Math.min(dist, Math.max(e.def.speed, TEASE_SPEED) * (t.back ? 0.8 : 1) * dt)
+  if (dist > 1e-4) {
+    e.x += (dx / dist) * step
+    e.z += (dz / dist) * step
+  }
+  if (t.back || dist < 0.3) faceTo(e, t.lx, t.lz, 6, dt)
+  else faceTo(e, t.x, t.z, 6, dt)
 }
 
 const distToPlayer = (w: World, e: Enemy): number => Math.hypot(w.player.x - e.x, w.player.z - e.z)
@@ -1628,6 +1645,11 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
 
   switch (e.state) {
     case 'idle': {
+      // A doorway teaser's stroll (`sim/roomPayoff.ts`): no perception meanwhile.
+      if (e.tease) {
+        teaseStep(e, dt)
+        break
+      }
       // Idle bob / patrol-in-place; perception tick.
       // Within its aggro radius, or anywhere in its own room: it sees him, it comes.
       if (!e.hold && (d < def.aggro || (d < ROOM_REACH && inMyRoom(w, e))) && seesPlayer(w, e)) wake(w, e)

@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Het rolluik knarst open…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Lucht vrij! +{n} bouten',
+    'sweepBonus': 'Alle machines neer! +{n} bouten',
     'skyFail': 'Te traag! De drones zijn terug.',
     'skyStart': 'Bonusronde! Haal alle {n} drones neer voordat de tijd op is.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'Vijand verslagen!',
     'gameOver': 'Game over!',
     'rebooting': 'Herstarten…',
-    'grandMaster': 'Grootmeester!'
+    'grandMaster': 'Grootmeester!',
+    'roomCleared': 'Kamer vrij'
   },
   'pause': {
     'title': 'GEPAUZEERD',

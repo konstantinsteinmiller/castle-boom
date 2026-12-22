@@ -153,6 +153,24 @@ export const planToss = (
 }
 
 /**
+ * A toss aimed at a spot chosen by the caller, (tx, tz): a room-clear's bolt
+ * trail (`Mission.boltTrail`). The caller has checked the spot is landable
+ * and in a straight line from the source.
+ */
+export const planTossTo = (
+  nav: Nav, kind: PickupKind, x: number, y: number, z: number, tx: number, tz: number,
+  out: TossPlan = { vx: 0, vy: 0, vz: 0, hx: x, hz: z, ref: 0 }
+): TossPlan => {
+  const g = floorAt(nav, tx, tz)
+  out.ref = g === -Infinity ? 0 : g
+  return arcTo(x, y, z, tx, tz, out.ref + restOf(kind), 4.6, out)
+}
+
+/** Can a drop fly from the source to (tx, tz) and rest there (room `room`)? */
+export const tossableTo = (nav: Nav, x: number, z: number, tx: number, tz: number, ref: number, room: number): boolean =>
+  landable(nav, tx, tz, ref, room) && clearWay(nav, x, z, tx, tz)
+
+/**
  * One step of a drop's toss: fly, bounce, settle. A planned drop never
  * slides across a wall, a pit edge, a ledge or out of the room it was thrown
  * into (its slide stops there), and one that ended off the floor anyway is

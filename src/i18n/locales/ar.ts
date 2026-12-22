@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'البوابة تنفتح بصرير…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'السماء صافية! +{n} برغي',
+    'sweepBonus': 'كل الآلات سقطت! +{n} برغي',
     'skyFail': 'أبطأت كثيرًا! عادت المسيّرات.',
     'skyStart': 'جولة مكافأة! أسقط جميع الطائرات الـ{n} قبل نفاد الوقت.'
   },
@@ -399,7 +400,8 @@ export default {
     'bossDown': 'هُزم العدو!',
     'gameOver': 'انتهت اللعبة!',
     'rebooting': 'إعادة التشغيل…',
-    'grandMaster': 'السيد الأعظم!'
+    'grandMaster': 'السيد الأعظم!',
+    'roomCleared': 'تم تطهير الغرفة'
   },
   'pause': {
     'title': 'متوقف مؤقتاً',

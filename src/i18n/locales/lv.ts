@@ -297,6 +297,7 @@ export default {
     'bossDoor': 'Vārti čīkstot atveras…',
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Debesis tīras! +{n} skrūves',
+    'sweepBonus': 'Visas mašīnas iznīcinātas! +{n} skrūves',
     'skyFail': 'Par lēnu! Droni ir atpakaļ.',
     'skyStart': 'Bonusa raunds! Notriec visus {n} dronus, pirms beidzas laiks.'
   },
@@ -424,7 +425,8 @@ export default {
     'bossDown': 'Ienaidnieks uzveikts!',
     'gameOver': 'Spēle beigusies!',
     'rebooting': 'Restartē…',
-    'grandMaster': 'Lielmeistars!'
+    'grandMaster': 'Lielmeistars!',
+    'roomCleared': 'Telpa iztīrīta'
   },
   'pause': {
     'title': 'PAUZE',
