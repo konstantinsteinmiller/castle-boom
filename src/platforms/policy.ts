@@ -23,6 +23,13 @@ export interface PolicyInput {
    */
   isPlaygama?: boolean
   /**
+   * The GameSnacks release (Google). Reviewed like Poki's and Playgama's — a
+   * clean build — and its requirements take two controls out of the game: our
+   * own overall mute (the platform owns audio on/off) and Pointer Lock (the
+   * host frame is sandboxed without it).
+   */
+  isGameSnacks?: boolean
+  /**
    * The QA-twin opt-in: `VITE_QA_TOOLS=true` (or the Poki-era name
    * `VITE_POKI_QA_TOOLS=true`, still honoured). Builds a twin of a clean
    * release that KEEPS the dev tooling (the cheats and the debug toggle).
@@ -55,11 +62,28 @@ export interface PlatformPolicy {
    * that was submitted.
    */
   devTools: boolean
+  /**
+   * Does the game show its OWN overall mute button (HUD speaker, top-status
+   * speaker)? GameSnacks: "should not show an overall mute button; use the
+   * platform's mute control" — the platform toggles `audio.isEnabled`, and the
+   * per-channel music / SFX sliders in Options stay (granular is allowed).
+   */
+  ownMuteButton: boolean
+  /**
+   * May the desktop mouse-look capture the pointer (Pointer Lock API)? Not on
+   * GameSnacks: games must run in a frame sandboxed `allow-scripts allow-forms
+   * allow-same-origin` and the developer guide names Pointer Lock among the
+   * features that sandbox refuses. The game then steers the way it does when a
+   * browser refuses the lock (`input.lockRefused`).
+   */
+  pointerLock: boolean
 }
 
-export const resolvePlatformPolicy = ({ isPoki, isPlaygama = false, qaTools = false }: PolicyInput): PlatformPolicy => ({
+export const resolvePlatformPolicy = ({ isPoki, isPlaygama = false, isGameSnacks = false, qaTools = false }: PolicyInput): PlatformPolicy => ({
   freeOptionFirst: isPoki,
-  devTools: !(isPoki || isPlaygama) || qaTools
+  devTools: !(isPoki || isPlaygama || isGameSnacks) || qaTools,
+  ownMuteButton: !isGameSnacks,
+  pointerLock: !isGameSnacks
 })
 
 /**

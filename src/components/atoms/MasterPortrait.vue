@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { servedPath } from '@/utils/servedPath'
 import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { MASTER_COLOR } from '@/game/data/signature'
@@ -33,7 +34,7 @@ const preloadPortraits = (): void => {
   if (preloaded || typeof window === 'undefined') return
   preloaded = true
   const go = (): void => {
-    for (const id of Object.keys(MASTER_COLOR)) new Image().src = `${import.meta.env.BASE_URL}images/masters/${id}.webp`
+    for (const id of Object.keys(MASTER_COLOR)) new Image().src = servedPath(`${import.meta.env.BASE_URL}images/masters/${id}.webp`)
   }
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 })
   else setTimeout(go, 1500)
@@ -46,7 +47,7 @@ const props = withDefaults(defineProps<{ id: BossId; state?: PortraitState; size
 })
 
 const { t } = useI18n()
-const src = computed(() => `${import.meta.env.BASE_URL}images/masters/${props.id}.webp`)
+const src = computed(() => servedPath(`${import.meta.env.BASE_URL}images/masters/${props.id}.webp`))
 /** Hidden while locked: the colour is part of the reveal too. */
 const color = computed(() => (props.state === 'locked' ? '#5b6380' : MASTER_COLOR[props.id] ?? '#ffffff'))
 </script>

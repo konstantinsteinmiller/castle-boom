@@ -13,6 +13,12 @@
    he charges, fires the charged shot at the machine, and charges again; any
    press takes over at once and starts the AUTO s over (`auto`). */
 (function (w) {
+  /* GameSnacks forbids the Page Visibility API (pause comes from its SDK); its
+     build marks <html data-no-visibility-api> and the loader then never reads
+     document.hidden nor listens for visibilitychange. A hidden frame's
+     requestAnimationFrame is throttled by the browser either way. */
+  var NOVIS = document.documentElement.hasAttribute('data-no-visibility-api')
+  var hidden = function () { return !NOVIS && document.hidden }
   var HP = [3, 5, 6, 7, 8, 12], N = HP.length, CH = 0.45, AUTO = 3, FX = 30, PI = Math.PI, T2 = PI * 2, V = 210, VC = V * 1.5
   var calm = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches
   var hpOf = function (k, lap) { return Math.round(HP[k] * (1 + lap * 0.6)) }
@@ -336,7 +342,7 @@
         draw(cx, S, W, bh / 100)
       }
       last = now
-      if (on && !document.hidden) raf = requestAnimationFrame(frame)
+      if (on && !hidden()) raf = requestAnimationFrame(frame)
     }
     /* Any press anywhere in the window while a loader is up plays: a mouse
        button, a finger (pen), any key. Window listeners in the capture phase,
@@ -364,7 +370,7 @@
     var cancel = function () { if (held()) { S.hold = -1; S.who = null } }
     var block = function (e) { if (held()) e.preventDefault() }
     var vis = function () {
-      if (document.hidden) return cancel()
+      if (hidden()) return cancel()
       if (on && !raf) { last = 0; raf = requestAnimationFrame(frame) }
     }
     var o = { capture: true, passive: false }
@@ -372,9 +378,9 @@
       [w, 'pointerdown', pdown], [w, 'pointerup', function (e) { release(e.pointerId, 1) }],
       [w, 'pointercancel', function (e) { release(e.pointerId) }],
       [w, 'keydown', function (e) { if (mine() && !e.repeat) press('k') }], [w, 'keyup', function () { release('k', 1) }],
-      [w, 'blur', cancel], [w, 'touchmove', block], [w, 'dragstart', block], [w, 'selectstart', block], [w, 'contextmenu', block],
-      [document, 'visibilitychange', vis]
+      [w, 'blur', cancel], [w, 'touchmove', block], [w, 'dragstart', block], [w, 'selectstart', block], [w, 'contextmenu', block]
     ]
+    if (!NOVIS) L.push([document, 'visibilitychange', vis])
     var stop = function () {
       if (!on) return
       cancel(); on = 0
@@ -384,7 +390,7 @@
     L.forEach(function (l) { l[0].addEventListener(l[1], l[2], o) })
     /* The first frame now, not on the next one: a loader that is up for a
        moment still shows the fight. */
-    if (!document.hidden) frame(w.performance ? performance.now() : 0)
+    if (!hidden()) frame(w.performance ? performance.now() : 0)
     return stop
   }
   var mdMini = w.mdMini = { run: run, auto: auto, paint: function (cx, S, k) { c = cx; c.lineJoin = c.lineCap = 'round'; mach(S, k) }, S: null, M: M, step: step, fire: fire, next: next, hpOf: hpOf, CH: CH, V: V, VC: VC }

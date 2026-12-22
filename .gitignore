@@ -20,6 +20,8 @@ dist-purity-cg
 # `pnpm build:playgama` — the Playgama / YouTube Playables release (its own
 # folder, never `dist/`: see src/platforms/playgama/release.ts)
 /dist-playgama/
+# `pnpm build:gamesnacks` — the GameSnacks upload (src/platforms/gamesnacks/release.ts)
+/dist-gamesnacks/
 
 node_modules
 .DS_Store
@@ -34,6 +36,8 @@ coverage
 # sync (Android versionCode counter — Play Console rejects re-uploads
 # of the same code, so the latest value MUST be committed).
 !.env.tauri.remote
+# Build flags only, no secrets: the GameSnacks build must be reproducible.
+!.env.gamesnacks
 
 # Editor directories and files
 .vscode/settings.json

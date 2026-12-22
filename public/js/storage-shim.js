@@ -38,11 +38,29 @@
  * A working native storage is left completely untouched, including the
  * quota-exceeded case: reads still work there, and swapping in a volatile
  * store would throw away a real save. We only replace what is unusable.
+ *
+ * MEMORY-ONLY MODE (`data-memory-only` on this script tag — added at build time
+ * by `vite.config.ts` for the GameSnacks build only). GameSnacks forbids every
+ * storage but its own `GameSnacks.storage` ("must not use cookies,
+ * localStorage, sessionStorage or IndexedDB"), and there the native storage
+ * WORKS — so the usual "replace only what is broken" rule would leave the game
+ * on it. In this mode both are replaced unconditionally, and the native
+ * accessors are never even read (reading the getter opens the storage area).
+ * The save reaches `GameSnacks.storage` through SaveManager + GameSnacksStrategy.
  */
 ;(function() {
   'use strict'
 
   var PROBE_KEY = '__storage_shim_probe__'
+
+  var MEMORY_ONLY = (function() {
+    try {
+      var s = document.currentScript
+      return !!(s && s.hasAttribute('data-memory-only'))
+    } catch (e) {
+      return false
+    }
+  })()
 
   /**
    * Spec-shaped in-memory Storage. Backed by a plain object rather than a Map
@@ -113,10 +131,15 @@
   }
 
   function install(name) {
-    if (isUsable(name)) return null
-    var reason = window[name] === null || window[name] === undefined
-      ? 'accessor is ' + String(window[name])
-      : 'access threw'
+    var reason
+    if (MEMORY_ONLY) {
+      reason = 'memory-only build'
+    } else {
+      if (isUsable(name)) return null
+      reason = window[name] === null || window[name] === undefined
+        ? 'accessor is ' + String(window[name])
+        : 'access threw'
+    }
     try {
       Object.defineProperty(window, name, {
         value: new MemoryStorage(),
@@ -137,6 +160,7 @@
   // Diagnostic handle. Portal QA reads the console, and "did the shim engage?"
   // is the first question worth answering when a save-related bug is reported.
   window.__storageShim = {
+    mode: MEMORY_ONLY ? 'memory-only' : 'fallback',
     localStorage: localReason,
     sessionStorage: sessionReason
   }

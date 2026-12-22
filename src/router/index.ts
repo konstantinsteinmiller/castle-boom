@@ -43,7 +43,9 @@ const routes: RouteRecordRaw[] = [
 // portals are shipping and working on hash history, so they are left alone —
 // this is a fix for a measured Playables failure, not a blanket change.
 const router = createRouter({
-  history: import.meta.env.VITE_APP_PLAYGAMA === 'true'
+  // GameSnacks too: a partner's frame serves the game from a URL that is not
+  // ours, and nothing in a release navigates.
+  history: import.meta.env.VITE_APP_PLAYGAMA === 'true' || import.meta.env.VITE_APP_GAMESNACKS === 'true'
     ? createMemoryHistory()
     : createWebHashHistory(import.meta.env.BASE_URL),
   routes

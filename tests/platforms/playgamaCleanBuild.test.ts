@@ -36,7 +36,7 @@ const code = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').repla
 
 describe('policy: the Playgama release is a clean build', () => {
   it('ships no dev tooling, and keeps every layout rule of the web build', () => {
-    expect(resolvePlatformPolicy({ isPoki: false, isPlaygama: true })).toEqual({ freeOptionFirst: false, devTools: false })
+    expect(resolvePlatformPolicy({ isPoki: false, isPlaygama: true })).toEqual({ freeOptionFirst: false, devTools: false, ownMuteButton: true, pointerLock: true })
   })
 
   it('aliases exactly the two dev-tool modules to their stubs', () => {
@@ -48,8 +48,8 @@ describe('policy: the Playgama release is a clean build', () => {
   })
 
   it('leaves Poki and every other build exactly as they were', () => {
-    expect(resolvePlatformPolicy({ isPoki: true })).toEqual({ freeOptionFirst: true, devTools: false })
-    expect(resolvePlatformPolicy({ isPoki: false })).toEqual({ freeOptionFirst: false, devTools: true })
+    expect(resolvePlatformPolicy({ isPoki: true })).toEqual({ freeOptionFirst: true, devTools: false, ownMuteButton: true, pointerLock: true })
+    expect(resolvePlatformPolicy({ isPoki: false })).toEqual({ freeOptionFirst: false, devTools: true, ownMuteButton: true, pointerLock: true })
   })
 })
 

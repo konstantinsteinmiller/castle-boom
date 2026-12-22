@@ -24,7 +24,8 @@ const allOff: PlatformFlags = {
   isGameMonetize: false,
   isYandex: false,
   isPoki: false,
-  isKongregate: false
+  isKongregate: false,
+  isGameSnacks: false
 }
 
 const ENVS = ['VITE_APP_CRAZY_WEB', 'VITE_APP_GAME_DISTRIBUTION', 'VITE_APP_GAME_MONETIZE', 'VITE_APP_YANDEX', 'VITE_APP_POKI', 'VITE_APP_PLAYGAMA', 'VITE_APP_GAMEPIX', 'VITE_APP_GLITCH', 'VITE_APP_NATIVE', 'VITE_APP_KONGREGATE'] as const

@@ -25,10 +25,12 @@ export const isSceneInteractive = (): boolean => hud.phase === 'play' || hud.pha
 
 /**
  * Run `fn` once, as soon as the scene takes input — now, if it already does.
- * Never later than `capMs`.
+ * Never later than `capMs`. `alsoWhen` widens "takes input" for a portal whose
+ * rule is looser (a reactive read, so the watch sees it change).
  */
-export const whenInteractive = (fn: () => void, capMs = INTERACTIVE_CAP_MS): void => {
-  if (isSceneInteractive()) { fn(); return }
+export const whenInteractive = (fn: () => void, capMs = INTERACTIVE_CAP_MS, alsoWhen: () => boolean = () => false): void => {
+  const ready = (): boolean => isSceneInteractive() || alsoWhen()
+  if (ready()) { fn(); return }
   let done = false
   const finish = (): void => {
     if (done) return
@@ -37,6 +39,6 @@ export const whenInteractive = (fn: () => void, capMs = INTERACTIVE_CAP_MS): voi
     clearTimeout(cap)
     fn()
   }
-  const stop = watch(() => hud.phase, () => { if (isSceneInteractive()) finish() })
+  const stop = watch(ready, (now) => { if (now) finish() })
   const cap = setTimeout(finish, capMs)
 }

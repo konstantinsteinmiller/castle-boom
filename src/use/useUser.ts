@@ -40,6 +40,7 @@ export const isGameMonetize = import.meta.env.VITE_APP_GAME_MONETIZE === 'true'
 export const isYandex = import.meta.env.VITE_APP_YANDEX === 'true'
 export const isPoki = import.meta.env.VITE_APP_POKI === 'true'
 export const isKongregate = import.meta.env.VITE_APP_KONGREGATE === 'true'
+export const isGameSnacks = import.meta.env.VITE_APP_GAMESNACKS === 'true'
 export const showMediatorAds = import.meta.env.VITE_APP_SHOW_MEDIATOR_ADS === 'true'
 export const isNative = import.meta.env.VITE_APP_NATIVE === 'true'
 export const isWeb = import.meta.env.VITE_APP_NATIVE !== 'true'
@@ -173,8 +174,10 @@ isSplashScreenVisible.value = false
 // Fire-and-forget — errors are swallowed because there is nothing to
 // recover. Runs at module load (useUser.ts is imported at the top of
 // main.ts) so the data is gone before the rest of the app boots.
+// Never on GameSnacks: IndexedDB is a storage it forbids outright (even a delete
+// is a use), and a fresh GameSnacks frame has no relic to sweep.
 try {
-  if (typeof window !== 'undefined' && window.indexedDB?.deleteDatabase) {
+  if (import.meta.env.VITE_APP_GAMESNACKS !== 'true' && typeof window !== 'undefined' && window.indexedDB?.deleteDatabase) {
     const req = window.indexedDB.deleteDatabase('user_db')
     req.onerror = () => { /* no-op: harmless if locked / already gone */
     }

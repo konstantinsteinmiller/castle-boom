@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { isPageHidden } from '@/use/useGamePause'
 import { useI18n } from 'vue-i18n'
 import FModal from '@/components/molecules/FModal.vue'
 import FButton from '@/components/atoms/FButton.vue'
@@ -163,7 +164,7 @@ watch(open, (on) => {
     const now = performance.now()
     const dt = (now - last) / 1000
     last = now
-    if (adInFlight.value || document.hidden) return
+    if (adInFlight.value || isPageHidden()) return
     respawnLeft.value = Math.max(0, respawnLeft.value - dt)
     if (respawnLeft.value <= 0) {
       stopTimer()

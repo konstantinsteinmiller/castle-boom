@@ -96,7 +96,8 @@ const schedulePersist = (): void => {
 // `onPauseChange` handler instead, ahead of the SaveManager flush. Losing the
 // listeners without that re-hook would mean a debounced write dying with the
 // frame, so the two changes belong together.
-if (typeof window !== 'undefined' && import.meta.env.VITE_APP_PLAYGAMA !== 'true') {
+// GameSnacks forbids the same API and is re-hooked the same way (`main.ts`).
+if (typeof window !== 'undefined' && import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') {
   const onHide = () => flushPersist()
   window.addEventListener('pagehide', onHide)
   window.addEventListener('visibilitychange', () => {

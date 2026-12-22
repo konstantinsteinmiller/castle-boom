@@ -32,15 +32,15 @@ const read = (rel: string): string => readFileSync(resolve(ROOT, rel), 'utf8')
 
 describe('resolvePlatformPolicy', () => {
   it('Poki release: free option first, no dev tooling', () => {
-    expect(resolvePlatformPolicy({ isPoki: true })).toEqual({ freeOptionFirst: true, devTools: false })
+    expect(resolvePlatformPolicy({ isPoki: true })).toEqual({ freeOptionFirst: true, devTools: false, ownMuteButton: true, pointerLock: true })
   })
 
   it('Poki QA twin (VITE_POKI_QA_TOOLS): keeps the tooling, keeps the layout rule', () => {
-    expect(resolvePlatformPolicy({ isPoki: true, qaTools: true })).toEqual({ freeOptionFirst: true, devTools: true })
+    expect(resolvePlatformPolicy({ isPoki: true, qaTools: true })).toEqual({ freeOptionFirst: true, devTools: true, ownMuteButton: true, pointerLock: true })
   })
 
   it('every other build: unchanged', () => {
-    expect(resolvePlatformPolicy({ isPoki: false })).toEqual({ freeOptionFirst: false, devTools: true })
+    expect(resolvePlatformPolicy({ isPoki: false })).toEqual({ freeOptionFirst: false, devTools: true, ownMuteButton: true, pointerLock: true })
   })
 })
 
@@ -88,7 +88,7 @@ describe('dev tooling is aliased out of the Poki release', () => {
     expect(cfg).toMatch(/const isPokiBuild = env\.VITE_APP_POKI === 'true'/)
     // (Playgama joined the clean releases, and the QA-twin flag was generalised
     // to VITE_QA_TOOLS with the Poki-era name kept — see playgamaCleanBuild.test.ts.)
-    expect(cfg).toMatch(/resolvePlatformPolicy\(\{\s*isPoki: isPokiBuild,\s*isPlaygama: isPlaygamaBuild,\s*qaTools: env\.VITE_POKI_QA_TOOLS === 'true' \|\| env\.VITE_QA_TOOLS === 'true'\s*\}\)/)
+    expect(cfg).toMatch(/resolvePlatformPolicy\(\{\s*isPoki: isPokiBuild,\s*isPlaygama: isPlaygamaBuild,\s*isGameSnacks: env\.VITE_APP_GAMESNACKS === 'true',\s*qaTools: env\.VITE_POKI_QA_TOOLS === 'true' \|\| env\.VITE_QA_TOOLS === 'true'\s*\}\)/)
     // …and its aliases are spread into resolve.alias, ahead of '@'.
     const spread = cfg.indexOf('devToolAliases(platformPolicy)')
     const catchAll = cfg.indexOf("'@': fileURLToPath(new URL('./src', import.meta.url))")

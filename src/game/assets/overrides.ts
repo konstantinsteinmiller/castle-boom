@@ -1,4 +1,5 @@
 import overrides from 'virtual:asset-overrides'
+import { servedPath } from '@/utils/servedPath'
 
 /**
  * ─── Drop-in assets ──────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ import overrides from 'virtual:asset-overrides'
 const byName = (files: string[], dir: string): Map<string, string> => {
   const base = import.meta.env.BASE_URL
   const m = new Map<string, string>()
-  for (const f of files) m.set(f.slice(0, f.lastIndexOf('.')), `${base}${dir}/${f}`)
+  for (const f of files) m.set(f.slice(0, f.lastIndexOf('.')), servedPath(`${base}${dir}/${f}`))
   return m
 }
 
@@ -51,7 +52,7 @@ export const voiceFiles = (list: readonly string[] = overrides.voice ?? []): Map
     let m = out.get(lang)
     if (!m) out.set(lang, (m = new Map()))
     // One file per line: .ogg wins over a duplicate .mp3 / .m4a.
-    if (!m.has(id) || file.endsWith('.ogg')) m.set(id, `${base}audio/voice/${entry}`)
+    if (!m.has(id) || file.endsWith('.ogg')) m.set(id, servedPath(`${base}audio/voice/${entry}`))
   }
   return out
 }

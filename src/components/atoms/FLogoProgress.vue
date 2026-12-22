@@ -28,7 +28,9 @@ import useAssets from '@/use/useAssets'
 import LoaderMiniGame from '@/components/atoms/LoaderMiniGame.vue'
 import { stopLoading } from '@/use/useCrazyGames'
 import { armFirstLoadInterstitial, notifySplashGone } from '@/use/useFirstLoadInterstitial'
-import { whenInteractive } from '@/use/whenInteractive'
+import { INTERACTIVE_CAP_MS, whenInteractive } from '@/use/whenInteractive'
+import { cine } from '@/game/story/cine'
+import { gameSnacksReady } from '@/utils/gamesnacksPlugin'
 
 /**
  * The boot splash: the Mega Droid lockup + Flux's HP-style energy bar, driven by
@@ -219,7 +221,14 @@ watch(done, (isDone) => {
 // so it waits for the backdrop, the last loading layer, to finish LEAVING, and
 // then for the scene to take input (`whenInteractive`: the hub, or a mission
 // past its scripted beam-in).
+//
+// GAMESNACKS: `game.ready()` once no splash or loading screen is up and the
+// player can act. Its rule is about loading layers, not scripted scenes, and it
+// also wants the game "playable in under 15 s" — so a first-run intro counts as
+// soon as it takes input: its start gate ("Click to Start") or its Skip button.
+// (Waiting for the hub put `ready` at the 8 s cap: ~14 s after boot.)
 const onBackdropGone = (): void => {
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') whenInteractive(gameSnacksReady, INTERACTIVE_CAP_MS, () => cine.gate || cine.skip)
   if (import.meta.env.VITE_APP_PLAYGAMA !== 'true') return
   whenInteractive(signalGameReadyToPlaygama)
 }

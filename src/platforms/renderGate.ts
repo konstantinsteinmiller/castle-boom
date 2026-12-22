@@ -15,7 +15,7 @@
 // arm, its flag object and `resolveCapabilities` all drop out of the bundle.
 
 import { computed, type ComputedRef } from 'vue'
-import { isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate } from '@/use/useUser'
+import { isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate, isGameSnacks } from '@/use/useUser'
 import { glitchLicenseStatus } from '@/use/useGlitchLicense'
 import { resolveCapabilities } from './capabilities'
 import { getPlattformText } from './plattformText'
@@ -38,7 +38,7 @@ const resolvedRenderGate = (): RenderGate => {
   const hostname = window.location.hostname
   const parentOrigin = window.location.ancestorOrigins?.[0] ?? document.referrer ?? ''
   const platformFlags = {
-    isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate
+    isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate, isGameSnacks
   }
   const capabilities = computed(() => resolveCapabilities({
     flags: platformFlags,
@@ -59,6 +59,7 @@ const resolvedRenderGate = (): RenderGate => {
       capabilities.value.allowedToShowOnYandex ||
       capabilities.value.allowedToShowOnPoki ||
       capabilities.value.allowedToShowOnKongregate ||
+      capabilities.value.allowedToShowOnGameSnacks ||
       location.hostname.includes('localhost')
     ),
     isLicenseDenied: computed(() => capabilities.value.isGlitchDenied),
@@ -72,7 +73,9 @@ const resolvedRenderGate = (): RenderGate => {
 
 /** The render gate for THIS build. Call once, from `App.vue`'s setup. */
 export const useRenderGate = (): RenderGate =>
-  import.meta.env.VITE_APP_PLAYGAMA === 'true'
+  // GameSnacks too: partner sites embed the one upload on their own domains, so
+  // there is nothing to gate, and its archive should name no other portal.
+  import.meta.env.VITE_APP_PLAYGAMA === 'true' || import.meta.env.VITE_APP_GAMESNACKS === 'true'
     ? {
         isGameShowAllowed: computed(() => true),
         isLicenseDenied: computed(() => false),

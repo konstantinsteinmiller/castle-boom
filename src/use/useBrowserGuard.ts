@@ -119,7 +119,9 @@ export const installBrowserGuard = (): (() => void) => {
 
 const GUARD_KEY = '__captureGuard'
 const navGuardAllowed = (): boolean =>
-  import.meta.env.VITE_APP_PLAYGAMA !== 'true' && typeof window !== 'undefined' && typeof history !== 'undefined'
+  // Nor on GameSnacks: its sandboxed frame refuses modals, and the guard's
+  // `beforeunload` confirmation is one.
+  import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true' && typeof window !== 'undefined' && typeof history !== 'undefined'
 
 let navArmed = false
 /** The `beforeunload` confirmation is up (only while the mouse is captured). */

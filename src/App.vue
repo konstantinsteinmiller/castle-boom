@@ -98,7 +98,7 @@ onMounted(() => {
     // path, so the raw literal is the form esbuild is most likely to fold
     // before the string-array pass runs. Same reasoning as the note in
     // `pokiPlugin.stub.ts`.
-    if (import.meta.env.VITE_APP_PLAYGAMA !== 'true') {
+    if (import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
     }
   }
@@ -112,7 +112,7 @@ onUnmounted(() => {
   // it — survives into the Playgama bundle even though nothing can ever call
   // it, and reads there as a Page Visibility usage. Same literal on both sides
   // so the whole pair folds away together.
-  if (import.meta.env.VITE_APP_PLAYGAMA !== 'true') {
+  if (import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') {
     document.removeEventListener('visibilitychange', handleVisibilityChange)
   }
   clearInterval(dimensionsInterval.value)

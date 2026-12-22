@@ -26,6 +26,7 @@
 // down and on page teardown.
 
 import { track } from '@/use/useAnalytics'
+import { isPageHidden } from '@/use/useGamePause'
 import { pokiMeasure } from '@/utils/pokiPlugin'
 import { isPoki } from '@/use/useUser'
 import { gameplayReportedLive, onGameplayOpened } from '@/use/useGameplayLifecycle'
@@ -477,12 +478,17 @@ export const installPlaytestLog = (where: () => string, peak: () => SessionPeak)
   if (installed || typeof window === 'undefined') return
   installed = true
   const end = (): void => { try { sessionEnd(where(), peak()) } catch { /* never load-bearing */ } }
-  window.addEventListener('pagehide', end)
+  // `pagehide` counts as a Page-Visibility "similar" API where that is banned.
+  if (import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') window.addEventListener('pagehide', end)
   // Live play time, while the page is visible: the curve the teardown rows
   // could not give (they reach Poki from a small share of sessions).
   const STEP = 5
-  setInterval(() => { if (document.visibilityState === 'visible') alive(STEP) }, STEP * 1000)
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') end() })
+  setInterval(() => { if (!isPageHidden()) alive(STEP) }, STEP * 1000)
+  // Where the Page Visibility API is banned (GameSnacks, Playables) the
+  // platform's own pause stands in for "hidden" (`isPageHidden`).
+  if (import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') end() })
+  }
 }
 
 /** Test seam. */

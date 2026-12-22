@@ -49,6 +49,7 @@
 import { mobileCheck } from '@/utils/function'
 import { actionForCode, codesFor, type Action } from './keyBindings'
 import { observeKey } from './keyLabels'
+import { platformPolicy } from '@/platforms/capabilities'
 
 export interface Input {
   // Movement (joystick or keys), x = strafe right, y = forward. |v| ≤ 1.
@@ -146,7 +147,11 @@ const fromTouch = (e: MouseEvent, lastTouchAt: number): boolean =>
   (e as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }).sourceCapabilities?.firesTouchEvents === true ||
   performance.now() - lastTouchAt < 900
 
+/** Pointer Lock exists here AND this build may use it. GameSnacks may not: its
+ *  host frame is sandboxed without it (`platformPolicy.pointerLock`), so there
+ *  the mouse is on drag-look from the start and the API is never called. */
 const lockSupported = (): boolean =>
+  platformPolicy.pointerLock &&
   typeof document !== 'undefined' && 'pointerLockElement' in document &&
   typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.requestPointerLock === 'function'
 
@@ -286,6 +291,11 @@ const askPointerLock = (input: Input): void => {
     refuse()
   }
 }
+
+/** Playables (the Playgama archive) and GameSnacks ban the Page Visibility API;
+ *  there the window `blur` above alone lets go of the held keys, and the
+ *  platform's onPause halts the game. */
+const VISIBILITY_API = import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true'
 
 const MOVE_ACTIONS = new Set<Action>(['forward', 'back', 'left', 'right', 'turnLeft', 'turnRight'])
 export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptions): (() => void) => {
@@ -805,7 +815,7 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
-  document.addEventListener('visibilitychange', onVisibility)
+  if (VISIBILITY_API) document.addEventListener('visibilitychange', onVisibility)
   surface.addEventListener('lostpointercapture', onLostCapture)
 
   return () => {
@@ -824,7 +834,7 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('keyup', onKeyUp)
     window.removeEventListener('blur', onBlur)
-    document.removeEventListener('visibilitychange', onVisibility)
+    if (VISIBILITY_API) document.removeEventListener('visibilitychange', onVisibility)
     surface.removeEventListener('lostpointercapture', onLostCapture)
   }
 }

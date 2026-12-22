@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync
 import { execFileSync } from 'node:child_process'
 import { scanVoiceFiles } from './tools/voice/hash.mjs'
 
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
 
 // ─── The baked leaderboard ─────────────────────────────────────────────────
 //
@@ -289,6 +289,7 @@ import { miniGamePlugin } from './vite.config.miniGame'
 import { buildPlaygamaBridgeConfig, playgamaLeaderboardEnv } from './src/platforms/playgama/bridgeConfig'
 import { PLAYGAMA_BRIDGE_CHUNK, PLAYGAMA_OUT_DIR } from './src/platforms/playgama/release'
 import { devToolAliases, resolvePlatformPolicy } from './src/platforms/policy'
+import { GAMESNACKS_OUT_DIR, gameSnacksSafeName } from './src/platforms/gamesnacks/release'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode, command }) => {
@@ -310,7 +311,8 @@ export default defineConfig(({ mode, command }) => {
   const PLATFORM_FLAGS = [
     'VITE_APP_CRAZY_WEB', 'VITE_APP_WAVEDASH', 'VITE_APP_ITCH', 'VITE_APP_GLITCH',
     'VITE_APP_GAME_DISTRIBUTION', 'VITE_APP_PLAYGAMA', 'VITE_APP_GAMEPIX',
-    'VITE_APP_GAME_MONETIZE', 'VITE_APP_YANDEX', 'VITE_APP_POKI', 'VITE_APP_KONGREGATE'
+    'VITE_APP_GAME_MONETIZE', 'VITE_APP_YANDEX', 'VITE_APP_POKI', 'VITE_APP_KONGREGATE',
+    'VITE_APP_GAMESNACKS'
   ] as const
   const activePlatformFlags = PLATFORM_FLAGS.filter((f) => env[f] === 'true')
   if (activePlatformFlags.length > 1) {
@@ -395,6 +397,7 @@ export default defineConfig(({ mode, command }) => {
   const platformPolicy = resolvePlatformPolicy({
     isPoki: isPokiBuild,
     isPlaygama: isPlaygamaBuild,
+    isGameSnacks: env.VITE_APP_GAMESNACKS === 'true',
     qaTools: env.VITE_POKI_QA_TOOLS === 'true' || env.VITE_QA_TOOLS === 'true'
   })
   // PLAYGAMA / YOUTUBE PLAYABLES: same exception again, and the reason is the
@@ -416,7 +419,11 @@ export default defineConfig(({ mode, command }) => {
   // what a reviewer enforcing "no third-party ad systems" should not find.
   // `tools/kongregate/pack.mjs` greps the artifact for those names.
   const isKongregateBuild = env.VITE_APP_KONGREGATE === 'true'
-  const skipCspMeta = isYandexBuild || isGamepixBuild || isPokiBuild || isPlaygamaBuild || isKongregateBuild
+  // GAMESNACKS: no tag. The host (and every partner embedding the game) owns the
+  // policy around the frame it injects the SDK into, and the tag is the one
+  // place that would name every other portal's hosts in the upload.
+  const isGameSnacksBuild = env.VITE_APP_GAMESNACKS === 'true'
+  const skipCspMeta = isYandexBuild || isGamepixBuild || isPokiBuild || isPlaygamaBuild || isKongregateBuild || isGameSnacksBuild
   // Writes the CSP meta tag and inlines the loading mini-game, whose hash it
   // adds to script-src (vite.config.miniGame.ts). Not inlined on
   // Playgama: Playables applies YouTube's own CSP, which our hash cannot open.
@@ -433,6 +440,45 @@ export default defineConfig(({ mode, command }) => {
           /<!-- Load the SDK before your game code -->\s*<script[^>]*sdk\.crazygames\.com[^>]*><\/script>\s*/,
           ''
         )
+      }
+    })
+  }
+
+  // ─── GameSnacks: memory-only Web Storage, and the SDK in dev ───────────
+  // The classic storage shim (`public/js/storage-shim.js`) normally replaces
+  // only a BROKEN Web Storage. GameSnacks forbids using it at all, so this
+  // build marks the tag `data-memory-only` and the shim swaps both stores for
+  // in-memory ones before any game script runs (see the shim's header).
+  //
+  // Under `vite --mode gamesnacks` (dev server only) the host's SDK is missing,
+  // so the local emulator (`tools/gamesnacks/emulator.js`) is injected ahead of
+  // the game — the same one the preview harness uses. Never in a build.
+  if (isGameSnacksBuild) {
+    plugins.push({
+      name: 'gamesnacks-memory-storage',
+      transformIndexHtml(html: string) {
+        // The path is `/js/…` in dev and `./js/…` once `--base=./` rewrote it.
+        const tag = /<script src="([^"]*js\/storage-shim\.js)"><\/script>/
+        if (!tag.test(html)) throw new Error('[gamesnacks] storage-shim tag not found in index.html')
+        if (!/<html[\s>]/.test(html)) throw new Error('[gamesnacks] <html> tag not found in index.html')
+        // …and the classic loader mini-game drops the Page Visibility API.
+        return html
+          .replace(tag, '<script src="$1" data-memory-only></script>')
+          .replace(/<html([\s>])/, '<html data-no-visibility-api$1')
+      }
+    })
+    plugins.push({
+      name: 'gamesnacks-dev-emulator',
+      apply: 'serve',
+      configureServer(server: ViteDevServer) {
+        server.middlewares.use((req, res, next) => {
+          if ((req.url ?? '').split('?')[0] !== '/__gamesnacks/emulator.js') { next(); return }
+          res.setHeader('Content-Type', 'text/javascript')
+          res.end(readFileSync(resolve(process.cwd(), 'tools/gamesnacks/emulator.js'), 'utf8'))
+        })
+      },
+      transformIndexHtml(html: string) {
+        return html.replace('<head>', '<head>\n  <script src="/__gamesnacks/emulator.js"></script>')
       }
     })
   }
@@ -693,13 +739,21 @@ export default defineConfig(({ mode, command }) => {
         // Kongregate too: its review rejects third-party ad/analytics systems,
         // and its own analytics are the stats API (kongregatePlugin), so the
         // probe has nothing to find there and only names other portals' SDKs.
-        ...(env.VITE_APP_PLAYGAMA === 'true' || env.VITE_APP_KONGREGATE === 'true' ? {
+        // GameSnacks: no analytics, no user data, and no other portal's names.
+        ...(env.VITE_APP_PLAYGAMA === 'true' || env.VITE_APP_KONGREGATE === 'true' || env.VITE_APP_GAMESNACKS === 'true' ? {
           '@/use/analyticsSink': fileURLToPath(new URL('./src/use/analyticsSink.stub.ts', import.meta.url))
         } : {}),
         // LevelPlay (Tauri plugin ids, ad-unit env, `plugin:levelplay|…` command
         // strings) belongs in the native store build only.
         ...(env.VITE_APP_NATIVE === 'true' ? {} : {
           '@/use/ads/LevelPlayProvider': fileURLToPath(new URL('./src/use/ads/LevelPlayProvider.stub.ts', import.meta.url))
+        }),
+        ...(env.VITE_APP_GAMESNACKS === 'true' ? {} : {
+          // Same stub-swap as Poki's: the provider is imported statically by
+          // `resolveAdProvider`, the plugin statically by flow / the loader /
+          // main.ts, so both would otherwise ship into every other archive.
+          '@/use/ads/GameSnacksProvider': fileURLToPath(new URL('./src/use/ads/GameSnacksProvider.stub.ts', import.meta.url)),
+          '@/utils/gamesnacksPlugin': fileURLToPath(new URL('./src/utils/gamesnacksPlugin.stub.ts', import.meta.url))
         }),
         ...(env.VITE_APP_POKI === 'true' ? {} : {
           '@/use/ads/PokiProvider': fileURLToPath(new URL('./src/use/ads/PokiProvider.stub.ts', import.meta.url)),
@@ -737,6 +791,7 @@ export default defineConfig(({ mode, command }) => {
       // (the Poki upload among them). A CLI `--outDir` still wins, for scratch
       // builds. See `src/platforms/playgama/release.ts`.
       ...(isPlaygama ? { outDir: PLAYGAMA_OUT_DIR } : {}),
+      ...(isGameSnacksBuild ? { outDir: GAMESNACKS_OUT_DIR } : {}),
       rollupOptions: {
         output: {
           // Playgama only (a group named on every build would be created and
@@ -768,6 +823,28 @@ export default defineConfig(({ mode, command }) => {
                   if (/node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/.test(id)) return 'three-core'
                   if (/node_modules[\\/]three[\\/]/.test(id)) return 'three'
                   return undefined
+                }
+              }
+            : {}),
+          // GameSnacks: "all file names and paths must be lowercase", RFC 3986
+          // unreserved characters only. Hex hashes (never base64's capitals) and
+          // lowercased names; the pack step checks every file in the upload.
+          ...(isGameSnacksBuild
+            ? {
+                hashCharacters: 'hex' as const,
+                entryFileNames: (c: { name: string }) => `assets/${gameSnacksSafeName(c.name)}-[hash].js`,
+                // A no-op stub chunk keeps its source name (`useCrazyGames.stub`)
+                // and the purity gate would read another portal in the upload.
+                chunkFileNames: (c: { name: string }) =>
+                  /\.stub$|crazy|poki|gamepix|monetize|distribution|yandex|wavedash|glitch|itch|levelplay|ironsource|playgama|youtube/i.test(c.name)
+                    ? 'assets/stub-[hash].js'
+                    : `assets/${gameSnacksSafeName(c.name)}-[hash].js`,
+                assetFileNames: (a: { names?: string[], name?: string }) => {
+                  const file = a.names?.[0] ?? a.name ?? 'asset'
+                  const dot = file.lastIndexOf('.')
+                  const base = dot > 0 ? file.slice(0, dot) : file
+                  const ext = dot > 0 ? file.slice(dot).toLowerCase() : ''
+                  return `assets/${gameSnacksSafeName(base.split(/[\\/]/).pop() ?? base)}-[hash]${ext}`
                 }
               }
             : {})

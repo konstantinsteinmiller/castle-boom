@@ -29,8 +29,9 @@ import { platform as gamemonetize } from './gamemonetize'
 import { platform as yandex } from './yandex'
 import { platform as poki } from './poki'
 import { platform as kongregate } from './kongregate'
+import { platform as gamesnacks } from './gamesnacks'
 
-export const ALL_PLATFORMS = [crazygames, gamedistribution, glitch, itch, wavedash, playgama, gamepix, gamemonetize, yandex, poki, kongregate] as const
+export const ALL_PLATFORMS = [crazygames, gamedistribution, glitch, itch, wavedash, playgama, gamepix, gamemonetize, yandex, poki, kongregate, gamesnacks] as const
 export type ActivePlatform = (typeof ALL_PLATFORMS)[number]
 
 /**

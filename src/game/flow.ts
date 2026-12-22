@@ -16,8 +16,9 @@ import { flushSaveNow, saveDataVersion } from '@/use/useSaveStatus'
 import { setMusicTrack, startGameMusic } from '@/use/useSound'
 import { showMidgameAd } from '@/use/useAds'
 import { canShowInterstitial, markInterstitialShown } from '@/use/useAdGate'
-import { isAdShowing } from '@/use/useGamePause'
+import { isAdShowing, isPageHidden } from '@/use/useGamePause'
 import { triggerHappytime } from '@/use/useCrazyGames'
+import { gameSnacksGameOver, gameSnacksLevelComplete, gameSnacksScore } from '@/utils/gamesnacksPlugin'
 import { playJingle } from './audio/music'
 import { afterPaint } from './engine/slicer'
 import { reportRun } from '@/use/useLeaderboard'
@@ -374,7 +375,7 @@ const INTRO_PROBE_TIMEOUT_MS = 900
  * The first frames are dropped, since they carry the page's own startup work.
  */
 let introProbe: () => Promise<boolean> = () => new Promise((resolve) => {
-  if (typeof requestAnimationFrame !== 'function' || typeof document === 'undefined' || document.hidden) return resolve(true)
+  if (typeof requestAnimationFrame !== 'function' || typeof document === 'undefined' || isPageHidden()) return resolve(true)
   const gaps: number[] = []
   let last = 0
   const verdict = (): boolean => {
@@ -832,6 +833,14 @@ export const finishMission = async (success: boolean, tally: MissionTally): Prom
   await waitForAdGate()
   flow.results = results
   if (success) triggerHappytime()
+  // GameSnacks: every mission end is a platform event. A cleared story mission
+  // is its sector's level (1-based, in story order); a side job is an unordered
+  // level (0). A defeat AND an Abandon from the pause menu (it ends here through
+  // `retreat()`) are a game over — "failure outcomes ... exiting a level".
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') {
+    if (success) gameSnacksLevelComplete(quest.kind === 'story' ? SECTORS.findIndex(s => s.id === quest.sector) + 1 : 0)
+    else gameSnacksGameOver()
+  }
   playJingle(success ? 'victory' : 'defeat')
   flow.modal = 'results'
   playtest.resultsShown(success)
@@ -853,6 +862,8 @@ export const finishMission = async (success: boolean, tally: MissionTally): Prom
   // already accepted. On YouTube Playables (same archive) Bridge forwards it as
   // `ytgame.engagement.sendScore` — the same number the save holds.
   void reportPortalBest(lifetimeXp())
+  // GameSnacks' progress metric: the same lifetime XP (`score.update`).
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') gameSnacksScore(lifetimeXp())
 }
 
 /** Longest we hold a screen for an ad that another placement left on screen.
@@ -878,7 +889,7 @@ let autosaveTimer: ReturnType<typeof setInterval> | null = null
 export const startAutosave = (): void => {
   if (autosaveTimer || import.meta.env.VITEST) return
   autosaveTimer = setInterval(() => {
-    if (document.visibilityState === 'hidden' || flow.loading) return
+    if (isPageHidden() || flow.loading) return
     if (flow.screen !== 'mission' && flow.screen !== 'hub') return
     if (import.meta.env.DEV && testRun) return
     saveProfile()

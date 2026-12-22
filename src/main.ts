@@ -17,7 +17,7 @@ import { bcp47For, toLocale } from '@/i18n/localeTag'
 import { initAds } from '@/use/useAds'
 import { installGamePauseAudio } from '@/use/useGamePauseAudio'
 import { onPauseChange } from '@/use/useGamePause'
-import useUser, { clearLanguageChoice, hasLanguageChoice, isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate } from '@/use/useUser'
+import useUser, { clearLanguageChoice, hasLanguageChoice, isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate, isGameSnacks } from '@/use/useUser'
 import { followPortalLanguage, notePortalLanguageChange } from '@/i18n/portalLanguage'
 import { PLURAL_RULES } from '@/i18n/plural'
 import { isDebug } from '@/use/useMatch.ts'
@@ -100,7 +100,8 @@ const bootstrap = async () => {
   // host, flag or build script named anywhere in the game's own code, and this
   // diagnostic names all three. A Playgama archive can never be served by
   // CrazyGames anyway: it is uploaded to developer.playgama.com.
-  if (import.meta.env.VITE_APP_YANDEX !== 'true' && import.meta.env.VITE_APP_PLAYGAMA !== 'true') {
+  // Not on GameSnacks either: its archive should name no other portal.
+  if (import.meta.env.VITE_APP_YANDEX !== 'true' && import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true') {
     const looksLikeCrazyGamesPortal = (): boolean => {
       try {
         const ref = document.referrer
@@ -249,6 +250,15 @@ const bootstrap = async () => {
     // reach `window.onerror`.
     window.addEventListener('error', (e) => pokiCaptureError(e.error ?? e.message))
     window.addEventListener('unhandledrejection', (e) => pokiCaptureError(e.reason))
+  } else if (import.meta.env.VITE_APP_GAMESNACKS === 'true') {
+    // **Awaited** — `GameSnacksStrategy.hydrate()` reads `GameSnacks.storage`,
+    // the only place this build's save lives. The host injects the SDK before
+    // our scripts, so this is normally instant; off-platform it gives up after
+    // a short wait and the game runs unsaved. The static splash in index.html is
+    // already painted, so the first frame is ready now.
+    const { gameSnacksPlugin, gameSnacksFirstFrameReady } = await import('@/utils/gamesnacksPlugin')
+    await gameSnacksPlugin()
+    gameSnacksFirstFrameReady()
   }
 
   // Pick the save strategy by build flag. `SaveManager.init()` hydrates
@@ -261,7 +271,7 @@ const bootstrap = async () => {
   // unit-testable in isolation. Adding a platform = add an arm there,
   // not edit this file.
   const strategy = await resolveSaveStrategy({
-    isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate
+    isCrazyWeb, isWaveDash, isItch, isGlitch, isGameDistribution, isPlaygama, isGamepix, isGameMonetize, isYandex, isPoki, isKongregate, isGameSnacks
   })
 
   // CrazyGames cloud-only mode: gameplay state and our save bookkeeping
@@ -272,7 +282,9 @@ const bootstrap = async () => {
   // (`fps`, `debug`, `cheat`, `campaign-test`, `full_unlocked`) are
   // exempt. Inline env-literal so Vite tree-shakes the dead branch on
   // non-CG builds and the persistToRaw=false path is gone entirely.
-  const persistToRaw = import.meta.env.VITE_APP_CRAZY_WEB !== 'true'
+  // GameSnacks too: its Web Storage is an in-memory stand-in, and the save's
+  // only home is `GameSnacks.storage`.
+  const persistToRaw = import.meta.env.VITE_APP_CRAZY_WEB !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true'
   const saveManager = new SaveManager(strategy, window.localStorage, {
     blob: { persistToRaw }
   })
@@ -368,7 +380,9 @@ const bootstrap = async () => {
       console.warn(`[save] ${why} flush failed`, e)
     })
   }
-  if (import.meta.env.VITE_APP_PLAYGAMA === 'true') {
+  // GameSnacks: the same rule ("must not use the Page Visibility API"; "should
+  // save progress on pause") — `game.onPause` flips `isPlatformPaused`.
+  if (import.meta.env.VITE_APP_PLAYGAMA === 'true' || import.meta.env.VITE_APP_GAMESNACKS === 'true') {
     // `isPlatformPaused` is flipped by the Bridge's `PAUSE_STATE_CHANGED`
     // handler in `playgamaPlugin`. Flush on the leading edge only — a resume
     // has nothing to persist, and the gate also fires for ads and modals,

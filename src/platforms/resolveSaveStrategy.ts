@@ -92,6 +92,13 @@ export const resolveSaveStrategy = async (_flags: PlatformFlags): Promise<SaveSt
     const { PokiStrategy } = await import('@/utils/save/PokiStrategy')
     return new PokiStrategy()
   }
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') {
+    // `GameSnacks.storage` is the ONLY storage GameSnacks allows (Web Storage is
+    // an in-memory stand-in on this build). `gameSnacksPlugin()` is AWAITED from
+    // main.ts before this runs, so the SDK is found by the time hydrate reads.
+    const { createGameSnacksSaveStrategy } = await import('@/utils/gamesnacksPlugin')
+    return await createGameSnacksSaveStrategy()
+  }
   const { LocalStorageStrategy } = await import('@/utils/save/LocalStorageStrategy')
   return new LocalStorageStrategy()
 }

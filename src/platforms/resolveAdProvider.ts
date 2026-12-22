@@ -36,6 +36,7 @@ import { createGamepixProvider } from '@/use/ads/GamepixProvider'
 import { createGameMonetizeProvider } from '@/use/ads/GameMonetizeProvider'
 import { createYandexProvider } from '@/use/ads/YandexProvider'
 import { createPokiProvider } from '@/use/ads/PokiProvider'
+import { createGameSnacksProvider } from '@/use/ads/GameSnacksProvider'
 import { createLevelPlayProvider } from '@/use/ads/LevelPlayProvider'
 import { createNoopProvider } from '@/use/ads/NoopProvider'
 import type { AdProvider } from '@/use/ads/types'
@@ -63,5 +64,6 @@ export const resolveAdProvider = (input: AdResolverInput): AdProvider => {
   if (import.meta.env.VITE_APP_GAME_MONETIZE === 'true') return createGameMonetizeProvider()
   if (import.meta.env.VITE_APP_YANDEX === 'true') return createYandexProvider()
   if (import.meta.env.VITE_APP_POKI === 'true') return createPokiProvider()
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') return createGameSnacksProvider()
   return createNoopProvider()
 }

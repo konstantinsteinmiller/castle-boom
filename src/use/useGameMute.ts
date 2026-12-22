@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { mobileCheck } from '@/utils/function'
 import { isMuted, toggleMute } from '@/use/useCrazyMuteSync'
 import { isMobileAudioMuted, toggleMobileAudioMute } from '@/use/useMobileAudioMute'
+import { platformPolicy } from '@/platforms/capabilities'
 
 /**
  * ─── The one mute the player sees ────────────────────────────────────────────
@@ -20,7 +21,14 @@ const onMobile = mobileCheck()
 
 export const gameMuted = computed<boolean>(() => (onMobile ? isMobileAudioMuted.value : isMuted.value))
 
+/** Whether this build shows the game's own overall mute at all (the HUD and Lab
+ *  speaker buttons, and F2). Not on GameSnacks: the platform's mute control owns
+ *  audio on/off there (`platformPolicy.ownMuteButton`), and a mute the player can
+ *  set but no longer see would be a silent game with no way back. */
+export const ownMuteShown: boolean = platformPolicy.ownMuteButton
+
 export const toggleGameMute = (): void => {
+  if (!ownMuteShown) return
   if (onMobile) toggleMobileAudioMute()
   else toggleMute()
 }

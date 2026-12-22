@@ -4,6 +4,7 @@
   //- beside Skip. Without it a player who muted in a mission could not hear
   //- the voice lines there, nor find why.
   button.game-mute(
+    v-if="ownMuteShown"
     type="button"
     :class="{ muted: gameMuted, pill }"
     :aria-label="t(gameMuted ? 'hud.unmute' : 'hud.mute')"
@@ -19,7 +20,7 @@
 import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import KeyCap from '@/components/hud/KeyCap.vue'
-import { gameMuted, toggleGameMute } from '@/use/useGameMute'
+import { gameMuted, ownMuteShown, toggleGameMute } from '@/use/useGameMute'
 import { noteMuteTap } from '@/use/devCheats'
 import { keyboardLikely } from '@/use/useKeyboardLikely'
 

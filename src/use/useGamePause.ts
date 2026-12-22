@@ -43,7 +43,10 @@ export const isAdShowing = ref(false)
  *  Read off `import.meta.env` rather than importing `isPlaygama` — this module
  *  is a deliberate zero-dependency island (see the header note), and the
  *  literal folds at build time so the listener disappears from the bundle. */
-const mayUseVisibilityApi = import.meta.env.VITE_APP_PLAYGAMA !== 'true'
+const mayUseVisibilityApi = import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true'
+// GameSnacks carries the same rule: "Your game must not use the Page Visibility
+// API or similar"; pause and resume come from `GameSnacks.game.onPause/onResume`
+// (gamesnacksPlugin), which drive `isPlatformPaused` below.
 
 /** True when `document.visibilityState === 'hidden'`. Seeded from the
  *  document on first import, kept current by the listener installed
@@ -76,6 +79,17 @@ export const acquireAppPause = (): (() => void) => {
     isAppPaused.value = appPauseRefs > 0
   }
 }
+
+/**
+ * "Is the page in the background?" for the call sites that used to read
+ * `document.hidden` themselves. Where the Page Visibility API is banned
+ * (Playgama / YouTube Playables, GameSnacks) the platform's own pause is the
+ * answer, and the API is never read.
+ */
+export const isPageHidden = (): boolean =>
+  mayUseVisibilityApi
+    ? typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    : isPlatformPaused.value
 
 /** Setter for platform-side pause (SDK pause callback). Idempotent. */
 export const pauseGame = (): void => {

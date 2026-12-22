@@ -47,6 +47,7 @@ export interface PlatformFlags {
   isYandex: boolean
   isPoki: boolean
   isKongregate: boolean
+  isGameSnacks: boolean
 }
 
 export type GlitchLicenseStatus = 'pending' | 'ok' | 'denied'
@@ -100,6 +101,10 @@ export interface ResolvedCapabilities {
    *  own game CDN (host undocumented) and from a pre-publish Preview sandbox,
    *  so a hostname gate could only break review. Flag-only, like Poki. */
   allowedToShowOnKongregate: boolean
+  /** Always true on GameSnacks builds. The upload is served on gamesnacks.com,
+   *  Google Play Games and every partner site that embeds it, plus the
+   *  Developer Console's Preview. Flag-only, like Poki. */
+  allowedToShowOnGameSnacks: boolean
   /** True when Glitch was selected but their license API rejected the player. */
   isGlitchDenied: boolean
   /** True when the build targets a platform AND the license check has settled.
@@ -170,7 +175,7 @@ export const resolveCapabilities = (input: CapabilitiesInput): ResolvedCapabilit
   const parentOrigin = input.parentOrigin ?? ''
 
   const isNotPlatformBuild =
-    !flags.isCrazyWeb && !flags.isWaveDash && !flags.isItch && !flags.isGlitch && !flags.isGameDistribution && !flags.isPlaygama && !flags.isGamepix && !flags.isGameMonetize && !flags.isYandex && !flags.isPoki && !flags.isKongregate
+    !flags.isCrazyWeb && !flags.isWaveDash && !flags.isItch && !flags.isGlitch && !flags.isGameDistribution && !flags.isPlaygama && !flags.isGamepix && !flags.isGameMonetize && !flags.isYandex && !flags.isPoki && !flags.isKongregate && !flags.isGameSnacks
 
   // Each `allowedToShowOnX` gate is wrapped in an `import.meta.env.VITE_APP_X`
   // env-literal `if`-block (NOT a ternary — empirically esbuild folds
@@ -238,8 +243,11 @@ export const resolveCapabilities = (input: CapabilitiesInput): ResolvedCapabilit
   // Kongregate: flag only, no hostname literal (same reasoning as Poki).
   const allowedToShowOnKongregate = flags.isKongregate || isNotPlatformBuild
 
+  // GameSnacks: flag only, no hostname literal (partner sites embed it anywhere).
+  const allowedToShowOnGameSnacks = flags.isGameSnacks || isNotPlatformBuild
+
   const anyPlatform =
-    flags.isCrazyWeb || flags.isWaveDash || flags.isItch || flags.isGlitch || flags.isGameDistribution || flags.isPlaygama || flags.isGamepix || flags.isGameMonetize || flags.isYandex || flags.isPoki || flags.isKongregate
+    flags.isCrazyWeb || flags.isWaveDash || flags.isItch || flags.isGlitch || flags.isGameDistribution || flags.isPlaygama || flags.isGamepix || flags.isGameMonetize || flags.isYandex || flags.isPoki || flags.isKongregate || flags.isGameSnacks
   const showOnlyAvailableText = anyPlatform && glitchLicenseStatus !== 'pending'
 
   // `plattformText` moved to App.vue (env-literal ladder) so per-platform
@@ -259,6 +267,7 @@ export const resolveCapabilities = (input: CapabilitiesInput): ResolvedCapabilit
     allowedToShowOnYandex,
     allowedToShowOnPoki,
     allowedToShowOnKongregate,
+    allowedToShowOnGameSnacks,
     isGlitchDenied,
     showOnlyAvailableText
   }

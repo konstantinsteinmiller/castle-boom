@@ -9,6 +9,7 @@
         GameIcon(name="nut")
       span.bolt-num {{ fmt(hud.bolts) }}
     button.mute(
+      v-if="ownMuteShown"
       type="button"
       :class="{ muted: gameMuted }"
       :aria-label="t(gameMuted ? 'hud.unmute' : 'hud.mute')"
@@ -34,7 +35,7 @@ import KeyCap from './KeyCap.vue'
 import { formatCount } from '@/utils/localeNumber'
 import { registerQaAdTap } from '@/use/useQaAdTrigger'
 import { toggleHelp } from '@/game/help'
-import { gameMuted, toggleGameMute } from '@/use/useGameMute'
+import { gameMuted, ownMuteShown, toggleGameMute } from '@/use/useGameMute'
 import { noteMuteTap } from '@/use/devCheats'
 
 defineEmits<{ pause: [] }>()
