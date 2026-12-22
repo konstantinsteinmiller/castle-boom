@@ -4,7 +4,7 @@ import {
 import type { GameMode } from '../engine/app'
 import { getRenderer } from '../engine/renderer'
 import { buildPip, animatePip } from '../models/npc'
-import { buildGauss, poseGauss, newGaussPose, setGaussGlow, type GaussRig } from '../models/gauss'
+import { buildGauss, poseGauss, newGaussPose, setGaussGlow, GAUSS_GAIT, type GaussRig } from '../models/gauss'
 import { buildStasisCapsule, type StasisCapsule } from '../models/stasis'
 import { BAY, FLUX_CAP_AT, GAUSS_CAP_AT, bayDir, bayPoint } from '../world/hubLayout'
 import { buildDiorama, type Diorama } from '../models/diorama'
@@ -22,7 +22,7 @@ import { setMusicTrack } from '@/use/useSound'
 import { sceneQuality } from '../engine/quality'
 import {
   CARD_FROM, CREDITS_FROM, FREE_FROM, FREE_TO, LAB_FROM, OPEN_FROM, OPEN_TO, STEP_FROM, STEP_TO, SUNRISE_FROM, THAW_FROM, THAW_TO,
-  CAPTIONS, captionAt, nextBeat, ramp, shotAt, type Speaker
+  CAPTIONS, captionAt, gaussWalk, nextBeat, ramp, shotAt, type GaussWalk, type Speaker
 } from './endingScript'
 import { endingUi } from './endingUi'
 
@@ -71,6 +71,7 @@ export class EndingMode implements GameMode {
   private readonly gauss: GaussRig
   private readonly gaussRoot = new Group()
   private readonly gp = newGaussPose()
+  private readonly gw: GaussWalk = { x: 0, z: 0, yaw: 0, dist: 0, walk: 0, fwd: 1, side: 0, stride: 0 }
   private readonly pip: Rig
   private readonly pipRoot = new Group()
   private readonly atlas: Rig
@@ -267,11 +268,17 @@ export class EndingMode implements GameMode {
     const gp = this.gp
     gp.asleep = 1 - ramp(OPEN_TO - 1, STEP_FROM, t)
     gp.look = step > 0.5 ? 0.6 : 0
+    // She walks out on her own legs: the stride phase follows the distance.
+    const w = gaussWalk(t, this.gw, GAUSS_GAIT)
+    gp.walk = w.walk
+    gp.stride = w.stride
+    gp.fwd = w.fwd
+    gp.side = w.side
     poseGauss(this.gauss, gp, t)
     setGaussGlow(this.gauss, ramp(THAW_FROM, STEP_TO, t), 0.5 + 0.5 * Math.sin(t * 3))
-    const [sx, sz] = bayDir(1.3 * step, 1.4 * step)
+    const [sx, sz] = bayDir(w.x, w.z)
     this.gaussRoot.position.set(GAUSS_CAP.x + sx, 0, GAUSS_CAP.z + sz)
-    this.gaussRoot.rotation.y = BAY.yaw + 0.4 * step
+    this.gaussRoot.rotation.y = BAY.yaw + w.yaw
     // Pip bouncing with joy once she is out; Atlas at hand.
     const joy = ramp(STEP_TO, STEP_TO + 0.5, t)
     animatePip(this.pip, t)

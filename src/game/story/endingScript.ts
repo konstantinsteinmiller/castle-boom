@@ -78,3 +78,81 @@ export const nextBeat = (t: number): number => {
 
 export const clamp01 = (x: number): number => Math.max(0, Math.min(1, x))
 export const ramp = (a: number, b: number, t: number): number => clamp01((t - a) / (b - a))
+
+const smooth01 = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k) }
+
+/** Where Gauss walks to from her capsule (bay frame, m: x toward Flux's capsule, z toward the teleporter). */
+export const STEP_TO_AT: readonly [number, number] = [1.3, 1.4]
+/** Which way she faces when she stops (rad from the bay's +z, toward +x): toward the camera. */
+export const STEP_END_YAW = 0.4
+
+/** Her gait (kept in step with `models/gauss.ts`'s `GAUSS_GAIT`, which the
+ *  rig poses with): the stride phase is integrated against it here. */
+export interface WalkGait { L: number; A: number; beta: number; knee: number; hipW: number; side?: number }
+
+export interface GaussWalk {
+  /** Her place in the bay frame, from the capsule's centre (m). */
+  x: number
+  z: number
+  /** Her facing (rad from the bay's +z toward +x). */
+  yaw: number
+  /** Metres walked so far (the stride phase follows it). */
+  dist: number
+  /** How much of a stride she takes, 0 standing … 0.6 full (`gaitAmp`). */
+  walk: number
+  /** Her travel in her own frame: forward and to her right (a unit vector). */
+  fwd: number
+  side: number
+  /** The stride phase (rad, 2π per two steps). */
+  stride: number
+}
+
+/**
+ * Gauss's walk out of the thawed capsule (STEP_FROM → STEP_TO): a gentle start
+ * and stop (15 % of the time each) round a steady pace, so the stride phase
+ * (`dist`) and the legs slow with her and the feet stay planted. She turns
+ * to walk where she goes, and turns back toward the camera as she stops.
+ */
+const HEADING = Math.atan2(STEP_TO_AT[0], STEP_TO_AT[1])
+const LEN = Math.hypot(STEP_TO_AT[0], STEP_TO_AT[1])
+const pathK = (e: number): number => (e < 0.15 ? (e * e) / 0.255 : e > 0.85 ? 1 - ((1 - e) * (1 - e)) / 0.255 : (e - 0.075) / 0.85)
+const yawAt = (e: number): number => HEADING * smooth01(e / 0.2) + (STEP_END_YAW - HEADING) * smooth01((e - 0.8) / 0.2)
+const walkAt = (e: number): number => (e > 0 && e < 1 ? 0.6 * Math.max(0.25, Math.min(1, e * 5, (1 - e) * 5)) : 0)
+/** The metres a gait cycle covers at this walk and sideways share (`motion.ts`'s `cycleLen` of `swingA`). */
+const cycleAt = (g: WalkGait, walk: number, side: number): number => {
+  const a = g.A * Math.min(1, walk / 0.35) * (1 - (g.side ?? 0.65) * Math.min(1, Math.abs(side)))
+  return Math.max(0.35 * (2 * g.L * Math.sin(g.A)) / g.beta, (2 * g.L * Math.sin(a)) / g.beta)
+}
+/** Steps of the stride integral over the whole walk (a pure function of `t`: a tap may jump the film). */
+const STRIDE_STEPS = 240
+
+/**
+ * Gauss's walk out of the thawed capsule (STEP_FROM → STEP_TO): a gentle start
+ * and stop (15 % of the time each) round a steady pace. She turns to walk
+ * where she goes, and turns back toward the camera as she stops. The stride
+ * phase is the integral of the ground covered (and the feet's shuffle round
+ * a turn, `hipW` a radian) over the cycle length at the step she takes then,
+ * so the shorter first and last steps keep their feet planted too.
+ */
+export const gaussWalk = (t: number, out: GaussWalk, g: WalkGait): GaussWalk => {
+  const e = ramp(STEP_FROM, STEP_TO, t)
+  const k = pathK(e)
+  out.x = STEP_TO_AT[0] * k
+  out.z = STEP_TO_AT[1] * k
+  out.dist = LEN * k
+  out.yaw = yawAt(e)
+  out.walk = walkAt(e)
+  out.fwd = Math.cos(HEADING - out.yaw)
+  out.side = Math.sin(HEADING - out.yaw)
+  let stride = 0
+  const n = Math.ceil(STRIDE_STEPS * e)
+  for (let i = 0; i < n; i++) {
+    const a = (i / STRIDE_STEPS)
+    const b = Math.min(e, (i + 1) / STRIDE_STEPS)
+    const m = (a + b) / 2
+    const ground = LEN * (pathK(b) - pathK(a)) + g.hipW * Math.abs(yawAt(b) - yawAt(a))
+    stride += (ground * 2 * Math.PI) / cycleAt(g, Math.max(walkAt(m), 1e-3), Math.sin(HEADING - yawAt(m)))
+  }
+  out.stride = stride
+  return out
+}

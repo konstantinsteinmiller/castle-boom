@@ -1,6 +1,8 @@
 import { AdditiveBlending, BufferGeometry, Color, DoubleSide, LatheGeometry, Mesh, MeshBasicMaterial, Vector2 } from 'three'
 import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, lathe, stripUv, xform, type Rig, type V3, pose, nudge } from './kit'
 import { PAL } from './palette'
+import { legL, legR, gaitDir, gaitLegs, stanceDrop } from './gait'
+import { gaitAmp, newMotion, type GaitSpec } from './motion'
 
 /**
  * ─── Prof. Gauss ─────────────────────────────────────────────────────────────
@@ -232,27 +234,64 @@ export interface GaussPose {
   slap: number
   /** Asleep in stasis: head bowed, arms slack, 0..1. */
   asleep: number
+  /** A walk: how much of a stride she takes (0 = standing; `gaitAmp`). */
+  walk: number
+  /** The stride phase (rad, 2π per two steps), advanced by the distance she
+   *  has walked (`GAUSS_GAIT`'s cycle), so a planted foot stays planted. */
+  stride: number
+  /** Her travel in her own frame: the share forward (+Z) and to her right (+X). */
+  fwd: number
+  side: number
 }
 
-export const newGaussPose = (): GaussPose => ({ lever: 0, disc: 0, stagger: 0, look: 0, slap: 0, asleep: 0 })
+export const newGaussPose = (): GaussPose => ({ lever: 0, disc: 0, stagger: 0, look: 0, slap: 0, asleep: 0, walk: 0, stride: 0, fwd: 1, side: 0 })
+
+/**
+ * Her legs for `models/gait.ts`'s planted-foot walk: hip pivot → sole 0.74 m
+ * on the rig (hips 0.78, the hip bone 0.04 lower, the thigh 0.34, the shin and
+ * shoe to the sole 0.40). A careful, unhurried step, the foot planted a little
+ * longer than it swings.
+ */
+export const GAUSS_GAIT: GaitSpec = { L: 0.74, A: 0.36, beta: 0.56, knee: 0.8, hipW: 0.08 }
+const walkM = newMotion(0)
 
 export const poseGauss = (rig: Rig, p: GaussPose, t: number): void => {
   const br = Math.sin(t * 1.9) * (1 - p.asleep)
   const jit = p.stagger * Math.sin(t * 43) * 0.05
-  nudge(rig, 'hips', 0, -0.012 * br - 0.05 * p.stagger, 0)
+  // The walk: both legs at the stride phase, the hips riding over the stance
+  // leg (its sole stays on the floor), the arms swinging against the legs.
+  const wk = p.walk > 0 ? gaitAmp(p.walk) : 0
+  if (wk > 0) {
+    walkM.walk = p.walk
+    walkM.phase = p.stride
+    walkM.fwd = p.fwd
+    walkM.side = p.side
+    walkM.dash = 0
+    gaitLegs(GAUSS_GAIT, walkM, wk)
+  } else {
+    legL.th = legL.knee = legR.th = legR.knee = 0
+    gaitDir.f = 1
+    gaitDir.s = gaitDir.bias = 0
+  }
+  const f = gaitDir.f
+  const sd = gaitDir.s
+  const armL = wk > 0 ? (legR.th / GAUSS_GAIT.A) * 0.28 * wk : 0
+  const armR = wk > 0 ? (legL.th / GAUSS_GAIT.A) * 0.28 * wk : 0
+  // (The breath's bob gives way to the walk's, or a planted sole would sink and lift with it.)
+  nudge(rig, 'hips', 0, -0.012 * br * (1 - wk) - 0.05 * p.stagger - (wk > 0 ? stanceDrop(GAUSS_GAIT) : 0), 0)
   pose(rig, 'spine', 0.08 * p.stagger + 0.06 * p.asleep, 0.25 * p.lever, jit)
   pose(rig, 'chest', 0.02 * br + 0.1 * p.lever, -0.1 * p.disc, -jit)
   pose(rig, 'head', 0.35 * p.asleep + 0.1 * p.stagger - 0.04 * br, 0.5 * p.look, jit * 2 + 0.06 * (1 - p.asleep) * Math.sin(t * 0.7))
   // Right arm: at rest by her side, or down onto the lever and pulled.
   const lv = Math.min(1, p.lever * 1.6)
   const pull = Math.max(0, p.lever * 1.6 - 0.6)
-  pose(rig, 'shoulderR', 0.1 - 1.1 * lv + 0.5 * pull - 2.2 * p.slap, 0, 0.14 - 0.3 * lv - 0.2 * p.slap)
+  pose(rig, 'shoulderR', 0.1 - 1.1 * lv + 0.5 * pull - 2.2 * p.slap - armR, 0, 0.14 - 0.3 * lv - 0.2 * p.slap)
   pose(rig, 'elbowR', -0.35 - 0.4 * lv * (1 - pull), 0, 0)
   // Left arm: at rest, or forward, pressing the disc into Flux's chest.
-  pose(rig, 'shoulderL', 0.1 - 1.45 * p.disc - 0.35 * p.stagger, 0.2 * p.disc, -0.14 - 0.2 * p.stagger + 0.08 * p.asleep)
+  pose(rig, 'shoulderL', 0.1 - 1.45 * p.disc - 0.35 * p.stagger - armL, 0.2 * p.disc, -0.14 - 0.2 * p.stagger + 0.08 * p.asleep)
   pose(rig, 'elbowL', -0.35 - 0.2 * p.disc - 0.9 * p.stagger, 0, 0)
-  pose(rig, 'hipL', -0.08 * p.stagger, 0, -0.03)
-  pose(rig, 'hipR', 0.06 * p.stagger, 0, 0.03)
-  pose(rig, 'kneeL', 0.14 * p.stagger, 0, 0)
-  pose(rig, 'kneeR', 0, 0, 0)
+  pose(rig, 'hipL', -0.08 * p.stagger - legL.th * f, 0, -0.03 + legL.th * sd - gaitDir.bias)
+  pose(rig, 'hipR', 0.06 * p.stagger - legR.th * f, 0, 0.03 + legR.th * sd + gaitDir.bias)
+  pose(rig, 'kneeL', 0.14 * p.stagger + legL.knee, 0, 0)
+  pose(rig, 'kneeR', legR.knee, 0, 0)
 }
