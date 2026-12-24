@@ -1,5 +1,5 @@
 import { audio, audioAllowed } from './engine'
-import { getSong, makeOut, playStep, playJingleNotes, type Out, type Song, type SongId, type TrackId } from './songs'
+import { getSong, makeOut, playStep, warmSong, playJingleNotes, type Out, type Song, type SongId, type TrackId } from './songs'
 import { MUSIC_FILES } from '../assets/overrides'
 import { registerHtmlAudio, unregisterHtmlAudio } from '@/use/useAssets'
 
@@ -125,11 +125,34 @@ const startSong = (id: SongId, at: number | null, fadeIn: number, allowResume: b
   tick()
 }
 
+/** The songs that may start next with a player in the middle of a fight: the
+ *  next one in the rotation and, on a mission, the boss's. */
+export const songsAhead = (a: TrackId | null, at: number): SongId[] =>
+  !a || OWN_SONG(a) ? [] : [...(a === 'hub' ? [] : ['boss' as const]), songFor(a, at + 1)]
+
+/** A slice of preparing them, and the pause to the next one: done within
+ *  about three seconds on a weak phone, so mostly while the mission loads. */
+const WARM_MS = 4
+const WARM_GAP_MS = 16
+let warmTimer: number | null = null
+
+/** Get those songs ready in small slices, so that none of them stalls the
+ *  frame it starts in (the boss's used to, as he landed). */
+const warmAhead = (): void => {
+  if (warmTimer !== null) return
+  warmTimer = window.setTimeout(() => {
+    warmTimer = null
+    const a = audio()
+    if (a && songsAhead(area, slot).some(id => !MUSIC_FILES.has(id) && !warmSong(a.ctx, getSong(id), WARM_MS))) warmAhead()
+  }, WARM_GAP_MS)
+}
+
 /** The end of a pass: hand over to the next song in the rotation, or repeat. */
 const endOfPass = (): void => {
   if (!song || !out) return
   if (shouldRotate(area, playing, played)) {
     slot = (slot + 1) % ROTATION_SIZE
+    warmAhead()
     const next = songFor(area ?? 'hub', slot)
     if (MUSIC_FILES.has(next)) {
       stopMusic(0.8)
@@ -273,6 +296,7 @@ export const playMusic = (id: TrackId): void => {
     return
   }
   area = id
+  warmAhead()
   if (isMusicRunning() && keepsPlaying(id, playing, slot)) return
   stopMusic(0.15)
   begin(songFor(id, slot))

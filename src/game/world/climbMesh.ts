@@ -4,6 +4,7 @@ import { CELL, WALL_H, Cell, Ramp, pitKindOf, type MapData, type Door, type Terr
 import type { Theme } from './themes'
 import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
+import { inkMesh, wallInk, INK_LINE, type InkWall } from './wallInk'
 import { rcyl, rcone, cap, rbox, xform, paint, paintBy, merge, sph, torus, stripUv, asPlain, lathe } from '../models/kit'
 import { mulberry32 } from './rng'
 import { noSlice, type Slice } from '../engine/slicer'
@@ -243,7 +244,7 @@ export const buildClimbLevel = async (
   const snowy = theme.id === 'cryo'
   const pitKindAt = (k: number) => pitKindOf(t, roomOf(k))
 
-  type Parts = { batches: QuadBatch[]; decor: BufferGeometry[][]; glows: BufferGeometry[][]; lava: BufferGeometry[][] }
+  type Parts = { ink: Map<number, BufferGeometry>; batches: QuadBatch[]; decor: BufferGeometry[][]; glows: BufferGeometry[][]; lava: BufferGeometry[][] }
   /** The set dressing's vertex runs by prop index, filled by the pass that builds its room. */
   const dressRuns: Array<{ room: number; toon: [number, number]; glow: [number, number] } | null | undefined> = []
 
@@ -259,6 +260,8 @@ export const buildClimbLevel = async (
     const decor: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     const glows: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     const lava: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+    // A light build's walls have no trim to carry an outline: their lines alone.
+    const inkWalls: InkWall[] = []
     // Corner pilasters, deduplicated: the lowest foot and highest top seen.
     // Each corner also counts the wall runs meeting at it (`axes`: 1 along x,
     // 2 along z) and whether any of them is a room's: a straight joint inside a
@@ -460,6 +463,12 @@ export const buildClimbLevel = async (
             const through = (x: number): boolean => win && windowFaces.has(`${K(i + Math.sign(x - mx), j)}:${e.di},${e.dj}`)
             if (!through(ax)) addCorner(ax, az, o, low, topY, alongX, c !== Cell.Corridor)
             if (!through(bx)) addCorner(bx, bz, o, low, topY, alongX, c !== Cell.Corridor)
+            if (LITE) {
+              inkWalls.push({
+                owner: o, ax, az, bx, bz, nx: e.n[0], nz: e.n[2], low, top: topY, foot: t.pit[k] || ramp ? null : t.floor[k]!,
+                ...(win ? { across: [low + WIN_SILL - INK_LINE, low + WIN_TOP] } : {})
+              })
+            }
             const bands = Math.max(1, Math.ceil((topY - low) / BAND - 0.05))
             if (mine && win) {
               // The frame: a lintel bar, a sill, an upright at each end (the next cell's is its neighbour's).
@@ -794,7 +803,7 @@ export const buildClimbLevel = async (
       glows[o]!.push(xform(piece('rewardRing', () => paint(torus(0.62, 0.05, 6, 24), '#8dff7a')), [r.x, r.y + 0.15, r.z], [Math.PI / 2, 0, 0]))
     }
     await slice()
-    return { batches, decor, glows, lava }
+    return { batches, decor, glows, lava, ink: wallInk(inkWalls, keep) }
   }
 
   // ── Secret false walls: a striped slab over the alcove's mouth, each its
@@ -886,6 +895,8 @@ export const buildClimbLevel = async (
         glowGeo[r] = gg
         g.add(still(new Mesh(gg, glowVC())))
       }
+      const lines = parts.ink.get(r)
+      if (lines) g.add(inkMesh(lines))
       if (parts.lava[r]!.length) g.add(new Mesh(merge(parts.lava[r]!), lavaMaterial()))
       secretWalls.forEach((w, k) => { if (secretOwner[k] === r) g.add(w) })
       onProgress?.(++n / ids.length)

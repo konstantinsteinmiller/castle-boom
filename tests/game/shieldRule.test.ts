@@ -31,7 +31,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 import { Scene } from 'three'
 import { createEnemy, updateEnemy, parryWindow, PARRY_WINDOW, PARRY_TOUCH_MUL } from '@/game/sim/enemies'
 import { createBoss, startBossIntro, updateBoss } from '@/game/sim/bosses'
-import { CombatSystem, blockCut, shotBlockable, BLOCK_CUT, AOE_BLOCK_CUT, SHELL_BLOCK_CUT, type CombatHost } from '@/game/sim/combat'
+import { CombatSystem, blockCut, shotBlockable, BLOCK_CUT, AOE_BLOCK_CUT, SHELL_BLOCK_CUT, LIGHT_BLOCK_CUT, type CombatHost } from '@/game/sim/combat'
 import { Mission, type MissionSetup } from '@/game/sim/mission'
 import { baseStats } from '@/game/sim/stats'
 import { createInput, consumeEdges, type Input } from '@/game/engine/input'
@@ -139,7 +139,8 @@ describe('every machine\'s every attack follows the rule', () => {
         }
         seen.push(...out)
       }
-      for (const a of seen) expect([BLOCK_CUT, AOE_BLOCK_CUT], `${kind} ${a.what}`).toContain(a.cut)
+      // (The Shade's landing is the one light blow: 90 %, owner 2026-12-23.)
+      for (const a of seen) expect(kind === 'shade' ? [BLOCK_CUT, LIGHT_BLOCK_CUT] : [BLOCK_CUT, AOE_BLOCK_CUT], `${kind} ${a.what}`).toContain(a.cut)
     })
   }
 

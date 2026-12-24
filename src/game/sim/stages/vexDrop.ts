@@ -1,7 +1,5 @@
 import { AdditiveBlending, CylinderGeometry, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
-import { staticProp } from '../../models/kit'
-import { toonVC, glowVC } from '../../models/toon'
-import { vexShipParts, SHIP_SCALE } from '../tutorialOpening'
+import { buildVexShip, SHIP_SCALE } from '../tutorialOpening'
 import { wake } from '../enemies'
 import type { Enemy, World } from '../world'
 import type { Terrain } from '../../world/levelGen'
@@ -55,8 +53,7 @@ export class VexDrop implements StageFeature {
   private dir: [number, number] = [1, 0]
 
   constructor(private readonly host: DropHost, private readonly terrain: Terrain) {
-    const parts = vexShipParts()
-    const g = staticProp(parts.toon, parts.glow, toonVC(), glowVC(), 0.06)
+    const g = buildVexShip()
     g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
     this.ship.add(g)
     this.ship.scale.setScalar(SHIP_SCALE)

@@ -510,7 +510,7 @@ armour comes out of this shaft.
   hop!" The islands stay a walk for anyone who steps past the cart.
 - Boss intro, VB: **"Time for a deep check-up! DRILL MASTER!"**
 - The fight: it burrows and erupts under Flux, lobs drill bombs and
-  charges. In phase 2 it starts a quake: rings on the floor and falling rock.
+  flies at him drill first. In phase 2 it starts a quake: rings on the floor and falling rock.
   It is weak to Magnet Pull, copied at the foundry. A: "Magnet Pull hurts
   this one!"
 - Freed: its drill-bit crest stops spinning red and glows ochre, and the

@@ -3,7 +3,7 @@ import type { World } from './world'
 import type { EnemyKind } from '../models/enemies'
 import {
   ROLLER_LUNGE_MAX, HOPPER_LEAP_R, BRUTE_RUSH_MAX, BRUTE_STOMP_MAX, STALKER_LUNGE_R, PUFFER_SWELL_R, MOLE_STRIKE, MOLE_LUNGE_R,
-  GOLEM_RAM_R, GATE_STOMP_R, SHADE_REACH, SCRAPLING_REACH
+  GOLEM_RAM_R, GATE_STOMP_R, SHADE_REACH, SHADE_LEAP_MAX, SCRAPLING_REACH
 } from './enemies'
 import { PLAYER_R } from './constants'
 
@@ -41,8 +41,8 @@ const KINDS: Partial<Record<EnemyKind, Record<string, number>>> = {
   echo: { volley: ANYWHERE, lob: ANYWHERE },
   hornet: { dive: 14 },
   stalker: { lunge: STALKER_LUNGE_R },
-  // The Shade's slash (its leap is a move, not an attack: no wind-up ring).
-  shade: { slash: SHADE_REACH + 0.5 + PLAYER_R },
+  // The Shade's slash, and its leap (the blow is in the landing).
+  shade: { slash: SHADE_REACH + 0.5 + PLAYER_R, leap: SHADE_LEAP_MAX },
   scrapling: { swing: SCRAPLING_REACH + 0.35 + PLAYER_R },
   bulwark: { shot: ANYWHERE },
   ember: { lunge: STALKER_LUNGE_R },
@@ -99,6 +99,10 @@ export const BOSS_REACH: Record<string, number> = {
   bubbleVolley: ANYWHERE,
   bladeBoomerang: ANYWHERE,
   neonVolley: ANYWHERE,
+  spinLunge: 9, // a 7.5 m lunge, his blades 1.6 m round him
+  whirlwindDash: 14, // down a line, 14 m of it
+  boreFlight: 13, // straight at him, 13 m of it
+  shadowCopies: ANYWHERE, // his copies run to him; he picks what reaches from the dark
   droneSwarm: ANYWHERE,
   rotorStorm: ANYWHERE,
   // #188 Every Master's charged attacks: the homing salvo flies anywhere;

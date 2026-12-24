@@ -53,6 +53,28 @@ and the file watcher off, and the live leaderboard blanked
 finished test mission would otherwise post a real score). Modules already
 loaded stay as they were; restart the server and reload to pick up edits.
 
+`#/boss-lab` is the dev-only boss lab: a boss with his real AI and attacks, a
+button for each attack and move, his triangle count, and the sculpted model
+next to the one drawn in code (`?boss=blazeMaster&view=both&play=fireWave`).
+The sculpt is built by the scripts in `tools/blender`.
+The lab also shows the Crimson, the Steel Hound and Flux. The first two are in
+the game with the switch below (the tutorial's window fight, Blaze's challenge
+room); Flux's sculpt is for review only.
+With `VITE_APP_HD_BOSSES=true` in `.env` the game itself shows the sculpted
+bosses too, where one exists; without that line every boss is the one drawn in
+code and none of their model files ship. Each scene fetches the models of
+the bosses it shows before it is built, a weak device the light version
+(`src/assets/models/lite`), a medium one too once it has been seen running
+under 35 fps (`src/game/engine/lightModels.ts`, `?perf=models-light` /
+`models-full` pins it); the Lab hall's holograms and Dr. Vex's projection in
+the tutorial are the light ones on every device; the Scrapyard Master's two little clones have one of
+their own (`small`). To measure: `?perf=boss-drawn`
+(the drawn bosses), `?perf=boss-full` (every device gets the full sculpt).
+
+The scrap pup is sculpted too (`tools/blender/scrap_pup.py`): one version for
+strong devices, a lighter one for the rest. `#/models?m=pup` shows both beside
+the one drawn in code, `?perf=pup-drawn` plays with that one.
+
 `#/levels` is the dev-only level lab. Its Play button, or an address typed by
 hand, `#/?level=stage&sector=magnet&seed=0&plevel=19`, boots straight into
 that level, ahead of a resume point and ahead of the first-run intro and

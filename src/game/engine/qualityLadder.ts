@@ -13,6 +13,7 @@
 //   2. No cartoon outlines at all — only while the window runs under 35 fps
 //      (owner, 2026-12-21: the outlines are the game's look; a device that
 //      holds 35 fps over a 5 s window keeps them, rung 1 is as far as it goes).
+//      A weak device keeps them above 20 fps (owner, 2026-12-23).
 //
 // A rung that did not lift the next window by 8 % is taken back and the
 // ladder stops there for the session: a display capped at 30 Hz (a phone's
@@ -27,7 +28,9 @@
 import { perfFlag } from '@/use/perfVariants'
 import { setOutlinesVisible } from '../models/toon'
 import { setLiteDecor } from './sceneTier'
+import { deviceClass } from '@/use/deviceProfile'
 import { outlinesDroppedByWatch } from './outlineWatch'
+import { modelWatchOpen, noteModelWindow } from './lightModels'
 
 export const LADDER_LEGACY = perfFlag('ladder-legacy')
 /** Under this median frame rate a window steps down. */
@@ -37,10 +40,17 @@ export const LADDER_GAIN = 1.08
 export const LADDER_TOP = 2
 /** The outlines (rung 2) go only under this median frame rate. */
 export const OUTLINE_KEEP_FPS = 35
+/** …and on a weak device, whose usual pace is under that. */
+export const WEAK_OUTLINE_KEEP_FPS = 20
+// (The class, not `deviceTier`: asked this early, the tier would be settled before the rung is.)
+const weak = (): boolean => { try { return deviceClass() === 'weak' } catch { return false } }
+const keepFps = (): number => weak() ? WEAK_OUTLINE_KEEP_FPS : OUTLINE_KEEP_FPS
 const WINDOW_MS = 5000
 // v2 (2026-12-21): a rung 2 remembered under the old rule (outlines off under
 // 50 fps) is not trusted; the device starts on rung 1 at most and is judged again.
-const KEY = 'megadroid.quality2'
+// v3 (2026-12-23): the same for a weak device's rung 2, judged at 35 fps then.
+const KEY = 'megadroid.quality3'
+const V2_KEY = 'megadroid.quality2'
 const OLD_KEY = 'megadroid.quality'
 
 const param = (name: string): string | null => {
@@ -60,7 +70,10 @@ const load = (): number => {
   if (forced !== null) return forced
   if (LADDER_LEGACY) return 0
   try {
-    const n = Number(localStorage.getItem(KEY) ?? Math.min(1, Number(localStorage.getItem(OLD_KEY) ?? 0)))
+    const v2 = localStorage.getItem(V2_KEY)
+    const old = v2 === null ? Math.min(1, Number(localStorage.getItem(OLD_KEY) ?? 0))
+      : weak() ? Math.min(1, Number(v2)) : Number(v2)
+    const n = Number(localStorage.getItem(KEY) ?? old)
     return Number.isInteger(n) && n >= 0 && n <= LADDER_TOP ? n : 0
   } catch { return 0 }
 }
@@ -101,10 +114,10 @@ export const windowFps = (intervals: readonly number[]): number => {
  * last one (it did not help), 'keep' it (it helped: remember it), or 'hold'.
  * Pure, for tests.
  */
-export const ladderVerdict = (fps: number, at: number, before: number | null): 'down' | 'undo' | 'keep' | 'hold' => {
+export const ladderVerdict = (fps: number, at: number, before: number | null, keepOutlines = OUTLINE_KEEP_FPS): 'down' | 'undo' | 'keep' | 'hold' => {
   if (before !== null) return fps >= before * LADDER_GAIN ? 'keep' : 'undo'
   if (fps < LADDER_MIN_FPS && at < LADDER_TOP - 1) return 'down'
-  if (fps < OUTLINE_KEEP_FPS && at === LADDER_TOP - 1) return 'down'
+  if (fps < keepOutlines && at === LADDER_TOP - 1) return 'down'
   return 'hold'
 }
 
@@ -120,14 +133,18 @@ export const ladderPlaying = (on: boolean): void => {
 /** Flux walked into another room: the window starts again past the door. */
 export const ladderRoomEntry = (): void => { restart() }
 
-/** Every frame, with its interval (ms). One branch while settled or idle. */
+/** Every frame, with its interval (ms). A branch or two while settled or idle.
+ *  Its windows also tell who gets the light models (`lightModels.ts`), which
+ *  goes on after the ladder has settled. */
 export const sampleLadderFrame = (ms: number): void => {
-  if (settled || !playing) return
+  if (!playing || (settled && !modelWatchOpen())) return
   if (ms > 0 && ms < 500) { samples.push(ms); sampled += ms }
   if (sampled < WINDOW_MS) return
   const fps = windowFps(samples)
   restart()
-  const v = ladderVerdict(fps, step, judging)
+  noteModelWindow(fps)
+  if (settled) return
+  const v = ladderVerdict(fps, step, judging, keepFps())
   if (v === 'down') {
     judging = fps
     apply(step + 1)

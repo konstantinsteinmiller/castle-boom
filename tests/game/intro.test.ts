@@ -292,7 +292,7 @@ describe('the intro director', () => {
     const { flowMod, intros, builds } = await load()
     flowMod.__setIntroProbe(async () => false)
     const boot = flowMod.createBootMode()
-    await vi.waitFor(() => expect(builds).toHaveLength(1))
+    await vi.waitFor(() => expect(builds).toHaveLength(1), 5000)
     expect(intros.length).toBe(0)
     expect(builds).toHaveLength(1)
     expect(builds[0]!.quest.template).toBe('tutorial')

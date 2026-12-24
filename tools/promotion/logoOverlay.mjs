@@ -76,10 +76,12 @@ export const pickSpot = async (png, w, h, bw, bh, corners = CORNERS) => {
   const at = {
     'top-right': { left: w - margin - bw, top: margin },
     'bottom-left': { left: margin, top: h - margin - bh },
-    'bottom-right': { left: w - margin - bw, top: h - margin - bh }
+    'bottom-right': { left: w - margin - bw, top: h - margin - bh },
+    // Only when a cover asks for it (two fighters, one in each bottom corner): never a default corner.
+    'bottom-centre': { left: Math.round((w - bw) / 2), top: h - margin - bh }
   }
   let best = null
-  for (const corner of corners.filter((c) => CORNERS.includes(c))) {
+  for (const corner of corners.filter((c) => at[c])) {
     const { left, top } = at[corner]
     // A box that would reach into the top-left quadrant is not a candidate.
     if (left < w / 2 && top < h / 2) continue

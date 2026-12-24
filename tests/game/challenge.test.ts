@@ -5,7 +5,7 @@
 // mini-boss registry, the Steel Hound's telegraphs, the new models' faces
 // (no z-fighting) and the strings in every locale.
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The blob shadow and the telegraph ring draw canvas textures (no 2D canvas
 // under jsdom); plain textures stand in.
@@ -23,7 +23,7 @@ import { createNav, findPath, hasLineOfSight } from '@/game/world/nav'
 import { MINI_BOSSES, MINI_BOSS_IDS, miniBossFor } from '@/game/sim/miniBoss/registry'
 import { STEEL_HOUND, LUNGE_TELE, BREATH_TELE, HOWL_TELE, EMBER_FALL, type HoundMem } from '@/game/sim/miniBoss/steelHound'
 import { createMiniBoss, startMiniBoss, updateMiniBoss, MINI_SHATTER_AT } from '@/game/sim/miniBosses'
-import { ChallengeRun, type ChallengeReward } from '@/game/sim/challenge'
+import { ChallengeRun, PRIZE_AFTER, type ChallengeReward } from '@/game/sim/challenge'
 import {
   challengeBolts, challengeRarityOdds, rollChallengeRarity, challengeItemLevel, mastersBeaten, hasChallengeRoom
 } from '@/game/data/challenge'
@@ -354,7 +354,7 @@ describe('the prize', () => {
 })
 
 /** A challenge room's runtime on a fake mission: what it shut, opened, said and paid. */
-const runner = () => {
+const runner = (unpaid = false) => {
   const map = generateMap({ seed: 4242, rooms: 9, boss: false, challenge: true })
   const ch = map.challenge!
   const room = map.rooms[ch.room]!
@@ -369,7 +369,7 @@ const runner = () => {
     music: (f) => log.music.push(f),
     sfx: () => {},
     reward: (r) => log.paid.push(r)
-  }, foe, { level: 8, masters: 3, boltMul: 1.1, rng: mulberry32(9) })
+  }, foe, { level: 8, masters: 3, boltMul: 1.1, rng: mulberry32(9) }, null, unpaid)
   return { map, ch, room, foe, log, player, run }
 }
 
@@ -398,17 +398,25 @@ describe('the challenge door and the fight', () => {
     expect(hud.titleKey).toBe('miniboss.steelHound')
     expect(hud.titleStyle).toBe('challenge')
     expect(log.music).toEqual([true])
-    // The kill: paid at once, the door opens when its death throes are over.
+    // The kill: the door opens as it breaks apart, the chest comes a second later.
     foe.state = 'dead'
     foe.hp = 0
     foe.deathT = 0
     run.update(1 / 60, 0, true)
-    expect(log.paid.length).toBe(1)
+    expect(log.paid).toEqual([])
+    expect(run.owed).toBe(true)
     expect(log.released).toEqual([])
     foe.deathT = MINI_SHATTER_AT
     run.update(1 / 60, 0, true)
     expect(log.released).toEqual([ch.door])
     expect(log.music).toEqual([true, false])
+    foe.deathT = MINI_SHATTER_AT + PRIZE_AFTER - 0.02
+    run.update(1 / 60, 0, true)
+    expect(log.paid).toEqual([])
+    foe.deathT = MINI_SHATTER_AT + PRIZE_AFTER
+    run.update(1 / 60, 0, true)
+    expect(log.paid.length).toBe(1)
+    expect(run.owed).toBe(false)
     for (let k = 0; k < 200; k++) run.update(1 / 60, 0, true)
     expect(log.paid.length).toBe(1)
     expect(log.released.length).toBe(1)
@@ -421,6 +429,8 @@ describe('the challenge door and the fight', () => {
     player.z = cellCenter(ch.at[1])
     run.update(1 / 60, 0, true)
     foe.state = 'dead'
+    foe.deathT = MINI_SHATTER_AT + PRIZE_AFTER
+    run.update(1 / 60, 0, true)
     run.update(1 / 60, 0, true)
     const r = log.paid[0]!
     expect(r.gel).toBe(true)
@@ -440,10 +450,47 @@ describe('the challenge door and the fight', () => {
     expect(run.state).toBe('won')
     expect(log.shut).toEqual([])
     expect(log.paid).toEqual([])
+    expect(run.owed).toBe(false)
+  })
+
+  it('never loses the prize to the wait: saved or left before the chest came, it is paid, once', () => {
+    // Reloaded in between: the chest stands there at once.
+    const a = runner(true)
+    a.foe.state = 'dead'
+    a.foe.deathT = 10
+    expect(a.run.owed).toBe(true)
+    for (let k = 0; k < 10; k++) a.run.update(1 / 60, 0, true)
+    expect(a.log.paid.length).toBe(1)
+    expect(a.run.owed).toBe(false)
+    // Leaving the mission in between, on the very tick of the kill too.
+    for (const ticks of [0, 1]) {
+      const b = runner()
+      b.player.x = cellCenter(b.ch.at[0])
+      b.player.z = cellCenter(b.ch.at[1])
+      b.run.update(1 / 60, 0, true)
+      b.run.settle()
+      expect(b.log.paid).toEqual([])
+      b.foe.state = 'dead'
+      b.foe.deathT = 0
+      for (let k = 0; k < ticks; k++) b.run.update(1 / 60, 0, true)
+      expect(b.run.owed).toBe(true)
+      b.run.settle()
+      b.run.settle()
+      expect(b.log.paid.length).toBe(1)
+    }
   })
 })
 
 describe('the Steel Hound', () => {
+  // It picks its attacks by chance (about 1 calm fight in 30 is all lunges,
+  // no fire): the same dice every run.
+  const dice = Math.random
+  beforeEach(() => {
+    let s = 7919
+    Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647
+  })
+  afterEach(() => { Math.random = dice })
+
   /** Fight it for `secs` with Flux circling in its room; log every hit with
    *  the hound's state at that moment, and every wind-up. */
   const fight = (secs: number, hurt = 1) => {

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, type Material } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, type Material, type Object3D } from 'three'
 import { ell, rbox, rcyl, sph, torus, paint, xform, staticProp, merge, tagOutlinePull, type V3 } from './kit'
 import { toonVC, glowVC, outlineMat } from './toon'
 import { liteDecor, deviceTier } from '@/game/engine/sceneTier'
@@ -38,6 +38,10 @@ export const PUP_WEAK_EVERY = 1 / 30
  *
  * Built in its own frame: it faces +z, its tracks on y = 0. The parts are
  * kept apart for the z-fighting test (`scrapPupParts`).
+ *
+ * (2026-12-23) It is SCULPTED now (`pupSculpt.ts`, tools/blender/scrap_pup.py):
+ * `buildScrapPup` hands out the sculpt once its file is in, and this one, drawn
+ * in code, only where the download failed. `?perf=pup-drawn` keeps this one.
  */
 
 const RUST = '#e8823a'
@@ -53,8 +57,9 @@ const SHINE = '#ffffff'
 const HULL = '#5c6a86'
 const LINK = '#3b4256'
 
-/** How high the dog's body sits over its old feet (m): on the hull's deck. */
-const LIFT = 0.04
+/** How high the dog's body sits (m): sunk into the hull like a driver, no
+ *  feet (owner, 2026-12-23). */
+const LIFT = -0.005
 /** The neck on the body, and the tail's root (body frame). */
 export const PUP_HEAD_AT: V3 = [0, 0.44 + LIFT, 0.15]
 export const PUP_TAIL_AT: V3 = [0, 0.33 + LIFT, -0.2]
@@ -105,9 +110,7 @@ export const scrapPupParts = (lite = false): PupParts => {
     p(ell(0.1, 0.05, 0.12, q(12), q(8)), RUST_DEEP, [0, 0.4 + L, -0.05]),
     // The collar round the neck, its gold tag hanging at the front.
     p(torus(0.1, 0.024, q(6), q(18)), TEAL, [0, 0.41 + L, 0.13], [1.15, 0, 0]),
-    p(rc(0.035, 0.014, 0.006, 12), GOLD, [0, 0.355 + L, 0.215], [1.35, 0, 0]),
-    // Two front paws resting on the hull's nose, like a pup at a window.
-    ...[-1, 1].map(s => p(ell(0.05, 0.034, 0.064, q(10), q(6)), CREAM, [s * 0.07, 0.19, 0.17]))
+    p(rc(0.035, 0.014, 0.006, 12), GOLD, [0, 0.355 + L, 0.215], [1.35, 0, 0])
   ]
   // The head in its own frame (its origin the neck, PUP_HEAD_AT on the body):
   // bigger than the body, the face mask and the eyes forward.
@@ -145,13 +148,13 @@ export const scrapPupParts = (lite = false): PupParts => {
     // The axle housings from the hull to each sprocket and road wheel.
     ...[-1, 1].flatMap(s => [TRACK.z, -TRACK.z, TRACK.wheel.z, -TRACK.wheel.z].map(z =>
       p(rc(0.014, 0.05, 0.004, 8), STEEL, [s * 0.1, Math.abs(z) === TRACK.z ? TRACK.y : TRACK.wheel.y, z], [0, 0, Math.PI / 2]))),
-    ...[-1, 1].map(s => p(rc(0.016, 0.09, 0.004, 8), STEEL, [s * 0.05, 0.2, -0.17]))
+    ...[-1, 1].map(s => p(rc(0.016, 0.09, 0.004, 8), STEEL, [s * 0.125, 0.2, -0.17]))
   ]
   const chassisGlow = [
     // A headlight in the nose plate.
     p(sph(0.026, q(10), q(8)), '#fff3b0', [0, 0.115, 0.235]),
     // Embers in the exhaust stacks' mouths.
-    ...[-1, 1].map(s => p(sph(0.011, q(8), q(6)), '#ff9a4a', [s * 0.05, 0.248, -0.17]))
+    ...[-1, 1].map(s => p(sph(0.011, q(8), q(6)), '#ff9a4a', [s * 0.125, 0.248, -0.17]))
   ]
   const sides = [-1, 1] as const
   const sprocket = sides.map(s => wheelParts(TRACK.sprocket.r, TRACK.sprocket.w, s, STEEL, lite)) as [BufferGeometry[], BufferGeometry[]]
@@ -320,14 +323,14 @@ class Wheels {
 export interface PupRig {
   root: Group
   /** The whole machine, turned by a spin. */
-  turn: Group
-  body: Group
-  head: Group
-  tail: Group
+  turn: Object3D
+  body: Object3D
+  head: Object3D
+  tail: Object3D
   /** The sprockets and road wheels, each turning about its axle: [side,
    *  group]. A group's `rotation.x` is the wheel's turn; drawn by
    *  `setWheels` from them (merged), or by the group itself (`pup-legacy`). */
-  wheels: Array<{ side: -1 | 1; g: Group; r: number }>
+  wheels: Array<{ side: -1 | 1; g: Object3D; r: number }>
   setWheels(): void
   /** Each track's run (m) and the clock of the last pose. */
   run: [number, number]
@@ -341,7 +344,15 @@ export interface PupRig {
   dispose(): void
 }
 
-export const buildScrapPup = (): PupRig => {
+/** The sculpted pup, once its file is in (`pupSculpt.ts`). */
+let sculpt: (() => PupRig) | null = null
+export const usePupSculpt = (make: (() => PupRig) | null): void => { sculpt = make }
+export const hasPupSculpt = (): boolean => sculpt !== null
+
+export const buildScrapPup = (): PupRig => sculpt?.() ?? drawScrapPup()
+
+/** The pup drawn in code. */
+export const drawScrapPup = (): PupRig => {
   const parts = scrapPupParts(!PUP_LEGACY && liteDecor())
   const mat: Material = toonVC()
   const glow: Material = glowVC()

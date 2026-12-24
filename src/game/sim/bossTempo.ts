@@ -18,7 +18,7 @@ export const BOSS_TEMPO_DMG = [1, 1.07, 1.15] as const
 export const BOSS_TEMPO_MAX = 2
 
 /** The bosses outside the tempo. */
-export const tempoExempt = (bossId: string | undefined): boolean => !bossId || bossId === 'vexMk1' || bossId === 'grandMaster'
+export const tempoExempt = (bossId: string | null | undefined): boolean => !bossId || bossId === 'vexMk1' || bossId === 'grandMaster'
 
 /** The next step after a Core Master fell in `seconds` at step `step`. */
 export const nextBossTempo = (step: number, seconds: number): number => {
@@ -31,5 +31,5 @@ export const nextBossTempo = (step: number, seconds: number): number => {
 
 export const bossTempoMul = (step: number): { hp: number; dmg: number } => {
   const s = Math.max(0, Math.min(BOSS_TEMPO_MAX, Math.round(step) || 0))
-  return { hp: BOSS_TEMPO_HP[s], dmg: BOSS_TEMPO_DMG[s] }
+  return { hp: BOSS_TEMPO_HP[s]!, dmg: BOSS_TEMPO_DMG[s]! }
 }

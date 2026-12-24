@@ -118,7 +118,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .card
   position: absolute
   left: 50%
-  top: calc(env(safe-area-inset-top, 0px) + clamp(56px, 13vh, 120px))
+  top: calc(env(safe-area-inset-top, 0px) + clamp(56px, 9.5vh, 120px))
   transform: translateX(-50%)
   display: flex
   align-items: center
@@ -160,6 +160,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .card-enter-from, .card-leave-to
   opacity: 0
   transform: translateX(-50%) translateY(-10px)
+// A low, wide screen (a phone on its side): in the free corner, off the next
+// Master's hologram and the buttons.
+@media (orientation: landscape) and (max-height: 480px)
+  .card
+    left: calc(env(safe-area-inset-left, 0px) + 12px)
+    top: calc(env(safe-area-inset-top, 0px) + 12px)
+    transform: none
+    max-width: 40vw
+  .card-enter-from, .card-leave-to
+    transform: translateY(-10px)
 @media (prefers-reduced-motion: reduce)
   .card-enter-active, .card-leave-active
     transition: opacity 0.3s

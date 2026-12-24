@@ -1,18 +1,20 @@
 import {
   AdditiveBlending, Color, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, Scene, Vector3, PlaneGeometry, DoubleSide
+  PerspectiveCamera, Scene, Vector3, PlaneGeometry, DoubleSide, type Points
 } from 'three'
 import type { GameMode } from '../engine/app'
 import { getRenderer } from '../engine/renderer'
 import { buildDiorama, type Diorama } from '../models/diorama'
 import { vexFaceTexture } from '../models/street'
 import { buildPip, animatePip } from '../models/npc'
-import { buildBossRig, type BossId } from '../models/bosses'
+import { buildBossRig, isHdBoss, poseBoss, type BossId } from '../models/bosses'
+import { holoFrontOnly } from '../fx/holoMaterial'
 import { MASTER_COLOR } from '../data/signature'
 import type { Rig } from '../models/kit'
 import { sceneQuality } from '../engine/quality'
 import { tickHud } from '../state/hud'
 import { profile } from '../state/profile'
+import { BOSSES } from '../data/bosses'
 import { SECTORS } from '../data/regions'
 import type { SectorId } from '../world/themes'
 import { setMusicTrack } from '@/use/useSound'
@@ -103,9 +105,28 @@ export class DebriefMode implements GameMode {
     boss.root.traverse((o) => {
       const m = o as Mesh
       if (m.isMesh) m.material = this.holoMat
+      // (Real fire is no light show)
+      else if ((o as Points).isPoints) o.visible = false
     })
     if (boss.outline) boss.outline.visible = false
-    boss.root.scale.setScalar(HOLO_TALL / Math.max(0.5, boss.height))
+    let tall = boss.height
+    let under = 0
+    if (isHdBoss(p.toBoss as BossId)) {
+      // Against the dark: the Cryo Works' white tower stands right behind the
+      // Frost Master and shone through his face.
+      holoFrontOnly(boss.mesh, true)
+      // His flames count: the card hangs right over his head.
+      boss.mesh.geometry.computeBoundingBox()
+      const box = boss.mesh.geometry.boundingBox!
+      tall = box.max.y
+      // (Dr. Vex hovers: his root is his middle)
+      if (BOSSES[p.toBoss as BossId].fly) { under = -box.min.y; tall += under }
+    }
+    // At rest he wears the damage of his second phase
+    if (p.toBoss === 'vexMk1') poseBoss(boss, 'vexMk1', 0.3, 'idle', 0)
+    const k = HOLO_TALL / Math.max(0.5, tall)
+    boss.root.scale.setScalar(k)
+    boss.root.position.y = under * k
     this.holoBeam = new Mesh(
       new CylinderGeometry(HOLO_TALL * 0.34, 0.12, HOLO_LIFT + 0.4, 20, 1, true),
       new MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false })
@@ -186,8 +207,9 @@ export class DebriefMode implements GameMode {
         break
       case 'next':
         // Far enough to hold the Master's hologram whole over its sector.
+        // (Aimed high: the card must hang clear of the Magnet Master's horns.)
         out(to, 11, 6.5)
-        this.toLook.set(to.x, to.y + HOLO_LIFT + HOLO_TALL * 0.42, to.z)
+        this.toLook.set(to.x, to.y + HOLO_LIFT + HOLO_TALL * 0.5, to.z)
         break
       default:
         // The whole valley, the freed sector toward the camera.

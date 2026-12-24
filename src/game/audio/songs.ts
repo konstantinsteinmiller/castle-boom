@@ -65,31 +65,79 @@ export interface Out {
   dispose: () => void
 }
 
-const irCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>()
+const irCache = new WeakMap<BaseAudioContext, Map<string, IrJob>>()
 
-/** A hall: stereo decaying noise, darkened, with a short pre-delay. */
-const impulse = (ctx: BaseAudioContext, seconds: number, decay: number): AudioBuffer => {
+/**
+ * A hall: stereo decaying noise, darkened, with a short pre-delay. A quarter
+ * of a million samples: about 100 ms on a desktop's core and half a second on
+ * a weak phone's, so it is worked off in slices ahead of time (`warmSong`). A
+ * song that starts before its hall is done finishes the rest on the spot.
+ */
+interface IrJob { buf: AudioBuffer; d: Float32Array; c: number; i: number; lp: number; rng: () => number; decay: number; done: boolean; node: ConvolverNode | null }
+
+/** Work on it until it is done or `budgetMs` is spent. */
+const fillImpulse = (job: IrJob, budgetMs: number): void => {
+  const len = job.buf.length
+  const pre = Math.floor(job.buf.sampleRate * 0.015)
+  const end = performance.now() + budgetMs
+  while (!job.done) {
+    const stop = Math.min(len, job.i + 512)
+    for (; job.i < stop; job.i++) {
+      const k = (job.i - pre) / (len - pre)
+      // The one-pole darkens as the tail goes on, like air absorbing the highs.
+      job.lp += ((job.rng() * 2 - 1) - job.lp) * (0.6 - 0.45 * k)
+      job.d[job.i] = job.lp * Math.pow(1 - k, job.decay)
+    }
+    if (job.i >= len) {
+      if (job.c === 1) { job.done = true; return }
+      job.c = 1
+      job.d = job.buf.getChannelData(1)
+      job.i = pre
+      job.lp = 0
+    }
+    if (performance.now() >= end) return
+  }
+}
+
+const irJob = (ctx: BaseAudioContext, { seconds, decay }: Song['reverb']): IrJob => {
   let m = irCache.get(ctx)
   if (!m) irCache.set(ctx, (m = new Map()))
   const key = `${seconds}:${decay}`
-  const hit = m.get(key)
-  if (hit) return hit
-  const len = Math.floor(ctx.sampleRate * seconds)
-  const pre = Math.floor(ctx.sampleRate * 0.015)
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate)
-  const rng = mulberry32(7)
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c)
-    let lp = 0
-    for (let i = pre; i < len; i++) {
-      const k = (i - pre) / (len - pre)
-      // The one-pole darkens as the tail goes on, like air absorbing the highs.
-      lp += ((rng() * 2 - 1) - lp) * (0.6 - 0.45 * k)
-      d[i] = lp * Math.pow(1 - k, decay)
-    }
+  let job = m.get(key)
+  if (!job) {
+    const buf = ctx.createBuffer(2, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate)
+    job = { buf, d: buf.getChannelData(0), c: 0, i: Math.floor(ctx.sampleRate * 0.015), lp: 0, rng: mulberry32(7), decay, done: false, node: null }
+    m.set(key, job)
   }
-  m.set(key, buf)
-  return buf
+  return job
+}
+
+/** The hall as a node, one per context and kept: taking the samples in costs
+ *  the browser another 25 ms (100 on a weak phone), in one piece. */
+const hall = (ctx: BaseAudioContext, song: Song): ConvolverNode => {
+  const job = irJob(ctx, song.reverb)
+  if (!job.node) {
+    fillImpulse(job, Infinity)
+    job.node = ctx.createConvolver()
+    job.node.buffer = job.buf
+  }
+  return job.node
+}
+
+/** Prepare a song that will start later, at most about `budgetMs` of it per
+ *  call: true once it can start without a stall. */
+export const warmSong = (ctx: BaseAudioContext, song: Song, budgetMs: number): boolean => {
+  if (!noiseCache.has(ctx)) {
+    noise(ctx)
+    return false
+  }
+  const job = irJob(ctx, song.reverb)
+  if (!job.done) {
+    fillImpulse(job, budgetMs)
+    return false
+  }
+  hall(ctx, song)
+  return true
 }
 
 export const makeOut = (ctx: BaseAudioContext, dest: AudioNode, song: Song): Out => {
@@ -97,14 +145,11 @@ export const makeOut = (ctx: BaseAudioContext, dest: AudioNode, song: Song): Out
   master.gain.value = song.gain
   master.connect(dest)
   const nodes: AudioNode[] = [master]
-  let verb: AudioNode | null = null
+  let verb: ConvolverNode | null = null
   const reverbIn = (): AudioNode => {
     if (!verb) {
-      const cv = ctx.createConvolver()
-      cv.buffer = impulse(ctx, song.reverb.seconds, song.reverb.decay)
-      cv.connect(master)
-      nodes.push(cv)
-      verb = cv
+      verb = hall(ctx, song)
+      verb.connect(master)
     }
     return verb
   }
@@ -162,6 +207,8 @@ export const makeOut = (ctx: BaseAudioContext, dest: AudioNode, song: Song): Out
         try { if (n instanceof AudioScheduledSourceNode) n.stop() } catch { /* not started */ }
         try { n.disconnect() } catch { /* gone */ }
       }
+      // The hall itself stays, for the next song played in it
+      try { verb?.disconnect(master) } catch { /* gone */ }
     }
   }
 }

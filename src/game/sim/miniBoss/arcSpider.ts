@@ -1,14 +1,11 @@
-import {
-  AdditiveBlending, BoxGeometry, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry,
-  type BufferGeometry, type Object3D
-} from 'three'
+import { Vector3, type Group } from 'three'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
-import { buildArcSpider, poseArcSpider, newSpiderPose, SPIDER_COLORS, type SpiderPose } from '../../models/miniBoss/arcSpider'
-import { rcyl, sph, paint, merge, staticProp } from '../../models/kit'
-import { toonVC, glowVC } from '../../models/toon'
+import { buildArcSpider, poseArcSpider, newSpiderPose, SPIDER_COLORS, spiderCadence, spiderPace, type SpiderPose } from '../../models/miniBoss/arcSpider'
+import { figureRig } from '../../models/figureRigs'
+import { BALLS, PYLON_R, PYLON_TOP, SpiderVolt, WEBS } from '../../fx/spiderVolt'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, teleRing, near, ease, floorLayer, segDist, eyeAt, sprung, type PoseVel } from './kit'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
@@ -26,7 +23,8 @@ import { pushHud } from '../../state/hud'
  *    (PYLON_TELE), while rings mark where its pylons will land: either side
  *    of Flux, across his path (from half health a third beyond him). The
  *    pylons drop in, the lines between them flicker on the floor for
- *    ARC_WARN — then the lightning is live along them for ARC_LIVE.
+ *    ARC_WARN — then the lightning is live along them for ARC_LIVE, and
+ *    the pylons sink away.
  *  - WEB SPIT (orange: block it). It sinks low, fangs wide, the coil pumping
  *    (WEB_TELE), rings on the floor where the blobs will land (on Flux and
  *    beside him); then it spits them in an arc. Each leaves a web for
@@ -34,6 +32,10 @@ import { pushHud } from '../../state/hud'
  *  - SKITTER DASH (red). Its legs drum the floor (DASH_TELE) while a lane of
  *    rings runs from it along the room's edge past Flux; then it dashes the
  *    lane at DASH_SPEED. Anyone by the wall is in its way.
+ *
+ * All of it is drawn by `fx/spiderVolt.ts`: the pylons are its own coil, the
+ * lightning the Volt Master's, the webs spun thread by thread. In its dash its
+ * scythes strike sparks off the floor.
  *
  * Its entrance: it lowers itself from the ceiling on a glowing thread, then
  * rears up crackling (`INTRO_T`; hits TINK off it meanwhile).
@@ -51,6 +53,9 @@ export const ARC_R = 0.45
 const ARC_TICK = 0.35
 const PYLON_SPREAD = 3.4
 const ARC_Y = 0.55
+/** The pylons fall the last of its wind-up (s) and sink away after (s). */
+const DROP_S = 0.24
+const SINK_S = 0.4
 /** The web: wind-up (s), the blobs' flight (s), the splash (m), the web (m, s, × walk). */
 export const WEB_TELE = 0.8
 export const WEB_FLY = 0.75
@@ -58,7 +63,8 @@ const WEB_HIT_R = 1.1
 export const WEB_R = 1.6
 export const WEB_LIFE = 5
 export const WEB_SLOW = 0.45
-const WEBS_MAX = 6
+/** A web is spun in this long (s). */
+const SPIN_S = 0.3
 /** The dash: wind-up (s), speed (m/s), the lane along the edge (m). */
 export const DASH_TELE = 0.75
 export const DASH_SPEED = 13
@@ -67,8 +73,8 @@ const DASH_PAST = 3.5
 
 type Attack = 'pylons' | 'web' | 'dash'
 
-interface Web { x: number; z: number; t: number; obj: Object3D }
-interface Blob { x: number; z: number; sx: number; sz: number; t: number }
+interface Web { x: number; z: number; t: number; slot: number }
+interface Blob { x: number; z: number; sx: number; sz: number; t: number; slot: number }
 
 export interface SpiderMem {
   /** Its sprung pose channels' velocities (`kit.ts` `sprung`). */
@@ -88,12 +94,17 @@ export interface SpiderMem {
   /** Where it heads along the edge (±1), flipped now and then. */
   side: number
   sinceDash: number
+  /** Which way it looked a tick ago. */
+  yaw: number
   phase2: boolean
   landed: boolean
+  /** Its pylons are there; how far they have sunk since (−1: not going). */
+  up: boolean
+  going: number
   layer: Group | null
-  pylonObjs: Object3D[]
-  arcObjs: Mesh[]
-  webPool: Object3D[]
+  /** Its lightning and webs as they are drawn (made at its entrance; none without a scene). */
+  volt: SpiderVolt | null
+  drawn: number
 }
 
 const fy = (e: Enemy): number => e.floor ?? 0
@@ -144,60 +155,20 @@ const edgeDelta = (per: number, a: number, b: number): number => {
   return d
 }
 
-// ── Its things on the floor ──
+// ── What it is drawn with ──
 
-/** A pylon's drawn column: its base's radius and its coil's top (m). */
-const PYLON_R = 0.32
-const PYLON_TOP = 1.29
-
-const makePylon = (): Object3D => {
-  const c = SPIDER_COLORS
-  const base = paint(rcyl(PYLON_R, 0.18, 0.06, 12), c.shell)
-  base.translate(0, 0.09, 0)
-  const post = paint(rcyl(0.11, 0.85, 0.03, 10), c.copper)
-  post.translate(0, 0.6, 0)
-  const top = paint(sph(0.17, 12, 8), c.coil)
-  top.translate(0, 1.12, 0)
-  const g = staticProp([base, post], [top], toonVC(), glowVC(), 0.02)
-  g.visible = false
-  return g
+/** What it is drawn with; none without a scene round it (the tests). */
+const makeVolt = (e: Enemy, m: SpiderMem): SpiderVolt | null => {
+  if (!e.root.parent) return null
+  m.layer = floorLayer(e, m.layer)
+  const v = new SpiderVolt(e.rig)
+  m.layer.add(v.root)
+  return v
 }
 
-/** One for every bolt segment: there is only ever one spider. */
-const ARC_MAT = new MeshBasicMaterial({ color: '#d4f8ff', transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
-
-const makeArc = (): Mesh => {
-  const m = new Mesh(new BoxGeometry(1, 1, 1), ARC_MAT)
-  m.visible = false
-  m.renderOrder = 2
-  return m
-}
-
-let webGeo: BufferGeometry | null = null
-/** A web on the floor: a faint disc, three rings and eight spokes, all one
- *  see-through mesh (nothing in it writes depth). */
-const makeWeb = (): Object3D => {
-  if (!webGeo) {
-    const parts: BufferGeometry[] = [new CircleGeometry(WEB_R, 28)]
-    for (const r of [0.45, 0.95, 1.5]) parts.push(new RingGeometry(r * WEB_R / 1.5 - 0.04, r * WEB_R / 1.5 + 0.04, 28))
-    for (let k = 0; k < 8; k++) {
-      const p = new PlaneGeometry(0.07, WEB_R * 2)
-      p.rotateZ((k / 8) * Math.PI)
-      parts.push(p)
-    }
-    for (const p of parts) {
-      p.deleteAttribute('uv')
-      p.deleteAttribute('normal')
-    }
-    webGeo = merge(parts)
-    webGeo.rotateX(-Math.PI / 2)
-  }
-  const m = new Mesh(webGeo, new MeshBasicMaterial({
-    color: '#bff4ff', transparent: true, opacity: 0.26, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-  }))
-  m.renderOrder = 1
-  return m
-}
+const _v = new Vector3()
+/** The lens at the end of its coil, where it is drawn. */
+const lensOf = (e: Enemy): Vector3 => e.rig.bones.abdomen!.localToWorld(_v.set(0, 0.05, -0.98))
 
 /** How far each move reaches when it starts (m; `sim/attackReach.ts`, #180). */
 export const SPIDER_REACH: Record<Attack, number> = {
@@ -214,7 +185,8 @@ const pick = (e: Enemy, m: SpiderMem, d: number): Attack | null => {
   return firstInReach(SPIDER_REACH, d, a, 'web', 'pylons', 'dash')
 }
 
-const begin = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: Room): void => {
+/** Start an attack (exported for the boss lab). */
+export const beginSpider = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: Room): void => {
   e.step = a === m.attack ? e.step + 1 : 0
   m.sinceDash = a === 'dash' ? 0 : m.sinceDash + 1
   m.attack = a
@@ -223,6 +195,11 @@ const begin = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: Room): void =>
   e.st = 0
   e.hitPlayer = false
   m.ticks = 0
+  if (m.up) {
+    m.going = -1
+    m.up = false
+    m.volt?.hidePylons()
+  }
   e.teleRed = a !== 'web'
   const tempo = m.phase2 ? 0.88 : 1
   const px = w.player.x
@@ -254,7 +231,7 @@ const begin = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: Room): void =>
     for (let k = 0; k < n; k++) {
       const off = k === 0 ? 0 : (k === 1 ? 1 : -1) * 2.6
       const [x, z] = inRoom(room, px - uz * off, pz + ux * off, 0.8)
-      m.blobs.push({ x, z, sx: e.x, sz: e.z, t: -1 })
+      m.blobs.push({ x, z, sx: e.x, sz: e.z, t: -1, slot: k })
       w.markers.spawn(x, z, WEB_HIT_R, e.teleDur + WEB_FLY, e)
     }
     w.sfx('trapHiss', e.x, e.z)
@@ -285,73 +262,37 @@ const begin = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: Room): void =>
   }
 }
 
-/** The bolt along each line: this many jagged segments. */
-const ARC_SEGS = 7
-const _jx = new Float32Array(ARC_SEGS + 1)
-const _jy = new Float32Array(ARC_SEGS + 1)
-
-/** The pylons and their lines, in place; `live` 0 (hidden) … 1 (warning: a
- *  thin straight flickering thread) … 2 (live: a thick jagged bolt, new
- *  every frame). */
-const drawArcs = (w: World, e: Enemy, m: SpiderMem, live: number, time: number): void => {
-  m.layer = floorLayer(e, m.layer)
+/** The pylons where they stand (`down` 0..1: on their way out of the air, `sunk`
+ *  0..1: into the floor) and the lines between them: none, the warning, or live. */
+const drawPylons = (w: World, e: Enemy, m: SpiderMem, down: number, sunk: number, line: 'none' | 'warn' | 'live'): void => {
+  const v = m.volt
+  if (!v) return
   const y0 = fy(e)
-  while (m.pylonObjs.length < 3) {
-    const p = makePylon()
-    m.layer.add(p)
-    m.pylonObjs.push(p)
-  }
-  while (m.arcObjs.length < 3 * ARC_SEGS) {
-    const a = makeArc()
-    m.layer.add(a)
-    m.arcObjs.push(a)
-  }
-  m.pylonObjs.forEach((p, k) => {
-    const at = m.pylons[k]
-    // Not drawn while Flux's eye is over its coil (he walked into it).
-    p.visible = live > 0 && !!at && !eyeAt(w, at[0], at[1], PYLON_R, y0, y0 + PYLON_TOP)
-    if (at) p.position.set(at[0], y0, at[1])
+  v.hidePylons()
+  m.pylons.forEach(([x, z], k) => {
+    const p = v.pylon(k, x, y0, z, down, sunk)
+    // Not drawn while Flux's eye is over its lens (he walked into it).
+    if (eyeAt(w, x, z, PYLON_R, y0, y0 + PYLON_TOP)) p.visible = false
   })
-  const bolt = live > 1.5
-  for (let k = 0; k < 3; k++) {
-    const l = m.lines[k]
-    const segs = m.arcObjs.slice(k * ARC_SEGS, (k + 1) * ARC_SEGS)
-    for (const sg of segs) sg.visible = live > 0 && !!l
-    if (!l || live <= 0) continue
-    const [ax, az] = m.pylons[l[0]]!
-    const [bx, bz] = m.pylons[l[1]]!
-    const len = Math.hypot(bx - ax, bz - az) || 1
-    const nx = -(bz - az) / len
-    const nz = (bx - ax) / len
-    for (let j = 0; j <= ARC_SEGS; j++) {
-      const inner = j > 0 && j < ARC_SEGS
-      _jx[j] = bolt && inner ? (Math.random() - 0.5) * 0.45 : 0
-      _jy[j] = bolt && inner ? (Math.random() - 0.5) * 0.35 : 0
-    }
-    const thick = bolt ? 0.07 + Math.random() * 0.05 : 0.035
-    const op = bolt ? 0.95 : 0.25 + 0.3 * Math.max(0, Math.sin(time * 30))
-    segs.forEach((sg, j) => {
-      const f0 = j / ARC_SEGS
-      const f1 = (j + 1) / ARC_SEGS
-      const x0 = ax + (bx - ax) * f0 + nx * _jx[j]!
-      const z0 = az + (bz - az) * f0 + nz * _jx[j]!
-      const x1 = ax + (bx - ax) * f1 + nx * _jx[j + 1]!
-      const z1 = az + (bz - az) * f1 + nz * _jx[j + 1]!
-      const yA = y0 + ARC_Y + _jy[j]!
-      const yB = y0 + ARC_Y + _jy[j + 1]!
-      const h = Math.hypot(x1 - x0, z1 - z0)
-      sg.position.set((x0 + x1) / 2, (yA + yB) / 2, (z0 + z1) / 2)
-      // Box along x: turned to the segment, tipped to its rise.
-      sg.rotation.set(0, -Math.atan2(z1 - z0, x1 - x0), Math.atan2(yB - yA, h), 'YZX')
-      sg.scale.set(Math.hypot(h, yB - yA) + thick, thick, thick)
-      ;(sg.material as MeshBasicMaterial).opacity = op
-    })
-  }
+  if (line === 'none') return
+  m.lines.forEach(([i, j], k) => {
+    const [ax, az] = m.pylons[i]!
+    const [bx, bz] = m.pylons[j]!
+    v.fence(k, ax, az, bx, bz, y0, line === 'live' ? 1 : 0, ARC_R)
+  })
 }
 
-const hideArcs = (m: SpiderMem): void => {
-  for (const p of m.pylonObjs) p.visible = false
-  for (const a of m.arcObjs) a.visible = false
+/** Its attack is over (or broken off): the lines die, the pylons sink away. */
+const dropPylons = (m: SpiderMem): void => {
+  if (m.up && m.going < 0) m.going = 0
+}
+const sinkPylons = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
+  if (m.going < 0) return
+  m.going += dt / SINK_S
+  if (m.going < 1) return drawPylons(w, e, m, 1, m.going * m.going, 'none')
+  m.going = -1
+  m.up = false
+  m.volt?.hidePylons()
 }
 
 /** The blobs in the air and the webs on the floor: they outlive the attack. */
@@ -362,13 +303,11 @@ const tickHazards = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
     const wb = m.webs[k]!
     wb.t += dt
     if (wb.t >= WEB_LIFE) {
-      wb.obj.visible = false
-      m.webPool.push(wb.obj)
+      m.volt?.hideWeb(wb.slot)
       m.webs.splice(k, 1)
       continue
     }
-    const s = Math.min(1, wb.t / 0.15) * Math.min(1, (WEB_LIFE - wb.t) / 0.5)
-    wb.obj.scale.setScalar(Math.max(0.01, s))
+    m.volt?.web(wb.slot, wb.x, y0, wb.z, WEB_R, Math.min(1, wb.t / SPIN_S), Math.min(1, (WEB_LIFE - wb.t) / 0.7))
     if (!slowed && e.state !== 'dead' && near(w, wb.x, wb.z, WEB_R - PLAYER_R)) slowed = true
   }
   if (slowed) {
@@ -381,9 +320,13 @@ const tickHazards = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
     b.t += dt
     const f = b.t / WEB_FLY
     if (f < 1) {
-      w.fx.emit({ x: b.sx + (b.x - b.sx) * f, y: y0 + 1.1 + 3.2 * f * (1 - f) * 4 * 0.5 - 0.9 * f, z: b.sz + (b.z - b.sz) * f, color: '#bff4ff', size: 0.5, sizeEnd: 0.25, life: 0.1 })
+      const [x, y, z] = [b.sx + (b.x - b.sx) * f, y0 + 1.1 + 3.2 * f * (1 - f) * 4 * 0.5 - 0.9 * f, b.sz + (b.z - b.sz) * f]
+      // (Its last metre comes down through the eye of a Flux who stayed: not drawn there)
+      m.volt?.ball(b.slot, eyeAt(w, x, z, 0.25, y - 0.25, y + 0.25) ? null : [x, y, z], b.t * 9 + b.slot)
+      if (Math.random() < 0.6) w.fx.emit({ x, y, z, vx: Math.random() - 0.5, vy: Math.random() - 0.5, vz: Math.random() - 0.5, color: '#bff4ff', size: 0.16, sizeEnd: 0.04, life: 0.35 })
       continue
     }
+    m.volt?.ball(b.slot, null)
     m.blobs.splice(k, 1)
     w.fx.sparks(b.x, y0 + 0.2, b.z, '#bff4ff', 12, 4, 0.18)
     w.sfx('lob', b.x, b.z)
@@ -391,32 +334,69 @@ const tickHazards = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
       w.hitPlayer(e, Math.round(e.dmg * 0.4), { blockable: true, fromX: b.x, fromZ: b.z, kind: 'aoe' })
     }
     // The web it leaves.
-    m.layer = floorLayer(e, m.layer)
-    if (m.webs.length >= WEBS_MAX) {
-      const old = m.webs.shift()!
-      old.obj.visible = false
-      m.webPool.push(old.obj)
-    }
-    const obj = m.webPool.pop() ?? makeWeb()
-    if (!obj.parent) m.layer.add(obj)
-    obj.visible = true
-    obj.position.set(b.x, y0 + 0.04 + m.webs.length * 0.004, b.z)
-    obj.rotation.y = Math.random() * Math.PI
-    m.webs.push({ x: b.x, z: b.z, t: 0, obj })
+    if (m.webs.length >= WEBS) m.webs.shift()
+    let slot = 0
+    while (m.webs.some(q => q.slot === slot)) slot++
+    m.webs.push({ x: b.x, z: b.z, t: 0, slot })
   }
 }
+
+/** A bolt out of its coil into the floor, up to `r` m off. */
+const shortOut = (e: Enemy, m: SpiderMem, r: number): void => {
+  if (!m.volt) return
+  const at = lensOf(e)
+  const a = Math.random() * Math.PI * 2
+  const d = r * (0.4 + 0.6 * Math.random())
+  m.volt.strike(at.x, at.y, at.z, at.x + Math.sin(a) * d, fy(e) + 0.04, at.z + Math.cos(a) * d, fy(e))
+}
+
+const FEET = ['foot0L', 'foot0R', 'foot1L', 'foot1R', 'foot2L', 'foot2R'] as const
+/** Its scythes strike sparks off the floor it races over, thrown out behind it. */
+const scrape = (w: World, e: Enemy, dt: number): void => {
+  if (dt <= 0) return
+  const [vx, vz] = [(e.x - e.px) / dt, (e.z - e.pz) / dt]
+  for (const id of FEET) {
+    const f = e.rig.bones[id]
+    if (!f || Math.random() > 0.55) continue
+    _v.setFromMatrixPosition(f.matrixWorld)
+    if (_v.y > fy(e) + 0.16) continue
+    for (let k = 0; k < 2; k++) {
+      w.fx.emit({
+        x: _v.x, y: fy(e) + 0.05, z: _v.z, vx: -vx * 0.3 + (Math.random() - 0.5) * 3, vy: 1.4 + Math.random() * 2.6, vz: -vz * 0.3 + (Math.random() - 0.5) * 3,
+        color: Math.random() < 0.6 ? '#ffd98a' : SPIDER_COLORS.coil, size: 0.13, sizeEnd: 0.02, life: 0.25 + Math.random() * 0.25, gravity: 11
+      })
+    }
+  }
+}
+
+/** Its feet's phase at most (rad/s). */
+const STEP_MAX = 34
 
 const stride = (e: Enemy, m: SpiderMem, dt: number): void => {
   const moved = Math.hypot(e.x - e.px, e.z - e.pz)
   const sp = dt > 0 ? moved / dt : 0
-  m.pose.run = ease(m.pose.run, Math.min(1, sp / 3.5), 12, dt)
-  m.pose.phase += moved * 4.2
+  const p = m.pose
+  p.run = ease(p.run, Math.min(1, sp / 3.5), 12, dt)
+  // Which way it goes, as it sees it, and how fast it turns: what its feet do
+  const turned = Math.atan2(Math.sin(e.yaw - m.yaw), Math.cos(e.yaw - m.yaw))
+  m.yaw = e.yaw
+  if (dt > 0) {
+    const vx = (e.x - e.px) / dt
+    const vz = (e.z - e.pz) / dt
+    p.vx = ease(p.vx, vx * Math.cos(e.yaw) - vz * Math.sin(e.yaw), 14, dt)
+    p.vz = ease(p.vz, vx * Math.sin(e.yaw) + vz * Math.cos(e.yaw), 14, dt)
+    p.turn = ease(p.turn, turned / dt, 14, dt)
+  }
+  p.phase += moved * 4.2
+  // (Never so fast that a step is over between two frames)
+  const pace = spiderPace(p)
+  p.step += Math.min(STEP_MAX, spiderCadence(pace) * pace) * dt
 }
 
 export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
   init: () => ({
-    pose: newSpiderPose(), vel: {}, attack: '', pylons: [], lines: [], ticks: 0, blobs: [], webs: [], path: [], ran: 0, pathLen: 0, side: 1, sinceDash: 1,
-    phase2: false, landed: false, layer: null, pylonObjs: [], arcObjs: [], webPool: []
+    pose: newSpiderPose(), vel: {}, attack: '', pylons: [], lines: [], ticks: 0, blobs: [], webs: [], path: [], ran: 0, pathLen: 0, side: 1, sinceDash: 1, yaw: 0,
+    phase2: false, landed: false, up: false, going: -1, layer: null, volt: null, drawn: -1
   }),
 
   intro(w, e, m, _room, dt) {
@@ -425,8 +405,12 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
     // Down from the ceiling on its thread…
     const k = Math.min(1, e.st / INTRO_DROP)
     e.y = INTRO_H * (1 - k) * (1 - k * 0.3)
-    if (k < 1 && Math.random() < 0.8) {
-      w.fx.emit({ x: e.x, y: y0 + e.y + 1.2 + Math.random() * 4, z: e.z, color: SPIDER_COLORS.coil, size: 0.12, sizeEnd: 0.05, life: 0.2 })
+    m.volt ??= makeVolt(e, m)
+    if (m.volt) {
+      // (It lets go of it once it stands)
+      const on = k < 1 ? 1 : Math.max(0, 1 - (e.st - INTRO_DROP) / 0.25)
+      const at = lensOf(e)
+      m.volt.thread(at.x, at.y, at.z, y0 + INTRO_H + 6, on)
     }
     if (k >= 1 && !m.landed) {
       m.landed = true
@@ -438,6 +422,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
     const rear = e.st > INTRO_DROP + 0.2 && e.st < INTRO_T - 0.3 ? 1 : 0
     if (rear && p.rear < 0.05) w.sfx('thunder', e.x, e.z)
     if (rear && Math.random() < 0.5) w.fx.sparks(e.x, y0 + 1.2, e.z, SPIDER_COLORS.coil, 3, 5, 0.12)
+    if (rear && Math.random() < dt * 9) shortOut(e, m, 1.6)
     p.rear = sprung(p.rear, m.vel, 'rear', rear, 8, dt)
     p.heat = ease(p.heat, 1 + rear * 1.3, 6, dt)
     if (e.st >= INTRO_T) {
@@ -450,7 +435,9 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
   fight(w, e, m, room, dt) {
     const p = m.pose
     const d = distToPlayer(w, e)
+    m.volt ??= makeVolt(e, m)
     tickHazards(w, e, m, dt)
+    sinkPylons(w, e, m, dt)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
       m.phase2 = true
       pushHud({ t: 'flash', color: SPIDER_COLORS.coil, strength: 0.25 })
@@ -485,7 +472,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
         }
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        if (a) beginSpider(w, e, m, a, room)
         break
       }
       case 'tele': {
@@ -495,6 +482,12 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
         if (m.attack === 'pylons') {
           rear = Math.min(1, k * 1.8)
           faceTo(e, w.player.x, w.player.z, 3, dt)
+          // They fall, and stand as the wind-up ends.
+          const fall = 1 - (e.teleDur - e.st) / DROP_S
+          if (fall > 0) {
+            m.up = true
+            drawPylons(w, e, m, Math.min(1, fall * fall), 0, 'none')
+          }
         } else if (m.attack === 'web') {
           crouch = Math.min(1, k * 1.8)
           faceTo(e, m.blobs[0]!.x, m.blobs[0]!.z, 5, dt)
@@ -510,7 +503,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
             const y0 = fy(e)
             for (const [x, z] of m.pylons) {
               w.shocks.spawn(x, y0 + 0.06, z, 1, SPIDER_COLORS.coil, 0.3)
-              w.fx.sparks(x, y0 + 1, z, SPIDER_COLORS.coil, 10, 5, 0.15)
+              w.fx.sparks(x, y0 + 0.2, z, SPIDER_COLORS.coil, 10, 5, 0.15)
             }
             // The lines on the floor: rings along each, for the warning.
             for (const [i, j] of m.lines) {
@@ -536,9 +529,17 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
           rear = Math.max(0, 1 - e.st * 3)
           heat = 2
           const live = e.st >= ARC_WARN
-          drawArcs(w, e, m, live ? 2 : 1, w.time + e.st)
+          m.up = true
+          drawPylons(w, e, m, 1, 0, live ? 'live' : 'warn')
           if (live) {
-            if (m.ticks === 0) w.sfx('thunder', e.x, e.z)
+            if (m.ticks === 0) {
+              w.sfx('thunder', e.x, e.z)
+              // Out of its coil into each of them: now they burn.
+              if (m.volt) {
+                const at = lensOf(e)
+                for (const [x, z] of m.pylons) m.volt.strike(at.x, at.y, at.z, x, fy(e) + PYLON_TOP - 0.1, z, fy(e))
+              }
+            }
             const tick = Math.floor((e.st - ARC_WARN) / ARC_TICK)
             const y0 = fy(e)
             for (const [i, j] of m.lines) {
@@ -554,7 +555,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
             }
           }
           if (e.st >= ARC_WARN + ARC_LIVE) {
-            hideArcs(m)
+            dropPylons(m)
             e.state = 'recover'
             e.st = 0
           }
@@ -586,7 +587,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
           const ml = Math.hypot(mx, mz)
           if (ml > 1e-4) faceTo(e, tx, tz, 14, dt)
           const frac = moveBody(w, e, mx, mz)
-          if (Math.random() < 0.7) w.fx.sparks(e.x, fy(e) + 0.15, e.z, SPIDER_COLORS.coil, 2, 3, 0.1)
+          scrape(w, e, dt)
           if (!e.hitPlayer && distToPlayer(w, e) < e.def.radius + PLAYER_R + 0.2) {
             e.hitPlayer = true
             // A perfect block stops the dash cold: the parry stuns it (#172).
@@ -608,7 +609,6 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
         break
       }
     }
-    if (!(e.state === 'act' && m.attack === 'pylons')) hideArcs(m)
     keepInRoom(e, room)
     stride(e, m, dt)
     p.rear = sprung(p.rear, m.vel, 'rear', rear, 10, dt)
@@ -622,7 +622,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
   dying(w, e, m, dt) {
     const p = m.pose
     tickHazards(w, e, m, dt)
-    hideArcs(m)
+    sinkPylons(w, e, m, dt)
     p.dying = Math.min(1, e.deathT / 1.1)
     p.rear = sprung(p.rear, m.vel, 'rear', 0, 8, dt)
     p.crouch = sprung(p.crouch, m.vel, 'crouch', 0, 8, dt)
@@ -633,21 +633,30 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
     if (Math.random() < dt * 16) {
       const a = Math.random() * Math.PI * 2
       w.fx.orbBurst(e.x + Math.sin(a) * 0.7, fy(e) + 0.7 + Math.random() * 0.6, e.z + Math.cos(a) * 0.7, SPIDER_COLORS.coil, 0.7)
+      shortOut(e, m, 2.2)
       w.shake(0.08)
     }
   },
 
   pose(e, m, time) {
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.1, time - m.drawn))
+    m.drawn = time
     m.pose.time = time
     poseArcSpider(e.rig, m.pose)
+    m.volt?.update(dt)
+  },
+
+  reeling(w, e, m, dt) {
+    sinkPylons(w, e, m, dt)
   },
 
   clear(_w, e, m) {
-    hideArcs(m)
+    dropPylons(m)
     // A blob still in the air when it is stunned falls short: none lands.
     m.blobs.length = 0
+    for (let k = 0; k < BALLS; k++) m.volt?.ball(k, null)
     if (e.state === 'dead') {
-      for (const wb of m.webs) wb.obj.visible = false
+      for (const wb of m.webs) m.volt?.hideWeb(wb.slot)
       m.webs.length = 0
     }
   }
@@ -665,6 +674,6 @@ export const ARC_SPIDER: MiniBossSpec<SpiderMem> = {
     weak: { part: 'tail', up: 1.15, fwd: -1.45, side: 0, r: 0.4 },
     color: SPIDER_COLORS.coil
   },
-  build: () => buildArcSpider(),
+  build: () => figureRig('arcSpider') ?? buildArcSpider(),
   behaviour: ARC_SPIDER_AI
 }

@@ -114,6 +114,9 @@ const CLEAR_SETTLE = 1.2
 const WEAPON_TRIES = 3
 /** A taught lesson's drones come back this long after a try with the buster (s). */
 const WEAPON_AGAIN = 1.5
+/** More taught waves in a row than this shot down with the buster: Flux walks
+ *  to the room's lesson board (`sim/boardShow.ts`, #233). */
+export const WEAPON_FAILS_OK = 2
 /** A lesson drone outside the lesson's room this long (s) is beamed back in
  *  front of Flux; with no spot for it, the lesson stops waiting on it. */
 export const DRONE_STRAY = 2
@@ -246,7 +249,7 @@ export class LessonDirector {
   /** A stage's beam-in lesson names its weapon (`teachWeapon`): the
    *  automatic room-by-room one stands down, and a try shot down with the
    *  buster brings the drones back instead of giving up. */
-  private taught: { id: WeaponId; room: number; again: number } | null = null
+  private taught: { id: WeaponId; room: number; again: number; fails: number } | null = null
   /** The weapon a lesson finished this mission with (the mission's cue). */
   weaponLearned: WeaponId | null = null
   private weaponRooms = new Set<number>()
@@ -585,6 +588,7 @@ export class LessonDirector {
           // The taught lesson never gives up: the drones come back in a beat.
           this.live = null
           this.taught.again = h.time + WEAPON_AGAIN
+          this.taught.fails++
         } else {
           // Shot down with the buster: not learned. Try again in a later room.
           this.weaponTries++
@@ -616,7 +620,7 @@ export class LessonDirector {
     const room = this.host.map.rooms[roomId]
     const slot = this.slotOf(id)
     if (!room || !slot) return false
-    this.taught = { id, room: roomId, again: 0 }
+    this.taught = { id, room: roomId, again: 0, fails: 0 }
     this.weaponRooms.add(roomId)
     this.startWeapon(room, slot)
     return this.live === 'weapon'
@@ -676,6 +680,19 @@ export class LessonDirector {
     if (s[0] === id) return { slot: 1, id }
     if (s[1] === id) return { slot: 2, id }
     return null
+  }
+
+  /** Too many waves in a row went down without the weapon: the board is due. */
+  get boardDue(): boolean {
+    return !!this.taught && this.live === null && this.taught.fails > WEAPON_FAILS_OK
+  }
+
+  /** The board is being shown: the next wave waits `s` seconds more, and the
+   *  count of failed waves starts over. */
+  holdWave(s: number): void {
+    if (!this.taught || this.live !== null) return
+    this.taught.fails = 0
+    this.taught.again = this.host.time + s
   }
 
   /** The taught weapon lesson's drones are up (the room's subject). */

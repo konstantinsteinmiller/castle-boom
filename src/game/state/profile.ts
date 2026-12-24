@@ -664,6 +664,8 @@ export interface MissionSnapshot {
   vex?: { stage: number; hp: number }
   /** The sky shoot (#178) was won: a resume brings no ring back. */
   sky?: boolean
+  /** The challenge's mini-boss is down and its chest had not come yet. */
+  prize?: boolean
 }
 
 /** The retry point a mission built from `s` keeps: `s` itself when it is a

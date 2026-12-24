@@ -5,11 +5,11 @@ import {
 } from 'three'
 import type { GameMode } from '../engine/app'
 import { getRenderer } from '../engine/renderer'
-import { buildHero, animateHeroIdle, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
+import { buildFlux, animateHeroIdle, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
 import { buildPip, animatePip } from '../models/npc'
 import { buildTeleporter, type PadMesh } from '../models/props'
 import { buildTrooper, poseTrooper, buildHeli, poseHeli, buildBrute, poseBrute } from '../models/enemies'
-import { buildBlazeMaster, poseBoss } from '../models/bosses'
+import { buildBossRig, isHdBoss, poseBoss } from '../models/bosses'
 import { buildGauss, poseGauss, newGaussPose, setGaussGlow, type GaussRig } from '../models/gauss'
 import { buildStasisCapsule, stasisBeat, type StasisCapsule } from '../models/stasis'
 import { buildDiorama, type Diorama } from '../models/diorama'
@@ -512,7 +512,7 @@ export class IntroMode implements GameMode {
     const opts = this.opts
     this.street = buildStreet({ low: this.low })
     this.streetSet.add(this.street.root)
-    this.runner = buildHero(opts.colors)
+    this.runner = buildFlux(opts.colors)
     this.runnerRoot.add(this.runner.root)
     this.streetSet.add(this.runnerRoot)
     this.trooper = buildTrooper()
@@ -613,7 +613,7 @@ export class IntroMode implements GameMode {
 
   private buildCutin(): Group {
     const s = this.scene
-    this.blaze = buildBlazeMaster()
+    this.blaze = buildBossRig('blazeMaster')
     this.cutinSet.add(this.blaze.root)
     const back = new Mesh(new PlaneGeometry(8, 8), additive('#ff5a1f', 0.35))
     back.position.set(0, 1.4, -1.5)
@@ -654,7 +654,7 @@ export class IntroMode implements GameMode {
     // Its lever to the back, its heartbeat light toward Flux as he wakes.
     this.gaussCap.root.rotation.y = BAY.yaw + Math.PI / 2
     this.labSet.add(this.fluxCap.root, this.gaussCap.root)
-    this.sleeper = buildHero(opts.colors)
+    this.sleeper = buildFlux(opts.colors)
     this.sleeperRoot.add(this.sleeper.root)
     this.sleeperRoot.position.set(FLUX_CAP.x, 0.34, FLUX_CAP.z)
     this.sleeperRoot.rotation.y = BAY.yaw
@@ -1395,8 +1395,15 @@ export class IntroMode implements GameMode {
     this.blaze.glowMaterial.color.set(red ? '#ff2036' : '#ffffff')
     this.cutinSet.updateMatrixWorld(true)
     this.blaze.bones.head!.getWorldPosition(look)
-    look.y += 0.08
-    pos.copy(look).add(_a.set(0.12, 0.02, 0.95 - 0.15 * k))
+    if (isHdBoss('blazeMaster')) {
+      // The sculpt's bigger head, with its crest and burning hair in the
+      // frame: from further off and a little below, closing in on the eyes.
+      look.y += 0.3 - 0.08 * k
+      pos.copy(look).add(_a.set(0.16, -0.14, 1.62 - 0.32 * k))
+    } else {
+      look.y += 0.08
+      pos.copy(look).add(_a.set(0.12, 0.02, 0.95 - 0.15 * k))
+    }
     return 42
   }
 

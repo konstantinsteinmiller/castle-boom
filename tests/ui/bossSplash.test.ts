@@ -21,7 +21,7 @@ describe('the boss splash', () => {
     const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
     expect(w.find('.splash').exists()).toBe(true)
     expect(w.find('.splash .name').text()).toBe('boss.magnetMaster')
-    expect(w.find('.splash img').attributes('src')).toMatch(/magnetMaster\.webp$/)
+    expect(w.find('.splash img').attributes('src')).toMatch(/magnet(-m|M)aster\.webp$/) // the sculpt, or the drawn one without VITE_APP_HD_BOSSES
   })
 
   it('a job builds without it', async () => {

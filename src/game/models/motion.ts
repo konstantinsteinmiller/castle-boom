@@ -110,6 +110,8 @@ export interface EnemyMotion {
   hitK: number
   /** The side it came from in the body frame: −1 (−X) … 1 (+X). */
   hitSide: number
+  /** …and from ahead (1) or behind (−1). */
+  hitFront: number
   /** How far the chest twists away (`hitSide`, plus a small bias whose side
    *  alternates hit by hit, so a head-on hit still turns it a little). */
   hitTwist: number
@@ -143,7 +145,7 @@ export const newMotion = (seed: number, kind?: EnemyKind): EnemyMotion => {
     rng: (Math.imul(seed | 0, 2654435761) >>> 0) || 1,
     tilt: kind === 'heli' ? 0.08 : kind === 'roller' ? 0.2 : 0, armL: 0, armR: 0, slam: 0, air: 0, daze: 0,
     brace: 0, grip: 0, boulder: 0,
-    hitT: -99, hitK: 0, hitSide: 0, hitTwist: 0, hitN: 0, hitBlock: 0, shotT: -99
+    hitT: -99, hitK: 0, hitSide: 0, hitFront: 1, hitTwist: 0, hitN: 0, hitBlock: 0, shotT: -99
   }
   m.tempo = 0.88 + 0.24 * rand(m)
   m.fidCd = 0.5 + 5.5 * rand(m)
@@ -162,7 +164,9 @@ export const newMotion = (seed: number, kind?: EnemyKind): EnemyMotion => {
 export const noteHit = (m: EnemyMotion, t: number, k: number, x: number, z: number, yaw: number, fromX: number, fromZ: number, blocked: boolean): void => {
   m.hitT = t
   m.hitK = k
-  m.hitSide = Math.sin(Math.atan2(fromX - x, fromZ - z) - yaw)
+  const from = Math.atan2(fromX - x, fromZ - z) - yaw
+  m.hitSide = Math.sin(from)
+  m.hitFront = Math.cos(from)
   m.hitN++
   m.hitTwist = m.hitSide + (m.hitN & 1 ? 0.35 : -0.35) * (1 - Math.abs(m.hitSide))
   m.hitBlock = blocked ? 1 : 0
@@ -201,10 +205,13 @@ export interface GaitSpec {
 export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   hardhat: { L: 1, A: 0.1, beta: 0.5, knee: 0.05, hipW: 0.16 },
   trooper: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
-  // The Shade walks on Flux's legs (`HERO_GAIT`, the same rig).
-  shade: { L: 0.46, A: 0.42, beta: 0.5, knee: 0.95, hipW: 0.125 },
-  // The Scrapper's own legs (`BOSS_GAIT.scrapper`, inlined: it is declared below).
-  scrapling: { L: 1.04, A: 0.4, beta: 0.55, knee: 0.8, hipW: 0.28, side: 0.6 },
+  // The Shade jogs on Flux's legs, as he does through the Lab (`JOG_GAIT`,
+  // the same rig). On the exit walk's short steps (0.75 m a cycle, 4.4 a
+  // second at its speed) the legs flickered and it seemed to glide (owner,
+  // 2026-12-23).
+  shade: { L: 0.46, A: 0.66, beta: 0.44, knee: 0.95, hipW: 0.125 },
+  // The Scrapper's legs (`BOSS_GAIT.scrapper`), with shorter steps.
+  scrapling: { L: 0.86, A: 0.49, beta: 0.55, knee: 1.1, hipW: 0.28, side: 0.6 },
   // The Bulwark walks on the Shield Trooper's legs (the same bones).
   bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
   brute: { L: 1.03, A: 0.38, beta: 0.55, knee: 0.8, hipW: 0.22 },
@@ -215,12 +222,14 @@ export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
 /**
  * The humanoid bosses' legs (rig units; the sim scales the cycle by the rig's
  * own scale, ×1.35 for a Master). The four Masters share Flux's proportions
- * (hip → knee 0.22, knee → sole 0.335); the Scrapper is built like a Guardroid.
+ * (hip → knee 0.22, knee → ankle 0.225); the Scrapper is built like a
+ * Guardroid. To the ankle, not the sole: their boots stay level
+ * (`models/plantFeet.ts`).
  * Dr. Vex hovers: no gait.
  */
-const MASTER_GAIT: GaitSpec = { L: 0.555, A: 0.5, beta: 0.5, knee: 0.9, hipW: 0.11, side: 0.4 }
+const MASTER_GAIT: GaitSpec = { L: 0.445, A: 0.78, beta: 0.5, knee: 1.1, hipW: 0.11, side: 0.34 }
 export const BOSS_GAIT: Partial<Record<BossId, GaitSpec>> = {
-  scrapper: { L: 1.04, A: 0.4, beta: 0.55, knee: 0.8, hipW: 0.28, side: 0.6 },
+  scrapper: { L: 0.86, A: 0.62, beta: 0.55, knee: 1.3, hipW: 0.28, side: 0.34 },
   blazeMaster: MASTER_GAIT,
   frostMaster: MASTER_GAIT,
   voltMaster: MASTER_GAIT,
@@ -238,6 +247,10 @@ export const BOSS_GAIT: Partial<Record<BossId, GaitSpec>> = {
  * (`models/hero.ts`).
  */
 export const HERO_GAIT: GaitSpec = { L: 0.46, A: 0.42, beta: 0.5, knee: 0.95, hipW: 0.125 }
+/** Flux's jog (the Lab's hall, the Shade): a longer swing than the walk's… */
+export const JOG_GAIT: GaitSpec = { ...HERO_GAIT, A: 0.66, beta: 0.44 }
+/** …with a level body: a quarter of the walk's hip rise and fall. */
+export const JOG_BOB = 0.25
 
 /** Gait amplitude 0..1: ramps in over the first 35 % of `walk`. */
 export const gaitAmp = (walk: number): number => Math.min(1, walk / 0.35)

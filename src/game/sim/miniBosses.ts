@@ -99,6 +99,7 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
   if (e.state === 'stun') {
     e.ring.visible = false
     ai.clear?.(w, e, c.mem)
+    ai.reeling?.(w, e, c.mem, dt)
     e.stunT -= dt
     if (e.stunT <= 0) {
       e.state = 'engage'
@@ -145,7 +146,7 @@ export const syncMiniBoss = (e: Enemy, alpha: number, time: number): void => {
     r.rotation.z = b.roll
     r.scale.set(b.base * (1 - 0.5 * b.sq), b.base * (1 + b.sq), b.base * (1 - 0.5 * b.sq))
   }
-  if (e.state === 'stun') {
+  if (e.state === 'stun' && !c.spec.behaviour.reels) {
     const k = Math.min(1, e.st / 0.1) * Math.min(1, Math.max(0, e.stunT) / 0.1)
     e.root.rotation.z = Math.sin(time * 18) * 0.06 * k
   } else e.root.rotation.z = 0

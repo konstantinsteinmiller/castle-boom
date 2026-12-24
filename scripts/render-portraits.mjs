@@ -12,6 +12,13 @@
  * shader programs the lab never warmed up, and a compile is a stall.
  *
  * Re-run it whenever a boss model changes.
+ *
+ *   node scripts/render-portraits.mjs http://localhost:2194/ --hd
+ *
+ * bakes the sculpted bosses instead, larger, next to their models in
+ * src/assets/models/ (the game shows those), and the Crimson, the Steel Hound
+ * the Icebreaker Brute and the Arc Spider in its figures/. Without --hd the bosses are always
+ * the drawn ones.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +33,11 @@ if (!url) {
   process.exit(1)
 }
 const root = fileURLToPath(new URL('..', import.meta.url))
-const out = `${root}public/images/masters`
+const HD = process.argv.includes('--hd')
+// `--only=blazeMaster,icebreakerBrute`: just these
+const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',')
+const wanted = (id) => !only || only.includes(id)
+const out = HD ? `${root}src/assets/models` : `${root}public/images/masters`
 mkdirSync(out, { recursive: true })
 const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
@@ -37,13 +48,62 @@ try {
   await page.goto(url, { waitUntil: 'load' })
   if (!/Mega Droid/.test(await page.title())) throw new Error(`${url} is not Mega Droid (title: ${await page.title()})`)
   await page.waitForFunction(async () => (await import('/src/game/engine/renderer.ts')).hasRenderer(), null, { timeout: 30000 })
-  for (const id of BOSSES) {
-    const dataUrl = await page.evaluate(async (id) => (await import('/src/game/models/portrait.ts')).bossPortrait(id), id)
+  const sculpted = await page.evaluate(async (hd) => {
+    const m = await import('/src/game/models/hdBosses.ts')
+    const ids = Object.keys((await import('/src/game/models/hdFiles.ts')).SCULPTS)
+    const { useHdRig } = await import('/src/game/models/bosses.ts')
+    if (hd) await m.loadHdBosses(ids)
+    else for (const id of ids) useHdRig(id, null)
+    return ids
+  }, HD)
+  // Saved at the end: the dev server reloads the page when one of its files changes.
+  const done = []
+  // (`--figures`: only those who are no Core Master)
+  for (const id of process.argv.includes('--figures') ? [] : (HD ? sculpted : BOSSES).filter(wanted)) {
+    const dataUrl = await page.evaluate(async ([id, size]) => (await import('/src/game/models/portrait.ts')).renderPortrait(id, size), [id, HD ? 256 : 128])
     if (!dataUrl) throw new Error(`no portrait for ${id}`)
     const png = Buffer.from(dataUrl.split(',')[1], 'base64')
     const webp = await sharp(png).webp({ quality: 82, alphaQuality: 90, effort: 5 }).toBuffer()
-    writeFileSync(`${out}/${id}.webp`, webp)
-    console.log(`${id}.webp  ${(webp.length / 1024).toFixed(1)} KB`)
+    const name = HD ? id.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`) : id
+    done.push([name, webp])
+  }
+  // Those who are no Core Master, next to their own models: the hound by its head.
+  if (HD) {
+    for (const id of ['crimson', 'steelHound', 'icebreakerBrute', 'arcSpider'].filter(wanted)) {
+      const dataUrl = await page.evaluate(async (id) => {
+        const { loadFigures } = await import('/src/game/models/hdBosses.ts')
+        const { figureRig } = await import('/src/game/models/figureRigs.ts')
+        const { renderPortrait } = await import('/src/game/models/portrait.ts')
+        await loadFigures([id])
+        const rig = figureRig(id)
+        if (!rig) return null
+        if (id === 'crimson') {
+          const m = await import('/src/game/models/rival.ts')
+          m.poseRival(rig, { ...m.newRivalPose(), time: 0.4 })
+          return renderPortrait(id, 256, { rig })
+        }
+        if (id === 'icebreakerBrute') {
+          const m = await import('/src/game/models/miniBoss/icebreakerBrute.ts')
+          m.poseIcebreakerBrute(rig, { ...m.newBrutePose(), time: 0.6, heat: 1.15 })
+          return renderPortrait(id, 256, { rig, crop: [0.55, 0.62] })
+        }
+        if (id === 'arcSpider') {
+          // Its skull, fangs and all, between its first knees
+          const m = await import('/src/game/models/miniBoss/arcSpider.ts')
+          m.poseArcSpider(rig, { ...m.newSpiderPose(), time: 0.6, heat: 1.15 })
+          return renderPortrait(id, 256, { rig, min: { x: -0.62, y: 0.52, z: 0.5 }, max: { x: 0.62, y: 1.62, z: 1.2 }, crop: [1, 1] })
+        }
+        const m = await import('/src/game/models/miniBoss/steelHound.ts')
+        m.poseSteelHound(rig, { ...m.newHoundPose(), time: 0.6, heat: 1.15, howl: 0.12 })
+        return renderPortrait(id, 256, { rig, min: { x: -0.35, y: 1.27, z: 0.7 }, max: { x: 0.49, y: 2.13, z: 1.8 }, crop: [1, 1] })
+      }, id)
+      if (!dataUrl) throw new Error(`no portrait for ${id}`)
+      done.push([`figures/${id}`, await sharp(Buffer.from(dataUrl.split(',')[1], 'base64')).webp({ quality: 82, alphaQuality: 90, effort: 5 }).toBuffer()])
+    }
+  }
+  for (const [name, webp] of done) {
+    writeFileSync(`${out}/${name}.webp`, webp)
+    console.log(`${name}.webp  ${(webp.length / 1024).toFixed(1)} KB`)
   }
 } finally {
   await browser.close()

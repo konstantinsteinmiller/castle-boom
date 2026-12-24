@@ -4,8 +4,9 @@ import {
 import { rcyl, rbox, torus, sph, ell, cap, lathe, xform, paint, paintBy, stripUv, rcone, merge, dome } from './kit'
 import {
   AIRLOCK_END, AIRLOCK_HALF, DOOR_H, DOOR_HALF, GATE_DEPTH, GATE_HALF, HALL_END, HALL_H, HALL_HALF, LAB_R,
-  NICHE_DEPTH, NICHE_HALF, ROWS, TABLE_R, TABLE_Z, rowZ
+  NICHE_DEPTH, NICHE_HALF, ROWS, TABLE_R, TABLE_Z, rowZ, type Poi
 } from '../world/hubLayout'
+import type { SectorId } from '../world/themes'
 
 /**
  * ─── The Deployment Hall's set (#173) ────────────────────────────────────────
@@ -317,6 +318,23 @@ export const padParts = (x: number, z: number, hazard: boolean): Parts => {
 
 /** The pad's light disc (its own mesh, coloured by its state). */
 export const padDisc = (): BufferGeometry => paint(rcyl(PAD_R - 0.24, 0.04, 0.02, 28), '#ffffff')
+
+/** A pedestal's Master as a hologram: how tall, how high its soles float (over
+ *  the pad's light and rim, at the bottom of its bob too), and that bob. */
+export const HOLO_H = 2.05
+/** Dr. Vex over the gate: as wide as he is tall, he has to fit between Flux and the wall. */
+export const GATE_HOLO_H = 2.2
+export const HOLO_LIFT = PAD_TOP + 0.17
+export const HOLO_BOB = 0.05
+/** How far behind the pad's middle it stands, toward the portal (Flux on the
+ *  pad faces it): what is on its back stays clear of the portal's frame as it
+ *  turns. The Gale Master's cape needs the most room. */
+const HOLO_BACK = 0.6
+const HOLO_BACK_OF: Partial<Record<SectorId, number>> = { gale: 0.36 }
+
+/** Where a pedestal's Master stands. */
+export const holoSpot = (p: Pick<Poi, 'side' | 'x' | 'z' | 'sector'>): [number, number] =>
+  p.side !== 0 ? [p.x + p.side * (HOLO_BACK_OF[p.sector!] ?? HOLO_BACK), p.z] : [p.x, p.z + 1.1]
 
 /** A story niche's back wall: a tall oval portal frame. `side` the wall. */
 export const portalFrame = (side: -1 | 1, z: number): Parts => {

@@ -78,7 +78,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   // The Shade (owner, 2026-12-21): Flux in black with red eyes and a laser
   // saber. From range it LEAPS at him (a squashy crouch, an arc, a squash on
-  // landing), then slashes, twice in a row: orange rings, so a block takes a
+  // landing with a weak, sure blow: `SHADE_LAND_DMG`), then slashes, twice in
+  // a row: orange rings, so a block takes a
   // fifth (`BLOCK_CUT`) and a perfect block parries and stuns it.
   shade: {
     kind: 'shade', hp: 85, dmg: 16, speed: 3.3, radius: 0.45, hitR: 0.6, aimY: 0.85, fly: 0,

@@ -4,7 +4,7 @@
   DamageMarkers
   HudLayout
   FloatingText
-  Crosshair
+  Crosshair(v-if="!hud.boardShow")
   FluxBubble
   Compass
   ObjectiveLocator
@@ -13,7 +13,7 @@
   SkyClock
   TitleCard
   LootCard
-  ControlHints
+  ControlHints(v-if="!hud.boardShow")
   LessonLayer
   DoorPrompt
   HudBars

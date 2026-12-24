@@ -2,12 +2,14 @@
   Transition(name="tc")
     div.title-card(v-if="visible" aria-live="polite" :class="{ challenge }")
       div.stripe(data-zone="title")
-      //- A challenge room's mini-boss: the CHALLENGE label over its name.
+      //- A challenge room's mini-boss: its face, the CHALLENGE label over its name.
       div.tc-label(v-if="challenge")
         span.trophy
           GameIcon(name="trophy")
         span {{ t('challenge.label') }}
-      div.tc-name {{ t(hud.titleKey) }}
+      div.tc-name
+        MiniBossFace.tc-face(v-if="challenge" :name="hud.titleKey")
+        | {{ t(hud.titleKey) }}
       div.tc-sub(v-if="hud.titleSub") {{ t(hud.titleSub) }}
 </template>
 
@@ -16,6 +18,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { hud } from '@/game/state/hud'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import MiniBossFace from '@/components/atoms/MiniBossFace.vue'
 import { stage } from './hudLayout'
 
 /** The boss name card: a diagonal stripe sweeps in, the master's name slams
@@ -96,6 +99,16 @@ onUnmounted(() => {
   text-transform: uppercase
   text-shadow: 0 2px 0 #141a33
   animation: tc-slam 0.45s cubic-bezier(0.2, 1.6, 0.4, 1)
+// Its face beside its name (over it Atlas's plate would cover it)
+.tc-face
+  --face: 2.3em
+  position: absolute
+  right: calc(100% + 0.4em)
+  top: calc(50% - 1.5em)
+// …in portrait there is no room for it: the bar shows it
+@media (max-aspect-ratio: 1/1)
+  .tc-face
+    display: none
 .trophy
   display: block
   width: 1.2em

@@ -4,13 +4,14 @@
 // colour, greyed once beaten, a silhouette while locked.
 
 import { describe, expect, it, vi } from 'vitest'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
 
 import MasterPortrait from '@/components/atoms/MasterPortrait.vue'
+import { FACES } from '@/game/models/hdFiles'
 import { MASTER_COLOR } from '@/game/data/signature'
 
 describe('the baked portraits', () => {
@@ -23,14 +24,34 @@ describe('the baked portraits', () => {
   })
 })
 
+describe('the sculpted bosses\' portraits', () => {
+  it('lie next to every sculpt, and stay small', () => {
+    const dir = resolve(__dirname, '../../src/assets/models')
+    for (const f of readdirSync(dir).filter(n => n.endsWith('.bin'))) {
+      const face = resolve(dir, f.replace('.bin', '.webp'))
+      expect(existsSync(face), f).toBe(true)
+      expect(statSync(face).size, f).toBeLessThan(20 * 1024)
+    }
+  })
+})
+
 describe('MasterPortrait', () => {
   it('shows the Master in their signature colour, named for screen readers', () => {
-    const w = mount(MasterPortrait, { props: { id: 'blazeMaster', state: 'next' } })
+    const w = mount(MasterPortrait, { props: { id: 'voltMaster', state: 'next' } })
     const el = w.get('.portrait')
-    expect(w.get('img').attributes('src')).toMatch(/images\/masters\/blazeMaster\.webp$/)
-    expect(el.attributes('style')).toContain(MASTER_COLOR.blazeMaster)
-    expect(el.attributes('aria-label')).toBe('boss.blazeMaster')
+    // (A sculpted Master's face is the one baked from his sculpt.)
+    expect(w.get('img').attributes('src')).toBe(FACES.voltMaster)
+    const drawn = (Object.keys(MASTER_COLOR) as Array<keyof typeof MASTER_COLOR>).find(id => !FACES[id])
+    if (drawn) expect(mount(MasterPortrait, { props: { id: drawn, state: 'next' } }).get('img').attributes('src')).toMatch(new RegExp(`images/masters/${drawn}\\.webp$`))
+    expect(el.attributes('style')).toContain(MASTER_COLOR.voltMaster)
+    expect(el.attributes('aria-label')).toBe('boss.voltMaster')
     expect(el.classes()).toContain('next')
+  })
+
+  it.each(['blazeMaster', 'frostMaster'] as const)('shows the sculpted %s by the portrait of his sculpt', (id) => {
+    const w = mount(MasterPortrait, { props: { id } })
+    expect(FACES[id]).toBeTruthy()
+    expect(w.get('img').attributes('src')).toBe(FACES[id])
   })
 
   it('hides the face, the colour and the name while locked', () => {

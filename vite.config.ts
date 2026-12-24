@@ -767,6 +767,12 @@ export default defineConfig(({ mode, command }) => {
           // reason, as the gamepixPlugin alias above.
           '@/utils/pokiPlugin': fileURLToPath(new URL('./src/utils/pokiPlugin.stub.ts', import.meta.url))
         }),
+        // The sculpted bosses (#3d-3) only with VITE_APP_HD_BOSSES=true (.env).
+        // Without it every boss is drawn in code and no model file is emitted.
+        ...(env.VITE_APP_HD_BOSSES !== 'true' ? {
+          './hdFiles': fileURLToPath(new URL('./src/game/models/hdFiles.stub.ts', import.meta.url)),
+          '@/game/models/hdFiles': fileURLToPath(new URL('./src/game/models/hdFiles.stub.ts', import.meta.url))
+        } : {}),
         // Dev tooling OUT of builds whose platform policy forbids it — today the
         // Poki and Playgama releases: "no debug code, no dev artifacts" (see
         // `src/platforms/policy.ts`, the same resolver the app reads). The

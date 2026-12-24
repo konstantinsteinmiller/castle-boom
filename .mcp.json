@@ -18,6 +18,15 @@
         "firefox",
         "--user-data-dir=./.mcp-browser-profiles/firefox"
       ]
+    },
+    "blender": {
+      "command": "uvx",
+      "args": [
+        "mcp-for-blender"
+      ],
+      "env": {
+        "DISABLE_TELEMETRY": "true"
+      }
     }
   }
 }

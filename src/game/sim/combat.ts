@@ -11,8 +11,12 @@ import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
 import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
 import { Rubble } from '../fx/rubble'
+import { elementWave } from '../fx/groundWave'
+import { vexGun } from './vexGuns'
+import { spray } from '../fx/tideWave'
+import { FIRE } from '../fx/fireGlow'
 import { planToss, planTossTo, tossStep } from './pickupToss'
-import { buildShotProp, poseShotProp, isShotStyle, type ShotStyle } from '../fx/weaponShots'
+import { buildShotProp, poseShotProp, shellHeading, isShotStyle, type ShotStyle } from '../fx/weaponShots'
 import { pushHud } from '../state/hud'
 import { incomingShot } from '../state/damageFeed'
 import { buildBolt, buildCapsule } from '../models/props'
@@ -215,6 +219,9 @@ export const AOE_BLOCK_CUT = 0.3
  * share off it whichever way he faces. Not a Master's (its own rules).
  */
 export const SHELL_BLOCK_CUT = 0.75
+/** (Owner, 2026-12-23) A weak but sure blow (`light`: the Shade landing on
+ *  him): the held shield takes more of it than of any other. */
+export const LIGHT_BLOCK_CUT = 0.9
 
 /**
  * The share a held, facing block takes off a hit — the ONE rule, for every
@@ -227,8 +234,8 @@ export const SHELL_BLOCK_CUT = 0.75
  * its shield bubble with its whole reach filling on the floor, and only
  * running out of that ring is meant to save him.
  */
-export const blockCut = (o: { blockable: boolean; blast?: boolean; lob?: boolean }, fromMachine: boolean): number =>
-  o.blast ? 0 : o.blockable ? BLOCK_CUT : o.lob && fromMachine ? SHELL_BLOCK_CUT : fromMachine ? AOE_BLOCK_CUT : 0
+export const blockCut = (o: { blockable: boolean; blast?: boolean; lob?: boolean; light?: boolean }, fromMachine: boolean): number =>
+  o.blast ? 0 : o.blockable ? (o.light ? LIGHT_BLOCK_CUT : BLOCK_CUT) : o.lob && fromMachine ? SHELL_BLOCK_CUT : fromMachine ? AOE_BLOCK_CUT : 0
 
 const sphereGeo = new SphereGeometry(1, 12, 8)
 
@@ -289,23 +296,66 @@ interface RingHazard {
   source: Enemy
 }
 
+/** A part and its size; `other`: every second one is this part instead. */
+type Throw = [style: ShotStyle, size: number, other?: ShotStyle]
 /** What a Core Master's own attack throws, as the weapon it gave Flux (the
  *  same part in flight), and how much larger than Flux's copy of it. The
- *  flame and lightning attacks keep their effects. */
-const BOSS_SHOT: Record<string, [ShotStyle, number]> = {
-  droneSwarm: ['droneSwarm', 1.1],
-  rotorStorm: ['droneSwarm', 1.1],
-  magnetMissiles: ['magnetPull', 1.2],
-  polarStorm: ['magnetPull', 1.2],
-  bubbleVolley: ['bubbleLance', 1.1],
-  bladeBoomerang: ['neonBlade', 1.3],
-  neonVolley: ['neonBlade', 0.8],
+ *  chain bolt keeps its own effect. */
+const BOSS_SHOT: Record<string, Throw> = {
+  droneSwarm: ['swarmDrone', 1.15],
+  rotorStorm: ['swarmDrone', 1.15],
+  carpetBomb: ['finBomb', 1.25],
+  magnetMissiles: ['magnetRed', 1.1, 'magnetBlue'],
+  polarStorm: ['magnetRed', 1.1, 'magnetBlue'],
+  scrapStorm: ['scrapLump', 1.6],
+  scrapToss: ['brokenCrate', 1.4],
+  lobBarrage: ['vexShell', 1.3],
+  bubbleVolley: ['waterBall', 1.15],
+  floodRise: ['waterBall', 1.15],
+  bladeBoomerang: ['lightCross', 1.45],
+  neonVolley: ['lightPink', 1.05, 'lightViolet'],
   iceVolley: ['iceLance', 1.1],
   iceVolleyBig: ['iceLance', 1.1],
-  featherFan: ['galeGuard', 1],
-  featherStorm: ['galeGuard', 1],
-  drillBombs: ['drillBomb', 1.5]
+  featherFan: ['feather', 1],
+  featherStorm: ['feather', 1],
+  razorCyclone: ['windBlade', 1.1],
+  drillBombs: ['boreBomb', 1.35],
+  quake: ['mineRock', 1.3],
+  freezeFloor: ['icicle', 1.7],
+  flameBurst: ['flame', 1.15],
+  orbStorm: ['voltOrb', 1.15]
 }
+/** The same for the homing salvo every Master has (the others' stays a glow). */
+const SALVO_SHOT: Partial<Record<string, Throw>> = {
+  frostMaster: ['icicle', 1.1],
+  blazeMaster: ['flame', 1.2],
+  voltMaster: ['voltOrb', 1],
+  galeMaster: ['feather', 1.15],
+  magnetMaster: ['magnetRed', 1.05, 'magnetBlue'],
+  tideMaster: ['waterDart', 1.15],
+  scrapper: ['brokenCrate', 1.05, 'junk'],
+  rotorMaster: ['swarmDrone', 1.05],
+  drillMaster: ['boreBomb', 0.8],
+  vexMk1: ['vexRocket', 1.1]
+}
+/** And for a Master's echo in the Twin hall (`sim/enemies.ts`): volley, lob. */
+const ECHO_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
+  frostMaster: { volley: ['iceLance', 1.1], lob: ['icicle', 1.7] },
+  blazeMaster: { volley: ['flame', 1.15] },
+  galeMaster: { volley: ['feather', 1] }
+}
+/** The halo round fire and ice: deep enough in colour that the light added
+ *  over the shot never burns it out to white. */
+const HALO: Partial<Record<ShotStyle, string>> = { flame: '#c8300a', icicle: '#2f86cc', voltOrb: '#3a48e0', feather: '#0c8a70', windBlade: '#0c8a70', magnetRed: '#b8142c', magnetBlue: '#1450cc', scrapLump: '#2f4fb0', waterBall: '#0c55b4', waterDart: '#0c55b4', brokenCrate: '#8a4a12', junk: '#8a4a12', lightCross: '#a01288', lightPink: '#a01288', lightViolet: '#4a1cc0', swarmDrone: '#4c8a0c', boreBomb: '#a8560a', mineRock: '#6b4526', vexShell: '#8a1420', vexRocket: '#b8142c' }
+/** What flies without a halo: fire is its own glow (one over it burns it out to
+ *  white), and two dozen bombs at once have their marks on the floor. */
+const bare = (style?: string): boolean => style === 'flame' || style === 'finBomb'
+/** What breaks into boards and iron where it ends (`fx/scrapWave.ts`), and into stones (`fx/drillWave.ts`). */
+const breaks = (s: Shot): boolean => s.prop?.style === 'brokenCrate' || s.prop?.style === 'junk' || s.prop?.style === 'mineRock'
+/** How high a lobbed shell arches (m), and one let go of up in the air. */
+const LOB_RISE = 4.5
+const DROP_RISE = 0.7
+const _head = [0, 0, 0]
 
 /** Low-quality devices get half the special weapons' trail particles. */
 const LOW_FX = sceneQuality() === 'low'
@@ -362,6 +412,7 @@ export class CombatSystem {
     s.pierce = 0
     s.crit = false
     s.t = 0
+    s.pt = 0
     s.element = 'none'
     s.weapon = ''
     s.back = false
@@ -416,19 +467,29 @@ export class CombatSystem {
     s.propSize = size
     p.root.visible = true
     s.core!.visible = false
+    s.sprite.visible = !bare(style)
+    const halo = HALO[style]
+    if (halo) {
+      s.color = halo
+      ;(s.sprite.material as SpriteMaterial).color.set(halo)
+    }
     // Posed now, so a shot spawned between a sync and the next draws in place.
     poseShotProp(p, s.x, s.y, s.z, s.vx, s.vy, s.vz, size, -s.life)
   }
 
+  /** Counts a Master's shots of two kinds (red, blue, red…). */
+  private thrown = 0
+
   /** A Core Master's own attack throws that Master's weapon. */
   private themeBossShot(s: Shot, e: Enemy): void {
-    if (!e.bossId) return
-    const t = BOSS_SHOT[e.attack]
-    if (t) this.setShotStyle(s, t[0], t[1])
+    const t = e.echoOf ? ECHO_SHOT[e.echoOf]?.[e.attack] : !e.bossId ? undefined : e.attack === 'homingSalvo' ? SALVO_SHOT[e.bossId] : BOSS_SHOT[e.attack]
+    if (t) this.setShotStyle(s, t[2] && this.thrown++ % 2 ? t[2] : t[0], t[1])
   }
 
   private look(s: Shot, kind: keyof typeof SHOT_LOOK, glowColor?: string): void {
     const L = SHOT_LOOK[kind]!
+    glowColor = (s.prop && HALO[s.prop.style]) ?? glowColor
+    s.sprite.visible = !bare(s.prop?.style)
     ;(s.sprite.material as SpriteMaterial).color.set(glowColor ?? L.glow)
     s.sprite.scale.setScalar(L.g)
     ;(s.core!.material as MeshBasicMaterial).color.set(L.core)
@@ -530,7 +591,10 @@ export class CombatSystem {
       this.rings.push(r)
     }
     Object.assign(r, { active: true, x, z, r: 0.3, speed, maxR, dmg, hit: false, color, source: e })
-    this.host.shocks.spawnLinear(x, z, speed, maxR, color)
+    // The Frost, the Blaze, the Volt and the Gale Master's rings are ice, fire, lightning and wind, the Magnet Master's his field, the Tide Master's a breaker, the Scrapyard Master's scrap, the Neon Master's tubes of light, the Rotor Master's his wash, the Drill Master's the floor breaking open; the others' are plain.
+    const wave = elementWave(this.host, e)
+    if (wave) wave.cast(x, z, maxR, speed)
+    else this.host.shocks.spawnLinear(x, z, speed, maxR, color)
   }
 
   /** A slow homing energy orb — can be blocked, parried or shot down. */
@@ -577,12 +641,28 @@ export class CombatSystem {
       w.x += w.dx * step
       w.z += w.dz * step
       w.travel += step
+      // The Gale Master's is a tornado (`fx/wind.ts`), with a little dust at its foot
+      const wind = w.source.bossId === 'galeMaster' ? h.wind : null
+      wind?.twister(w, w.x, w.z, w.hw)
+      // The Tide Master's is a breaker (`fx/tideWave.ts`), spray off its lip
+      const tide = w.source.bossId === 'tideMaster' ? h.tide : null
+      tide?.surge(w, w.x, w.z, w.dx, w.dz, w.hw)
+      for (let k = 0; tide && k < (LOW_FX ? 1 : 2); k++) {
+        const o = (Math.random() * 2 - 1) * w.hw
+        spray(h.fx, w.x - w.dz * o, w.z + w.dx * o, w.dx * 4, w.dz * 4, tide.waterline)
+      }
+      // The Neon Master's is a fence of light (`fx/neonWave.ts`)
+      const neon = w.source.bossId === 'neonMaster' ? h.neon : null
+      neon?.fence(w, w.x, w.z, w.dx, w.dz, w.hw)
+      // The Rotor Master's is a roll of air (`fx/rotorWave.ts`)
+      const rotor = w.source.bossId === 'rotorMaster' ? h.rotor : null
+      rotor?.roll(w, w.x, w.z, w.dx, w.dz, w.hw)
       // Flames / gusts along the wave front
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < (tide || neon || rotor ? 0 : wind ? 1 : 5); k++) {
         const o = (Math.random() * 2 - 1) * w.hw
         h.fx.emit({
-          x: w.x - w.dz * o, y: 0.2 + Math.random() * 0.4, z: w.z + w.dx * o,
-          vy: 2 + Math.random() * 2, color: w.color, size: 0.7, sizeEnd: 0.1, life: 0.35
+          x: w.x - w.dz * o, y: FIRE.y + Math.random() * FIRE.ySpread, z: w.z + w.dx * o,
+          vy: FIRE.rise + Math.random() * FIRE.riseSpread, color: wind ? '#5fcfb4' : w.color, size: wind ? 0.24 : FIRE.size, sizeEnd: FIRE.sizeEnd, life: FIRE.life
         })
       }
       const along = (px - w.x) * w.dx + (pz - w.z) * w.dz
@@ -605,6 +685,13 @@ export class CombatSystem {
     }
   }
 
+  /** Build what this machine throws while the level loads (hidden): its first
+   *  shot must not compile a shader in the middle of a fight. */
+  readyShots(e: Enemy): void {
+    const own = e.echoOf ? Object.values(ECHO_SHOT[e.echoOf] ?? {}) : e.bossId === 'vexMk1' ? [BOSS_SHOT.flameBurst, BOSS_SHOT.orbStorm, BOSS_SHOT.iceVolley, BOSS_SHOT.lobBarrage, SALVO_SHOT.vexMk1] : [SALVO_SHOT[e.bossId ?? '']]
+    for (const t of own) if (t) for (const id of [t[0], t[2]]) if (id) this.root.add(buildShotProp(id).root)
+  }
+
   lobShell(e: Enemy, tx: number, tz: number, dur: number, dmg: number): void {
     const s = this.acquire()
     s.owner = 'enemy'
@@ -619,6 +706,7 @@ export class CombatSystem {
     s.tz = tz
     s.t = 0
     s.dur = dur
+    s.rise = LOB_RISE
     s.dmg = dmg
     s.life = dur + 0.5
     s.source = e
@@ -634,6 +722,19 @@ export class CombatSystem {
       s.sprite.scale.setScalar(0.95)
       s.rock = this.rubble.stone(true)
     } else this.themeBossShot(s, e)
+    // Dr. Vex's shells leave the two tubes on his back, in turn
+    const tube = s.prop?.style === 'vexShell' ? vexGun(e, this.thrown++ % 2 ? 'lobL' : 'lobR') : null
+    if (tube) {
+      s.sx = s.x = s.px = tube.x
+      s.sy = s.y = s.py = tube.y
+      s.sz = s.z = s.pz = tube.z
+      this.host.fx.flash(tube.x, tube.y, tube.z, '#ffb070', 1.2, 0.12)
+    }
+    // Bombs dropped by a Master who hovers over it all: from under him, hardly up first
+    if (s.prop?.style === 'finBomb' && e.y > 1.5) {
+      s.sy = s.y = s.py = (e.floor ?? 0) + e.y + 0.4
+      s.rise = DROP_RISE
+    }
   }
 
   // ─── Update ────────────────────────────────────────────────────────────────
@@ -654,24 +755,40 @@ export class CombatSystem {
       if (s.life <= 0) { this.kill(s); continue }
 
       if (s.kind === 'shell') {
+        s.pt = s.t
         s.t += dt
         const k = Math.min(1, s.t / s.dur)
         s.x = s.sx + (s.tx - s.sx) * k
         s.z = s.sz + (s.tz - s.sz) * k
         // Lands on whatever floor is at the target (the climb: a ledge).
         const ty = Math.max(-60, floorAt(h.nav, s.tx, s.tz))
-        s.y = s.sy * (1 - k) + ty * k + Math.sin(k * Math.PI) * 4.5
+        s.y = s.sy * (1 - k) + ty * k + Math.sin(k * Math.PI) * (s.rise ?? LOB_RISE)
+        const ice = s.prop?.style === 'icicle'
         // A golem's boulder sheds a little dust, not a fuse's sparks
-        if (!s.rock) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: '#ffb070', size: 0.35, sizeEnd: 0.05, life: 0.3, vy: 0.5 })
-        else if (Math.random() < 0.4) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: '#8a7a62', size: 0.45, sizeEnd: 0.1, life: 0.35, vy: 0.3 })
+        if (ice) h.fx.emit({ x: s.x + (Math.random() - 0.5) * 0.3, y: s.y, z: s.z + (Math.random() - 0.5) * 0.3, color: '#a8e6ff', size: 0.3, sizeEnd: 0.05, life: 0.4, gravity: 2 })
+        // (Nor does a bomb: two dozen of them fall at once)
+        else if (!s.rock && !breaks(s) && s.prop?.style !== 'finBomb') h.fx.emit({ x: s.x, y: s.y, z: s.z, color: '#ffb070', size: 0.35, sizeEnd: 0.05, life: 0.3, vy: 0.5 })
+        else if (s.rock && Math.random() < 0.4) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: '#8a7a62', size: 0.45, sizeEnd: 0.1, life: 0.35, vy: 0.3 })
         if (k >= 1) {
-          if (s.rock) {
+          if (s.rock || breaks(s)) {
             h.fx.sparks(s.x, ty + 0.3, s.z, '#b3a386', 16, 6, 0.24)
             h.fx.flash(s.x, ty + 0.4, s.z, '#e8d8b8', 1.8, 0.16)
-          } else h.fx.orbBurst(s.x, ty + 0.4, s.z, '#ff7a3a', 0.7)
-          h.shocks.spawn(s.x, ty + 0.05, s.z, 2.0, '#ff5a3a', 0.35)
+          } else if (ice) {
+            // It shatters: splinters and a puff of cold
+            h.fx.sparks(s.x, ty + 0.3, s.z, '#dff7ff', 20, 7, 0.26)
+            h.fx.sparks(s.x, ty + 0.2, s.z, '#5fb4e8', 10, 3.5, 0.6)
+            h.fx.flash(s.x, ty + 0.4, s.z, '#8fdcff', 1.8, 0.16)
+          } else {
+            h.fx.orbBurst(s.x, ty + 0.4, s.z, '#ff7a3a', 0.7)
+            // Fire and bits of its casing
+            if (s.prop?.style === 'vexShell') {
+              h.fx.sparks(s.x, ty + 0.3, s.z, '#e8dccb', 8, 7, 0.16)
+              for (let q = 0; q < (LOW_FX ? 5 : 12); q++) h.fx.emit({ x: s.x + (Math.random() - 0.5) * 1.2, y: ty + 0.2, z: s.z + (Math.random() - 0.5) * 1.2, vy: FIRE.rise + Math.random() * 3, color: FIRE.color, size: 0.9, sizeEnd: FIRE.sizeEnd, life: 0.45 })
+            }
+          }
+          h.shocks.spawn(s.x, ty + 0.05, s.z, 2.0, ice ? '#9fe8ff' : '#ff5a3a', 0.35)
           h.shake(0.3)
-          h.sfx(s.rock ? 'stomp' : 'explode', s.x, s.z)
+          h.sfx(s.rock || breaks(s) ? 'stomp' : 'explode', s.x, s.z)
           if (Math.hypot(h.player.x - s.x, h.player.z - s.z) < 1.9 + PLAYER_R) {
             // From the gun that lobbed it (the landing point is often Flux's
             // own feet, no direction). Not the shield's (`shotBlockable`).
@@ -696,7 +813,10 @@ export class CombatSystem {
           s.vz = Math.cos(a) * sp
           s.vy = (feetOf(h) + EYE_H - 0.45 - s.y) * 2
         } else s.vy = 0
-        if (Math.random() < 0.6) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: s.lost ? '#9aa4b8' : s.color, size: 0.4, sizeEnd: 0.05, life: 0.3 })
+        if (s.prop?.style === 'icicle') {
+          // A few flakes, not a cloud
+          if (Math.random() < 0.4) h.fx.emit({ x: s.x + (Math.random() - 0.5) * 0.3, y: s.y + (Math.random() - 0.5) * 0.3, z: s.z + (Math.random() - 0.5) * 0.3, color: '#7cc8f0', size: 0.16, sizeEnd: 0.03, life: 0.45, gravity: 2 })
+        } else if (s.prop?.style !== 'flame' && Math.random() < 0.6) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: s.lost ? '#9aa4b8' : s.color, size: 0.4, sizeEnd: 0.05, life: 0.3 })
       } else if (s.homePlayer) {
         // Enemy orbs curve toward the player
         const ax = h.player.x - s.x
@@ -952,9 +1072,13 @@ export class CombatSystem {
       }
       if (s.prop) {
         // A lobbed shell has no velocity of its own: it noses along its arc.
-        const shell = s.kind === 'shell'
+        // (Worked out from the arc, drawn frame by drawn frame: its ticks'
+        // steps would turn it over in jerks.)
+        const [vx, vy, vz] = s.kind === 'shell'
+          ? shellHeading(Math.min(1, ((s.pt ?? s.t) + (s.t - (s.pt ?? s.t)) * alpha) / s.dur), s.dur, s.rise ?? LOB_RISE, s.sx, s.sy, s.sz, s.tx, Math.max(-60, floorAt(h.nav, s.tx, s.tz)), s.tz, _head)
+          : [s.vx, s.vy, s.vz]
         // Its remaining life is a free, steady clock (it only counts down)
-        poseShotProp(s.prop, x, y, z, shell ? s.x - s.px : s.vx, shell ? s.y - s.py : s.vy, shell ? s.z - s.pz : s.vz, s.propSize ?? 1, -s.life)
+        poseShotProp(s.prop, x, y, z, vx!, vy!, vz!, s.propSize ?? 1, -s.life)
       }
       // Player shots start small and grow over their first ~2.5 m, so a
       // charge shot leaving the buster does not white out the screen.
@@ -1010,6 +1134,10 @@ export class CombatSystem {
     s.sprite.visible = false
     if (s.core) s.core.visible = false
     if (s.aura) s.aura.visible = false
+    if (breaks(s)) {
+      const floor = Math.max(-60, floorAt(this.host.nav, s.x, s.z))
+      ;(s.prop?.style === 'mineRock' ? this.host.drill : this.host.scrap)?.burst(s.x, Math.max(floor + 0.2, s.y), s.z, s.kind === 'shell' ? 1.15 : 0.7, floor)
+    } else if (s.prop?.style === 'boreBomb' && s.kind === 'shell') this.host.drill?.burst(s.x, Math.max(-60, floorAt(this.host.nav, s.x, s.z)) + 0.15, s.z, 1.1, Math.max(-60, floorAt(this.host.nav, s.x, s.z)))
     this.dropProp(s)
     if (s.rock) {
       // A stone breaks where it ends: on a wall, the floor, Flux, a golem

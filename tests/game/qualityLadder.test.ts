@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ladderVerdict, windowFps, sampleLadderFrame, ladderPlaying, ladderRoomEntry, qualityStep,
-  __resetQualityLadder, initQualityLadder, LADDER_MIN_FPS, LADDER_TOP, OUTLINE_KEEP_FPS
+  __resetQualityLadder, initQualityLadder, LADDER_MIN_FPS, LADDER_TOP, OUTLINE_KEEP_FPS, WEAK_OUTLINE_KEEP_FPS
 } from '@/game/engine/qualityLadder'
+import * as profile from '@/use/deviceProfile'
 import { liteDecor, setLiteDecor } from '@/game/engine/sceneTier'
 import { outlineMat, setOutlinesVisible } from '@/game/models/toon'
 
@@ -48,7 +49,7 @@ describe('the quality ladder', () => {
     expect(qualityStep()).toBe(1)
     expect(liteDecor()).toBe(true)
     feed(24) // 42 fps: +25 %, kept
-    expect(localStorage.getItem('megadroid.quality2')).toBe('1')
+    expect(localStorage.getItem('megadroid.quality3')).toBe('1')
     feed(24, 20_000) // under 50 but over 35: the outlines stay (owner, 2026-12-21)
     expect(qualityStep()).toBe(1)
     expect(outlineMat(0.0123).visible).toBe(true)
@@ -64,7 +65,32 @@ describe('the quality ladder', () => {
     expect(qualityStep()).toBe(2)
     expect(outlineMat(0.0123).visible).toBe(false)
     feed(25) // kept, the top
-    expect(localStorage.getItem('megadroid.quality2')).toBe('2')
+    expect(localStorage.getItem('megadroid.quality3')).toBe('2')
+  })
+
+  it('a weak device keeps its outlines above 20 fps, and forgets a rung 2 it got at 35', () => {
+    const cls = vi.spyOn(profile, 'deviceClass').mockReturnValue('weak')
+    localStorage.setItem('megadroid.quality2', '2')
+    __resetQualityLadder()
+    initQualityLadder()
+    expect(qualityStep()).toBe(1)
+    ladderPlaying(true)
+    feed(1000 / (WEAK_OUTLINE_KEEP_FPS + 2), 20_000)
+    expect(qualityStep()).toBe(1)
+    expect(outlineMat(0.0123).visible).toBe(true)
+    __resetQualityLadder(1)
+    ladderPlaying(true)
+    feed(1000 / (WEAK_OUTLINE_KEEP_FPS - 2))
+    expect(qualityStep()).toBe(2)
+    expect(outlineMat(0.0123).visible).toBe(false)
+    cls.mockRestore()
+  })
+
+  it('any other device keeps what it learned at 35 fps', () => {
+    localStorage.setItem('megadroid.quality2', '2')
+    __resetQualityLadder()
+    initQualityLadder()
+    expect(qualityStep()).toBe(2)
   })
 
   it('a rung 2 remembered under the old 50 fps rule starts on rung 1 instead', () => {
@@ -82,7 +108,7 @@ describe('the quality ladder', () => {
     expect(qualityStep()).toBe(1)
     feed(33.3) // no gain
     expect(qualityStep()).toBe(0)
-    expect(localStorage.getItem('megadroid.quality2')).toBe('0')
+    expect(localStorage.getItem('megadroid.quality3')).toBe('0')
     feed(33.3, 20_000)
     expect(qualityStep()).toBe(0)
   })

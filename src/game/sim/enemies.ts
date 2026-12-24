@@ -14,7 +14,7 @@ import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorA
 import { CELL, type MapData } from '../world/levelGen'
 import { PLAYER_R, EYE_H, FREEZE_SLOW, FREEZE_SLOW_BOSS } from './constants'
 import { CHARGE_L2 } from './stats'
-import { TEASE_SPEED } from './roomPayoff'
+import { TEASE_SPEED, TEASE_BACK } from './roomPayoff'
 import { pushHud } from '../state/hud'
 import type { Theme } from '../world/themes'
 import type { Input } from '../engine/input'
@@ -130,15 +130,32 @@ export const scraplingHit = (e: Pick<Enemy, 'hp' | 'maxHp'>, charge: number, spe
   charge >= 1 || special ? Math.max(1, e.hp) : Math.ceil(e.maxHp / SCRAPLING_HITS)
 
 export const SHADE_LEAP_MIN = 3.6
-/** …to this far (m), at most every SHADE_LEAP_CD (s). */
-export const SHADE_LEAP_MAX = 10
-export const SHADE_LEAP_CD = 2.6
+/** …to this far (m), at most every SHADE_LEAP_CD (s): it runs in between. */
+export const SHADE_LEAP_MAX = 16
+export const SHADE_LEAP_CD = 3.2
 /** It lands this far short of him (m): in reach, not on top of him. */
 export const SHADE_LAND_SHORT = 1.6
 /** The crouch before the leap and the flight (s); the arc's height (m). */
 export const SHADE_CROUCH = 0.28
 export const SHADE_AIR = 0.55
 export const SHADE_LEAP_H = 1.5
+const SHADE_LEAP_TOP = 2
+/** The flight for a leap of `dist` m: past 8 m it hangs longer, to be read. */
+export const shadeAir = (dist: number): number => SHADE_AIR + Math.max(0, dist - 8) * 0.035
+/**
+ * (Owner, 2026-12-23) It comes down swinging: a weak hit (this share of its
+ * slash), but a sure one. The flight follows Flux until SHADE_LAND_LOCK (s)
+ * before the landing, so walking away does not save him: a slide does, and
+ * a perfect block (which stuns it); a held shield takes `LIGHT_BLOCK_CUT`.
+ * Its orange ring runs from the crouch and closes on the landing.
+ */
+export const SHADE_LAND_DMG = 0.5
+export const SHADE_LAND_REACH = 2.6
+export const SHADE_LAND_LOCK = 0.25
+/** On its feet again this long after the landing (s). */
+export const SHADE_LAND_RECOVER = 0.45
+/** Its leap: under way, and the blow at its end still to come. */
+export const shadeLeaping = (e: Pick<Enemy, 'kind' | 'state' | 'attack'>): boolean => e.kind === 'shade' && e.state === 'act' && e.attack === 'leap'
 /** Its saber reaches this far (m, from its middle to his edge). */
 export const SHADE_REACH = 2.2
 /** The slash lands this far into its swing (s); the swing lasts SHADE_SLASH_T. */
@@ -605,19 +622,19 @@ const faceTo = (e: Enemy, x: number, z: number, rate: number, dt: number): void 
 }
 
 /** A doorway teaser's walk (`Enemy.tease`): toward its spot at a stroll,
- *  facing the way it goes, or the doorway once there or backing off. */
+ *  facing the way it goes, or the doorway once there; home at a run. */
 const teaseStep = (e: Enemy, dt: number): void => {
   const t = e.tease!
   const dx = t.x - e.x
   const dz = t.z - e.z
   const dist = Math.hypot(dx, dz)
-  const step = Math.min(dist, Math.max(e.def.speed, TEASE_SPEED) * (t.back ? 0.8 : 1) * dt)
+  const step = Math.min(dist, (t.back ? TEASE_BACK : Math.max(e.def.speed, TEASE_SPEED)) * dt)
   if (dist > 1e-4) {
     e.x += (dx / dist) * step
     e.z += (dz / dist) * step
   }
-  if (t.back || dist < 0.3) faceTo(e, t.lx, t.lz, 6, dt)
-  else faceTo(e, t.x, t.z, 6, dt)
+  if (dist < 0.3) faceTo(e, t.lx, t.lz, 9, dt)
+  else faceTo(e, t.x, t.z, t.back ? 12 : 6, dt)
 }
 
 const distToPlayer = (w: World, e: Enemy): number => Math.hypot(w.player.x - e.x, w.player.z - e.z)
@@ -955,7 +972,10 @@ const keepRange = (w: World, e: Enemy, dt: number, strafe = 0.6): void => {
   const d = distToPlayer(w, e)
   const [lo, hi] = e.def.range
   const sp = e.def.speed
-  if (d > hi || !seesPlayer(w, e)) {
+  if (e.post && !inMyRoom(w, e)) {
+    // Flux is not in its room: back to its post, never into the doorway.
+    if (Math.hypot(e.post.x - e.x, e.post.z - e.z) > 0.4) seek(w, e, e.post.x, e.post.z, sp, dt)
+  } else if (d > hi || !seesPlayer(w, e)) {
     seek(w, e, w.player.x, w.player.z, sp, dt)
   } else if (d < lo) {
     const dx = (e.x - w.player.x) / (d || 1)
@@ -1678,7 +1698,16 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       runArchetype(w, e, dt, d)
   }
 
-  if (e.state !== 'tele') e.ring.visible = false
+  if (e.backTo && e.state !== 'stun') {
+    const dx = e.backTo.x - e.x
+    const dz = e.backTo.z - e.z
+    const dist = Math.hypot(dx, dz)
+    const go = Math.min(dist, TEASE_SPEED * dt)
+    if (dist < 0.1) e.backTo = undefined
+    else { e.x += (dx / dist) * go; e.z += (dz / dist) * go }
+  }
+
+  if (e.state !== 'tele' && !shadeLeaping(e)) e.ring.visible = false
   // An idle machine that has not moved this step (most of a level's, waiting
   // in their rooms) is pushed off Flux only: the all-against-all spacing and
   // the wall check are for what moves (#perf-Analysis 2026-12-19: ~5 % of a
@@ -1691,6 +1720,10 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       e.z = rz
     }
   } else separate(w, e)
+  if (e.post && e.leash) {
+    e.x = Math.max(e.leash[0], Math.min(e.leash[2], e.x))
+    e.z = Math.max(e.leash[1], Math.min(e.leash[3], e.z))
+  }
   stepMotion(e, dt)
 }
 
@@ -1752,7 +1785,9 @@ export const stepMotion = (e: Enemy, dt: number): void => {
   if (want === 0 && m.walk < 1e-3) m.walk = 0
   e.walk = m.walk
   if (ds > 1e-5) {
-    const k = Math.min(1, dt * 10)
+    // (A boss turning round in his walk: barely moving, his legs do not flip
+    // to the new way in a tick; they come round as he gets going)
+    const k = Math.min(1, dt * 10) * (e.boss && def.speed > 0 ? Math.min(1, spd / (def.speed * 0.5)) : 1)
     m.fwd += (fd / ds - m.fwd) * k
     m.side += (sd / ds - m.side) * k
   }
@@ -2237,6 +2272,11 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             e.sx = e.x
             e.sz = e.z
             e.attack = 'leap'
+            // The ring's clock: crouch and flight, closing on the landing.
+            e.teleDur = SHADE_CROUCH + shadeAir(Math.hypot(e.tx - e.sx, e.tz - e.sz))
+            e.teleRed = false
+            e.hitPlayer = false
+            w.sfx('alert', e.x, e.z)
             s.leapCd = SHADE_LEAP_CD
             enterState(e, 'act')
           } else s.leapCd = 0.5
@@ -2260,19 +2300,38 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           if (e.st + dt >= SHADE_CROUCH) w.sfx('jump', e.x, e.z)
           break
         }
+        const k = Math.min(1, (e.st - SHADE_CROUCH) / (e.teleDur - SHADE_CROUCH))
+        // After him in the air, until just before it lands.
+        if (e.teleDur - e.st > SHADE_LAND_LOCK) {
+          const lx = px - e.sx
+          const lz = pz - e.sz
+          const l = Math.hypot(lx, lz) || 1
+          const f = Math.max(0, l - SHADE_LAND_SHORT) / l
+          const o = groundAt(w.map, e.sx, e.sz)
+          const nx = e.sx + lx * f
+          const nz = e.sz + lz * f
+          if (l < SHADE_LEAP_MAX + 4 && !isSolidAt(w.nav, nx, nz) && hasLineOfSight(w.nav, e.x, e.z, nx, nz) && Math.abs(groundAt(w.map, nx, nz) - o) <= STEP_UP) {
+            e.tx = nx
+            e.tz = nz
+          }
+        }
         const dist = Math.hypot(e.tx - e.sx, e.tz - e.sz)
-        const k = Math.min(1, (e.st - SHADE_CROUCH) / SHADE_AIR)
         step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
-        e.y = Math.sin(k * Math.PI) * (SHADE_LEAP_H + dist * 0.05)
+        e.y = Math.sin(k * Math.PI) * Math.min(SHADE_LEAP_TOP, SHADE_LEAP_H + dist * 0.05)
         faceTo(e, px, pz, 6, dt)
         if (k >= 1) {
           e.y = 0
           s.squash = 1
           w.fx.sparks(e.x, 0.15, e.z, '#ff8a90', 8, 4, 0.18)
           w.sfx('deckLand', e.x, e.z)
-          // In reach: straight into the slash.
+          w.sfx('bladeWhoosh', e.x, e.z)
+          if (Math.hypot(px - e.x, pz - e.z) < SHADE_LAND_REACH + PLAYER_R) {
+            const r = w.hitPlayer(e, e.dmg * SHADE_LAND_DMG, { blockable: true, light: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
+            // Parried: the shield's own answer has stunned it.
+            if (r === 'parry') break
+          }
           e.cd = Math.min(e.cd, 0.12)
-          enterState(e, 'engage')
+          enterState(e, 'recover')
         }
       } else if (e.state === 'act') {
         faceTo(e, px, pz, 4, dt)
@@ -2291,8 +2350,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           else enterState(e, 'recover')
         }
       } else if (e.state === 'recover') {
-        if (e.st > SHADE_RECOVER) {
-          e.cd = cooldown()
+        // Up from a landing it goes on to its slashes (`cd` set there).
+        const landed = e.attack === 'leap'
+        if (e.st > (landed ? SHADE_LAND_RECOVER : SHADE_RECOVER)) {
+          if (!landed) e.cd = cooldown()
           enterState(e, 'engage')
         }
       }
@@ -2441,6 +2502,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       if (e.state === 'engage') {
         faceTo(e, px, pz, 3.5, dt)
         keepRange(w, e, dt, 0.4)
+        // On its post it does not charge out through the doorway.
+        if (e.post && !inMyRoom(w, e)) break
         if (canAttack && d > ROLLER_LUNGE_MIN && d < ROLLER_LUNGE_MAX && Math.random() < 0.55) {
           startTele(e, 'lunge', ROLLER_LUNGE_TELE, true)
         } else if (canAttack && d < 14 && d > 3) startTele(e, 'charge', def.tele, true)
@@ -3204,8 +3267,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
     }
   }
 
-  // Telegraph ring
-  if (e.state === 'tele') {
+  // Telegraph ring (the Shade's leap keeps its own through the flight)
+  if (e.state === 'tele' || shadeLeaping(e)) {
     const k = e.st / e.teleDur
     const pw = Math.min(0.5, PARRY_WINDOW / e.teleDur)
     setTeleRing(e.ring, k, e.teleRed, pw, 0.9 + e.def.radius * 0.6)
@@ -3299,11 +3362,11 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     }
     case 'shade': {
       const s = e.shade!
-      const leap = e.attack === 'leap' && e.state === 'act'
-      const act: ShadeAct = leap ? (e.st < SHADE_CROUCH ? 'crouch' : 'air')
+      const leap = shadeLeaping(e)
+      const act: ShadeAct = leap ? (e.st < SHADE_CROUCH ? 'crouch' : 'strike')
         : e.state === 'tele' ? 'windup' : e.state === 'act' ? 'slash' : e.state === 'recover' ? 'recover' : 'idle'
-      const k = leap ? (e.st < SHADE_CROUCH ? e.st / SHADE_CROUCH : (e.st - SHADE_CROUCH) / SHADE_AIR)
-        : e.state === 'tele' ? e.st / e.teleDur : e.state === 'act' ? e.st / SHADE_SLASH_T : e.state === 'recover' ? e.st / SHADE_RECOVER : 0
+      const k = leap ? (e.st < SHADE_CROUCH ? e.st / SHADE_CROUCH : (e.st - SHADE_CROUCH) / (e.teleDur - SHADE_CROUCH))
+        : e.state === 'tele' ? e.st / e.teleDur : e.state === 'act' ? e.st / SHADE_SLASH_T : e.state === 'recover' ? e.st / (e.attack === 'leap' ? SHADE_LAND_RECOVER : SHADE_RECOVER) : 0
       // The crouch squashes it too; a landing springs it back.
       const sq = Math.max(s.squash, act === 'crouch' ? 0.7 * Math.min(1, k) : 0)
       poseShade(r, act, Math.min(1, Math.max(0, k)), sq, e.elite ? 1.18 : 1, t, m)
@@ -3373,5 +3436,5 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     e.root.rotation.z = 0
   }
   // Ring position above the enemy
-  if (e.ring.visible) e.ring.position.set(x, y + e.rig.height * (e.elite ? 1.18 : 1) + 0.45, z)
+  if (e.ring.visible) e.ring.position.set(x, y + (e.rig.height + (e.rig.crown ?? 0) * 0.5) * (e.elite ? 1.18 : 1) + 0.45, z)
 }

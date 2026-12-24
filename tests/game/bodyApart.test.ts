@@ -48,7 +48,7 @@ const openWorld = (enemies: Enemy[], wallAt = -1): World & { hits: string[] } =>
     player: { x: 60, z: 37, yaw: Math.PI, pitch: 0 },
     combat: { iframes: 1e9 } as World['combat'],
     enemies,
-    fx: { sparks: noop, emit: noop, orbBurst: noop, riseRing: noop } as unknown as World['fx'],
+    fx: { sparks: noop, flash: noop, emit: noop, orbBurst: noop, riseRing: noop } as unknown as World['fx'],
     markers: { spawn: noop, release: noop } as unknown as World['markers'],
     shocks: { spawn: noop } as unknown as World['shocks'],
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
@@ -89,7 +89,8 @@ describe('a boss on Flux\'s spot', () => {
     }
     expect(landed).toBe(true)
     expect(w.hits).toContain('leapSlam')
-    expect(least).toBeGreaterThanOrEqual(rr - 1e-6)
+    // (Less than a centimetre of overlap is let be: `partAlong`.)
+    expect(least).toBeGreaterThanOrEqual(rr - 0.01 - 1e-6)
   })
 
   it('dead centre with nowhere it came from: out behind its own facing, to the rim', () => {

@@ -2,10 +2,13 @@
   Transition(name="bb")
     div.bb(v-if="shown" aria-hidden="true" data-zone="boss" :class="{ challenge: hud.bossStyle === 'challenge' }")
       //- The name over the bar's left end, marked with the skull (a
-      //- challenge's mini-boss: the trophy, the bar in amber).
+      //- challenge's mini-boss: its face or the trophy, the bar in amber).
       div.bb-name
-        span.skull
-          GameIcon(:name="hud.bossStyle === 'challenge' ? 'trophy' : 'skull'")
+        MiniBossFace.face(v-if="hud.bossStyle === 'challenge'" :name="hud.bossName")
+          span.skull
+            GameIcon(name="trophy")
+        span.skull(v-else)
+          GameIcon(name="skull")
         span.label {{ t(hud.bossName) }}
       div.bb-bar
         div.track
@@ -19,6 +22,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { hud } from '@/game/state/hud'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import MiniBossFace from '@/components/atoms/MiniBossFace.vue'
 import { bossBarShown } from './hudLayout'
 
 /**
@@ -76,6 +80,10 @@ const segPct = computed(() => (Math.ceil(Math.min(1, Math.max(0, hud.bossHp01)) 
   height: 1.2em
   color: #c98bff
   filter: drop-shadow(0 2px 0 #141a33)
+// (A little taller than the name, down onto the bar's frame)
+.face
+  --face: 2.1em
+  margin: -0.5em 0 -0.35em
 .label
   min-width: 0
   overflow: hidden

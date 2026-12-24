@@ -1,4 +1,5 @@
 import { poseToward, type Rig } from './kit'
+import { heroFeet } from './hero'
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x)
 const ramp = (a: number, b: number, x: number): number => {
@@ -43,5 +44,7 @@ export const dashPose = (R: Rig, st: number, a: number, b: number): { drop: numb
     poseToward(R, 'kneeL', 0.6, 0, 0, bounce)
     poseToward(R, 'kneeR', 0.6, 0, 0, bounce)
   }
-  return { drop: 0.16 * pre + 0.3 * on + 0.08 * bounce, lean: 0.12 * pre + 0.34 * on, stretch: 0.14 * on - 0.08 * pre - 0.06 * bounce, on }
+  const lean = 0.12 * pre + 0.34 * on
+  if (pre > 0 || on > 0 || bounce > 0) heroFeet(R, 0, lean)
+  return { drop: 0.16 * pre + 0.3 * on + 0.08 * bounce, lean, stretch: 0.14 * on - 0.08 * pre - 0.06 * bounce, on }
 }

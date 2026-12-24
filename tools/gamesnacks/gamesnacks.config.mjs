@@ -7,7 +7,7 @@
 // Image sources are taken from the repo's promotion set and copied into the
 // upload under `marketing/` (lowercase names, JPEG: no transparency).
 
-const PROMO = 'src/assets/promotion'
+const PROMO = 'promotion'
 
 export default {
   // 2–25 characters, unique on GameSnacks.

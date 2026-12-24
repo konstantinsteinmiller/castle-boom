@@ -1,14 +1,18 @@
-import { Group, type Object3D } from 'three'
+import { Group, Object3D, Quaternion, Vector3 } from 'three'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { PLAYER_R } from '../constants'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
-import { buildIcebreakerBrute, poseIcebreakerBrute, newBrutePose, ICEBREAKER_COLORS, ICEBREAKER_SCALE, type BrutePose } from '../../models/miniBoss/icebreakerBrute'
-import { rcone, stone, paint, staticProp } from '../../models/kit'
+import { buildIcebreakerBrute, poseIcebreakerBrute, newBrutePose, BRUTE_STRIDE, ICEBREAKER_COLORS, ICEBREAKER_SCALE, type BrutePose } from '../../models/miniBoss/icebreakerBrute'
+import { stone, paint, staticProp, type Rig } from '../../models/kit'
+import { figureRig } from '../../models/figureRigs'
 import { toonVC, glowVC } from '../../models/toon'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, angDiff, floorLayer, eyeAt, sprung, type PoseVel } from './kit'
 import { pushHud } from '../../state/hud'
+import { sceneQuality } from '../../engine/quality'
+import { snow } from '../../fx/frostWave'
+import { BruteIce, CRYSTAL_R, CRYSTAL_TOP, boulderOf } from '../../fx/bruteIce'
 
 /**
  * ─── The Icebreaker Brute (Cryo) ─────────────────────────────────────────────
@@ -33,7 +37,11 @@ import { pushHud } from '../../state/hud'
  *    pushing slowly at Flux and turning after him slowly enough to be
  *    out-walked: every shot from the front TINKs off (`guarded`). Its frost
  *    core — the weak spot — is on its back: walk round it. A full charge
- *    breaks the shield like any guard (and stuns it).
+ *    breaks the shield like any guard (and stuns it): it falls into its slabs.
+ *
+ * All of it is the Frost Master's ice (`fx/bruteIce.ts`): the same cut spikes
+ * and snow, shards and frost where it strikes; the boulder that flies is the
+ * one it lifted.
  *
  * Its entrance: it drops from the ceiling in a burst of frost, then beats
  * its fists overhead (`INTRO_T`; hits TINK off it meanwhile).
@@ -49,9 +57,12 @@ export const SPIKE_HALF = 0.85
 export const SPIKE_SPEED = 12
 const SPIKE_STEP = 0.9
 const SPIKE_LIFE = 1.1
-/** A spike's drawn column: its base's radius and its tip's height (m). */
-export const SPIKE_R = 0.34
-export const SPIKE_TOP = 1.67
+/** The tallest spike's drawn column: its base's radius and its tip's height (m). */
+export const SPIKE_R = CRYSTAL_R
+export const SPIKE_TOP = CRYSTAL_TOP
+/** Spikes every SPIKE_STEP of a lane, and round the boulder's landing (half on a weak device). */
+const SPIKES = 5
+const CROWN = 14
 /** The fan of lanes from half health (rad apart). */
 const FAN = 0.38
 /** The boulder: wind-up (s; the ring goes down at BOULDER_MARK of it),
@@ -73,7 +84,8 @@ const SHIELD_WALK = 0.9
 
 type Attack = 'slam' | 'boulder' | 'shield'
 
-interface Spike { x: number; z: number; t: number; obj: Object3D }
+/** `tall`, `wide`: of the tallest; `lx`, `lz`: the way it leans. */
+interface Spike { x: number; z: number; t: number; tall: number; wide: number; lx: number; lz: number; obj: Object3D }
 interface Lane { ax: number; az: number; len: number; hit: boolean; next: number }
 
 export interface BruteMem {
@@ -85,7 +97,6 @@ export interface BruteMem {
   /** The spikes' front, run along every lane (m). */
   front: number
   spikes: Spike[]
-  pool: Object3D[]
   /** The boulder: its target, its flight time so far (−1: none in the air). */
   bx: number
   bz: number
@@ -98,20 +109,36 @@ export interface BruteMem {
   phase2: boolean
   landed: boolean
   layer: Group | null
+  /** Its ice as it is drawn (made at its entrance; none without a scene). */
+  ice: BruteIce | null
+  drawn: number
 }
 
 const fy = (e: Enemy): number => e.floor ?? 0
 
-/** An ice spike: a tall jagged cone, a glowing tip. */
-const makeSpike = (): Object3D => {
-  const body = paint(rcone(SPIKE_R, 0.05, 1.5, 0.04, 7), ICEBREAKER_COLORS.ice)
-  body.translate(0, 0.75, 0)
-  const tip = paint(rcone(0.12, 0.02, 0.5, 0.01, 7), ICEBREAKER_COLORS.frost)
-  tip.translate(0, 1.42, 0)
-  return staticProp([body], [tip], toonVC(), glowVC(), 0.02)
+/** The boulder to throw: the one it lifts (drawn in code: a stone like it). */
+const makeRock = (rig: Rig): Object3D =>
+  boulderOf(rig) ?? staticProp([paint(stone(0.5 * ICEBREAKER_SCALE, 7), ICEBREAKER_COLORS.ice)], [], toonVC(), glowVC(), 0.02)
+
+const makeIce = (e: Enemy, m: BruteMem): BruteIce | null => {
+  // (No scene round it: the tests.)
+  if (!e.root.parent) return null
+  m.layer = floorLayer(e, m.layer)
+  const ice = new BruteIce(e.rig)
+  m.layer.add(ice.root)
+  return ice
 }
 
-const makeRock = (): Object3D => staticProp([paint(stone(0.5 * ICEBREAKER_SCALE, 7), ICEBREAKER_COLORS.ice)], [], toonVC(), glowVC(), 0.02)
+const _p = new Vector3()
+
+/** Snow thrown up round (x, z), `n` puffs of it. */
+const puffs = (w: World, x: number, y: number, z: number, r: number, n: number): void => {
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2
+    const [s, c] = [Math.sin(a), Math.cos(a)]
+    snow(w.fx, x + s * r * Math.random(), y + 0.2 + Math.random() * 0.5, z + c * r * Math.random(), s * 3.5, c * 3.5, k % 3 === 0)
+  }
+}
 
 /** How far each move reaches when it starts (m; `sim/attackReach.ts`, #180). */
 export const BRUTE_REACH: Record<Attack, number> = {
@@ -128,7 +155,8 @@ const pick = (e: Enemy, m: BruteMem, d: number): Attack | null => {
   return firstInReach(BRUTE_REACH, d, a, a === 'slam' ? 'boulder' : 'slam')
 }
 
-const begin = (w: World, e: Enemy, m: BruteMem, a: Attack, room: Room): void => {
+/** Start a move (its AI; the boss lab picks one by name). */
+export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: Attack, room: Room): void => {
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
@@ -161,33 +189,83 @@ const begin = (w: World, e: Enemy, m: BruteMem, a: Attack, room: Room): void => 
   } else if (a === 'boulder') {
     e.teleDur = BOULDER_TELE * tempo
     m.marked = false
+    m.pose.noRock = false
     w.sfx('stomp', e.x, e.z)
-    w.fx.sparks(e.x, fy(e) + 0.3, e.z, ICEBREAKER_COLORS.ice, 16, 5, 0.2)
+    // Torn out of the floor
+    const [x, z] = [e.x + Math.sin(e.yaw) * 1.3, e.z + Math.cos(e.yaw) * 1.3]
+    m.ice?.burst(x, fy(e) + 0.2, z, 0.9, fy(e))
+    m.ice?.rime(x, fy(e), z, 1.3)
+    puffs(w, x, fy(e), z, 0.8, 8)
   } else {
     e.teleDur = SHIELD_TELE
+    m.pose.noShield = false
     m.sinceShield = 0
     w.sfx('trapHiss', e.x, e.z)
   }
 }
 
+const dropShield = (m: BruteMem): void => {
+  m.shieldUp = false
+}
+
+const few = (n: number): number => (sceneQuality() === 'low' ? Math.ceil(n / 2) : n)
+
+/** A spike bursts up at (x, z), leaning the way (lx, lz) (unit). */
+const spike = (m: BruteMem, x: number, y: number, z: number, lx: number, lz: number, tall: number): void => {
+  const obj = new Object3D()
+  obj.position.set(x, y, z)
+  obj.scale.y = 0.01
+  // Its own turn first, then it leans
+  const lean = 0.2 + Math.random() * 0.12
+  obj.rotation.set(lz * lean, Math.random() * 6, -lx * lean, 'XZY')
+  m.spikes.push({ x, z, t: 0, tall, wide: 0.55 + Math.random() * 0.4, lx, lz, obj })
+}
+
+/** The front at `s` m of a lane: spikes across it, tallest in the middle, and snow. */
+const spikeRow = (w: World, e: Enemy, m: BruteMem, l: Lane, s: number): void => {
+  const n = few(SPIKES)
+  for (let k = 0; k < n; k++) {
+    const u = n > 1 ? (k / (n - 1)) * 2 - 1 : 0
+    const across = u * (SPIKE_HALF - 0.15) + (Math.random() - 0.5) * 0.2
+    const along = s + (Math.random() - 0.5) * SPIKE_STEP * 0.8
+    const x = e.x + l.ax * along + l.az * across
+    const z = e.z + l.az * along - l.ax * across
+    spike(m, x, fy(e), z, l.ax, l.az, (0.5 + Math.random() * 0.5) * (1 - 0.35 * Math.abs(u)))
+    snow(w.fx, x, fy(e) + 0.2 + Math.random() * 0.9, z, l.ax * 5, l.az * 5, k % 3 === 0)
+  }
+}
+
+/** The shield falls into its slabs where it stands. */
+const breakShield = (w: World, e: Enemy, m: BruteMem): void => {
+  if (!m.shieldUp) return
+  dropShield(m)
+  const slabs = !!m.ice?.shatter(e.rig.bones.shield!, e.yaw, fy(e))
+  if (slabs) m.pose.noShield = true
+  if (!m.ice) return
+  m.ice.burst(e.x + Math.sin(e.yaw) * 1.3, fy(e) + 1.7, e.z + Math.cos(e.yaw) * 1.3, 1.2, fy(e))
+  puffs(w, e.x + Math.sin(e.yaw) * 1.3, fy(e) + 1, e.z + Math.cos(e.yaw) * 1.3, 0.8, 10)
+}
+
 /** The spikes up and the boulder in flight: they outlive the attack. */
 const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
   const y0 = fy(e)
+  if (m.ice) {
+    m.ice.eyeX = w.player.x
+    m.ice.eyeZ = w.player.z
+  }
   for (let k = m.spikes.length - 1; k >= 0; k--) {
     const s = m.spikes[k]!
     s.t += dt
     if (s.t >= SPIKE_LIFE) {
-      s.obj.visible = false
-      m.pool.push(s.obj)
       m.spikes.splice(k, 1)
       continue
     }
     // Up in a snap, down at the end.
     const up = Math.min(1, s.t / 0.1) * Math.min(1, (SPIKE_LIFE - s.t) / 0.25)
-    s.obj.scale.set(1, Math.max(0.01, up), 1)
-    // One bursting up under Flux is not drawn: from inside, a cone is a
-    // flat pane across a third of the view (the hit is the lane's, not its).
-    s.obj.visible = !eyeAt(w, s.x, s.z, SPIKE_R, y0, y0 + SPIKE_TOP * up)
+    s.obj.scale.set(s.wide, Math.max(0.01, up * s.tall), s.wide)
+    // One bursting up under Flux is not drawn: from inside, it is a flat pane
+    // across a third of the view (the hit is the lane's, not its).
+    s.obj.visible = !eyeAt(w, s.x + s.lx * 0.2, s.z + s.lz * 0.2, SPIKE_R + 0.22, y0, y0 + SPIKE_TOP * up * s.tall)
   }
   if (m.bt < 0) return
   m.bt += dt
@@ -198,8 +276,12 @@ const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
     if (r) {
       const sx = r.userData.sx as number
       const sz = r.userData.sz as number
-      r.position.set(sx + (m.bx - sx) * f, y0 + 3.6 * (1 - f) + 0.5 + BOULDER_ARC * 4 * f * (1 - f), sz + (m.bz - sz) * f)
+      const sy = r.userData.sy as number
+      r.position.set(sx + (m.bx - sx) * f, y0 + sy * (1 - f) + 0.5 + BOULDER_ARC * 4 * f * (1 - f), sz + (m.bz - sz) * f)
+      // (It tumbles on from how it was held)
       r.rotation.set(f * 5, f * 3, 0)
+      r.quaternion.multiply(r.userData.q as Quaternion)
+      if (Math.random() < 0.6) snow(w.fx, r.position.x + (Math.random() - 0.5) * 0.8, r.position.y - 0.3, r.position.z + (Math.random() - 0.5) * 0.8, 0, 0, Math.random() < 0.3)
       // Its last metre comes down through the eye of a Flux who stayed in
       // the ring: not drawn there (the blast still lands).
       if (eyeAt(w, r.position.x, r.position.z, ROCK_R, r.position.y - ROCK_R, r.position.y + ROCK_R)) r.visible = false
@@ -209,8 +291,16 @@ const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
   }
   m.bt = -1
   w.shocks.spawn(m.bx, y0 + 0.06, m.bz, BOULDER_R, ICEBREAKER_COLORS.frost, 0.45)
-  w.fx.sparks(m.bx, y0 + 0.4, m.bz, ICEBREAKER_COLORS.ice, 26, 8, 0.25)
-  w.fx.orbBurst(m.bx, y0 + 0.5, m.bz, ICEBREAKER_COLORS.frost, 1)
+  // It bursts: a crown of spikes round it, its shards, frost on the floor
+  const n = few(CROWN)
+  for (let k = 0; k < n; k++) {
+    const a = ((k + Math.random() * 0.6) / n) * Math.PI * 2
+    const d = BOULDER_R * (k % 2 ? 0.45 : 0.82)
+    spike(m, m.bx + Math.sin(a) * d, y0, m.bz + Math.cos(a) * d, Math.sin(a), Math.cos(a), 0.4 + Math.random() * 0.35)
+  }
+  m.ice?.burst(m.bx, y0 + 0.5, m.bz, 1.4, y0)
+  m.ice?.rime(m.bx, y0, m.bz, BOULDER_R * 1.35)
+  puffs(w, m.bx, y0, m.bz, BOULDER_R, 16)
   w.shake(0.3)
   w.sfx('explode', m.bx, m.bz)
   if (e.state !== 'dead' && near(w, m.bx, m.bz, BOULDER_R)) {
@@ -218,46 +308,33 @@ const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
   }
 }
 
-/** A spike bursts up at (x, z). */
-const spike = (w: World, e: Enemy, m: BruteMem, x: number, z: number): void => {
-  m.layer = floorLayer(e, m.layer)
-  const obj = m.pool.pop() ?? makeSpike()
-  if (!obj.parent) m.layer.add(obj)
-  obj.visible = true
-  obj.position.set(x, fy(e), z)
-  obj.rotation.set((Math.random() - 0.5) * 0.3, Math.random() * 6, (Math.random() - 0.5) * 0.3)
-  obj.scale.set(1, 0.01, 1)
-  m.spikes.push({ x, z, t: 0, obj })
-  if (Math.random() < 0.6) w.fx.sparks(x, fy(e) + 0.3, z, ICEBREAKER_COLORS.ice, 6, 4, 0.16)
-}
-
 const stride = (e: Enemy, m: BruteMem, dt: number): void => {
   const moved = Math.hypot(e.x - e.px, e.z - e.pz)
   const sp = dt > 0 ? moved / dt : 0
   m.pose.walk = ease(m.pose.walk, Math.min(1, sp / 1.8), 8, dt)
-  m.pose.phase += moved * 2.2
-}
-
-const dropShield = (m: BruteMem): void => {
-  m.shieldUp = false
+  m.pose.phase += moved * BRUTE_STRIDE
 }
 
 export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
   init: () => ({
-    pose: newBrutePose(), vel: {}, attack: '', lanes: [], front: 0, spikes: [], pool: [], bx: 0, bz: 0, bt: -1, marked: false, rock: null,
+    ice: null, drawn: -1,
+    pose: newBrutePose(), vel: {}, attack: '', lanes: [], front: 0, spikes: [], bx: 0, bz: 0, bt: -1, marked: false, rock: null,
     shieldUp: false, sinceShield: 1, phase2: false, landed: false, layer: null
   }),
 
   intro(w, e, m, _room, dt) {
     const p = m.pose
     const y0 = fy(e)
+    m.ice ??= makeIce(e, m)
     // Down from the ceiling…
     const k = Math.min(1, e.st / INTRO_DROP)
     e.y = INTRO_H * (1 - k * k)
     if (k >= 1 && !m.landed) {
       m.landed = true
       w.shocks.spawn(e.x, y0 + 0.06, e.z, 3.6, ICEBREAKER_COLORS.frost, 0.6)
-      w.fx.sparks(e.x, y0 + 0.3, e.z, ICEBREAKER_COLORS.ice, 30, 8, 0.25)
+      m.ice?.burst(e.x, y0 + 0.3, e.z, 1.6, y0)
+      m.ice?.rime(e.x, y0, e.z, 3)
+      puffs(w, e.x, y0, e.z, 2.2, 18)
       w.shake(0.45)
       w.sfx('stomp', e.x, e.z)
     }
@@ -279,6 +356,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
   fight(w, e, m, room, dt) {
     const p = m.pose
     const d = distToPlayer(w, e)
+    m.ice ??= makeIce(e, m)
     tickHazards(w, e, m, dt)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
       m.phase2 = true
@@ -300,7 +378,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
         }
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        if (a) beginBrute(w, e, m, a, room)
         break
       }
       case 'tele': {
@@ -332,17 +410,27 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           if (m.attack === 'slam') {
             m.front = 1.2
             w.shocks.spawn(e.x, fy(e) + 0.06, e.z, 2.6, ICEBREAKER_COLORS.frost, 0.4)
+            // The floor cracks under its fists
+            const [x, z] = [e.x + Math.sin(e.yaw) * 1.4, e.z + Math.cos(e.yaw) * 1.4]
+            m.ice?.burst(x, fy(e) + 0.2, z, 1.1, fy(e))
+            m.ice?.rime(x, fy(e), z, 1.8)
+            puffs(w, x, fy(e), z, 1, 10)
             w.shake(0.35)
             w.sfx('stomp', e.x, e.z)
           } else if (m.attack === 'boulder') {
             // Into the air, from over its head.
             m.layer = floorLayer(e, m.layer)
             if (!m.rock) {
-              m.rock = makeRock()
+              m.rock = makeRock(e.rig)
               m.layer.add(m.rock)
             }
-            m.rock.userData.sx = e.x
-            m.rock.userData.sz = e.z
+            // (Its own is out of its hands: the same one flies.)
+            m.pose.noRock = true
+            const held = e.rig.bones.boulder!
+            const seen = !!m.ice
+            _p.set(e.x, fy(e) + 4.1, e.z)
+            if (seen) _p.setFromMatrixPosition(held.matrixWorld)
+            Object.assign(m.rock.userData, { sx: _p.x, sy: _p.y - fy(e) - 0.5, sz: _p.z, q: seen ? held.getWorldQuaternion(new Quaternion()) : new Quaternion() })
             m.bt = 0
             // In the air: its ring stays to the landing.
             w.markers.release(e, m.bx, m.bz)
@@ -350,7 +438,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           } else {
             m.shieldUp = true
             w.sfx('freeze', e.x, e.z)
-            w.fx.sparks(e.x + Math.sin(e.yaw) * 1.1, fy(e) + 1.8, e.z + Math.cos(e.yaw) * 1.1, ICEBREAKER_COLORS.ice, 20, 6, 0.22)
+            puffs(w, e.x + Math.sin(e.yaw) * 1.3, fy(e) + 0.8, e.z + Math.cos(e.yaw) * 1.3, 0.9, 10)
           }
         }
         break
@@ -363,7 +451,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           let left = false
           for (const l of m.lanes) {
             while (l.next <= Math.min(m.front, l.len)) {
-              spike(w, e, m, e.x + l.ax * l.next, e.z + l.az * l.next)
+              spikeRow(w, e, m, l, l.next)
               l.next += SPIKE_STEP
             }
             if (l.next <= l.len) left = true
@@ -391,8 +479,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           faceTo(e, w.player.x, w.player.z, SHIELD_TURN, dt)
           if (d > 2.6) moveBody(w, e, Math.sin(e.yaw) * SHIELD_WALK * dt, Math.cos(e.yaw) * SHIELD_WALK * dt)
           if (e.st >= SHIELD_T || !m.shieldUp) {
-            dropShield(m)
-            w.fx.sparks(e.x + Math.sin(e.yaw) * 1.1, fy(e) + 1.6, e.z + Math.cos(e.yaw) * 1.1, ICEBREAKER_COLORS.ice, 24, 6, 0.22)
+            breakShield(w, e, m)
             w.sfx('guardCrack', e.x, e.z)
             e.state = 'recover'
             e.st = 0
@@ -426,7 +513,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
   dying(w, e, m, dt) {
     const p = m.pose
     tickHazards(w, e, m, dt)
-    dropShield(m)
+    breakShield(w, e, m)
     p.dying = Math.min(1, e.deathT / 1.1)
     p.raise = sprung(p.raise, m.vel, 'raise', 0, 8, dt)
     p.slam = sprung(p.slam, m.vel, 'slam', 0, 8, dt)
@@ -434,21 +521,42 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
     p.shield = sprung(p.shield, m.vel, 'shield', 0, 8, dt)
     p.heat = ease(p.heat, 2.4, 6, dt)
     // Its ice cracks off in bursts.
-    if (Math.random() < dt * 14) {
+    if (Math.random() < dt * 7) {
       const a = Math.random() * Math.PI * 2
-      w.fx.orbBurst(e.x + Math.sin(a) * 0.8, fy(e) + 1 + Math.random() * 1.6, e.z + Math.cos(a) * 0.8, ICEBREAKER_COLORS.frost, 0.7)
+      const [x, y, z] = [e.x + Math.sin(a) * 0.8, fy(e) + 1 + Math.random() * 1.6, e.z + Math.cos(a) * 0.8]
+      m.ice?.burst(x, y, z, 0.8, fy(e))
+      puffs(w, x, y, z, 0.4, 5)
       w.shake(0.1)
     }
   },
 
   pose(e, m, time) {
-    m.pose.time = time
-    poseIcebreakerBrute(e.rig, m.pose)
+    const p = m.pose
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.1, time - m.drawn))
+    m.drawn = time
+    // Whatever it was at is over: its arms sink while it reels
+    if (e.state === 'stun') for (const k of ['raise', 'slam', 'lift', 'hurl', 'shield', 'walk'] as const) p[k] = ease(p[k], 0, 7, dt)
+    p.time = time
+    poseIcebreakerBrute(e.rig, p)
+    if (!m.ice) return
+    m.ice.begin()
+    for (const s of m.spikes) if (s.obj.visible) m.ice.put(s.obj)
+    m.ice.end()
+    m.ice.update(dt)
   },
 
-  clear(_w, _e, m) {
-    // A stun drops the shield (a full charge broke it).
-    dropShield(m)
+  reeling(w, e, m, dt) {
+    tickHazards(w, e, m, dt)
+  },
+
+  clear(w, e, m) {
+    // A stun drops the shield (a full charge broke it), and what it was lifting.
+    breakShield(w, e, m)
+    if (m.ice && m.attack === 'boulder' && !m.pose.noRock && m.pose.lift > 0.3) {
+      m.pose.noRock = true
+      _p.setFromMatrixPosition(e.rig.bones.boulder!.matrixWorld)
+      m.ice.burst(_p.x, _p.y, _p.z, 1.5, fy(e))
+    }
   },
 
   guarded(e, m, fromX, fromZ) {
@@ -470,6 +578,6 @@ export const ICEBREAKER_BRUTE: MiniBossSpec<BruteMem> = {
     weak: { part: 'back', up: 2.13, fwd: -0.6, side: 0, r: 0.34 },
     color: ICEBREAKER_COLORS.frost
   },
-  build: () => buildIcebreakerBrute(),
+  build: () => figureRig('icebreakerBrute') ?? buildIcebreakerBrute(),
   behaviour: ICEBREAKER_AI
 }

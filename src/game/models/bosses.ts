@@ -2,7 +2,9 @@ import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, rbox, dome, paintBy, typ
 import { PAL } from './palette'
 import { BOSS_GAIT, BOSS_FIDGET_LEN, TAU, bump, frac, fidgetEnv, fidgetPIn, gaitAmp, type EnemyMotion } from './motion'
 import { legL, legR, gaitDir, gaitLegs, stanceDrop } from './gait'
+import { plantFeet } from './plantFeet'
 import { buildVex, poseVex, type VexCue } from './vexMk1'
+import { MASTER_BONES, SCRAPPER_BONES } from './masterBones'
 import { poseMasterAnim, vexBlend, type ArmRest, type Taunt } from './bossAnim'
 
 /**
@@ -30,18 +32,7 @@ interface MasterSpec {
 /** Shared humanoid skeleton for the four masters (Flux's proportions ×1.35). */
 const masterRig = (s: MasterSpec): Rig => {
   const b = new RigBuilder()
-  b.bone('hips', null, [0, 0.62, 0])
-    .bone('spine', 'hips', [0, 0.1, 0])
-    .bone('chest', 'spine', [0, 0.16, 0])
-    .bone('head', 'chest', [0, 0.22, 0])
-    .bone('shoulderL', 'chest', [-0.28, 0.08, 0])
-    .bone('elbowL', 'shoulderL', [0, -0.2, 0])
-    .bone('shoulderR', 'chest', [0.28, 0.08, 0])
-    .bone('elbowR', 'shoulderR', [0, -0.2, 0])
-    .bone('hipL', 'hips', [-0.11, -0.05, 0])
-    .bone('kneeL', 'hipL', [0, -0.22, 0])
-    .bone('hipR', 'hips', [0.11, -0.05, 0])
-    .bone('kneeR', 'hipR', [0, -0.22, 0])
+  for (const [name, parent, p] of MASTER_BONES) b.bone(name, parent, [...p])
   b.part('hips', ell(0.19, 0.11, 0.15), s.deep)
   b.part('spine', ell(0.17, 0.12, 0.14), s.main, { p: [0, 0.03, 0] })
   b.part('chest', ell(0.25, 0.19, 0.18, 18, 12), s.main, { p: [0, 0.04, 0] })
@@ -67,7 +58,7 @@ const masterRig = (s: MasterSpec): Rig => {
     b.part(`shoulder${t}`, cap(0.065, 0.08), s.main, { p: [0, -0.09, 0] })
     b.part(`hip${t}`, cap(0.075, 0.1), s.main, { p: [0, -0.1, 0] })
     b.part(`knee${t}`, rcone(0.12, 0.1, 0.14, 0.035, 16), s.deep, { p: [0, -0.1, 0] })
-    b.part(`knee${t}`, ell(0.125, 0.1, 0.18, 16, 10), s.deep, { p: [0, -0.235, 0.045] })
+    b.part(`foot${t}`, ell(0.125, 0.1, 0.18, 16, 10), s.deep, { p: [0, -0.01, 0.045] })
     b.part(`knee${t}`, torus(0.1, 0.024, 6, 16), s.accent, { p: [0, -0.03, 0], r: [Math.PI / 2, 0, 0] })
   })
   s.arms(b)
@@ -256,17 +247,7 @@ export const buildRotorMaster = (): Rig => masterRig({
 /** The Scrapper: a hulking junk crane — magnet claw, hammer fist, visor head. */
 export const buildScrapper = (): Rig => {
   const b = new RigBuilder()
-  b.bone('hips', null, [0, 1.0, 0])
-    .bone('chest', 'hips', [0, 0.4, 0])
-    .bone('head', 'chest', [0, 0.55, 0.12])
-    .bone('shoulderL', 'chest', [-0.72, 0.28, 0])
-    .bone('elbowL', 'shoulderL', [0, -0.5, 0])
-    .bone('shoulderR', 'chest', [0.72, 0.28, 0])
-    .bone('elbowR', 'shoulderR', [0, -0.5, 0])
-    .bone('hipL', 'hips', [-0.28, -0.1, 0])
-    .bone('kneeL', 'hipL', [0, -0.42, 0])
-    .bone('hipR', 'hips', [0.28, -0.1, 0])
-    .bone('kneeR', 'hipR', [0, -0.42, 0])
+  for (const [name, parent, p] of SCRAPPER_BONES) b.bone(name, parent, [...p])
   const rust = '#c9763a'
   const yellow = '#ffc21a'
   const steel = '#6f7a90'
@@ -288,7 +269,7 @@ export const buildScrapper = (): Rig => {
     b.part(`shoulder${t}`, cap(0.14, 0.24), rust, { p: [0, -0.26, 0] })
     b.part(`hip${t}`, cap(0.16, 0.22), steel, { p: [0, -0.2, 0] })
     b.part(`knee${t}`, cap(0.15, 0.18), rust, { p: [0, -0.16, 0] })
-    b.part(`knee${t}`, ell(0.25, 0.16, 0.34), steel, { p: [0, -0.46, 0.06] })
+    b.part(`foot${t}`, ell(0.25, 0.16, 0.34), steel, { p: [0, -0.02, 0.06] })
     void sd
   })
   // Left: magnet claw (a horseshoe torus)
@@ -306,7 +287,41 @@ export const buildScrapper = (): Rig => {
 /** Dr. Vex's machine, the Mk-I hover pod: its own module (models/vexMk1.ts). */
 export { buildVex }
 
-export const buildBossRig = (id: BossId): Rig => {
+/** Sculpted models standing in for the drawn ones, once loaded (hdBosses.ts). */
+const hdRigs = new Map<BossId, () => Rig>()
+export const useHdRig = (id: BossId, build: (() => Rig) | null): void => {
+  if (build) hdRigs.set(id, build)
+  else hdRigs.delete(id)
+}
+
+/** Is he shown by his sculpt? (What is modelled after him follows it.) */
+export const isHdBoss = (id: BossId): boolean => hdRigs.has(id)
+
+/** The boss's model as the game shows it. */
+export const buildBossRig = (id: BossId): Rig => hdRigs.get(id)?.() ?? drawnBossRig(id)
+
+/** The small figures of them: the clones the Scrapper spits out. */
+const smallRigs = new Map<BossId, () => Rig>()
+export const useSmallRig = (id: BossId, build: (() => Rig) | null): void => {
+  if (build) smallRigs.set(id, build)
+  else smallRigs.delete(id)
+}
+export const hasSmallRig = (id: BossId): boolean => smallRigs.has(id)
+/** One of them: a light sculpt where he has one, drawn in code where not. */
+export const buildSmallBossRig = (id: BossId): Rig => smallRigs.get(id)?.() ?? drawnBossRig(id)
+
+/** The Lab hall's holograms: ten of them at once, see-through and in one colour,
+ *  so always the light sculpts, whatever the device (owner, 2026-12-23). */
+const holoRigs = new Map<BossId, () => Rig>()
+export const useHoloRig = (id: BossId, build: (() => Rig) | null): void => {
+  if (build) holoRigs.set(id, build)
+  else holoRigs.delete(id)
+}
+export const hasHoloRig = (id: BossId): boolean => holoRigs.has(id)
+export const buildHoloBossRig = (id: BossId): Rig => holoRigs.get(id)?.() ?? buildBossRig(id)
+
+/** The model drawn in code, whatever stands in for it. */
+export const drawnBossRig = (id: BossId): Rig => {
   switch (id) {
     case 'scrapper': return buildScrapper()
     case 'blazeMaster': return buildBlazeMaster()
@@ -587,6 +602,7 @@ const animateHumanoidBoss = (rig: Rig, id: BossId, t: number, act: BossAct, k: n
   pose(rig, 'shoulderR', sRx, sRy, sRz)
   pose(rig, 'elbowL', eL, 0, 0)
   pose(rig, 'elbowR', eR, 0, 0)
+  plantFeet(rig, 1 - wAir)
 }
 
 /** Generic boss animation driven by the AI's current action. With `m`, the
@@ -655,4 +671,5 @@ export const poseBoss = (rig: Rig, id: BossId, t: number, act: BossAct, k: numbe
     pose(rig, 'elbowL', -0.5, 0, 0)
     pose(rig, 'elbowR', -0.5, 0, 0)
   }
+  plantFeet(rig, act === 'air' ? 0 : 1)
 }

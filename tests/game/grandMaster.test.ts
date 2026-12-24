@@ -5,7 +5,7 @@
 // climb's save.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Box3, Group, Matrix4, MeshBasicMaterial, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three'
+import { type BufferAttribute, Box3, Group, Matrix4, MeshBasicMaterial, Vector3, type BufferGeometry, type Mesh, type Object3D } from 'three'
 import { GrandMaster, GM_PHASES, GM_HP_MUL, WEAK_SPOT_MUL, WEAKNESS_MUL, WING_BEAT_AMP, GM_FOOT_X, GM_FOOT_Z0, GM_FOOT_Z1, gmPartPieces, type GmHost } from '@/game/sim/grandMaster'
 import { generateVexFortress } from '@/game/world/stages/fortress'
 import { hud } from '@/game/state/hud'
@@ -177,6 +177,37 @@ describe('the Grand Master', () => {
   })
 })
 
+describe('Flux is where the Grand Master is (owner, 2026-12-23: a retry left him in Vex\'s empty ring for good)', () => {
+  const CELL = 3
+  const inRoof = (r: ReturnType<typeof rig>, p: { x: number; z: number }): boolean =>
+    p.x > r.roof.x0 * CELL && p.x < (r.roof.x0 + r.roof.w) * CELL && p.z > r.roof.z0 * CELL && p.z < (r.roof.z0 + r.roof.h) * CELL
+
+  it('every way back lands on the roof once Vex has fallen, and nowhere of its own before that', () => {
+    const r = rig()
+    expect(r.gm.landing()).toBeNull()
+    r.gm.start(10, 10)
+    expect(inRoof(r, r.gm.landing()!)).toBe(true)
+    const again = rig()
+    again.gm.restore({ s: 'fight' })
+    expect(again.gm.state).toBe('fight')
+    expect(inRoof(again, again.gm.landing()!)).toBe(true)
+    // It does not stand in the giant
+    expect(again.gm.landing()!.z - again.gm.root.position.z).toBeGreaterThan(GM_FOOT_Z1 + 1)
+  })
+
+  it('left in another room with the fight on, he is brought up; on the roof he is let be', () => {
+    const r = rig()
+    r.gm.restore({ s: 'fight' })
+    Object.assign(r.host.player, { x: -40, z: -40 })
+    r.step(0.1)
+    expect(inRoof(r, r.host.player)).toBe(true)
+    const at = r.gm.landing()!
+    Object.assign(r.host.player, { x: at.x + 4, z: at.z - 0.5 })
+    r.step(0.1)
+    expect(r.host.player.x).toBeCloseTo(at.x + 4)
+  })
+})
+
 /** Every toon (opaque) mesh of the giant, baked into one frame. */
 const toonGeos = (gm: GrandMaster): BufferGeometry[] => {
   gm.root.updateMatrixWorld(true)
@@ -337,6 +368,34 @@ describe('the Grand Master\'s wings (#145)', () => {
     })
     expect(pieces.length).toBeGreaterThan(100)
     expect(coplanarOverlaps(pieces)).toBe(0)
+  })
+
+  it('carries the sculpted Blaze Master\'s cannon with him, as clean, its fire where it shoots from', () => {
+    const drawn = gmPartPieces('armL', false)
+    const hd = gmPartPieces('armL', true)
+    expect(hd.glow.length).toBeGreaterThan(drawn.glow.length)
+    const others = (['footL', 'footR', 'body', 'armR', 'head'] as const).flatMap(id => { const p = gmPartPieces(id); return [...p.toon, ...p.glow, ...p.eye] })
+    expect(coplanarOverlaps([...others, ...hd.toon, ...hd.glow])).toBe(0)
+    const fire = new Box3()
+    for (const g of hd.glow) { g.computeBoundingBox(); fire.union(g.boundingBox!) }
+    expect(fire.containsPoint(new Vector3(-3.4, 4.2, 1.7))).toBe(true)
+  })
+
+  it('carries the sculpted Frost Master\'s claws, as clean, tips forward and down', () => {
+    const hd = gmPartPieces('armR', true)
+    const others = (['footL', 'footR', 'body', 'armL', 'head'] as const).flatMap(id => { const p = gmPartPieces(id); return [...p.toon, ...p.glow, ...p.eye] })
+    expect(coplanarOverlaps([...others, ...hd.toon, ...hd.glow])).toBe(0)
+    // The lowest point of the ice in front is further out than the claws' roots.
+    const tip = new Vector3(0, 9, 0)
+    const ice = new Box3()
+    for (const g of hd.glow) {
+      g.computeBoundingBox()
+      ice.union(g.boundingBox!)
+      const p = g.attributes.position!
+      for (let i = 0; i < p.count; i++) if (p.getZ(i) > 2.2 && p.getY(i) < tip.y) tip.fromBufferAttribute(p as BufferAttribute, i)
+    }
+    expect(tip.y).toBeLessThan(4.2)
+    expect(ice.containsPoint(new Vector3(3.4, 4.2, 1.8))).toBe(true)
   })
 })
 

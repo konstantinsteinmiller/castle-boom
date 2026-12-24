@@ -85,15 +85,56 @@ describe('the cityscape', () => {
       const sky = await shape(true, q)
       const flat = await shape(false, q)
       expect(sky.meshes, q).toBe(flat.meshes)
-      // The whole sea (rolling surface, billows, banks, horizon ridge,
-      // islands) in the body mesh...
-      const added = sky.body - flat.body
-      expect(added, q).toBeGreaterThan(q === 'low' ? 2500 : 9000)
-      expect(added, q).toBeLessThan(q === 'low' ? 7000 : 18000)
-      // ...and none streamed in with the far band or the landmarks: no cloud
-      // hugs a tower's foot any more.
-      expect(sky.all - flat.all - added, q).toBe(0)
+      // The whole sea in the skyline's own mesh, and with it about what the
+      // full city of a level that hides most of it costs (2026-12-23).
+      expect(sky.body, q).toBeLessThan(q === 'low' ? flat.body : 20000)
+      expect(sky.all, q).toBeLessThan(flat.all * 1.1)
     }
+  })
+
+  it('open sky: fewer buildings and vehicles by tier, never none, and the clouds one flat plane of two triangles on all but a strong device', async () => {
+    const map = generateStage('rotor', 1)
+    const tiers = { strong: ['full', false, false], medium: ['full', false, true], low: ['low', false, false], weak: ['low', true, false] } as const
+    const got: Record<string, { tris: number; cars: number; towers: number }> = {}
+    for (const [name, [q, weak, medium]] of Object.entries(tiers)) {
+      const c = await buildCityscape(map, THEMES.rotor, undefined, q, weak, medium)
+      c.stream(Infinity)
+      for (let t = 0; t < 400; t += 1) c.update(t)
+      let tris = 0
+      let cars = 0
+      const big: number[] = []
+      let atSea = 0
+      c.root.traverse((o) => {
+        const m = o as Mesh
+        if (!m.isMesh) return
+        const g = m.geometry
+        const n = (g.index ? g.index.count : g.attributes.position!.count) / 3
+        if (m instanceof InstancedMesh) { cars += m.count; tris += n * m.count; return }
+        tris += n
+        const pos = g.attributes.position!
+        const aw = g.attributes.aW!
+        for (let i = 0; i < n * 3; i += 3) {
+          const v = [0, 1, 2].map(k => g.index ? g.index.getX(i + k) : i + k)
+          if (v.every(k => aw.getY(k) === -3)) big.push(...v.map(k => pos.getY(k)))
+          else if (v.every(k => Math.abs(pos.getY(k) + 0.5) < 0.05)) atSea++
+        }
+      })
+      got[name] = { tris, cars, towers: c.obstacles.length }
+      // (Nothing else lies in the plane: it would tear.)
+      if (name === 'strong') expect(big).toHaveLength(0)
+      else {
+        expect(big, name).toEqual([-0.5, -0.5, -0.5, -0.5, -0.5, -0.5])
+        expect(atSea, name).toBe(0)
+      }
+      c.dispose()
+    }
+    const { strong, medium, low, weak } = got as Record<keyof typeof tiers, { tris: number; cars: number; towers: number }>
+    for (const g of [strong, medium, low, weak]) { expect(g.towers).toBeGreaterThan(3); expect(g.cars).toBeGreaterThan(0) }
+    expect(medium.tris).toBeLessThan(strong.tris * 0.55)
+    expect(low.tris).toBeLessThan(medium.tris * 0.6)
+    expect(weak.tris).toBeLessThan(low.tris)
+    expect(strong.cars).toBeLessThanOrEqual(30)
+    expect(medium.cars).toBeLessThan(strong.cars * 0.6)
   })
 
   it('its clouds never lie in the ground plane or in one another', () => {

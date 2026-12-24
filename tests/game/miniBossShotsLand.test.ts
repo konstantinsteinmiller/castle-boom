@@ -165,7 +165,7 @@ describe('the Drill Master lands each of its attacks on a Flux standing still', 
     return { w: W, h: W, cell: new Uint8Array(W * W).fill(1), pillars: [], room: new Int16Array(W * W), rooms: [], navBlock: new Uint8Array(W * W) } as unknown as MapData
   }
 
-  it('burrow, drill bombs, charge, charged blast and homing salvo all hurt him', () => {
+  it('burrow, drill bombs, the flight drill first and homing salvo all hurt him', () => {
     const seen = new Set<string>()
     for (const seed of [1, 2, 3]) {
       vi.spyOn(Math, 'random').mockImplementation(mulberry32(seed))
@@ -206,7 +206,7 @@ describe('the Drill Master lands each of its attacks on a Flux standing still', 
       }
       vi.restoreAllMocks()
     }
-    for (const a of ['burrow', 'drillBombs', 'charge', 'chargedBlast', 'homingSalvo']) expect([...seen], a).toContain(a)
+    for (const a of ['burrow', 'drillBombs', 'boreFlight', 'homingSalvo']) expect([...seen], a).toContain(a)
   })
 })
 
@@ -235,7 +235,8 @@ describe('a homing missile never just circles a standing Flux', () => {
     return { c: new CombatSystem(w), w, e, hits }
   }
 
-  for (const id of Object.keys(BOSSES) as BossId[]) {
+  // (The Neon Master has none: a lunge comes in its place, tests/game/neonMaster.test.ts)
+  for (const id of (Object.keys(BOSSES) as BossId[]).filter(b => !BOSSES[b].special?.homing)) {
     it(`${id}: its salvo at 4, 6 and 9 m hits him standing, every missile`, () => {
       const H = BOSSES[id].homing
       for (const dist of [4, 6, 9]) {

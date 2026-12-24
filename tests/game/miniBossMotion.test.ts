@@ -16,14 +16,17 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { Quaternion, Vector3 } from 'three'
+import { Quaternion, Scene, Vector3 } from 'three'
 import { generateMap, cellCenter, CELL } from '@/game/world/levelGen'
 import { createNav } from '@/game/world/nav'
 import { createMiniBoss, startMiniBoss, updateMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
 import { MINI_BOSSES } from '@/game/sim/miniBoss/registry'
 import { sprung, ease } from '@/game/sim/miniBoss/kit'
 import { newBodyDyn, stepBodyDyn, WALKER } from '@/game/models/bodyDyn'
+import { houndMouth, houndStack } from '@/game/models/miniBoss/steelHound'
 import { newPhase, phaseAt } from '@/game/models/spring'
+import { existsSync, readFileSync } from 'node:fs'
+import { buildSculptedRig, parseSculpt } from '@/game/models/sculpted'
 import type { Enemy, World } from '@/game/sim/world'
 
 const DT = 1 / 60
@@ -143,11 +146,16 @@ describe('mini-boss motion: in the fight', () => {
   // the Burrow Wyrm's segments and the Puffer Matriarch's escorts are laid
   // where the sim's path puts them (re-laid underground, released as mines).
   const SPIN = /^(rotor[LR]|gimbal|spin|skirt|drill|seg\d+|esc\d+|wheel)$/
-  it.each(Object.keys(MINI_BOSSES))('%s: no pops in its pose or its body through 25 s of fight', (sector) => {
+  // (…and the sculpted spider, whose feet are held to the floor)
+  it.each([...Object.keys(MINI_BOSSES), 'volt sculpted'])('%s: no pops in its pose or its body through 25 s of fight', (name) => {
+    const sector = name.split(' ')[0]!
     const dice = vi.spyOn(Math, 'random').mockImplementation(rng(0x5eed))
     try {
-      const spec = MINI_BOSSES[sector as keyof typeof MINI_BOSSES]
-      const { e, tick } = arena(spec)
+      const own = MINI_BOSSES[sector as keyof typeof MINI_BOSSES]
+      const file = ['src/assets/models/figures/arcSpider.bin', 'src/assets/models/review/figures/arcSpider.bin'].find(existsSync)!
+      const f = readFileSync(file)
+      const spec = name === sector ? own : { ...own, build: () => buildSculptedRig(parseSculpt(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer)) }
+      const { e, tick } = arena(spec as typeof own)
       tick()
       const bones = Object.values(e.rig.bones).filter(b => !SPIN.test(b.name))
       let pq = bones.map(b => b.quaternion.clone())
@@ -183,6 +191,35 @@ describe('mini-boss motion: in the fight', () => {
       // The whole-body layer: weight, never a cut
       expect(root, `${sector} body tilt per tick`).toBeLessThan(0.06)
       expect(scale, `${sector} body squash per tick`).toBeLessThan(0.04)
+    } finally {
+      dice.mockRestore()
+    }
+  })
+
+  it('the Steel Hound\'s fire leaves its jaws, its smoke its stacks, on a raised floor too', () => {
+    const dice = vi.spyOn(Math, 'random').mockImplementation(rng(3))
+    try {
+      for (const floor of [0, 2.4]) {
+        const { e, tick } = arena(MINI_BOSSES.blaze)
+        new Scene().add(e.root)
+        e.floor = floor
+        type Jet = { points: { visible: boolean }; from: Vector3[] }
+        const fire = () => (e.challenge!.mem as { fire: { breath: Jet; smoke: Jet[] } | null }).fire
+        let seen = 0
+        for (let i = 0; i < 60 * 30 && seen < 30; i++) {
+          tick()
+          if (e.state !== 'act' || e.attack !== 'breath' || e.st < 0.1) continue
+          seen++
+          // (as the mission does once it is posed)
+          e.root.position.y += floor
+          e.root.updateMatrixWorld(true)
+          const f = fire()!
+          expect(f.breath.points.visible).toBe(true)
+          expect(f.breath.from[0]!.distanceTo(houndMouth(e.rig, new Vector3()))).toBeLessThan(0.1)
+          for (const [n, side] of [[0, -1], [1, 1]] as const) expect(f.smoke[n]!.from[0]!.distanceTo(houndStack(e.rig, side, new Vector3()))).toBeLessThan(0.1)
+        }
+        expect(seen).toBe(30)
+      }
     } finally {
       dice.mockRestore()
     }

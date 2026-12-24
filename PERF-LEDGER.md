@@ -795,3 +795,278 @@ the whole tutorial, interleaved runs (scratchpad `perfrun/ab.mjs`).
   on strong. A test holds the budget, the bones, the poses and no coplanar
   parts. The model lab shows both (`#/models?m=shade`).
 - **Open:** a clean, idle-machine A/B of 2.7.0 vs current on HW and SW tiers.
+
+## 2026-12-23 — The sculpted Blaze Master (#3d-3): no difference found, not settled
+
+- **Method:** his fight in headless Chrome (HW GL, CPU 6x, 800x360 at 2x,
+  `?tier=weak`), three models interleaved, 3 runs each: light sculpt (10,058
+  triangles), as drawn (17,092, `?perf=boss-drawn`), full sculpt (24,933,
+  `?perf=boss-full`). Started at under 18 % machine load, other work came and went.
+- **fps, median (all runs):** light 11.4 (37.0 / 6.6 / 11.4), drawn 11.4
+  (10.3 / 11.4 / 29.8), full 11.2 (5.2 / 11.3 / 11.2). The spread within one
+  model is far larger than any gap between them: neither a win nor a loss shown.
+- **Longest frame on entering the boss room:** light 417-584 ms, drawn
+  550-900 ms, full 483-817 ms. The stall is there WITHOUT a sculpt too, so
+  the sculpt is not its cause. The bench enters by the trailer seam
+  (`enterBoss`), which may add to it. Cause not looked into.
+- **Open:** the same on a real weak phone, or an idle machine.
+
+## 2026-12-23 — The stall on entering the boss room: fixed (KEPT)
+
+- **Cause:** `startBoss` starts the boss's song, and a song's first start made
+  its reverb on the spot: 270k samples of decaying noise, then the browser's
+  own set-up of the convolver. 107-440 ms in one frame at 4x CPU, by far the
+  largest cost of the entrance. The rotation's hand-over to the next song in
+  mid-level paid the same.
+- **Fix:** the songs that may start next (the boss's, the next in the rotation)
+  are prepared in 4 ms slices from the moment the mission's music starts, and
+  the convolver is built once and kept. The samples are identical (test:
+  songWarm). A song that starts too early finishes the rest on the spot.
+- **Measured** (tutorial seam `enterBoss`, HW, 4x, `tier=weak`, a real tap
+  first: without one the browser keeps the audio locked and nothing is
+  prepared): longest frame before 150 / 232 / 234 / 518 ms, after 102 / 116 ms;
+  `startBoss` before 107-282 ms, after too small to show in the profile.
+- **Left:** one small effect shader (fog, double-sided) still compiles during
+  the entrance, 10-15 ms.
+
+## 2026-12-23 — A light Vex ship on weak devices: fewer triangles, no fps gain shown (KEPT)
+
+- **Change:** `deviceTier() === 'weak'` builds Vex's ship from few-sided parts:
+  3,988 triangles as drawn (outline included), before 12,608 on a weak device
+  (17,822 on the others, unchanged). Same silhouette, colours, lights and belly
+  lens. In the tutorial's opening, the encore over the Crossing hall and the
+  Blaze yard's drop. `?perf=ship-legacy` gives weak the full one back.
+- **Method:** the opening's frame held still, 800x360, `tier=weak&kitdetail=0.6`,
+  drawn with the ship shown and hidden in turn, the pixels read back each time;
+  median of 150 pairs (HW GL) and 31 pairs (software GL). One run per arm.
+- **Triangles in that frame (HW):** the ship was 12,608 of 74,057, now 3,988 of
+  74,573 (the two runs caught slightly different moments).
+- **Time the ship adds to a frame:** HW 0.0 ms with either ship; software GL
+  +1.2 ms with the light one, -0.4 ms with the full one: both inside the noise.
+  So the ship was not what holds the first rooms' frame rate down.
+- **Correction (same day):** `?tier=weak` does not make `deviceClass()` weak,
+  so the frame above still had the room trim and the full city traffic. As a
+  real weak device (2 GB, 2 cores reported), the opening's frame is 35,274
+  triangles; the ship's 8,620 fewer are about 20 % of it.
+- **Kept** for the triangles (a phone's tile-based GPU pays for them in a way
+  this machine does not show). **Open:** a real weak phone.
+
+## 2026-12-23 — Census: room 0 on a real weak device (deviceMemory 2, 2 cores)
+
+Every draw call of a frame, by the object that owns it (outline included), 800x360.
+`?tier=weak` alone is NOT a weak device: 74k-102k triangles in the same room.
+
+| Opening (ship over the pad) | triangles |
+|---|---|
+| Scrap pup | 8,364 |
+| Arm cannon | 4,576 |
+| The two dropped drones | 4,528 |
+| Vex's ship (light) | 3,988 |
+| Doors and their frames | 2,794 |
+| Landing pad | 2,676 |
+| Spy cam (a Rotor Drone rig) | 2,264 |
+| City (skyline 1,078, taxi 952) | 2,030 |
+| Atlas | 1,996 |
+| Room (walls, floor, dressing) | 794 |
+| Sky dome | 720 |
+| Heal capsule | 384 |
+| Lesson boards, shadow, flares | 160 |
+| **Sum** | **35,274** (14,048 of it outlines, 75 draws) |
+
+Once the ship is gone and the pup and Atlas are out of view: 18,957, 31 draws.
+
+## 2026-12-23 — The scrap pup sculpted: 7,090 / 3,139 triangles in 3 draws (kept)
+
+Made in Blender (tools/blender/scrap_pup.py), one skinned body and one outline.
+Triangles as drawn, outline included:
+
+| Pup | triangles | draws |
+|---|---|---|
+| Drawn in code, strong and medium | 29,012 | 14 |
+| Drawn in code, weak | 8,364 | 14 |
+| **Sculpt, strong** | **7,090** | 3 |
+| **Sculpt, medium and weak** | **3,139** | 3 |
+
+- The wheels and the chains are bones (each run and each end of lugs one bone
+  that moves on by under a step and starts over): no vertex is rewritten on the
+  CPU. One pose, desktop: 17.4 us before, 2.2 us now (without the skeleton's own
+  matrix update, which three.js does while drawing).
+- The exporter drops what no pose shows from any side (`SEEN` in
+  tools/blender/export_sculpt.py): undersides, behind the belts, between wheels.
+- Room 0's opening on an imitated weak device: 35,274 -> 30,373 triangles, 75 -> 64
+  draws (measured at 3,463, before its feet went). No frame rate was measured on a real weak phone.
+- Baseline arm: `?perf=pup-drawn`; `?perf=pup-legacy` is still 2.6.2's.
+
+## 2026-12-23 — Ink lines on a light build's bare walls (kept, owner's wish)
+
+- A light build leaves out the walls' trim, and the trim carried their outline:
+  no line on any wall. `world/wallInk.ts` draws the lines alone (top edge, foot,
+  corners), runs joined: 56 triangles and one draw in the tutorial's room 0,
+  where trim and outline are about 25,000.
+- On a weak device they are drawn only above 20 fps (the outline watchdog's
+  first 3 s of play). The quality ladder now takes a weak device's outlines at
+  20 fps, not 35; every other device is unchanged.
+- Baseline arm: `?perf=ink-legacy`. Frame time not measured on a real phone.
+
+## 2026-12-23 — The Scrapyard Master sculpted, his clones too (kept)
+
+Triangles as built, outline included:
+
+| | strong | weak |
+|---|---|---|
+| Boss, drawn in code | 14,200 | 5,424 |
+| **Boss, sculpt** | **19,966** | **9,087** |
+| Each of his two clones, drawn | 14,200 | 5,424 |
+| **Each clone, sculpt (`small/`)** | **4,341** | **4,341** |
+| **The three together** | 42,600 -> **28,648** | 16,272 -> **17,769** |
+
+- The tutorial's Shield hall, where he stands from the start, on an imitated weak
+  device (median of 12 frames, facing him): 75,208 -> 78,271 triangles, 80 -> 81 draws.
+- The clones' file (82 KB) comes only with a mission he fights in, not the tutorial.
+- Baseline arm: `?perf=boss-drawn`. No frame rate was measured on a real weak phone.
+
+## 2026-12-23 — The Volt Master sculpted, his lightning drawn in shaders (kept)
+
+- Him: 23,938 triangles strong, 9,987 weak (his crackling hands included).
+- A frame facing him in his arena on a weak device (800x360, `deviceMemory` 2):
+  49,877 triangles in 59 draws; with a Volt Ring running 52,581 in 62 (at most
+  55,533 in 63).
+- The arcs jag in the vertex shader from a clock: nothing is uploaded per
+  frame, all orbs share one geometry and material. Frame time on a real weak
+  phone is not measured.
+
+## 2026-12-23 — The Gale Master sculpted, his wind drawn in shaders (kept)
+
+- Him: 24,926 triangles strong, 9,941 weak. (The drawn one on a weak device:
+  7,142, so the new one costs 2,800 more there.)
+- A frame facing him in his arena on a weak device (800x360, `deviceMemory` 2):
+  97,866 triangles in 127 draws; with `?perf=boss-drawn` 95,067 in 127. With him
+  hidden it is still 83,580 in 114: the open-air arena is the weight here, twice
+  the Volt arena's whole frame (49,877). Not touched; a candidate.
+- Wind ring, tornadoes and blades move in the vertex shader; a feather is kept
+  under 1,500 triangles (tested), fifteen fly at once. Frame time on a real
+  weak phone is not measured.
+
+## 2026-12-23 — The Rotor Master sculpted; light bosses for slow medium devices (kept)
+
+- Him: 24,106 triangles strong, 9,856 weak.
+- Weak device in his arena, per frame: 87,261 triangles in 96 draws at rest. At
+  the carpet bomb's peak (24 bombs) 165 draws, 127 without the bombs' halo
+  and, on a weak device, without their outline.
+- New rule (`engine/lightModels.ts`): a medium device under 35 fps in two 5 s
+  windows running gets the light sculpts from the next level on.
+- What that saves on a medium device with lite decor, facing the boss at
+  1280x720: Rotor arena 226,798 -> 212,548 triangles (-6 %), Blaze arena
+  173,291 -> 158,370 (-9 %), draws unchanged. The arena is the weight, not the
+  boss: the gain in frame rate will be small. Not measured on a real device.
+- The whole rule was run once in the game: a medium device held at 31 fps was
+  found after 12 s and loaded the light one at the next start; a strong one
+  held at the same rate kept the full one.
+
+## 2026-12-23 — The open-sky levels lighter: city, clouds, far ink (kept, owner's wish)
+
+- Asked: the Rotor arena's sky city is probably the weight. Measured in the
+  arena, average of four directions, 1280x720, boss 7 m away, triangles a frame:
+
+  | tier | before | after | of it the city, before | after |
+  |---|---|---|---|---|
+  | strong | 520,314 | 442,486 | 54,229 | 48,865 |
+  | medium, lite decor | 234,982 | 202,011 | 53,277 | 19,876 |
+  | weak | 93,703 | 76,219 | 5,277 | 2,200 |
+
+- So the city was a tenth on a strong device, a quarter on a medium one, a
+  twentieth on a weak one. The rest is the level itself, seen across the open
+  sky: far rooms and their ink outline (314k on strong), machines, doors.
+- City: 70 / 40 / 30 / 12 % of the buildings (strong / medium / low / weak),
+  fewer vehicles, plain boxes for vehicles off strong, and there the sea of
+  clouds is ONE plane of two triangles, its swell drawn in the shader.
+  Baseline arm: `?perf=opensky-legacy`.
+- Ink: neither rooms nor machines draw their outline past 40 m, where 2.5 cm of
+  it are under half a pixel at 1080p. In every level. Baseline arm:
+  `?perf=ink-far`.
+- Counts move by a few percent between runs (machines walk, doors open). Frame
+  time on a real device is not measured.
+- Left: the doors (about 47k on strong and medium, outline included) and the
+  far rooms' own decor (164k on strong).
+
+## 2026-12-23 — The Drill Master sculpted, his broken ground (kept)
+
+- Him: 21,514 triangles strong, 8,803 weak.
+- His arena in a fight at 1280x720, a frame, the dearest moment of each attack:
+
+  | | strong | weak |
+  |---|---|---|
+  | the dive into the floor (hole, stones) | 170,452 tris, 80 draws | 46,254, 67 |
+  | the flight, drill first | 174,042, 80 | 46,472, 68 |
+  | quake (first ring) | 184,918, 82 | 48,289, 83 |
+  | roar | 201,402, 94 | 52,872, 88 |
+
+- The ring's slabs and stones are one geometry, moved in the shader; weak devices
+  get half of them and no ink. The cheapest of the Masters' arenas so far: it is
+  closed, nothing is seen past its walls. Not measured on a real device.
+
+## 2026-12-23 — The Lab hall's holograms from the light models (kept, owner's wish)
+
+- All ten Masters' holograms on every device: 184,106 -> 74,105 triangles of
+  models (-60 %), 4.3 -> 1.7 MB to fetch for the hall. Drawn twice each (depth,
+  then light), so up to 220k triangles a frame less when all are in view.
+  Weak devices had the light ones before. Counted from the files, no frame rate measured.
+- Dr. Vex over the gate as well: 40,754 -> 8,491.
+
+## 2026-12-23 — Dr. Vex's projection under his ship from the light sculpt (kept)
+
+- The tutorial's Crossing hall, the 9 s he is up: strong 82,244 -> 17,718
+  triangles a frame (depth pass and cone included), weak and medium 17,606 ->
+  9,227 (no depth pass, as before). One more file for the tutorial, 231 KB,
+  next to the Scrapper's; not here within 5 s: the pod drawn in code. Counted in
+  the running game, no frame rate measured.
+- In the Fortress he is 18,633 triangles with the outline (drawn: 69,262), 10,350 light.
+
+## 2026-12-24 — The Crimson and the Steel Hound sculpted (kept)
+
+- Behind VITE_APP_HD_BOSSES. Per model with its outline: the Crimson 67,056 ->
+  14,798 (light 8,250), the hound 25,548 -> 14,574 (light 8,977).
+- Per frame at 1280x720 on the desktop GPU, 5 s of the fight each, median:
+  | room | drawn | full | light |
+  |---|---|---|---|
+  | Tutorial, the window show | 338,318 triangles, 88 draws | 275,086, 88 | 263,339, 88 |
+  | Blaze challenge room | 194,006, 56 | 183,032, 55 | 176,283, 58 |
+- Frame time the same within the noise (1.2-1.6 ms, uncapped): this GPU is not
+  held up by triangles. Not measured on a weak or a real medium device.
+- The hound's new fire (jet, smoke, burning floor, embers) is puffs moved in the
+  vertex shader: one draw each, only while it burns, half the puffs on low quality.
+
+## 2026-12-24 — Flux, his cannon and the Shade sculpted (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=flux-drawn` is the drawn arm. Per model with
+  its outline: Flux about 41k -> 19,967 (light 8,615), the Shade 41k -> 18,952
+  (weak devices: 5k drawn -> 4.5k sculpted), the cannon in the first-person view 5,111.
+- Triangles a frame at 1280x720 on the desktop GPU, median:
+  | scene | drawn | full | weak device |
+  |---|---|---|---|
+  | Lab hall, behind Flux | 547,348 | 525,319 | 513,967 (drawn 547,348) |
+  | Exit run | 126,907, 46 draws | 105,638, 45 | 93,526 (drawn 126,699) |
+- Frame time in the exit run 1.2 -> 1.4 ms, uncapped, one run each: within the
+  noise of this GPU. Not measured on a real weak or medium device. "Weak" is
+  `?tier=weak`, which pins the models, not the level's own cuts.
+- To fetch: 328 KB (light 144) for him, 81 KB for the cannon, a weak device 65 KB
+  for the Shade. In the Lab he starts drawn and steps into the sculpt as it lands.
+
+## 2026-12-24 — The Icebreaker Brute sculpted, its ice, Blaze's fire (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one. The brute with
+  its outline: 26,724 -> 19,986 (weak device 17,004 -> 8,808).
+- The Cryo challenge room on the desktop GPU, 5 s of the fight each, uncapped:
+  | device | triangles a frame, drawn -> sculpted | draws | median frame |
+  |---|---|---|---|
+  | strong, 1280x720 | 168,498 -> 162,463 | 45 -> 45 | 2.2-3.5 ms -> 2.8-4.3 ms (3 runs each) |
+  | weak setting, 844x390 | 44,293 -> 36,200 | 37 -> 35 | 3.5 -> 2.6 ms (1 run) |
+  | medium setting, light models | - -> 140,339 | 48 | 3.1 ms (1 run) |
+- The strong runs overlap and swing by half from run to run: no verdict on frame
+  time there. Not measured on a real weak or medium device.
+- Its ice: all standing spikes are one instanced draw (and one for the ink),
+  where each was three draws before; half as many on low quality. Shards never
+  change, the vertex shader throws them. All of it is drawn once out of sight at
+  its entrance, so nothing compiles in the fight.
+- The Blaze Master 24,734 (light 10,203). The fire in his cannon: one draw of 80
+  puffs (40 on low quality), moved in the vertex shader.

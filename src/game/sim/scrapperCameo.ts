@@ -1,5 +1,5 @@
-import { Group, type Mesh, type Object3D, type Scene } from 'three'
-import { buildBossRig, poseBoss } from '../models/bosses'
+import { Group, Quaternion, type Mesh, type Object3D, type Scene } from 'three'
+import { buildBossRig, isHdBoss, poseBoss } from '../models/bosses'
 import { pose, type Rig } from '../models/kit'
 import { buildCrate, type PropMesh } from '../models/props'
 import { makeBlobShadow } from '../fx/markers'
@@ -7,7 +7,7 @@ import { THEMES } from '../world/themes'
 import type { Particles } from '../fx/particles'
 import type { PickupKind } from './world'
 import { CameoGait } from './cameoGait'
-import { BOSS_GAIT } from '../models/motion'
+import { BOSS_GAIT, smoothstep } from '../models/motion'
 import { BOSSES } from '../data/bosses'
 
 /**
@@ -100,8 +100,31 @@ export const leapTop = (from: [number, number], to: [number, number], wallH: num
   return top
 }
 
-/** Its free hand scratching its head (on top of the idle pose). */
-export const poseScratch = (rig: Rig, t: number): void => {
+const _idle = new Map<string, Quaternion>()
+/** Eased into over this long (s). */
+const SCRATCH_EASE = 0.22
+
+/** Scratching its head (on top of the idle pose), `k` 0..1 of the way there.
+ *  The sculpt does it with a tip of its magnet, the hammer being in the other
+ *  fist: an arm pose searched on the model itself, so the tip lies on the dome
+ *  and nothing goes through anything (tests/game/scrapperSculpt.test.ts). */
+export const poseScratch = (rig: Rig, t: number, k = 1, sculpted = isHdBoss('scrapper')): void => {
+  if (k < 1) for (const n in rig.bones) _idle.set(n, (_idle.get(n) ?? new Quaternion()).copy(rig.bones[n]!.quaternion))
+  scratch(rig, t, sculpted)
+  if (k < 1) for (const n in rig.bones) rig.bones[n]!.quaternion.slerpQuaternions(_idle.get(n)!, _q.copy(rig.bones[n]!.quaternion), k)
+}
+const _q = new Quaternion()
+
+const scratch = (rig: Rig, t: number, sculpted: boolean): void => {
+  if (sculpted) {
+    // Away from the dome and back, never into it
+    const rub = 0.5 + 0.5 * Math.sin(t * 15)
+    pose(rig, 'shoulderL', -0.93 + rub * 0.13, 0.76, -1.51)
+    pose(rig, 'elbowL', -2.28 + rub * 0.05, 0.46, 0)
+    pose(rig, 'head', 0.06, 0.12, 0.22)
+    pose(rig, 'chest', 0, 0, 0.05)
+    return
+  }
   pose(rig, 'shoulderR', -2.75, 0, -0.75 + Math.sin(t * 15) * 0.1)
   pose(rig, 'elbowR', -1.6 + Math.sin(t * 15 + 1) * 0.15, 0, 0)
   pose(rig, 'head', 0.08, 0, -0.28)
@@ -210,7 +233,7 @@ export class ScrapperCameo {
       r.rotation.y = this.yaw
       this.gait.step(r.position.x, r.position.z, this.yaw, dt)
       poseBoss(this.rig, 'scrapper', t, 'idle', 0, this.gait.m)
-      if (t - look > 0.3) poseScratch(this.rig, t)
+      if (t - look > 0.3) poseScratch(this.rig, t, smoothstep(0, SCRATCH_EASE, t - look - 0.3))
       if (!this.said && t - look > 0.25) {
         this.said = true
         this.h.say('warn.stalk')

@@ -1,5 +1,7 @@
 import { BufferGeometry, Group, Mesh, type Material, type Scene } from 'three'
-import { ell, rbox, rcyl, rcone, sph, dome, torus, paint, xform, staticProp, type V3, type Rig } from '../models/kit'
+import { ell, rbox, rcyl, rcone, sph, dome, torus, lathe, atFullDetail, paint, xform, staticProp, type V3, type Rig } from '../models/kit'
+import { deviceTier } from '../engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
 import { toonVC, glowVC } from '../models/toon'
 import { buildEnemyRig } from '../models/enemies'
 import { AMBUSH_COLORS } from '../world/stages/tutorial'
@@ -104,23 +106,123 @@ export const ENCORE_LIFT_UP = 19
 export const ENCORE_LIFT_IN = 12
 const ENCORE_LIFT_S = 1.6
 
-/** The ship's parts: toon (inked) and glow lists, nose along +x. Exported for
- *  the z-fighting test. */
-export const vexShipParts = (): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
-  const solid = (g: BufferGeometry, hex: string, p: V3, r: V3 = [0, 0, 0], s: V3 | number = 1): BufferGeometry => xform(paint(g, hex), p, r, s)
-  /** Parts laid out in a sub-frame (a wing, a nacelle), then moved as one. */
-  const as = (parts: BufferGeometry[], p: V3, r: V3 = [0, 0, 0]): BufferGeometry[] => parts.map(g => xform(g, p, r))
-  // Dr. Vex's colours (models/vexMk1.ts): black armour, crimson plate, bone
-  // white for the skull, red light in every seam.
-  const hull = '#22253a'
-  const hullLt = '#343a54'
-  const metal = '#5a6176'
-  const crimson = '#a81d35'
-  const crimsonDk = '#5c1020'
-  const bone = '#e9edf5'
-  const socket = '#120c14'
-  const red = '#ff2a40'
-  const fire = '#ff6a2a'
+/** Baseline arm (`?perf=ship-legacy`): the full ship on a weak device too. */
+const SHIP_LEGACY = perfFlag('ship-legacy')
+/** The weak device's ship, as drawn: its toon parts twice (the outline draws
+ *  them again) and its glow (#233's round, 2026-12-23). */
+export const SHIP_LITE_TRIS = 4_000
+
+export interface ShipParts { toon: BufferGeometry[]; glow: BufferGeometry[] }
+
+const solid = (g: BufferGeometry, hex: string, p: V3, r: V3 = [0, 0, 0], s: V3 | number = 1): BufferGeometry => xform(paint(g, hex), p, r, s)
+/** Parts laid out in a sub-frame (a wing, a nacelle), then moved as one. */
+const as = (parts: BufferGeometry[], p: V3, r: V3 = [0, 0, 0]): BufferGeometry[] => parts.map(g => xform(g, p, r))
+// Dr. Vex's colours (models/vexMk1.ts): black armour, crimson plate, bone
+// white for the skull, red light in every seam.
+const hull = '#22253a'
+const hullLt = '#343a54'
+const metal = '#5a6176'
+const crimson = '#a81d35'
+const crimsonDk = '#5c1020'
+const bone = '#e9edf5'
+const socket = '#120c14'
+const red = '#ff2a40'
+const fire = '#ff6a2a'
+
+/** The ship's parts: toon (inked) and glow lists, nose along +x; on a weak
+ *  device the light one (`lite` forces either: tests, the model lab). */
+export const vexShipParts = (lite = deviceTier() === 'weak' && !SHIP_LEGACY): ShipParts =>
+  lite ? atFullDetail(shipLite) : shipFull()
+
+/** The ship built like a mission's: merged, outlined, in its own frame. */
+export const buildVexShip = (lite?: boolean): Group => {
+  const parts = vexShipParts(lite)
+  return staticProp(parts.toon, parts.glow, toonVC(), glowVC(), 0.06)
+}
+
+/**
+ * The weak device's ship: the same silhouette, colours and lights at the same
+ * places (the belly lens exactly: the hologram hangs from it), each part at
+ * the fewest segments that still read from 25 m off. Left out: what is a few
+ * pixels up there (the second mast, the teeth one by one, the engines'
+ * intakes, the running lights) or sits behind something else.
+ */
+const shipLite = (): ShipParts => {
+  const ALONG_X: V3 = [0, 0, -Math.PI / 2]
+  const BACK_X: V3 = [0, 0, Math.PI / 2]
+  /** A spike: a base and a point. */
+  const spike = (r: number, h: number, n: number): BufferGeometry => lathe([[0, -h / 2], [r, -h / 2], [r * 0.04, h / 2]], n)
+  /** A drum: two caps and a side. */
+  const drum = (r0: number, r1: number, h: number, n: number): BufferGeometry => lathe([[0, -h / 2], [r0, -h / 2], [r1, h / 2], [0, h / 2]], n)
+  const block = (w: number, h: number, d: number, round = 0.3): BufferGeometry => rbox(w, h, d, round, 8, 4)
+  const toon: BufferGeometry[] = [
+    // Hull, raised deck, keel, the two-colour prow.
+    solid(ell(9.4, 1.9, 3.1, 12, 6), hull, [0, 0, 0]),
+    solid(ell(7.2, 1.25, 2.25, 10, 5), hullLt, [-1.2, 1.3, 0]),
+    solid(ell(6.5, 0.9, 1.3, 8, 4), crimsonDk, [0.4, -1.45, 0]),
+    solid(drum(1.9, 0.18, 7, 8), hull, [10.2, -0.15, 0], ALONG_X, [0.72, 1, 1.45]),
+    solid(spike(1.2, 5.4, 6), crimson, [10.6, 0.55, 0], ALONG_X, [0.5, 1, 1.1]),
+    // The skull: faceplate, sockets, the row of teeth as one jaw.
+    solid(ell(1.9, 1.05, 1.35, 8, 5), bone, [8.6, 0.9, 0]),
+    solid(ell(0.55, 0.4, 0.42, 6, 4), socket, [9.75, 1.15, 0.6]),
+    solid(ell(0.55, 0.4, 0.42, 6, 4), socket, [9.75, 1.15, -0.6]),
+    solid(block(0.4, 0.42, 1.44), bone, [9.8, 0.18, 0]),
+    // The bridge and its tall mast.
+    solid(block(3.4, 1.5, 2.1), crimsonDk, [-2.6, 2.55, 0]),
+    solid(block(2.2, 0.9, 1.5), hull, [-2.9, 3.45, 0]),
+    solid(spike(0.09, 2.6, 4), metal, [-3.6, 4.9, 0.45]),
+    // Tail: the ventral blade.
+    solid(block(2.4, 1.8, 0.28, 0.2), crimsonDk, [-7.6, -2.0, 0], [0, 0, -0.35]),
+    // The projector's ring.
+    solid(torus(1.05, 0.22, 4, 10), metal, [-0.5, -2.05, 0], [Math.PI / 2, 0, 0])
+  ]
+  const glow: BufferGeometry[] = [
+    solid(sph(0.26, 5, 4), red, [10.05, 1.17, 0.6]),
+    solid(sph(0.26, 5, 4), red, [10.05, 1.17, -0.6]),
+    solid(block(0.3, 0.32, 1.7, 0.4), red, [-1.0, 2.75, 0]),
+    solid(dome(0.85, Math.PI / 2, 8, 3), red, [-0.5, -1.95, 0], [Math.PI, 0, 0])
+  ]
+  for (const [x, h] of [[1.8, 1.7], [-0.1, 2.2], [-5.4, 2.6]] as const) {
+    toon.push(solid(spike(0.9, h, 4), crimson, [x, 2.0 + h * 0.4, 0], [0, 0, 0.55], [1.4, 1, 0.22]))
+  }
+  for (const s of [1, -1]) {
+    toon.push(
+      solid(ell(4.6, 0.85, 0.55, 8, 4), crimson, [1.2, 0.15, s * 2.72]),
+      solid(block(3.0, 3.2, 0.32, 0.2), crimson, [-8.3, 2.3, s * 1.2], [s * 0.42, 0, 0.35]),
+      solid(drum(0.3, 0.3, 5.6, 5), metal, [6.4, -1.45, s * 0.85], ALONG_X)
+    )
+    glow.push(
+      solid(block(5.4, 0.12, 0.2, 0.4), red, [1.0, -0.55, s * 2.75]),
+      // The cannon's muzzle.
+      solid(sph(0.26, 4, 3), red, [9.2, -1.45, s * 0.85])
+    )
+    const wing: BufferGeometry[] = [
+      solid(block(5.6, 0.42, 9.2, 0.25), hull, [0, 0, s * 4.6]),
+      solid(block(1.1, 0.5, 9.4), crimson, [2.55, 0.03, s * 4.7]),
+      solid(spike(0.5, 2.4, 5), crimson, [0.6, 0, s * 10.3], [s * Math.PI / 2, 0, 0]),
+      solid(drum(0.5, 0.42, 5, 5), metal, [1.3, -0.62, s * 5.4], ALONG_X)
+    ]
+    for (let k = 0; k < 3; k++) wing.push(solid(spike(0.24, 1.1, 4), bone, [3.4, 0.03, s * (2.6 + k * 2.4)], ALONG_X))
+    const at: V3 = [-1.6, -0.3, s * 1.8]
+    const rot: V3 = [s * 0.12, -s * 0.5, 0]
+    toon.push(...as(wing, at, rot))
+    glow.push(...as([
+      solid(sph(0.3, 5, 3), red, [-1.4, 0.3, s * 8.6]),
+      solid(sph(0.3, 5, 3), fire, [3.9, -0.62, s * 5.4])
+    ], at, rot))
+  }
+  for (const [y, z, r, len] of [[0.6, 2.25, 1.0, 4.6], [0.6, -2.25, 1.0, 4.6], [-1.0, 1.15, 0.7, 3.6], [-1.0, -1.15, 0.7, 3.6]] as const) {
+    const x = -7.2
+    toon.push(solid(drum(r, r * 0.86, len, 8), hull, [x, y, z], ALONG_X))
+    // The big pair's crimson band; the burning nozzle of each.
+    if (r === 1) toon.push(solid(drum(r * 1.12, r * 1.12, 0.36, 8), crimson, [x + len / 2 - 0.7, y, z], ALONG_X))
+    glow.push(solid(drum(r * 0.8, r * 0.3, 0.5, 8), fire, [x - len / 2 - 0.12, y, z], BACK_X))
+  }
+  return { toon, glow }
+}
+
+/** The full ship (medium and strong devices). */
+const shipFull = (): ShipParts => {
   const toon: BufferGeometry[] = []
   const glow: BufferGeometry[] = []
   // Along +x: local y of a cylinder or cone turned onto the ship's axis.
@@ -309,8 +411,7 @@ export class TutorialOpening {
     /** What it passes over on its way off; none: it leaves straight away from him. */
     private readonly way: ShipWay | null = null
   ) {
-    const parts = vexShipParts()
-    const g = staticProp(parts.toon, parts.glow, toonVC(), glowVC(), 0.06)
+    const g = buildVexShip()
     g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
     this.ship.add(g)
     // On the outer group: the hologram's lens (ship-local) shrinks with it.

@@ -26,7 +26,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 })
 
 import { Scene } from 'three'
-import { createBoss, startBossIntro, updateBoss, bossSpecial, blastCommitR, BLAST_CHARGE, BLAST_ONBOARD } from '@/game/sim/bosses'
+import { createBoss, startBossIntro, updateBoss, bossSpecial, blastCommitR, BLAST_CHARGE, BLAST_ONBOARD, BLAST_WAVE } from '@/game/sim/bosses'
 import { CombatSystem, MISSILE_LIFE, type CombatHost } from '@/game/sim/combat'
 import { Mission, type MissionSetup } from '@/game/sim/mission'
 import { baseStats } from '@/game/sim/stats'
@@ -51,14 +51,14 @@ describe('the cadence', () => {
       expect(def.blast.every, id).toBeGreaterThanOrEqual(4)
       expect(def.blast.every, id).toBeLessThanOrEqual(6)
       const at: number[] = []
-      for (let n = 1; n <= 30; n++) if (bossSpecial(def, n, false, false) === 'chargedBlast') at.push(n)
+      for (let n = 1; n <= 30; n++) if (bossSpecial(def, n, false, false) === (def.special?.blast ?? 'chargedBlast')) at.push(n)
       expect(at[0], id).toBe(def.blast.every)
       for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!, id).toBe(def.blast.every)
     }
   })
 
   it('the homing salvo comes rarer than any one of the Master\'s own patterns (the cone volley stays common)', () => {
-    for (const id of IDS) {
+    for (const id of IDS.filter(b => !BOSSES[b].special)) {
       const def = BOSSES[id]
       for (const phase2 of [false, true]) {
         const own = phase2 ? def.patterns.length + def.patterns2.length : def.patterns.length
@@ -79,6 +79,13 @@ describe('the cadence', () => {
   it('the Masters do not all play the same: the blast reach and the salvo differ', () => {
     expect(new Set(IDS.map(id => BOSSES[id].blast.r)).size).toBeGreaterThan(3)
     expect(new Set(IDS.map(id => `${BOSSES[id].homing.n}/${BOSSES[id].homing.turn}`)).size).toBeGreaterThan(4)
+  })
+
+  it('the Neon Master has neither: a dash down a line and a lunge come on their counts', () => {
+    const def = BOSSES.neonMaster
+    const seen = Array.from({ length: 60 }, (_, n) => bossSpecial(def, n + 1, false, false))
+    expect(new Set(seen)).toEqual(new Set([null, 'whirlwindDash', 'spinLunge']))
+    expect([...def.patterns, ...def.patterns2, def.stage2]).not.toContain('homingSalvo')
   })
 
   it('the tutorial\'s Master keeps both for phase 2', () => {
@@ -164,7 +171,7 @@ describe('the charged blast', () => {
   })
 
   it('hurts only inside its radius, as a blast neither shield nor slide takes', () => {
-    for (const id of ['blazeMaster', 'tideMaster', 'drillMaster'] as BossId[]) {
+    for (const id of ['blazeMaster', 'tideMaster', 'voltMaster'] as BossId[]) {
       const r = BOSSES[id].blast.r
       const inside = due(id, blastCommitR(BOSSES[id]) * 0.7, 'chargedBlast')
       // Held in place (the AI's own strafe is not the point here)
@@ -178,6 +185,39 @@ describe('the charged blast', () => {
       expect(outside.e.attack).toBe('chargedBlast')
       run(outside.w, outside.e, BLAST_CHARGE + 1.2, () => { outside.w.player.x = 60; outside.w.player.z = outside.e.z + r + PLAYER_R + 0.6 })
       expect(outside.hits.filter(h => h.o.blast), id).toHaveLength(0)
+    }
+  })
+
+  it('the Frost and the Blaze Master\'s runs out as their own wave, over the ring and no further, and bites as it arrives', () => {
+    for (const [id, own] of [['frostMaster', 'frost'], ['blazeMaster', 'fire']] as const) {
+      const r = BOSSES[id].blast.r
+      const near = blastCommitR(BOSSES[id]) * 0.9
+      const go = (d: number, step?: (since: number) => number): { at: number; cast: ReturnType<typeof vi.fn>; n: number } => {
+        const f = due(id, near, 'chargedBlast')
+        const cast = vi.fn()
+        ;(f.w as unknown as Record<string, unknown>)[own] = { cast }
+        let burst = -1
+        let at = -1
+        let t = 0
+        run(f.w, f.e, BLAST_CHARGE + 1.6, () => {
+          t += DT
+          if (cast.mock.calls.length && burst < 0) burst = t
+          const x = burst >= 0 && step ? step(t - burst) : burst < 0 && f.e.attack !== 'chargedBlast' ? near : d
+          f.w.player.x = f.e.x
+          f.w.player.z = f.e.z + x
+          if (at < 0 && f.hits.some(h => h.o.blast)) at = t - burst
+        })
+        return { at, cast, n: f.hits.filter(h => h.o.blast).length }
+      }
+      const hit = go(near)
+      expect(hit.cast, id).toHaveBeenCalledTimes(1)
+      expect(hit.cast.mock.calls[0]![2], id).toBe(r)
+      expect(hit.n, id).toBe(1)
+      expect(hit.at, id).toBeGreaterThan(near / BLAST_WAVE - 0.06)
+      expect(hit.at, id).toBeLessThan(near / BLAST_WAVE + 0.06)
+      // Out of the ring: safe. And stepping in behind the front is safe too.
+      expect(go(r + 1.2).n, id).toBe(0)
+      expect(go(r + 1.2, since => (since > 0.45 ? 2 : r + 1.2)).n, id).toBe(0)
     }
   })
 
@@ -235,7 +275,7 @@ describe('the charged blast', () => {
   })
 
   it('every Master fires its own salvo when its count comes', () => {
-    for (const id of IDS) {
+    for (const id of IDS.filter(b => !BOSSES[b].special)) {
       const { e, w, missiles } = due(id, 8, 'homingSalvo')
       run(w, e, 3)
       expect(missiles, id).toHaveLength(BOSSES[id].homing.n)

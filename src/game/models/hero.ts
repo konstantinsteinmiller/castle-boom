@@ -10,7 +10,9 @@ import { PAL } from './palette'
 import { toonVC, glowVC, outlineMat } from './toon'
 import { buildBarrier, type BarrierFx } from './barrier'
 import { HERO_GAIT, gaitAmp, type EnemyMotion, type GaitSpec } from './motion'
+import { followPose } from './follow'
 import { legL, legR, gaitDir, gaitLegs, poseLegs, stanceDrop } from './gait'
+import { fluxSculpt } from './figureRigs'
 
 /**
  * Colour slots that gear recolours (see `data/items.ts`). The graphite
@@ -333,8 +335,8 @@ const plate = (o: Plate): BufferGeometry => {
 }
 
 // The visor band (all the way round) and the face window under it, in front.
-const BAND_LO = -0.19
-const BAND_HI = 0.215
+export const BAND_LO = -0.19
+export const BAND_HI = 0.215
 /** The face window's half-width (azimuth). */
 const FACE_AZ = 1.42
 /** The window's lower edge: a pointed chin in the middle, rising to the band at the sides. */
@@ -962,6 +964,10 @@ export const buildHero = (c: HeroColors = DEFAULT_HERO_COLORS, o: HeroBuildOpts 
   return mirrorHero(rig)
 }
 
+/** Flux as the game shows him: his sculpt in these colours once its file is here
+ *  (`figureRigs.ts`), else as drawn. */
+export const buildFlux = (c: HeroColors = DEFAULT_HERO_COLORS): Rig => fluxSculpt('flux')?.(c) ?? buildHero(c)
+
 /** The lite body's triangle budget, outline included (owner, 2026-12-22). */
 export const HERO_LITE_TRIS = 5000
 
@@ -1073,6 +1079,42 @@ export const heroLiteParts = (c: HeroColors, o: HeroBuildOpts = {}): RigBuilder 
 export const buildHeroLite = (c: HeroColors, o: HeroBuildOpts = {}): Rig =>
   mirrorHero(heroLiteParts(c, o).build({ outline: 0.014, height: 1.62 }))
 
+/** Thigh and shin of the sculpted one, whose boots turn at the ankle (`HERO_BONES`). */
+const THIGH = 0.16
+const SHIN = 0.18
+/** His ankle to his toecap. */
+const TOE = 0.28
+
+/** The sculpted Flux's boots for the pose just set: flat under him while they
+ *  carry him, trailing their toes as they swing and (`air` 0..1) in a jump;
+ *  and his hips never lower than the leg he stands on. The drawn one has none.
+ *  Whoever turns his legs after an `animateHero…` calls it again; `lean` is
+ *  how far his root tips forward (rad): the soles stay level on the floor. */
+export const heroFeet = (rig: Rig, air = 0, lean = 0): void => {
+  if (!rig.bones.ankleL) return
+  const legs = (['L', 'R'] as const).map((t) => {
+    const h = 2 * Math.asin(rig.bones[`hip${t}`]!.quaternion.x)
+    const k = 2 * Math.asin(rig.bones[`knee${t}`]!.quaternion.x)
+    return { t, k, a: h + k, reach: THIGH * Math.cos(h) + SHIN * Math.cos(h + k) }
+  })
+  const hips = rig.bones.hips!.position
+  const at = Math.max(hips.y - rig.rest.hips!.p.y + THIGH + SHIN, Math.max(legs[0]!.reach, legs[1]!.reach))
+  hips.y = rig.rest.hips!.p.y + at - THIGH - SHIN
+  for (const { t, k, a, reach } of legs) {
+    // As far as its height lets the toes hang
+    const toes = Math.min(0.1 + 0.4 * Math.max(0, k - 0.12), Math.asin(Math.min(1, (at - reach) / TOE)))
+    pose(rig, `ankle${t}`, toes * (1 - air) + 0.55 * air - a - lean, 0, 0)
+  }
+}
+
+const FOLLOW: Record<string, number> = {
+  hips: Infinity, hipL: Infinity, hipR: Infinity, kneeL: Infinity, kneeR: Infinity, ankleL: 30, ankleR: 30,
+  spine: 26, chest: 20, head: 13, shoulderL: 17, elbowL: 13, shoulderR: 20, elbowR: 16
+}
+/** Let Flux flow into the pose just set (after any `animateHero…`): his chest,
+ *  head and arms swing after his legs, which stay on the floor. */
+export const easeHero = (rig: Rig, dt: number): void => followPose(rig, dt, FOLLOW, 30)
+
 /** Idle breathing + gentle sway. `t` in seconds. */
 export const animateHeroIdle = (rig: Rig, t: number): void => {
   const br = Math.sin(t * 2.2)
@@ -1085,19 +1127,35 @@ export const animateHeroIdle = (rig: Rig, t: number): void => {
   pose(rig, 'elbowR', -0.35, 0, 0)
   pose(rig, 'hipL', 0, 0, -0.04)
   pose(rig, 'hipR', 0, 0, 0.04)
+  heroFeet(rig)
 }
+
+const _hq = new Quaternion()
+const _hx = new Quaternion()
+const _hv = new Vector3()
+const X_AXIS = new Vector3(1, 0, 0)
 
 /** Victory pose (results): buster raised. */
 export const animateHeroVictory = (rig: Rig, t: number): void => {
-  const k = Math.min(1, t * 3)
-  const bob = Math.sin(t * 5) * 0.01
-  nudge(rig, 'hips', 0, bob, 0)
-  pose(rig, 'shoulderR', -2.7 * k, 0, 0.25 * k)
-  pose(rig, 'elbowR', -0.3 * k, 0, 0)
-  pose(rig, 'shoulderL', 0, 0, -0.5 * k)
-  pose(rig, 'elbowL', -1.2 * k, 0, 0)
-  pose(rig, 'head', -0.15 * k, 0, 0.08 * k)
-  pose(rig, 'chest', -0.08 * k, 0, 0)
+  // A short dip, then up with a spring in it: the cannon swings out and high,
+  // wide of his helmet, his body leaning away under it
+  const u = Math.max(0, t - 0.14)
+  const k = u > 0 ? 1 - Math.exp(-7.5 * u) * Math.cos(9 * u) : 0
+  const dip = Math.sin(Math.PI * Math.min(1, t / 0.32)) ** 2
+  const br = Math.sin(t * 4.4) * Math.min(1, k)
+  nudge(rig, 'hips', 0.012 * k, 0.006 * br - 0.05 * dip, 0)
+  pose(rig, 'hipL', -0.62 * dip, 0, -0.1 * k)
+  pose(rig, 'hipR', -0.62 * dip, 0, 0.07 * k)
+  pose(rig, 'kneeL', 1.1 * dip, 0, 0)
+  pose(rig, 'kneeR', 1.1 * dip, 0, 0)
+  pose(rig, 'spine', 0.14 * dip - 0.03 * k, 0.05 * k, 0.05 * k)
+  pose(rig, 'chest', 0.12 * dip - 0.1 * k + 0.012 * br, 0.1 * k, 0.09 * k)
+  pose(rig, 'head', -0.12 * k + 0.1 * dip, -0.1 * k, 0.07 * k)
+  pose(rig, 'shoulderR', 0.35 * dip - (2.72 + 0.05 * br) * k, 0, 0.3 + 0.62 * k)
+  pose(rig, 'elbowR', -0.4 + 0.25 * k, 0, 0)
+  pose(rig, 'shoulderL', 0.3 * dip + 0.25 * k, 0, -0.18 - 0.42 * k)
+  pose(rig, 'elbowL', -0.3 - (1.15 + 0.05 * br) * k, 0, 0)
+  heroFeet(rig)
 }
 
 /** The hips' drop for the leg pose `gaitLegs` just sampled: the stance
@@ -1124,17 +1182,41 @@ export const animateHeroWalk = (rig: Rig, m: EnemyMotion, t: number, g: GaitSpec
   poseLegs(rig)
   const br = Math.sin(t * 2.2)
   nudge(rig, 'hips', 0, -heroHipDrop(g, bob) + 0.006 * br * (1 - wk), 0)
-  // The L arm swings with the R leg, the cannon arm a little less
-  const swingL = (legR.th / g.A) * 0.45 * wk
-  const swingR = (legL.th / g.A) * 0.3 * wk
-  const twist = ((legL.th - legR.th) * 0.05 / g.A) * wk
-  pose(rig, 'spine', 0, 0, 0)
-  pose(rig, 'chest', 0.04 + 0.06 * wk + 0.015 * br, -twist, 0)
-  pose(rig, 'head', -0.04, twist * 0.5, 0)
-  pose(rig, 'shoulderL', -swingL, 0, -0.16)
-  pose(rig, 'shoulderR', -0.12 - swingR, 0, 0.3)
-  pose(rig, 'elbowL', -0.3 - 0.2 * Math.max(0, swingL), 0, 0)
-  pose(rig, 'elbowR', -0.4, 0, 0)
+  heroFeet(rig)
+  // How much of it is a run: the longer swing of the jog and the sprint
+  const jog = Math.min(1, Math.max(0, (g.A - HERO_GAIT.A) / 0.24)) * wk
+  // His whole body walks. The pelvis turns with the leg that reaches, sinks on
+  // the side that swings and rides over the foot that stands; the shoulders
+  // turn and tip against it; he nods with every step; his gaze stays level.
+  const turn = ((legL.th - legR.th) / (2 * g.A)) * wk
+  const over = Math.sin(m.phase) * wk
+  const beat = Math.cos(m.phase * 2 - 0.5) * wk
+  const yaw = (0.13 + 0.05 * jog) * turn
+  const roll = -(0.045 + 0.02 * jog) * over
+  const hips = rig.bones.hips!
+  hips.position.x += -0.016 * over
+  pose(rig, 'hips', 0, yaw, roll)
+  // (the legs stay where the gait put them)
+  _hq.copy(hips.quaternion).invert()
+  for (const side of ['L', 'R'] as const) {
+    const hip = rig.bones[`hip${side}`]!
+    // (…and make up for the way the turning pelvis carries their hip, or the planted foot skids)
+    const by = Math.asin((_hv.copy(hip.position).applyQuaternion(hips.quaternion).z - hip.position.z) / g.L)
+    hip.quaternion.premultiply(_hx.setFromAxisAngle(X_AXIS, by)).premultiply(_hq)
+    rig.bones[`ankle${side}`]?.rotateX(-by)
+  }
+  const lean = 0.03 * wk + 0.09 * jog
+  const nod = (0.025 + 0.03 * jog) * beat
+  pose(rig, 'spine', lean + nod * 0.5, -yaw * 1.1, -roll * 1.5)
+  pose(rig, 'chest', 0.04 + 0.04 * wk + 0.07 * jog + 0.015 * br + nod, -(0.13 + 0.09 * jog) * turn, -roll * 0.7 + 0.03 * over)
+  pose(rig, 'head', -0.04 - lean - 0.07 * jog - nod * 1.1, (0.12 + 0.08 * jog) * turn, roll * 1.1 - 0.02 * over)
+  // The arms swing against the legs, the fist arm bent at a run, the cannon arm heavier and later
+  const swingL = -turn * (0.55 + 0.25 * jog)
+  const swingR = (Math.sin(m.phase + Math.PI / 2 - 0.35) * wk) * (0.34 + 0.12 * jog)
+  pose(rig, 'shoulderL', -swingL + 0.12 * jog, 0, -0.16 - 0.05 * jog - 0.04 * over)
+  pose(rig, 'shoulderR', -0.12 - swingR, 0, 0.3 + 0.06 * jog - 0.04 * over)
+  pose(rig, 'elbowL', -0.3 - 0.75 * jog - 0.35 * Math.max(0, swingL), 0, 0)
+  pose(rig, 'elbowR', -0.4 - 0.18 * jog - 0.12 * Math.max(0, swingR), 0, 0)
 }
 
 /**
@@ -1159,6 +1241,7 @@ export const animateHeroHop = (rig: Rig, crouch: number, tuck: number, t: number
   pose(rig, 'shoulderR', 0.4 * c - 0.9 * u, 0, 0.3 + 0.1 * u)
   pose(rig, 'elbowL', -0.3 - 0.35 * u, 0, 0)
   pose(rig, 'elbowR', -0.4 - 0.2 * u, 0, 0)
+  heroFeet(rig, u)
 }
 
 // ─── First-person viewmodel ──────────────────────────────────────────────────
@@ -1180,7 +1263,9 @@ export interface Viewmodel {
   setColors: (c: HeroColors) => void
 }
 
-const buildArmGeometry = (c: HeroColors): { toon: BufferGeometry; glow: BufferGeometry } => {
+const buildArmGeometry = (c: HeroColors): { toon: BufferGeometry; glow: BufferGeometry; hull: BufferGeometry } => {
+  const sculpt = fluxSculpt('fluxArm')
+  if (sculpt) return sculpt(c)
   // Built along -Z (pointing into the screen). Units are viewmodel units.
   // The same cannon as the full-body model, slimmed to sit in the corner of
   // the view; the lip face sits at z = -0.345 so the core (z -0.33) glows in
@@ -1196,14 +1281,14 @@ const buildArmGeometry = (c: HeroColors): { toon: BufferGeometry; glow: BufferGe
     upper(paint(cap(0.07, 0.2), PAL.heroSuit))
   ])
   const glow = merge([muzzleRing(c)].map(toParts))
-  return { toon, glow }
+  return { toon, glow, hull: toon }
 }
 
 export const buildViewmodel = (c: HeroColors = DEFAULT_HERO_COLORS): Viewmodel => {
   const root = new Group()
   let geo = buildArmGeometry(c)
   const arm = new Mesh(geo.toon, toonVC())
-  const armOutline = new Mesh(geo.toon, outlineMat(0.008))
+  const armOutline = new Mesh(geo.hull, outlineMat(0.008))
   armOutline.renderOrder = -1
   const armGlow = new Mesh(geo.glow, glowVC())
   root.add(arm, armOutline, armGlow)
@@ -1228,10 +1313,11 @@ export const buildViewmodel = (c: HeroColors = DEFAULT_HERO_COLORS): Viewmodel =
   const setColors = (nc: HeroColors) => {
     const next = buildArmGeometry(nc)
     arm.geometry = next.toon
-    armOutline.geometry = next.toon
+    armOutline.geometry = next.hull
     armGlow.geometry = next.glow
     geo.toon.dispose()
     geo.glow.dispose()
+    geo.hull.dispose()
     geo = next
     coreColor.set(nc.core)
     coreMat.color.copy(coreColor)

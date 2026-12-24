@@ -1,15 +1,17 @@
 import {
-  AdditiveBlending, Box3, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh,
+  AdditiveBlending, Box3, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh,
   MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D
 } from 'three'
 import { CELL, cellCenter, type Terrain } from '../../world/levelGen'
 import { THEMES } from '../../world/themes'
 import {
   ACTOR, BURST_AT, CLASH, FROZEN, GUARD, IMPACTS, JETS, LIFT_AT, PARRY_AT, REBORN_AT, RIVAL_PATH, SHOTS, SHOW_LEN, TOWER,
-  FLAME_DIVE, showAt, type ShotFx, type ShotKind, type ShowFrame
+  FLAME_DIVE, originOf, showAt, type ShotFx, type ShotKind, type ShowFrame
 } from '../../world/showFight'
-import { buildRival, poseRival } from '../../models/rival'
-import { buildSteelHound, HOUND_SCALE, poseSteelHound } from '../../models/miniBoss/steelHound'
+import { buildRival, easeRival, poseRival } from '../../models/rival'
+import { buildSteelHound, houndMouth, houndStack, HOUND_SCALE, poseSteelHound } from '../../models/miniBoss/steelHound'
+import { figureRig } from '../../models/figureRigs'
+import { BREATH_JET, PuffJet, STACK_SMOKE } from '../../fx/houndFire'
 import { arenaParts, ARENA_NEAR, SIDE_LIFT, ceilingAt } from '../../models/showArena'
 import { buildLift, type LiftMesh } from '../../models/climbProps'
 import { buildBarrier, type BarrierFx } from '../../models/barrier'
@@ -67,6 +69,9 @@ interface ShotMesh {
 const _fwd = new Vector3(0, 0, 1)
 const _up = new Vector3(0, 1, 0)
 const _d = new Vector3()
+const _inv = new Matrix4()
+/** Where the fight reckons each shot leaves from. */
+const LOBS = SHOTS.map(originOf)
 const clamp01 = (u: number): number => Math.max(0, Math.min(1, u))
 /** A steady scatter in −1..1 from a seed (the view's sparks and debris keep their ways). */
 const hash = (n: number): number => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1 }
@@ -104,10 +109,16 @@ export class WindowShow implements StageFeature {
   private tick = 0
   private readonly _v = new Vector3()
   private readonly _m = new Vector3()
+  /** The hound's jaws and its two stacks, and what comes out of them. */
+  private readonly _j = new Vector3()
+  private readonly _s: readonly [Vector3, Vector3] = [new Vector3(), new Vector3()]
+  private readonly breath: PuffJet
+  private readonly smoke: readonly [PuffJet, PuffJet]
   private readonly spec: ParticleSpec = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: new Color(), size: 0.3, sizeEnd: 0.05, life: 0.3, gravity: 0, drag: 0 }
   private readonly colors = new Map<string, Color>()
 
-  constructor(private readonly host: ClimbHost, t: Terrain) {
+  /** `cast`: other models of the two fighters (the boss lab's). */
+  constructor(private readonly host: ClimbHost, t: Terrain, cast: { rival?: Rig; hound?: Rig } = {}) {
     const fight = t.windows!
     const w = fight[0]!
     const cells = fight.filter(q => q.room === w.room && q.side === w.side && (w.side === 'n' || w.side === 's' ? q.j === w.j : q.i === w.i))
@@ -140,9 +151,9 @@ export class WindowShow implements StageFeature {
     this.buildJets()
     this.buildShafts()
 
-    this.rival = buildRival()
+    this.rival = cast.rival ?? figureRig('crimson') ?? buildRival()
     this.rival.root.scale.setScalar(ACTOR)
-    this.hound = buildSteelHound()
+    this.hound = cast.hound ?? figureRig('steelHound') ?? buildSteelHound()
     this.rivalShade = makeBlobShadow(0.6)
     this.houndShade = makeBlobShadow(1.35)
     this.arena.add(this.rival.root, this.hound.root, this.rivalShade, this.houndShade)
@@ -182,6 +193,9 @@ export class WindowShow implements StageFeature {
     this.beamIn.visible = false
     this.arena.add(this.beamIn)
 
+    this.breath = new PuffJet(BREATH_JET)
+    this.smoke = [new PuffJet(STACK_SMOKE, 1, 11), new PuffJet(STACK_SMOKE, 1, 13)]
+    this.arena.add(this.breath.points, this.smoke[0].points, this.smoke[1].points)
     this.parent.add(this.arena)
     this.frame(0)
   }
@@ -431,6 +445,15 @@ export class WindowShow implements StageFeature {
     this.frame(this.clock)
   }
 
+  /** The show at `time` (s of its loop), and where the Crimson is then: for the boss lab. */
+  seek(time: number): void {
+    this.frame(time)
+  }
+
+  where(out: Vector3): Vector3 {
+    return this.rival.root.getWorldPosition(out)
+  }
+
   private frame(time: number): void {
     const f = showAt(time)
     const t = ((time % SHOW_LEN) + SHOW_LEN) % SHOW_LEN
@@ -440,6 +463,7 @@ export class WindowShow implements StageFeature {
     this.rival.root.position.set(r.x, r.y, r.z)
     this.rival.root.rotation.y = r.yaw
     poseRival(this.rival, r.pose)
+    easeRival(this.rival, dt)
     this.hound.root.position.set(h.x, h.y, h.z)
     this.hound.root.rotation.y = h.yaw
     this.hound.root.scale.setScalar(HOUND_SCALE * ACTOR * h.scale)
@@ -460,6 +484,15 @@ export class WindowShow implements StageFeature {
     // Where the cannon's mouth really is (shots leave from it).
     this.rival.root.updateWorldMatrix(true, true)
     this.local(this.rival.bones.muzzle!, this._m)
+    // …and the hound's: its fire leaves its jaws, its smoke and fireballs its stacks
+    this.hound.root.updateWorldMatrix(true, true)
+    _inv.copy(this.arena.matrixWorld).invert()
+    houndMouth(this.hound, this._j, _d).applyMatrix4(_inv)
+    this.breath.update(dt, this._j, _d.transformDirection(_inv), f.breath > 0.3 && h.scale > 0.5 ? f.breath : 0)
+    for (const [n, side] of [[0, -1], [1, 1]] as const) {
+      houndStack(this.hound, side, this._s[n], _d).applyMatrix4(_inv)
+      this.smoke[n].update(dt, this._s[n], _d.transformDirection(_inv), h.scale > 0.5 && !h.frozen ? 0.4 + 0.4 * Math.min(1, h.pose.heat - 1) : 0)
+    }
     this.frameJets(f, time)
     this.frameOrb(f, t)
     this.frameShots(f.shots, t)
@@ -536,6 +569,15 @@ export class WindowShow implements StageFeature {
     let seg = 0
     for (const s of shots) {
       live.add(s.id)
+      if (s.by === 'hound') {
+        // Spat out of its jaws, or lobbed out of a stack as it rains them, onto the way the fight reckons
+        const o = LOBS[s.id]!
+        const k = Math.max(0, 1 - s.u * 2.5) ** 2
+        const from = SHOTS[s.id]!.t < 10 ? this._j : this._s[s.id & 1]!
+        s.x += (from.x - o.x) * k
+        s.y += (from.y - o.y) * k
+        s.z += (from.z - o.z) * k
+      }
       this.shotMesh[s.id]!.pose(s, this._m.x, this._m.y, this._m.z, t)
       if (s.kind !== 'thunder') continue
       // From the muzzle to the hound, jagged and flickering: a white core, a yellow glow round it.
@@ -578,7 +620,7 @@ export class WindowShow implements StageFeature {
     for (const b of this.beams) b.core.visible = b.halo.visible = !!c
     this.clashOrb.visible = !!c
     if (!c) return
-    const ends = [this._m, c.to] as const
+    const ends = [this._m, this._j] as const
     for (const [n, b] of this.beams.entries()) {
       const e = ends[n]!
       const throb = 1 + 0.22 * Math.sin(t * 55 + n * 2)
@@ -756,13 +798,6 @@ export class WindowShow implements StageFeature {
         const z = Math.sin(a) * Math.cos(e) * 0.8
         this.spark(this._m.x + x, this._m.y + y, this._m.z + z, t > 16 ? '#d8b0ff' : '#9ff0ff', -x * 4, -y * 4, -z * 4, 0.12, 0.2)
       }
-      if (f.breath > 0.3) {
-        for (let k = 0; k < 4; k++) {
-          const sp = 5 + Math.random() * 3
-          this.spark(h.x + Math.sin(h.yaw) * 1.6, h.y + 1.4, h.z + Math.cos(h.yaw) * 1.6, k & 1 ? '#ff6a1a' : '#ffc04a',
-            Math.sin(h.yaw) * sp, -1.6 + Math.random() * 1.4, Math.cos(h.yaw) * sp + (Math.random() - 0.5), 0.45, 0.55)
-        }
-      }
       if (f.clash) {
         this.burst(f.clash.meet.x, f.clash.meet.y, f.clash.meet.z, Math.random() < 0.5 ? '#9ff0ff' : '#ffb050', 3, 5, 0.18)
       }
@@ -777,6 +812,7 @@ export class WindowShow implements StageFeature {
   dispose(): void {
     this.arena.removeFromParent()
     for (const j of this.junk) j.dispose()
+    for (const j of [this.breath, ...this.smoke]) j.dispose()
     for (const rig of [this.rival, this.hound]) {
       rig.mesh.geometry.dispose()
       rig.material.dispose()

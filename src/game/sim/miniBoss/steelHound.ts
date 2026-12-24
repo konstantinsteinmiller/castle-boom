@@ -1,10 +1,15 @@
-import { AdditiveBlending, CircleGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial } from 'three'
+import { AdditiveBlending, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
-import { buildSteelHound, poseSteelHound, newHoundPose, HOUND_COLORS, type HoundPose } from '../../models/miniBoss/steelHound'
-import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, sprung, type PoseVel } from './kit'
+import {
+  buildSteelHound, poseSteelHound, newHoundPose, houndMouth, houndPaw, houndStack, HOUND_BOUND, HOUND_COLORS, HOUND_GAIT, type HoundPose
+} from '../../models/miniBoss/steelHound'
+import { BREATH_JET, EmberRain, GroundFire, PuffJet, STACK_SMOKE } from '../../fx/houndFire'
+import { figureRig } from '../../models/figureRigs'
+import type { Particles } from '../../fx/particles'
+import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -58,6 +63,11 @@ export const EMBERS = 5
 export const EMBER_FALL = 1.35
 export const EMBER_R = 1.3
 const EMBER_H = 7
+/** It digs its paws in after a lunge: how long it slides (s), from what speed (m/s). */
+const SKID_T = 0.26
+const SKID_SPEED = 6
+/** How far off its prey it walks as it circles (rad): its body along its way, its head on him. */
+const STALK = 1.1
 
 type Attack = 'lunge' | 'breath' | 'howl'
 
@@ -87,12 +97,109 @@ export interface HoundMem {
   burst: boolean
   /** Where it strafes (±1), flipped now and then. */
   side: number
+  /** Its fire, smoke and embers (made at its entrance), and what they were last given. */
+  fire: HoundFire | null
+  fx: Pick<Particles, 'emit'> | null
+  drawn: number
+  beat: number
+  yaw: number
 }
+
+/** What burns on it and round it, drawn from its bones as they are posed. */
+interface HoundFire { layer: Group; breath: PuffJet; smoke: [PuffJet, PuffJet]; ground: GroundFire; embers: EmberRain }
 
 /** The floor height under it (the climb's rooms stand at a height). */
 const fy = (e: Enemy): number => e.floor ?? 0
 
 const CONE_COLOR = new Color('#ff8a2a')
+
+const makeFire = (e: Enemy): HoundFire | null => {
+  // (No scene round it: the tests.)
+  if (!e.root.parent) return null
+  const f: HoundFire = {
+    layer: floorLayer(e, null), breath: new PuffJet(BREATH_JET), smoke: [new PuffJet(STACK_SMOKE, 1, 11), new PuffJet(STACK_SMOKE, 1, 13)],
+    ground: new GroundFire(), embers: new EmberRain(EMBERS)
+  }
+  f.layer.add(f.breath.points, f.smoke[0].points, f.smoke[1].points, f.ground.points, f.embers.root)
+  return f
+}
+
+const _at = new Vector3()
+const _way = new Vector3()
+const PAWS = ['FL', 'FR', 'HL', 'HR'] as const
+/** Where its casing blows open as it dies (its body's frame): breast, back, flanks. */
+const VENTS = [[0, -0.05, 0.85], [0, 0.42, -0.1], [0.42, 0, -0.13], [-0.42, 0, -0.13], [0, 0.35, 0.3]] as const
+
+/** Sparks its claws strike from the floor. */
+const clawSparks = (e: Enemy, m: HoundMem, paw: typeof PAWS[number], n: number): void => {
+  houndPaw(e.rig, paw, _at)
+  for (let k = 0; k < n; k++) {
+    m.fx?.emit({
+      x: _at.x, y: fy(e) + 0.05, z: _at.z, vx: -Math.sin(e.yaw) * (2 + Math.random() * 3) + (Math.random() - 0.5) * 2.5, vy: 1.2 + Math.random() * 2.4, vz: -Math.cos(e.yaw) * (2 + Math.random() * 3) + (Math.random() - 0.5) * 2.5,
+      color: Math.random() < 0.5 ? '#ffd27a' : '#ff8a2a', size: 0.13 + Math.random() * 0.08, sizeEnd: 0.02, life: 0.22 + Math.random() * 0.2, gravity: 9, drag: 1.5
+    })
+  }
+}
+
+/** All of its fire for this frame, from its bones as they stand now. */
+const drawFire = (e: Enemy, m: HoundMem, dt: number, was: number): void => {
+  const f = m.fire
+  if (!f) return
+  const p = m.pose
+  const y0 = fy(e)
+  const alive = e.state !== 'dead' && !e.offstage
+  const chance = (perS: number): boolean => Math.random() < perS * dt
+  // (The mission lifts its root onto its floor only after this: read the bones from up there)
+  e.root.position.y += y0
+  e.root.updateMatrixWorld(true)
+  e.root.position.y -= y0
+  // The breath: a lick of flame between its teeth as it draws in, then the jet
+  const act = e.state === 'act' && m.attack === 'breath'
+  houndMouth(e.rig, _at, _way)
+  f.breath.update(dt, _at, _way, act ? 1 : 0, y0)
+  if (alive && !act && p.inhale > 0.25) {
+    // The furnace draws the air in through its jaws, sparks and all
+    for (let k = 0; k < 2; k++) {
+      if (!chance(55 * p.inhale)) continue
+      const a = Math.random() * Math.PI * 2
+      const r = 0.5 + Math.random() * 0.7
+      const x = _way.x * 0.9 + Math.cos(a) * r * _way.z
+      const y = _way.y * 0.9 + Math.sin(a) * r
+      const z = _way.z * 0.9 - Math.cos(a) * r * _way.x
+      m.fx?.emit({ x: _at.x + x, y: _at.y + y, z: _at.z + z, vx: -x * 4, vy: -y * 4, vz: -z * 4, color: Math.random() < 0.5 ? '#ffd27a' : '#ff8a2a', size: 0.1, sizeEnd: 0.2, life: 0.23 })
+    }
+    if (chance(30 * p.inhale)) m.fx?.emit({ x: _at.x, y: _at.y, z: _at.z, vx: _way.x, vy: 0.9, vz: _way.z, color: '#ff8a2a', size: 0.18 + 0.3 * p.inhale, sizeEnd: 0.05, life: 0.22 })
+  }
+  if (act && chance(45)) {
+    // Burning flecks thrown out with it
+    const v = 8 + Math.random() * 6
+    m.fx?.emit({ x: _at.x, y: _at.y, z: _at.z, vx: (_way.x + (Math.random() - 0.5) * 0.5) * v, vy: (_way.y + Math.random() * 0.3) * v, vz: (_way.z + (Math.random() - 0.5) * 0.5) * v, color: '#ffe08a', size: 0.12, sizeEnd: 0.03, life: 0.6, gravity: 7, drag: 1 })
+  }
+  // The stacks: a wisp at rest, belching with the heat; sparks at the top of a tell
+  const hot = Math.max(0, Math.min(1, (p.heat - 1) / 1.2))
+  for (const [k, side] of [[0, -1], [1, 1]] as const) {
+    houndStack(e.rig, side, _at, _way)
+    f.smoke[k].update(dt, _at, _way, e.offstage || (e.state === 'dead' && e.deathT > 1) ? 0 : 0.4 + 0.6 * hot, y0)
+    if (hot > 0.25 && chance(16 * hot)) m.fx?.emit({ x: _at.x, y: _at.y, z: _at.z, vx: _way.x * 2 + (Math.random() - 0.5) * 1.6, vy: 3 + Math.random() * 3, vz: _way.z * 2 + (Math.random() - 0.5) * 1.6, color: Math.random() < 0.6 ? '#ffb03a' : '#ff6a1a', size: 0.14, sizeEnd: 0.03, life: 0.7, gravity: 6, drag: 0.8 })
+  }
+  // Its claws on the floor: each push and landing of a bound, and as it slides
+  if (p.lunge > 0.5) {
+    if (Math.floor(p.bound - 0.1) > Math.floor(was - 0.1)) for (const q of ['HL', 'HR'] as const) clawSparks(e, m, q, 7)
+    if (Math.floor(p.bound - 0.5) > Math.floor(was - 0.5)) for (const q of ['FL', 'FR'] as const) clawSparks(e, m, q, 5)
+  }
+  if (e.state === 'recover' && m.attack === 'lunge' && e.st < SKID_T) for (const q of PAWS) if (chance(50)) clawSparks(e, m, q, 2)
+  f.ground.update(dt)
+  // The embers, each on its own slant into its ring
+  f.embers.begin(m.pose.time)
+  for (const [k, b] of m.embers.entries()) {
+    const u = Math.min(1, b.t / EMBER_FALL)
+    const up = EMBER_H * (1 - u * u)
+    const a = k * 2.4
+    _way.set(Math.sin(a) * 0.3, -1, Math.cos(a) * 0.3).normalize()
+    f.embers.put(b.x - Math.sin(a) * 0.3 * up, y0 + 0.15 + up, b.z - Math.cos(a) * 0.3 * up, _way, b.t * 7 + k, 1.25)
+  }
+  f.embers.end()
+}
 
 const makeCone = (e: Enemy): Mesh => {
   const g = new CircleGeometry(BREATH_RANGE, 24, -Math.PI / 2 - BREATH_HALF, BREATH_HALF * 2)
@@ -128,7 +235,7 @@ const pick = (e: Enemy, m: HoundMem, d: number): Attack | null => {
   return firstInReach(HOUND_REACH, d, a, a === 'lunge' ? 'breath' : 'lunge')
 }
 
-const begin = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Room): void => {
+export const beginHound = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Room): void => {
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
@@ -183,13 +290,8 @@ const tickHazards = (w: World, e: Enemy, m: HoundMem, dt: number): void => {
     const p = m.trail[k]!
     p.t += dt
     if (p.t >= TRAIL_LIFE) { m.trail.splice(k, 1); continue }
-    const life = 1 - p.t / TRAIL_LIFE
-    if (Math.random() < 0.16 + 0.2 * life) {
-      w.fx.emit({
-        x: p.x + (Math.random() - 0.5) * 0.7, y: y0 + 0.1, z: p.z + (Math.random() - 0.5) * 0.7,
-        vy: 1.6 + Math.random() * 1.6, color: Math.random() < 0.5 ? '#ff7a2a' : '#ffcf4a', size: 0.5 * (0.5 + life), sizeEnd: 0.05, life: 0.45
-      })
-    }
+    // (The flames themselves: `GroundFire`.) Now and then a spark climbs off it
+    if (Math.random() < dt * 1.6) w.fx.emit({ x: p.x + (Math.random() - 0.5) * 0.7, y: y0 + 0.5, z: p.z + (Math.random() - 0.5) * 0.7, vy: 1.6 + Math.random() * 1.2, color: '#ffcf4a', size: 0.1, sizeEnd: 0.03, life: 0.8 })
     if (m.trailCd <= 0 && e.state !== 'dead' && near(w, p.x, p.z, TRAIL_R)) {
       m.trailCd = TRAIL_HIT_CD
       w.hitPlayer(e, Math.round(e.dmg * 0.35), { blockable: false, fromX: p.x, fromZ: p.z, kind: 'aoe', hazard: 'fire' })
@@ -198,15 +300,17 @@ const tickHazards = (w: World, e: Enemy, m: HoundMem, dt: number): void => {
   for (let k = m.embers.length - 1; k >= 0; k--) {
     const b = m.embers[k]!
     b.t += dt
-    const f = b.t / EMBER_FALL
-    if (f < 1) {
-      // The ember itself, falling into its ring.
-      w.fx.emit({ x: b.x, y: y0 + 0.3 + EMBER_H * (1 - f) * (1 - f), z: b.z, color: '#ffb03a', size: 0.55, sizeEnd: 0.2, life: 0.08 })
-      continue
-    }
+    if (b.t < EMBER_FALL) continue
     m.embers.splice(k, 1)
+    // It bursts: fire flung out over its ring, and a spot that burns on a moment
     w.shocks.spawn(b.x, y0 + 0.06, b.z, EMBER_R, '#ff7a2a', 0.4)
     w.fx.sparks(b.x, y0 + 0.3, b.z, '#ffb03a', 14, 6, 0.2)
+    for (let n = 0; n < 12; n++) {
+      const a = (n / 12) * Math.PI * 2 + Math.random() * 0.4
+      const v = 2.4 + Math.random() * 2
+      w.fx.emit({ x: b.x, y: y0 + 0.25, z: b.z, vx: Math.sin(a) * v, vy: 1.4 + Math.random() * 2.2, vz: Math.cos(a) * v, color: n % 3 ? '#ff7a2a' : '#ffb03a', size: 0.7, sizeEnd: 0.12, life: 0.38, drag: 1.5 })
+    }
+    m.fire?.ground.light(b.x, y0, b.z, 1.1)
     w.sfx('explode', b.x, b.z)
     if (e.state !== 'dead' && near(w, b.x, b.z, EMBER_R)) {
       w.hitPlayer(e, Math.round(e.dmg * 0.8), { blockable: false, fromX: b.x, fromZ: b.z, kind: 'aoe', hazard: 'fire' })
@@ -214,23 +318,39 @@ const tickHazards = (w: World, e: Enemy, m: HoundMem, dt: number): void => {
   }
 }
 
-/** Run on the spot or across the floor: the gait follows what it covered. */
+/** Its gait follows the floor it covered, and which way it went against its
+ *  facing; turning on the spot it steps round. */
 const stride = (e: Enemy, m: HoundMem, dt: number): void => {
-  const moved = Math.hypot(e.x - e.px, e.z - e.pz)
+  const p = m.pose
+  const dx = e.x - e.px
+  const dz = e.z - e.pz
+  const moved = Math.hypot(dx, dz)
   const sp = dt > 0 ? moved / dt : 0
-  m.pose.run = ease(m.pose.run, Math.min(1, sp / 5), 10, dt)
-  m.pose.phase += moved * 2.4
+  const round = dt > 0 ? angDiff(e.yaw, m.yaw) / dt : 0
+  m.yaw = e.yaw
+  const spin = Math.min(1, Math.abs(round) / 3)
+  p.run = ease(p.run, Math.max(Math.min(1, sp / 2.2), 0.35 * spin), 9, dt)
+  if (sp > 0.3) {
+    p.fwd = ease(p.fwd, (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / moved, 10, dt)
+    p.side = ease(p.side, (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / moved, 10, dt)
+  } else p.fwd = ease(p.fwd, 0.15, 6, dt)
+  if (m.attack === 'lunge' && e.state === 'act') p.bound += moved / HOUND_BOUND
+  else p.phase += moved * HOUND_GAIT + spin * 5 * dt
+  p.turn = ease(p.turn, Math.max(-1, Math.min(1, round / 4)), 7, dt)
 }
 
 export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
   init: () => ({
     pose: newHoundPose(), vel: {}, attack: '', ax: 0, az: 1, len: 0, ticks: 0, lastX: 0, lastZ: 0, trailCd: 0,
-    trail: [], embers: [], sinceHowl: 0, phase2: false, cone: null, burst: false, side: 1
+    trail: [], embers: [], sinceHowl: 0, phase2: false, cone: null, burst: false, side: 1, fire: null, fx: null, drawn: -1, beat: 0, yaw: 0
   }),
 
   intro(w, e, m, _room, dt) {
     const p = m.pose
     const y0 = fy(e)
+    m.fx = w.fx
+    m.fire ??= makeFire(e)
+    m.yaw = e.yaw
     // Up through the floor in a fountain of sparks…
     const k = Math.min(1, e.st / INTRO_RISE)
     e.y = -1.9 * (1 - k) * (1 - k)
@@ -238,11 +358,18 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
       m.burst = true
       w.shocks.spawn(e.x, y0 + 0.06, e.z, 3.2, '#ff7a2a', 0.6)
       w.sfx('stomp', e.x, e.z)
+      // The floor burns round the hole it comes out of
+      for (let n = 0; n < 9; n++) m.fire?.ground.light(e.x + Math.sin(n * 0.7) * 1.55, y0, e.z + Math.cos(n * 0.7) * 1.55, 1.5)
     }
+    // Clawing its way up, then shaking itself out as it stands
+    p.lunge = ease(p.lunge, k < 0.8 ? 0.6 : 0, 9, dt)
+    p.bound = 0.15 + 0.35 * k
+    p.brake = sprung(p.brake, m.vel, 'brake', k > 0.75 && e.st < INTRO_RISE + 0.2 ? 0.8 : 0, 11, dt)
     if (k < 1 && Math.random() < 0.7) {
       w.fx.emit({ x: e.x + (Math.random() - 0.5) * 2, y: y0 + 0.1, z: e.z + (Math.random() - 0.5) * 2, vy: 5 + Math.random() * 4, color: '#ffb03a', size: 0.4, sizeEnd: 0.05, life: 0.7, gravity: 6 })
     }
     faceTo(e, w.player.x, w.player.z, 4, dt)
+    m.yaw = e.yaw
     // …then the howl, head to the sky.
     const howl = e.st > INTRO_RISE + 0.2 && e.st < INTRO_T - 0.25 ? 1 : 0
     if (howl && p.howl < 0.05) w.sfx('howl', e.x, e.z)
@@ -258,6 +385,8 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
   fight(w, e, m, room, dt) {
     const p = m.pose
     const d = distToPlayer(w, e)
+    m.fx = w.fx
+    m.fire ??= makeFire(e)
     tickHazards(w, e, m, dt)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
       m.phase2 = true
@@ -270,10 +399,12 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
     let breath = 0
     let howl = 0
     let heat = 1
+    let brake = 0
+    // Its eyes stay on him, however its body goes
+    let look = Math.max(-1.25, Math.min(1.25, angDiff(Math.atan2(w.player.x - e.x, w.player.z - e.z), e.yaw)))
     switch (e.state) {
       case 'engage': {
         // Circle him at mid range, closing in when he backs off.
-        faceTo(e, w.player.x, w.player.z, 5, dt)
         const nx = (e.x - w.player.x) / (d || 1)
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.8
@@ -281,11 +412,15 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         if (d > 8) { mx -= nx; mz -= nz } else if (d < 4) { mx += nx * 0.8; mz += nz * 0.8 }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        // It walks the way it goes, like a wolf round its prey, never quite turning its back
+        const him = Math.atan2(w.player.x - e.x, w.player.z - e.z)
+        const way = sp > 0 ? him + Math.max(-STALK, Math.min(STALK, angDiff(Math.atan2(mx, mz), him))) : him
+        faceTo(e, e.x + Math.sin(way), e.z + Math.cos(way), 4.2, dt)
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.25) m.side = -m.side
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        if (a) beginHound(w, e, m, a, room)
         break
       }
       case 'tele': {
@@ -297,9 +432,12 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           // It turns along its lane, never after him: the lane is the truth.
           faceTo(e, e.x + m.ax, e.z + m.az, 8, dt)
         } else if (m.attack === 'breath') {
-          inhale = Math.min(1, k * 1.6)
+          // Its head comes down onto him just before the fire leaves it
+          const down = e.teleDur - e.st < 0.16
+          inhale = down ? 0 : Math.min(1, k * 1.6)
+          breath = down ? 1 : 0
           // Aim follows him until the lock, then holds.
-          if (e.teleDur - e.st > BREATH_LOCK) faceTo(e, w.player.x, w.player.z, 2.4, dt)
+          if (e.teleDur - e.st > BREATH_LOCK) faceTo(e, w.player.x, w.player.z, k < 0.4 ? 4.5 : 2.4, dt)
           const c = m.cone!
           c.visible = true
           ;(c.material as MeshBasicMaterial).opacity = 0.12 + 0.3 * k + (k > 0.8 ? 0.12 * Math.sin(e.st * 40) : 0)
@@ -313,6 +451,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           e.ring.visible = false
           m.lastX = e.x
           m.lastZ = e.z
+          p.bound = 0
           if (m.attack === 'lunge') w.sfx('dash', e.x, e.z)
           else if (m.attack === 'breath') w.sfx('flameJet', e.x, e.z)
           else {
@@ -326,6 +465,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         if (m.attack === 'lunge') {
           lunge = 1
           heat = 2
+          look = 0
           const frac = moveBody(w, e, m.ax * LUNGE_SPEED * dt, m.az * LUNGE_SPEED * dt)
           keepInRoom(e, room)
           // The trail: a burning patch every TRAIL_STEP m of its path.
@@ -334,6 +474,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
             m.lastX += ((e.x - m.lastX) / l) * TRAIL_STEP
             m.lastZ += ((e.z - m.lastZ) / l) * TRAIL_STEP
             m.trail.push({ x: m.lastX, z: m.lastZ, t: 0 })
+            m.fire?.ground.light(m.lastX, fy(e), m.lastZ, TRAIL_LIFE)
           }
           if (!e.hitPlayer && distToPlayer(w, e) < e.def.radius + PLAYER_R + 0.25) {
             e.hitPlayer = true
@@ -357,18 +498,9 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           breath = 1
           heat = 2.3
           const c = m.cone!
-          ;(c.material as MeshBasicMaterial).opacity = 0.35 + 0.1 * Math.sin(e.st * 30)
-          // The flames: a jet of particles along the cone.
-          const y0 = fy(e)
-          for (let n = 0; n < 3; n++) {
-            const a = e.yaw + (Math.random() - 0.5) * BREATH_HALF * 1.6
-            const sp = 9 + Math.random() * 5
-            w.fx.emit({
-              x: e.x + Math.sin(e.yaw) * 1.4, y: y0 + 1.05, z: e.z + Math.cos(e.yaw) * 1.4,
-              vx: Math.sin(a) * sp, vy: -0.6 + Math.random() * 0.8, vz: Math.cos(a) * sp,
-              color: Math.random() < 0.4 ? '#ffe07a' : '#ff6a1a', size: 0.45, sizeEnd: 1, life: BREATH_RANGE / sp, drag: 0.6
-            })
-          }
+          // (The fire itself leaves its mouth: `drawFire`; this is its light on the floor.)
+          ;(c.material as MeshBasicMaterial).opacity = 0.24 + 0.08 * Math.sin(e.st * 30)
+          look = 0
           const tick = Math.floor(e.st / BREATH_TICK)
           if (tick >= m.ticks) {
             m.ticks = tick + 1
@@ -389,8 +521,12 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         break
       }
       case 'recover': {
-        // A pant: its opening to punish.
-        faceTo(e, w.player.x, w.player.z, 3, dt)
+        // It digs its paws in and slides to a stop; then a pant: its opening to punish.
+        const slide = m.attack === 'lunge' ? 1 - e.st / SKID_T : 0
+        if (slide > 0) {
+          brake = 1
+          moveBody(w, e, m.ax * SKID_SPEED * slide * dt, m.az * SKID_SPEED * slide * dt)
+        } else faceTo(e, w.player.x, w.player.z, 3, dt)
         if (e.st > (m.phase2 ? 0.6 : 0.85)) {
           e.state = 'engage'
           e.st = 0
@@ -404,7 +540,10 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
     keepInRoom(e, room)
     stride(e, m, dt)
     p.crouch = sprung(p.crouch, m.vel, 'crouch', crouch, 12, dt)
-    p.lunge = sprung(p.lunge, m.vel, 'lunge', lunge, 14, dt)
+    p.lunge = sprung(p.lunge, m.vel, 'lunge', lunge, lunge ? 13 : 9, dt)
+    p.brake = sprung(p.brake, m.vel, 'brake', brake, 13, dt)
+    p.flinch = sprung(p.flinch, m.vel, 'flinch', e.flash > 0.45 ? 1 : 0, 14, dt)
+    p.look = ease(p.look, look, 6, dt)
     p.inhale = sprung(p.inhale, m.vel, 'inhale', inhale, 10, dt)
     p.breath = sprung(p.breath, m.vel, 'breath', breath, 12, dt)
     p.howl = sprung(p.howl, m.vel, 'howl', howl, 8, dt)
@@ -413,6 +552,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
 
   dying(w, e, m, dt) {
     const p = m.pose
+    m.fx = w.fx
     tickHazards(w, e, m, dt)
     if (m.cone) m.cone.visible = false
     p.dying = Math.min(1, e.deathT / 1.1)
@@ -420,19 +560,40 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
     p.lunge = sprung(p.lunge, m.vel, 'lunge', 0, 8, dt)
     p.breath = sprung(p.breath, m.vel, 'breath', 0, 8, dt)
     p.howl = sprung(p.howl, m.vel, 'howl', 0, 8, dt)
+    p.brake = sprung(p.brake, m.vel, 'brake', 0, 8, dt)
+    p.inhale = sprung(p.inhale, m.vel, 'inhale', 0, 8, dt)
+    p.run = ease(p.run, 0, 8, dt)
+    p.look = ease(p.look, 0, 6, dt)
+    p.daze = ease(p.daze, 0, 8, dt)
     p.heat = ease(p.heat, 2.4, 6, dt)
     // Its furnace bursts: vents blowing out one after another.
     if (Math.random() < dt * 16) {
-      const a = Math.random() * Math.PI * 2
-      w.fx.orbBurst(e.x + Math.sin(a) * 0.6, fy(e) + 0.6 + Math.random() * 0.9, e.z + Math.cos(a) * 0.6, HOUND_COLORS.molten, 0.7)
+      const v = VENTS[Math.floor(Math.random() * VENTS.length)]!
+      e.root.updateMatrixWorld(true)
+      _at.set(v[0], v[1], v[2]).applyMatrix4(e.rig.bones.body!.matrixWorld)
+      w.fx.orbBurst(_at.x, _at.y, _at.z, HOUND_COLORS.molten, 0.7)
       w.shake(0.1)
     }
   },
 
   pose(e, m, time) {
-    m.pose.time = time
-    poseSteelHound(e.rig, m.pose)
+    const p = m.pose
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.1, time - m.drawn))
+    m.drawn = time
+    if (e.state === 'stun') {
+      // Whatever it was at is over: it hangs its head and reels
+      for (const k of ['crouch', 'lunge', 'inhale', 'breath', 'howl', 'brake', 'run', 'look', 'turn', 'flinch'] as const) p[k] = ease(p[k], 0, 9, dt)
+      p.heat = ease(p.heat, 0.7, 5, dt)
+    }
+    p.daze = ease(p.daze, e.state === 'stun' && e.stunT > 0.25 ? 1 : 0, 7, dt)
+    p.time = time
+    poseSteelHound(e.rig, p)
+    drawFire(e, m, dt, m.beat)
+    m.beat = p.bound
   },
+
+  // (stunned, it reels by itself)
+  reels: true,
 
   clear(_w, _e, m) {
     if (m.cone) m.cone.visible = false
@@ -451,6 +612,6 @@ export const STEEL_HOUND: MiniBossSpec<HoundMem> = {
     weak: { part: 'core', up: 1.63, fwd: -0.11, side: 0, r: 0.38 },
     color: HOUND_COLORS.molten
   },
-  build: () => buildSteelHound(),
+  build: () => figureRig('steelHound') ?? buildSteelHound(),
   behaviour: STEEL_HOUND_AI
 }

@@ -733,6 +733,9 @@ export interface Rig {
   material: MeshToonMaterial
   glowMaterial: MeshBasicMaterial
   height: number
+  /** How far it stands over `height` at the top (a sculpt's burning hair):
+   *  what hangs over its head goes up by this. */
+  crown?: number
 }
 
 export class RigBuilder {

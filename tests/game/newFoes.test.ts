@@ -18,10 +18,12 @@ vi.mock('@/game/world/textures', async (orig) => {
 
 import {
   createEnemy, updateEnemy, syncEnemyVisual, bulwarkParries, BULWARK_CLOSE, BULWARK_PARRY, BULWARK_PARRY_CHARGED,
-  SHADE_LEAP_MIN, SHADE_REACH, SCRAPLING_SCALE, SCRAPLING_HITS, SCRAPLING_REACH, SCRAPLING_HOP_T, scraplingHit,
+  SHADE_LEAP_MIN, SHADE_LEAP_MAX, SHADE_LAND_DMG, SHADE_REACH, shadeLeaping, SCRAPLING_SCALE, SCRAPLING_HITS, SCRAPLING_REACH, SCRAPLING_HOP_T, scraplingHit,
   BULWARK_PARRY_ANIM, bulwarkShove
 } from '@/game/sim/enemies'
-import { BLOCK_CUT } from '@/game/sim/combat'
+import { BLOCK_CUT, LIGHT_BLOCK_CUT, blockCut } from '@/game/sim/combat'
+import { GAIT, TAU, frac } from '@/game/models/motion'
+import { Vector3 } from 'three'
 import { ENEMY_REACH } from '@/game/sim/attackReach'
 import { createNav } from '@/game/world/nav'
 import { CELL, type MapData, type Room } from '@/game/world/levelGen'
@@ -34,7 +36,7 @@ const W = 40
 const ROOM = { id: 0, x0: 2, z0: 2, w: 36, h: 36, depth: 0, parent: -1, children: [], role: 'fight', door: -1, cells: [] } as unknown as Room
 const stubs = (): unknown => new Proxy({}, { get: () => () => {} })
 
-type Hit = { e: Enemy; dmg: number; o: { blockable: boolean; kind: string } }
+type Hit = { e: Enemy; dmg: number; o: { blockable: boolean; kind: string; light?: boolean } }
 const world = (answer: 'hit' | 'parry' = 'hit') => {
   const cell = new Uint8Array(W * W).fill(1)
   const map = { w: W, h: W, cell, pillars: [], room: new Int16Array(W * W), navBlock: new Uint8Array(W * W), rooms: [ROOM] } as unknown as MapData
@@ -96,6 +98,87 @@ describe('the Shade', () => {
     expect(d).toBeGreaterThan(0.8)
     expect(e.y).toBe(0)
     expect(SHADE_LEAP_MIN).toBeLessThan(8)
+  })
+
+  /** Its next leap at a Flux `each` moves; what the landing did. */
+  const leapAt = (dist: number, answer: 'hit' | 'parry', each: (w: World, e: Enemy, left: number) => void) => {
+    const { w, hits } = world(answer)
+    const e = foe(w, 'shade', w.player.x - dist, w.player.z)
+    e.shade!.leapCd = 0
+    let flown = false
+    for (let t = 0; t < 2.5 && !(flown && !shadeLeaping(e)); t += DT) {
+      w.time += DT
+      updateEnemy(w, e, DT)
+      if (shadeLeaping(e)) {
+        flown = true
+        expect(e.teleRed).toBe(false)
+        each(w, e, e.teleDur - e.st)
+      }
+    }
+    return { e, hits, flown }
+  }
+
+  it('leaps from further away, and lands with a weak blow the shield takes 90 % of', () => {
+    expect(SHADE_LEAP_MAX).toBeGreaterThanOrEqual(15)
+    const { e, hits, flown } = leapAt(15, 'hit', () => {})
+    expect(flown).toBe(true)
+    expect(hits.length).toBe(1)
+    expect(hits[0]!.o).toMatchObject({ blockable: true, light: true, kind: 'melee' })
+    expect(hits[0]!.dmg).toBeCloseTo(e.dmg * SHADE_LAND_DMG)
+    expect(SHADE_LAND_DMG).toBeLessThanOrEqual(0.5)
+    expect(LIGHT_BLOCK_CUT).toBe(0.9)
+    expect(blockCut(hits[0]!.o, true)).toBe(0.9)
+  })
+
+  it('walking away does not save him from the landing; a slide does', () => {
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0]] as const) {
+      const walked = leapAt(9, 'hit', w => { w.player.x += dx * 4.7 * DT; w.player.z += dz * 4.7 * DT })
+      expect(walked.hits.length, `walking ${dx},${dz}`).toBe(1)
+    }
+    // A slide (~14 m/s) sideways as it comes down.
+    const slid = leapAt(9, 'hit', (w, _e, left) => { if (left < 0.24) w.player.z += 14 * DT })
+    expect(slid.hits.length).toBe(0)
+  })
+
+  it('a perfect block on the landing stuns it', () => {
+    const { e, hits } = leapAt(9, 'parry', () => {})
+    expect(hits.length).toBe(1)
+    expect(e.state).toBe('stun')
+  })
+
+  it('jogs on its legs: long strides, feet planted, both arms swinging', () => {
+    const { w } = world()
+    const e = foe(w, 'shade', w.player.x - 14, w.player.z)
+    e.shade!.leapCd = 99
+    run(w, e, 0.6)
+    const s0 = e.mo.stride
+    const x0 = e.x
+    const beta = GAIT.shade!.beta
+    let slip = 0
+    let prev: { l: string; p: Vector3 } | null = null
+    const swing: Record<string, number[]> = { hipL: [], hipR: [], shoulderL: [], shoulderR: [] }
+    run(w, e, 2, () => {
+      syncEnemyVisual(e, 1, w.time)
+      e.root.updateMatrixWorld(true)
+      for (const k in swing) swing[k]!.push(e.rig.bones[k]!.rotation.x)
+      const u = frac(e.mo.phase / TAU)
+      if (u > beta && u < 0.5) { prev = null; return }
+      const l = u < beta ? 'L' : u - 0.5 < beta ? 'R' : ''
+      if (!l) { prev = null; return }
+      const p = e.rig.bones[`hip${l}`]!.localToWorld(new Vector3(0, -GAIT.shade!.L, 0))
+      if (prev && prev.l === l) slip += Math.abs(p.x - prev.p.x)
+      prev = { l, p }
+    })
+    const dist = e.x - x0
+    expect(dist).toBeGreaterThan(5)
+    // A stride a player can see: over a metre, under three a second.
+    expect(dist / ((e.mo.stride - s0) / TAU)).toBeGreaterThan(1.1)
+    expect(slip / dist).toBeLessThan(0.12)
+    const range = (k: string): number => Math.max(...swing[k]!) - Math.min(...swing[k]!)
+    expect(range('hipL')).toBeGreaterThan(1)
+    expect(range('hipR')).toBeGreaterThan(1)
+    expect(range('shoulderL')).toBeGreaterThan(0.5)
+    expect(range('shoulderR')).toBeGreaterThan(0.4)
   })
 
   it('slashes twice a run, each a blockable melee hit behind an orange ring', () => {

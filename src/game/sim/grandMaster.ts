@@ -7,7 +7,7 @@ import { rbox, rcyl, rcone, sph, torus, xform, paint, merge, type V3 } from '../
 import { toonVC, outlineMat } from '../models/toon'
 import { MASTER_COLOR } from '../data/signature'
 import { BOSSES } from '../data/bosses'
-import type { BossId } from '../models/bosses'
+import { isHdBoss, type BossId } from '../models/bosses'
 import type { WeaponId } from '../data/weapons'
 import type { ParticleSpec } from '../fx/particles'
 import { pushHud, hud } from '../state/hud'
@@ -183,6 +183,8 @@ const ALL_COLORS = ALL_MASTERS.map(id => new Color(MASTER_COLOR[id]))
 const DARK = '#2b2f38'
 const STEEL = '#4a505c'
 const CHROME = '#c9ced8'
+const GOLD = '#d8962e'
+const BRONZE = '#6b4a3a'
 const LENS = '#ffb04a'
 const VISOR_OFF = new Color('#331020')
 const VISOR_ON = new Color(MASTER_COLOR.neonMaster)
@@ -195,7 +197,7 @@ const shade = (hex: string, k: number): Color => k >= 0 ? new Color(hex).lerp(ne
 /** One part's geometry, unmerged: its toon pieces, the pieces that glow (one
  *  vertex-coloured unlit mesh a part, pulsed as one), and the eye (the visor
  *  material). Test seam: the coplanar guard runs over every piece. */
-export const gmPartPieces = (id: PartId): { toon: BufferGeometry[]; glow: BufferGeometry[]; eye: BufferGeometry[] } => {
+export const gmPartPieces = (id: PartId, hd = isHdBoss(PART_OF[id])): { toon: BufferGeometry[]; glow: BufferGeometry[]; eye: BufferGeometry[] } => {
   const c = MASTER_COLOR[PART_OF[id]]
   const light = shade(c, -0.22)
   const toon: BufferGeometry[] = []
@@ -293,7 +295,24 @@ export const gmPartPieces = (id: PartId): { toon: BufferGeometry[]; glow: Buffer
       T(rcyl(0.1, 1.5, 0.03, 10), CHROME, [s * 3.1, 5.4, 0.5], [0, 0, tilt])
       T(rcyl(0.17, 0.7, 0.05, 12), STEEL, [s * 3.316, 5.795, 0.5], [0, 0, tilt])
       T(sph(0.5, 14, 10), STEEL, [s * 3.67, 6.45, 0])
-      if (s < 0) {
+      if (s < 0 && hd) {
+        // The sculpted Blaze's cannon: a red gauntlet between gold cuffs, a
+        // bronze muzzle, open fire in it.
+        T(rcyl(0.58, 0.5, 0.1), DARK, [-3.4, 4.2, -0.6], Z)
+        T(rcyl(0.7, 1.4, 0.15), c, [-3.4, 4.2, 0.25], Z)
+        T(torus(0.7, 0.13, 8, 28), GOLD, [-3.4, 4.2, -0.36])
+        T(torus(0.7, 0.1, 8, 28), GOLD, [-3.4, 4.2, 0.78])
+        T(rcyl(0.8, 0.72, 0.12, 24), BRONZE, [-3.4, 4.2, 1.2], Z)
+        T(torus(0.7, 0.13, 8, 28), BRONZE, [-3.4, 4.2, 1.56])
+        G(rcyl(0.56, 0.1, 0.03), '#ff9a2e', [-3.4, 4.2, 1.6], Z)
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + 0.3
+          // (Each base a little deeper in the bore than the last: none share a plane.)
+          const len = k % 2 ? 0.7 : 0.95
+          G(rcone(0.2, 0.02, len), k % 2 ? '#ff8a2a' : '#ffb63a', [-3.4 + Math.cos(a) * 0.36, 4.2 + Math.sin(a) * 0.36, 1.575 + k * 0.012 + len / 2], Z)
+        }
+        G(rcone(0.27, 0.02, 1.3), '#ffe27a', [-3.4, 4.2, 2.212], Z)
+      } else if (s < 0) {
         // Blaze's cannon: rear cuff, cooling fins, muzzle ring, a glowing
         // bore, and its flame on top.
         T(rcyl(0.7, 2.0, 0.15), c, [-3.4, 4.2, 0.6], Z)
@@ -302,6 +321,25 @@ export const gmPartPieces = (id: PartId): { toon: BufferGeometry[]; glow: Buffer
         T(torus(0.68, 0.14, 8, 28), DARK, [-3.4, 4.2, 1.55])
         G(rcyl(0.46, 0.1, 0.03), '#ffd35a', [-3.4, 4.2, 1.63], Z)
         G(rcone(0.3, 0.02, 0.8), '#ffd35a', [-3.4, 5.0, 0.4])
+      } else if (hd) {
+        // The sculpted Frost's fist: a blue gauntlet between white cuffs, a
+        // dark palm, claws of ice hooking down out of it, ice on the cuff.
+        T(rcyl(0.58, 0.5, 0.1), DARK, [3.4, 4.2, -0.6], Z)
+        T(rcyl(0.7, 1.3, 0.15), c, [3.4, 4.2, 0.18], Z)
+        T(torus(0.7, 0.14, 8, 28), '#eef4fb', [3.4, 4.2, -0.42])
+        T(torus(0.72, 0.16, 8, 28), '#eef4fb', [3.4, 4.2, 0.84])
+        T(rcyl(0.6, 0.4, 0.12), DARK, [3.4, 4.2, 1.04], Z)
+        // Each claw in two bends, its tip forward and down; the thumb below.
+        for (const [x, y, len, dip] of [[-0.38, 0.12, 1.25, 0.24], [0, 0.26, 1.5, 0.2], [0.38, 0.12, 1.3, 0.27], [-0.1, -0.34, 0.8, 0.05]] as const) {
+          const [cy, cz] = [Math.sin(dip), Math.cos(dip)]
+          G(rcone(0.2, 0.09, len * 0.5, 0.02, 7), '#7fd0f7', [3.4 + x, 4.2 + y - cy * len * 0.25, 1.17 + cz * len * 0.25], [Math.PI / 2 + dip, 0, 0])
+          const d2 = dip + 0.42
+          G(rcone(0.115, 0.01, len * 0.6, 0.01, 7), '#c9f4ff',
+            [3.4 + x, 4.2 + y - cy * len * 0.47 - Math.sin(d2) * len * 0.28, 1.17 + cz * len * 0.47 + Math.cos(d2) * len * 0.28], [Math.PI / 2 + d2, 0, 0])
+        }
+        for (const [x, y, len, lean] of [[-0.3, 0.98, 0.75, 0.35], [0.06, 1.1, 1.05, 0], [0.4, 0.96, 0.8, -0.4]] as const) {
+          G(rcone(0.15, 0.015, len, 0.02, 6), '#bff0ff', [3.4 + x, 4.2 + y, -0.05 + x * 0.3], [-0.35, 0.3, lean])
+        }
       } else {
         // Frost's lance: its housing, two rings, a glowing core ring, ice.
         T(rcone(0.6, 0.05, 2.4), c, [3.4, 4.2, 1.0], Z)
@@ -1132,16 +1170,31 @@ export class GrandMaster implements StageFeature {
     if (t >= T_ASSEMBLE + DROP_EVERY * ORDER.length + 0.4) this.wake(false)
   }
 
-  /** The fall to the roof: Flux on its south side, facing the giant. */
+  /** Where Flux stands to fight it: the roof's south side, facing the giant.
+   *  Null until Vex has fallen. Every way back into the run (a respawn, a
+   *  retry, a reload) lands him here: Vex's ring has no way up. */
+  landing(): { x: number; y: number; z: number; yaw: number } | null {
+    if (this.state === 'dormant') return null
+    const r = this.roof
+    return { x: (r.x0 + r.w / 2) * CELL, y: 0, z: (r.z0 + r.h - 1.2) * CELL, yaw: 0 }
+  }
+
+  /** The fall to the roof. */
   private jump(): void {
     const p = this.host.player
-    const r = this.roof
-    p.x = p.px = (r.x0 + r.w / 2) * CELL
-    p.z = p.pz = (r.z0 + r.h - 1.2) * CELL
-    p.y = p.py = p.safeY = 0
+    const at = this.landing()!
+    p.x = p.px = at.x
+    p.z = p.pz = at.z
+    p.y = p.py = p.safeY = at.y
     p.vx = p.vz = p.vy = 0
-    p.yaw = 0
+    p.yaw = at.yaw
     this.button.visible = false
+  }
+
+  /** Flux is on the roof (or in its doorway). */
+  private onRoof(p: { x: number; z: number }): boolean {
+    const r = this.roof
+    return p.x > (r.x0 - 1) * CELL && p.x < (r.x0 + r.w + 1) * CELL && p.z > (r.z0 - 1) * CELL && p.z < (r.z0 + r.h + 1) * CELL
   }
 
   private faceGiant(dt: number): void {
@@ -1152,6 +1205,9 @@ export class GrandMaster implements StageFeature {
   private stepFight(dt: number): void {
     const h = this.host
     const p = h.player
+    // The fight is up here: whatever left Flux in another room, he is brought
+    // to it (a retry put him in Vex's empty ring for good, owner 2026-12-23).
+    if (!this.onRoof(p)) this.jump()
     this.t += dt
     // Atlas's mark on the weak spot to hit (the nearest live one of the set).
     const set = GM_PHASES[this.phase] ?? []

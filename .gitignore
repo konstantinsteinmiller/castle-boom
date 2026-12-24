@@ -135,6 +135,6 @@ src-tauri/plugins/*/android/.tauri
 
 # The press kit and its zip (~300 MB, copies of the covers, logos, screens
 # and /preview-videos/): assembled locally, never committed.
-/src/assets/promotion/press-kit/videos/
-/src/assets/promotion/mega-droid-press-kit.zip
-/src/assets/promotion/press-kit/
+/promotion/press-kit/videos/
+/promotion/mega-droid-press-kit.zip
+/promotion/press-kit/

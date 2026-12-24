@@ -2,7 +2,7 @@ import {
   Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderTarget,
   type WebGLRenderer
 } from 'three'
-import { buildBossRig, poseBoss, type BossId } from './bosses'
+import { buildBossRig, isHdBoss, poseBoss, type BossId } from './bosses'
 import type { Rig } from './kit'
 import { getRenderer, hasRenderer } from '../engine/renderer'
 
@@ -39,6 +39,13 @@ export const PORTRAIT_FOV = 24
 const FOV = PORTRAIT_FOV
 /** A three-quarter turn, so faces and crests read as shapes, not flat masks. */
 const YAW = 0.35
+/** The share of a sculpted boss's height and width in the frame: his face
+ *  carries the detail, so he is shown from the chest up. The Scrapper is a
+ *  barrel with a small head on top: closer still. Dr. Vex's pod is all face,
+ *  skull and cockpit: down to the last tooth. */
+const SCULPT_CROP: Crop = [0.53, 0.6]
+const CROPS: Partial<Record<BossId, Crop>> = { scrapper: [0.4, 0.4], vexMk1: [0.76, 0.84] }
+type Crop = readonly [number, number]
 
 const urls = new Map<BossId, string>()
 const pending = new Map<BossId, Promise<string | null>>()
@@ -84,15 +91,20 @@ const idle = (): Promise<void> => new Promise((resolve) => {
 
 const lost = (r: WebGLRenderer): boolean => r.getContext().isContextLost()
 
-const renderPortrait = async (id: BossId): Promise<string | null> => {
+/** Someone who is no Core Master, posed: himself, and the part of him to show (`crop` of a box). */
+export interface Sitter { rig: Rig; min?: V3; max?: V3; crop?: Crop }
+
+/** `size`: larger for a portrait baked to a file (scripts/render-portraits.mjs),
+ *  as is `who`: the Crimson, the Steel Hound. */
+export const renderPortrait = async (id: BossId, size = PORTRAIT_SIZE, who?: Sitter): Promise<string | null> => {
   await idle()
   if (!hasRenderer() || lost(getRenderer())) return null
   const r = getRenderer()
 
   // Slot 1: the rig at rest-idle, on a stage lit like a mission (the
   // Scrapyard's sky and sun, the key swung round to the front-left).
-  const rig = buildBossRig(id)
-  poseBoss(rig, id, 0, 'idle', 0)
+  const rig = who?.rig ?? buildBossRig(id)
+  if (!who) poseBoss(rig, id, 0, 'idle', 0)
   const scene = new Scene()
   scene.fog = new Fog(0x000000, 1000, 2000)
   const sun = new DirectionalLight(0xfff4dc, 1.3)
@@ -102,10 +114,10 @@ const renderPortrait = async (id: BossId): Promise<string | null> => {
   const geo = rig.mesh.geometry
   geo.computeBoundingBox()
   const box = geo.boundingBox!
-  const view = portraitFraming(box.min, box.max)
+  const view = portraitFraming(who?.min ?? box.min, who?.max ?? box.max, who?.crop ?? (who || isHdBoss(id) ? CROPS[id] ?? SCULPT_CROP : undefined))
   cam.position.set(view.position[0], view.position[1], view.position[2])
   cam.lookAt(view.target[0], view.target[1], view.target[2])
-  const rt = new WebGLRenderTarget(PORTRAIT_SIZE, PORTRAIT_SIZE, { samples: 4 })
+  const rt = new WebGLRenderTarget(size, size, { samples: 4 })
 
   try {
     // Slot 2: one draw, then the async read.
@@ -123,12 +135,12 @@ const renderPortrait = async (id: BossId): Promise<string | null> => {
       r.setClearColor(prevColor, prevAlpha)
       r.setRenderTarget(prevTarget)
     }
-    const raw = new Uint8Array(PORTRAIT_SIZE * PORTRAIT_SIZE * 4)
-    await r.readRenderTargetPixelsAsync(rt, 0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE, raw)
+    const raw = new Uint8Array(size * size * 4)
+    await r.readRenderTargetPixelsAsync(rt, 0, 0, size, size, raw)
 
     // Slot 3: to sRGB, upright, PNG.
     await idle()
-    return encodePng(toImageBytes(raw, PORTRAIT_SIZE), PORTRAIT_SIZE)
+    return encodePng(toImageBytes(raw, size), size)
   } finally {
     rt.dispose()
     disposeRig(rig)
@@ -165,10 +177,10 @@ type V3 = { x: number; y: number; z: number }
  * camera turns by `YAW` around the frame's centre, a touch above it, and
  * backs off until the frame fills the lens, measured from the rig's front.
  */
-export const portraitFraming = (min: V3, max: V3): { position: [number, number, number]; target: [number, number, number] } => {
+export const portraitFraming = (min: V3, max: V3, [tall, wide]: Crop = [0.66, 0.8]): { position: [number, number, number]; target: [number, number, number] } => {
   const h = max.y - min.y
   const w = max.x - min.x
-  const size = Math.max(h * 0.66, w * 0.8)
+  const size = Math.max(h * tall, w * wide)
   const cx = (min.x + max.x) / 2
   const cy = max.y - size / 2
   const cz = (min.z + max.z) / 2

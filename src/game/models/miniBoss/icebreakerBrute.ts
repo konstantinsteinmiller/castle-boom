@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, Euler, Quaternion } from 'three'
 import { RigBuilder, sph, ell, cap, torus, rcone, rbox, stone, pose, nudge, scaleBone, type Rig } from '../kit'
 import { bruteParts } from '../enemies'
 
@@ -53,9 +53,12 @@ export interface BrutePose {
   heat: number
   dying: number
   time: number
+  /** What it held is gone from its hands (thrown, broken), whatever `lift` and `shield` still say of its arms. */
+  noRock: boolean
+  noShield: boolean
 }
 
-export const newBrutePose = (): BrutePose => ({ walk: 0, phase: 0, raise: 0, slam: 0, lift: 0, hurl: 0, shield: 0, heat: 1, dying: 0, time: 0 })
+export const newBrutePose = (): BrutePose => ({ walk: 0, phase: 0, raise: 0, slam: 0, lift: 0, hurl: 0, shield: 0, heat: 1, dying: 0, time: 0, noRock: false, noShield: false })
 
 export const buildIcebreakerBrute = (c = ICEBREAKER_COLORS): Rig => {
   const rig = icebreakerBruteParts(c).build({ outline: 0.022, height: 2.45 * ICEBREAKER_SCALE })
@@ -128,6 +131,66 @@ export const icebreakerBruteParts = (c = ICEBREAKER_COLORS): RigBuilder => {
 
 const _glow = new Color()
 
+/** Stride phase per metre walked (rad), and half the way a foot goes back under
+ *  it while it stands (at scale 1). */
+export const BRUTE_STRIDE = 3
+const STEP = Math.PI / BRUTE_STRIDE / ICEBREAKER_SCALE / 2
+const THIGH = 0.42
+const SHIN = 0.34
+const ANKLE = 0.16
+const TOE = 0.33
+const HIP = { x: 0.22, y: 0.92 }
+const _qa = new Quaternion()
+const _qb = new Quaternion()
+const _e = new Euler()
+
+/** The sculpted one's legs: each boot has its place on the floor, stands there
+ *  while the body goes over it, and swings on; thigh and shin reach for it.
+ *  `drop` is how far the hips would sink (m); they go lower where a leg is
+ *  too short for its step. */
+const plantBoots = (rig: Rig, p: BrutePose, drop: number, plant: number): void => {
+  const amp = Math.min(1, p.walk * 2.5)
+  const feet = ([['L', -1, 0], ['R', 1, Math.PI]] as const).map(([t, s, off]) => {
+    // One turn: the first half it stands (from in front to behind), then swings
+    const u = (((p.phase + off) / (Math.PI * 2)) % 1 + 1) % 1
+    const k = (u - 0.5) * 2
+    const z = u < 0.5 ? STEP * (1 - 4 * u) : -STEP * Math.cos(Math.PI * k)
+    const swing = u < 0.5 ? 0 : Math.sin(Math.PI * k)
+    // The heel leaves first, the toes come down last
+    const pitch = u < 0.5 ? 0.35 * Math.max(0, u - 0.4) / 0.1 : 0.35 * Math.cos(Math.PI * Math.min(1, k * 1.25)) * (k < 0.8 ? 1 : (1 - k) / 0.2)
+    const tilt = pitch * amp
+    const low = tilt > 0 ? ANKLE * Math.cos(tilt) + TOE * Math.sin(tilt) : ANKLE * Math.cos(tilt) - 0.2 * Math.sin(tilt)
+    return {
+      t, tilt, x: s * (HIP.x + 0.05 + 0.06 * plant), y: low + 0.13 * swing * amp,
+      z: z * amp + (1 - amp) * (0.05 * s + 0.1 * plant * -s) + 0.02
+    }
+  })
+  const sway = 0.045 * Math.sin(p.phase) * -amp
+  let hipY = HIP.y - drop
+  for (const f of feet) {
+    const s = f.x < 0 ? -1 : 1
+    const flat = (f.x - s * HIP.x - sway) ** 2 + f.z ** 2
+    hipY = Math.min(hipY, f.y + Math.sqrt(Math.max(0.05, 0.755 ** 2 - flat)))
+  }
+  nudge(rig, 'hips', sway, hipY - HIP.y, 0)
+  for (const f of feet) {
+    const s = f.x < 0 ? -1 : 1
+    const dx = f.x - s * HIP.x - sway
+    const dy = f.y - hipY
+    const c = Math.max(-1, Math.min(1, (dx * dx + dy * dy + f.z * f.z - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))
+    const knee = Math.acos(c)
+    const u = THIGH + SHIN * c
+    const v = SHIN * Math.sin(knee)
+    const roll = Math.asin(Math.max(-1, Math.min(1, dx / u)))
+    const turn = Math.atan2(f.z, dy) - Math.atan2(-v, -u * Math.cos(roll))
+    pose(rig, `hip${f.t}`, turn, 0, roll)
+    pose(rig, `knee${f.t}`, knee, 0, 0)
+    // The boot keeps its own slant, whatever the leg does
+    _qa.copy(rig.bones[`hip${f.t}`]!.quaternion).multiply(rig.bones[`knee${f.t}`]!.quaternion).invert()
+    rig.bones[`ankle${f.t}`]!.quaternion.copy(_qa.multiply(_qb.setFromEuler(_e.set(f.tilt, 0, 0))))
+  }
+}
+
 /** Pose the Icebreaker for this frame (the AI hands over eased channels). */
 export const poseIcebreakerBrute = (rig: Rig, p: BrutePose): void => {
   const T = p.time
@@ -145,7 +208,9 @@ export const poseIcebreakerBrute = (rig: Rig, p: BrutePose): void => {
   pose(rig, 'hipR', -w * 0.45 - 0.5 * plant, 0, 0.12 * plant)
   pose(rig, 'kneeL', Math.max(0, -w) * 0.55 + 0.8 * plant, 0, 0)
   pose(rig, 'kneeR', Math.max(0, w) * 0.55 + 0.8 * plant, 0, 0)
-  nudge(rig, 'hips', 0, Math.abs(w) * 0.05 + 0.012 * br - 0.28 * plant + 0.06 * raise - 0.3 * p.dying, 0)
+  const own = !!rig.bones.ankleL
+  if (own) plantBoots(rig, p, 0.035 - 0.012 * br + 0.24 * plant - 0.03 * raise + 0.3 * p.dying, plant)
+  else nudge(rig, 'hips', 0, Math.abs(w) * 0.05 + 0.012 * br - 0.28 * plant + 0.06 * raise - 0.3 * p.dying, 0)
   // The chest: leans back to raise, hunches into the slam and behind the shield.
   pose(rig, 'chest', 0.12 * still - 0.3 * raise - 0.22 * lift + 0.5 * slam + 0.35 * hurl + 0.18 * sh + 0.3 * p.dying,
     0, Math.sin(T * 30) * 0.05 * p.dying)
@@ -156,17 +221,30 @@ export const poseIcebreakerBrute = (rig: Rig, p: BrutePose): void => {
   const armX = restX * (1 - Math.max(raise, slam, lift, hurl, sh)) - 2.9 * raise - 1.05 * slam - 2.95 * lift * (1 - hurl) - 1.3 * hurl - 1.25 * sh
   const armZ = 0.2 * raise + 0.08 * lift + 0.15 * slam - 0.25 * sh
   const elbow = -0.7 * (1 - Math.max(raise, slam, lift, sh)) - 0.4 * raise - 0.3 * slam - 1.0 * lift * (1 - hurl) - 1.1 * sh
-  pose(rig, 'shoulderL', armX, 0.18 * (1 - sh), -0.02 - armZ)
-  pose(rig, 'shoulderR', armX + w * 0.5, -0.18 * (1 - sh), 0.02 + armZ)
-  pose(rig, 'elbowL', elbow, 0, 0)
-  pose(rig, 'elbowR', elbow, 0, 0)
+  // (The sculpted one's helm and shoulder plates want room: elbows out, fists up)
+  const wide = own ? raise * (1 - slam) : 0
+  // …and its fists stay behind the slab: elbows back, knuckles against it
+  const back = own ? sh : 0
+  pose(rig, 'shoulderL', armX + 1.45 * back, 0.18 * (1 - sh), -0.02 - armZ - 0.55 * wide - 0.2 * back)
+  pose(rig, 'shoulderR', armX + w * 0.5 * (1 - back) + 1.45 * back, -0.18 * (1 - sh), 0.02 + armZ + 0.55 * wide + 0.2 * back)
+  pose(rig, 'elbowL', elbow - 0.45 * back, 0, 0.6 * wide)
+  pose(rig, 'elbowR', elbow - 0.45 * back, 0, -0.6 * wide)
+  if (own) {
+    // The plates tip up and in as the arms go up through them
+    for (const [t, s, x] of [['L', -1, armX], ['R', 1, armX + w * 0.5]] as const) {
+      const up = Math.max(0, Math.min(1, (-x - 0.5) / 2.2)) * (1 - back)
+      pose(rig, `pad${t}`, 0.1 * x * (1 - up), 0, s * 0.6 * up)
+      nudge(rig, `pad${t}`, -s * 0.07 * up, 0.03 * up, -0.05 * up)
+    }
+  }
   // The carried things grow in from nothing — from inside the chest, where a
   // collapsed part (its outline still a dot) cannot be seen.
-  const held = lift * (1 - hurl)
+  const held = p.noRock ? 0 : lift * (1 - hurl)
   scaleBone(rig, 'boulder', Math.max(0.001, held))
   nudge(rig, 'boulder', 0, held < 0.02 ? -1.3 : 0, held < 0.02 ? -0.1 : 0)
-  scaleBone(rig, 'shield', Math.max(0.001, sh))
-  nudge(rig, 'shield', 0, 0, sh < 0.02 ? -0.75 : 0)
+  const slab = p.noShield ? 0 : sh
+  scaleBone(rig, 'shield', Math.max(0.001, slab))
+  nudge(rig, 'shield', 0, 0, slab < 0.02 ? -0.75 : own ? 0.1 : 0)
   // The frost glow: brightens with `heat`, a cold shimmer at a tell's peak.
   const flick = 1 + 0.1 * Math.sin(T * 21) * Math.min(1, p.heat - 1)
   const k = Math.max(0.25, p.heat * flick * (1 - 0.7 * p.dying))

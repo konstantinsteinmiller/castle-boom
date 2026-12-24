@@ -20,12 +20,14 @@ import { challengeBolts, challengeItemLevel, rollChallengeRarity } from '../data
  *     holds; the name card comes up in the challenge style (the CHALLENGE
  *     label over the mini-boss's name), the challenge sting plays, the bar
  *     fills, and the mini-boss makes its entrance.
- *  3. It falls: the prize (`ChallengeReward`, `data/challenge.ts`) — a
- *     Repair Gel, the bolts, an item — and, once its death throes are over,
- *     the door opens again for good.
+ *  3. It falls: once its death throes are over it breaks apart and the door
+ *     opens again for good; `PRIZE_AFTER` later, its pieces settled, the
+ *     prize (`ChallengeReward`, `data/challenge.ts`) comes in a chest that
+ *     opens by itself — a Repair Gel, the bolts, an item.
  *
  * A resume restores the mini-boss dead when it was beaten (the snapshot's
- * `killed`): then the room is done and pays nothing twice. Pure of three.js
+ * `killed`): then the room is done and pays nothing twice — unless it was
+ * saved before the chest came (`owed`): then it pays at once. Pure of three.js
  * values; the mission is its host.
  */
 
@@ -35,6 +37,9 @@ export const SHUT_PAST = 1.6
 const SAY_AT = 8
 /** The bar fills over this (s), as a Core Master's does in its entrance. */
 const BAR_FILL = 1.6
+/** The chest comes this long after the mini-boss broke apart (s): in front of
+ *  it, it hid the whole shatter (owner, 2026-12-24). */
+export const PRIZE_AFTER = 1
 /** The bar stays up this long after the kill (s). */
 const BAR_LINGER = 1.6
 
@@ -71,6 +76,8 @@ export class ChallengeRun {
   private barT = 0
   private wonT = 0
   private reopened = false
+  /** Won, and its chest still to come. */
+  private due = false
   private readonly room: number
   private readonly door: number
   private readonly doorX: number
@@ -83,7 +90,9 @@ export class ChallengeRun {
      *  Flux's bolt bonus; and the item's roll. */
     private readonly pay: { level: number; masters: number; boltMul: number; rng: () => number },
     /** The door's beacons, pulsed while the mini-boss stands. */
-    private readonly beacon: MeshBasicMaterial | null = null
+    private readonly beacon: MeshBasicMaterial | null = null,
+    /** Resumed from a save made between the kill and its chest. */
+    private readonly unpaid = false
   ) {
     const c = h.map.challenge!
     this.room = c.room
@@ -91,6 +100,11 @@ export class ChallengeRun {
     const d = h.map.doors[c.door]!
     this.doorX = (d.i + 0.5) * CELL
     this.doorZ = (d.j + 0.5) * CELL
+  }
+
+  /** Beaten, its prize not paid yet (its chest is still to come). */
+  get owed(): boolean {
+    return this.state === 'won' ? this.due : this.foe.state === 'dead' && (this.state === 'fight' || this.unpaid)
   }
 
   /** Flux stands in the challenge room, past its doorway. */
@@ -118,6 +132,7 @@ export class ChallengeRun {
         this.state = 'won'
         this.reopened = true
         this.wonT = 99
+        this.due = this.unpaid
         return
       }
       if (!playing) return
@@ -146,6 +161,24 @@ export class ChallengeRun {
       this.h.releaseDoor(this.door)
       this.h.music(false)
     }
+    if (this.foe.deathT >= MINI_SHATTER_AT + PRIZE_AFTER) this.settle()
+  }
+
+  /** Pay what is still owed, now (its chest's time has come, or Flux leaves
+   *  the mission before it). */
+  settle(): void {
+    if (!this.owed) return
+    this.state = 'won'
+    this.due = false
+    const { level, masters, boltMul, rng } = this.pay
+    const r: ChallengeReward = {
+      gel: true,
+      bolts: Math.round(challengeBolts(masters) * boltMul),
+      rarity: rollChallengeRarity(rng, masters),
+      ilvl: challengeItemLevel(level, masters)
+    }
+    this.paid = r
+    this.h.reward(r, this.foe.x, this.foe.z)
   }
 
   /** Shut in: the door slams, the card, the sting, the entrance. */
@@ -170,14 +203,6 @@ export class ChallengeRun {
   private win(): void {
     this.state = 'won'
     this.wonT = 0
-    const { level, masters, boltMul, rng } = this.pay
-    const r: ChallengeReward = {
-      gel: true,
-      bolts: Math.round(challengeBolts(masters) * boltMul),
-      rarity: rollChallengeRarity(rng, masters),
-      ilvl: challengeItemLevel(level, masters)
-    }
-    this.paid = r
-    this.h.reward(r, this.foe.x, this.foe.z)
+    this.due = true
   }
 }

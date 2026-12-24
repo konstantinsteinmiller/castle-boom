@@ -247,7 +247,7 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   512x512(only with logo, only jpg), 628x628(only with logo, only jpg), 512x384(only with logo, only jpg), 512x340(only with logo, only jpg) in jpg, and webp, once without a logo, once with a logo somewhere that is not in the top left corner as CG banners are placed in top left corner up to the middle of the image horizontally).
   Create 4 different new cover image scenarios (like the current non-painted ones), paint them once in Gemini and compare them with the old cover images(not painted) for the CTR value. Go with the best results that would potentially and based on web-search evidence yield the best CTR results on web game platforms and Steam.
   Done: four new scenarios painted and compared blind at tile size with the old covers (scores out of 100: neon "the face" 79, blaze 78, vex 72, the first painted cover 67, frost 63, the old unpainted renders 54 and 47); neon ships in all eleven sizes, jpg and webp, with and without the logo (logo never top-left). The record and which file goes to which portal: store-art/cover-comparison.md. Note: no source supports 20 % CTR for a grid tile (stated levels are low single digits); a live A/B test (Poki takes three thumbnails; blaze is the second candidate) is the real judge.
-  Done again (after the community vote, #176): **blaze-clash** now ships — Flux and the Blaze Master clashing mid-air in the furnace (the vote's winner, blaze, reworked), in the same eleven sizes and file names (jpg and webp, bare and `-logo`; the compact two-line logo without the head, ~60 % larger than before, in a calm corner, never top-left, on the floor on the squares). Nothing is cropped through a fighter: 4:3 is outpainted around the 16:9 master; on square and tall the duo band is laid at full width over a scene painted around it, so both fighters read at 140 px. Sharpened with Real-ESRGAN, and every file passes blur-probe. The old neon set is in src/assets/promotion/old neon/. Tool: tools/promotion/blaze-clash-formats.mjs; record: store-art/cover-comparison.md.
+  Done again (after the community vote, #176): **blaze-clash** now ships — Flux and the Blaze Master clashing mid-air in the furnace (the vote's winner, blaze, reworked), in the same eleven sizes and file names (jpg and webp, bare and `-logo`; the compact two-line logo without the head, ~60 % larger than before, in a calm corner, never top-left, on the floor on the squares). Nothing is cropped through a fighter: 4:3 is outpainted around the 16:9 master; on square and tall the duo band is laid at full width over a scene painted around it, so both fighters read at 140 px. Sharpened with Real-ESRGAN, and every file passes blur-probe. The old neon set is in promotion/old neon/. Tool: tools/promotion/blaze-clash-formats.mjs; record: store-art/cover-comparison.md.
 
 - [x] #121 the charge tutorial should activate as soon as the player gets 1 step closer to the shoot dummy rotor drones. The next room is not rendered right now until the charge tutorial is done, but that looks weird, I actually intended that the first room with the charged tutorial is completely isolated and upon
  tutorial completion, a secret door to the next room opens up, so the player does not see the entrance to the next room before finishing the tutorial.
@@ -604,29 +604,401 @@ Wait for my "go" to start implementation, ask to review the decisions first.
            machine is otherwise idle? That's the only way to put a firm number on the drop.
            Shall I commit, split into gameplay, rows, Blaze, and frame rate?
 
-- [ ] #231
-- [ ] #232
-- [ ] #233
-- [ ] #234
-- [ ] #235
-- [ ] #236
-- [ ] #237
-- [ ] #238
-- [ ] #239
+- [ ] #231 Make the zeppelins and freight carrier in the sky city show ads of Vex on strong devices. the Zeppelin shows big hanging banner(low poly).
+- [x] #232 The Blaze Master has 2 attacks with whitish projectiles, turn them into a flame vfx like the flame wave, so the character is fully consistent.
+  Built: the fan of five and the homing salvo are balls of the same soft fire as his fire wave (owner's pick over the cut-out flames): glowing puffs, lit yellow, going out orange, left behind as it flies; they hide most of what is behind them, so they never burn out to white. Vex's Mk-I and Blaze's echo throw the same.
+  His outward attacks (charged blast, fire rings, the rings of his roar, leap and tornado) are a ring of that same soft fire; the Frost Master's (charged blast, roar) are Absolute Zero's ice. The two blasts hit when the wave arrives (14 m/s) instead of all at once.
+- [x] #233 In the room with the green shielded guard droid and the roller, move the enemies its original locations e.g. from version 2.8.2, otherwise they stack up in door. Also move the Shade character a big further into the room, so he does not stand right at the door when the player enters the room with Shade and the wall cannon in the tutorial room. in the chest golem room, make the violet rotor drone spawn behind the pressure plate of the heal tutorial so a player sees the drone when moving forward towards the boss. if the player fails to use the special weapon that is supposed to be practiced in the post-boss room more than 2 waves in a row, Flux automatically walks up to the lesson board in the room to show the player what to do and freezes in front of the board for 2 seconds(not accepting player input for 2 seconds), the lesson board should be in the player viewport, so he can read the animation and understand to use Q or 1 to kill the 3 drones. 
+  Done: the Wheel hall's Roller and Shield Trooper hold their 2.8.2 corners while Flux is outside the hall (the spots had not changed: they followed him out and jammed in the doorway); the Shade waits 4 cells into the Crossing hall; the peek through the door plays only in rooms 1 to 4 and never for the Shade, and the machine runs back to its place before Flux is through; the Burst Drone waits in the antechamber, past the plate, in line with the open door; after 3 waves in a row without the weapon Flux walks to the board, stands 2 s, then turns back to the next wave. Tests: tutorial233.
+- [ ] #234 Make a before after video and comparison screenshots of the reworked bosses, so I can show this in a reddit post what the progress with sculpted characters is with Opus 5.6 compared to the minimalistic geometries modeling approach we used before, also draft a reddit post and attach it under this bullet point #234 using my style of writing text.
+  Reddit Post here: ```<insert post please>```
+- [x] The Shade glided instead of walking, and should leap from further away and hit on landing (owner, 2026-12-23).
+  Done: it jogs as Flux does through the Lab (long strides, both arms swinging). It leaps from up to 16 m (was 10), follows Flux in the air and lands with a weak blow, half a slash: a held shield takes 90 % of it, only a slide or a perfect block (which stuns it) all of it. Its orange ring closes on the landing.
+- [ ] #235 Give the Shade enemy also a long dash attack with a laser sword reaching out forwards, that hits Flux if he does not dash away or walk sideways.
+- [ ] #236 Instead of an infinite show-off fight in a glassed arena, remove the glassed arena and the glass wall, turn the room into a round walled with ~50% more space and place arena pillars and platforms to climb by ladder and by wall-kick and put chests and energy and health capsules on the platforms. The foreign reddish hero does jump between those  platform while fighting the steel hound enemy, but kills it after ~8 seconds of the player entering the room, the player can help the reddish hero by shooting at the steel hound, though he only does 50% of its normal damage to the steel hound and the reddish hero wins easily(only on strong devices, on weak devices the lowest tier models are used for the show-off fight in that room and the reddish hero and the stell hound never hide behind a pillar or platform when looking from the entrance door.) 
+- [ ] #237 make Crimson appear in the steel hound challenge and raise the steel hound hp by 2.5x, Crimson roughly replicates your damage dealt during the fight with varying attack from his repertoire but can stay idle for 1-1.5 seconds if the player does nothing or runs and jumps away and jumps on a platform in the steel-hound challenge room. if Flux attack the steel hound Crimson follows up and attacks the steel hound too, if Flux uses a charged shot, Crimson does too, if Flux uses a special weapon, Crimson uses his flame attacks to deal damage. overhaul how the bullets of Crimson are emitted so it looks realistic in a real fight. Add some crates on the 2 platforms in the steel hound challenge room and make the room 50% bigger. if the player goes up with wall-kick or via ladder up on the platform the steel-hound jumps up there too within 2 seconds with a devastating leap and bite attack(well coreographed and bite must happen on closing in on Flux, so it looks as if the steelhound bit the player), player can dodge this jump/leap attack with a perfect dodge or a perfect block/parry and block some damage with holding his shield. give Crimson a signature move, a plasma lasso that he whips at the enemy instead of a busterBurst attack(which is his main attack and move for ~33% of the time). 
+- [ ] #238 make Crimson appear in the twin bosses fight in Vex's fortress when fighting Frost and Blaze Master, turn the size of this bosses to their normal size, make Crimson help with attacking them and raise their health by 25%, so Crimson does not easify the fight too much. Here Crimson does ~75% of the players damage to the bosses and also jumps around the platforms, add wall-kick possiblities to get up the platforms in the mini-boss challenge room in vex fortress. if the player climbs up the platforms one of the bosses quickly jumps up there too within 2 seconds and opens with a strong attack, both bosses must be a bit more aggressive and search Flux and got to him or jump near him to be able to attack Flux, right now its too easy to just run away from one of the bosses and kill one Master isolated, occasionally one of the Masters will be distracted by Crimson for 3 seconds by facing Crimson and attacking Crimson with some projectile attacks, then turn back to Flux.
+- [ ] #239 replace the tanky sentinel fight in Vex's Fortress mini-boss fight(the one with 3x normal boss health) with the sentinal prototype mini-boss and keep the tankiness, yet keeping the attack patterns and movement of the sentinel prototype.
 - [ ] #240
-- [ ] #24
-- [ ] #24
-- [ ] #24
-- [ ] #24
-- [ ] #24
-- [ ] #24
-- [ ] #24
+- [ ] #241
+- [ ] #242
+- [x] #243 make a comparison sheet placing all old bosses on the bottom and 2 rows and all new sculpted boss design on the top row and save as .jpg to promotion/bosses/ folder, so I can use it for a reddit post. add "old" and "new sculpted" labels to the regions.
+  Done: promotion/bosses/bosses-old-vs-new.jpg (3770x1328): eleven bosses, the new sculpts on top, each over the old one, same pose, camera, scale and backdrop, labelled "New sculpted" and "Old". Again after a change: `node scripts/render-boss-comparison.mjs <dev url>`.
+- [ ] #243-x make a comparison sheet placing all old bosses on the bottom and 2 rows and all new sculpted boss design on the top row and save as .jpg to promotion/bosses/ folder, so I can use it for a reddit post. Do the same for the reworked enemies and another for mini-boss models.
+- [ ] #244
+- [ ] #245
+- [ ] #246
+- [ ] #247
+- [x] #3d-1 sculpt a higher quality Blaze Master in Blender after the painted cover (max 25k triangles, vertex paint), same behaviour and animations, shown in /boss-lab with its triangle count and all attacks.
+  Done: 19,586 triangles + 5,347 for the ink outline = 24,933 (the old one: 17,092), still 3 draw calls, vertex-painted, on the Masters' own 12 bones, so every pose and attack plays as before. Fist on one arm, flame cannon on the other. `#/boss-lab` runs the real boss code, old and new side by side. Not in the game yet. Source and rebuild steps: tools/blender/. Test: tests/game/sculptedBoss.test.ts.
+- [x] #3d-2 review the new Blaze Master in /boss-lab, note what to change on the sculpt (go / no go for the rest)
+- [ ] #3d-3 put the new Blaze Master in the game for good: the boss fight, loaded before the boss room opens and never a hitch; a lighter version for weak devices; the telegraph ring clear of the taller flames; the head weak spot checked against the new head; an fps check on a weak phone; the model file in every platform build
+  Built, still open: an fps check on a real weak phone (the emulated one was too noisy to tell the models apart, PERF-LEDGER 2026-12-23). The stall on entering the boss room is fixed (it was the boss music being prepared on the spot, not the model). He is in every build by default (VITE_APP_HD_BOSSES=false gives the old bosses back and ships no files). Loaded with the level, before the scene is built; if the file does not come in time, the boss as drawn. Weak devices download only the light version (10,058 triangles, fewer than the old drawn boss's 17,092). The ring stands higher by half his flames, the head weak spot sits on the new head. All 14 build targets carry both versions and his portrait (GamePix inside its single file); CrazyGames boots with its CSP on and loads the right version on strong and weak devices. Tests: bossModels, sculptedBoss.
+- [x] #3d-4 the new model everywhere else he appears: boss card portrait, Lab hologram, debrief, cameo, the Fortress echo
+  Done (in every build since #3d-3): the boss card, the Lab's hologram, the debrief's hologram and card, the cameo at the press, the Fortress echo, and every small portrait (hall markers, mission card, level bar, loading splash, debrief, credits), baked from the sculpt with `node scripts/render-portraits.mjs <dev url> --hd`. The Grand Master's left arm is his new flame cannon. A next sculpt (#3d-9) only needs its .bin and its baked .webp in src/assets/models/.
+- [x] #3d-5 update the intro with the new Blaze Master 3D model (his cut-in, the red eyes)
+  Done: the cut-in is framed wider for his crest and burning hair and closes in on the eyes; eyes and fire turn red together.
+- [ ] #3d-6 (once a version with him is released: until then the live game shows the old boss) rerender the screenshots he is in: the 1920x1080 set, the store sets (Google Play, App Store), the press kit
+- [ ] #3d-7 (owner: only once ALL bosses are remodelled, #3d-9) rerender the videos he is in: the cinematic trailer v2, the short trailers, the 15 s shorts, the portal preview clips, the screenshots without UI.
+- [ ] #3d-10 for the other bosses, render a cover like in "C:\Users\konst\Documents\__p\mega-droid\store-art\covers\1920x1080\blaze-clash-logo.jpg". For Frost master use this art reference for the 3d sculpting ![img.png](img.png). 
+  Do the frost Master next until accepted by me.
+- [ ] #3d-11 I like the new Blaze Master design, it looks cool and maches what the covers
+  show and is a lot more engaging than the previous, under
+  VITE_APP_HD_BOSSES=true, lets do all the other replacements of #3d-XX that
+  change Blaze Masters portraits everywhere(I MEAN Everywhere, dont forget
+  anything) and everywhere that the old blaze master model was used like the
+  Intro, replace it with the new 3d sculpted boss model.
+- [] #3d-12 use Blender mcp to sculpt a higher quality model of the Frost Master, see this image as reference [Image #1] (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss, in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. Depending on the result we'll can then update the in-game model. add #3d-frost-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the frost master is show as 3d or as a 2d version.
+  In the game (owner's yes, 2026-12-23): 24,753 triangles with the ink outline, 10,003 in the light version for weak devices, vertex-painted after img.png, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=frostMaster&view=both`. Source: tools/blender/frost_master.py.
+  All bosses on legs (2026-12-23): walks forwards, backwards, sideways and half sideways, with hips, shoulders, arms and head in it and the standing foot locked to the floor; a hit throws the body the way the shot flew, by its strength.
+  His attacks: Absolute Zero is a frost wave (spikes of ice bursting out of the floor, outwards over the whole room; it freezes Flux when it gets to him, a pillar still stops it), the homing salvo flies as icicles, the freezeFloor mortar as large icicles that turn over at the top of their arc and shatter on landing.
+- [x] #3d-frost-1 review the new Frost Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Round 1 (owner): the ice claws were the wrong way around, tips up when he raises his hands. Turned: they hook towards the palm, tips forward and down.
+- [x] #3d-frost-2 put him in the game: move his file out of review/ (the fight then has him, loaded with the level), make the light version for weak devices, lower his head weak spot to his new face, look at the telegraph ring over the crown and at the Cryo arena (does the pale ice stand out there?)
+- [x] #3d-frost-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+- [x] #3d-frost-4 the debrief cutscene: his hologram (after Blaze: "next, the Frost Master") framed for the crown, the card clear of his face
+  The hologram now has a dark backing: the white ice tower behind him shone through his face.
+- [x] #3d-frost-5 his hologram in the Lab hall, over the Cryo pedestal
+- [x] #3d-frost-6 his cameo at the freezer in the Frozen lobby (#226): the claws on the lever, the blast from the right hand
+  Done, for both Masters: the working hand is the Blaze Master's fist (it was his cannon) and the Frost Master's claws, and it is placed by where it has to be, so it closes round a wide lever's bar, palm down, and stays on it through the haul, the shoulder and back going with it. Caught, he waves beside his head and scratches the shell of his helmet; no hand goes into a head any more (measured on the sculpts, and in between the poses too), and one pose eases into the next.
+- [x] #3d-frost-7 the Fortress: his echo in the Twin hall, and the Grand Master's right arm (now his old arm; the claw of ice instead)
+  The Grand Master's right arm is his fist: blue gauntlet, white cuffs, ice claws hooking down.
+- [ ] #3d-frost-8 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [] #3d-scrapper use Blender mcp to sculpt a higher quality model of the Scrapyard Master, see this image as reference promotion/hero/scrapper.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. 
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp) 
+  add #3d-scrapper-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the scrapper master is show as 3d or as a 2d version.
+  In the game (owner's yes, 2026-12-23), with VITE_APP_HD_BOSSES=true: 19,966 triangles with the ink outline, vertex-painted after the reference, on his own bones, so every move plays as before. `#/boss-lab?boss=scrapper&view=both`. Source: tools/blender/scrap_master.py. New on him: the engine on his back, its fire in his weak spot; the hammer is gripped in the fist.
+  His cameo in the tutorial's Shield hall was tried with the new model: crates, turn, scratch, crouch and leap fit. He scratches his head with a tip of the magnet now (the old arm pose put his forearm through the helmet).
+- [x] #3d-scrapper-1 review the new Scrapyard Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Round 1 (owner): great, but the hammer was held wrong. Its round faces point where the swing goes now: at the camera held ready, at the floor with the arm hanging.
+  All nine Core Masters got the same ankles on 2026-12-23 (they sank up to 20 cm in the walk, 16 cm in attacks; now 0 in the fight, 2 cm while one collapses).
+  Round 2 (owner): he stood in the floor (14 cm at rest, the drawn one too, up to 39 cm in a crouch). He has ankles now: both boots stay flat on the floor in every move.
+- [x] #3d-scrapper-2 put him in the game: move his file out of review/ (fight and tutorial cameo then have him, loaded with the level), make the light version for weak devices, weigh the tutorial's Shield hall on a weak device (he stands in it from the start), look at the telegraph ring over his hooks and at the Scrapyard arena
+  Light version 9,087 triangles (drawn one there: 5,424). The Shield hall on a weak device: 78,271 triangles a frame with him, 75,208 with the drawn one. His two little clones wear his look too, a version of their own (4,341 each, 14,200 before). The ring sits as on every boss.
+- [x] #3d-scrapper-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+  Closer than the others': a small head on a barrel.
+- [x] #3d-scrapper-4 the debrief cutscene: his hologram framed for the hooks and the hammer, the card clear of his face
+  Framed and checked, but never shown today: the debrief announces the NEXT boss, and the Scrapyard is the first sector.
+- [x] #3d-scrapper-5 his hologram in the Lab hall, over the Scrapyard pedestal
+- [x] #3d-scrapper-9 his attacks' effects, as the elemental bosses got them, in scrap (owner, 2026-12-23)
+  Done: broken crates for the toss, crates and junk for the homing salvo, both bursting where they end; boards, plates and cogs thrown up along the ring attacks (charged blast, roar), round him in the whirlwind, and off his stomp, charge and punch. The charged blast now hits as the wave reaches Flux, as the other Masters' does.
+  On hold (owner, 2026-12-23): #3d-scrapper-6 to -8 wait until all bosses AND mini-bosses are reworked.
+- [ ] #3d-scrapper-6 the Fortress: his echo, and the Grand Master's body (now the old barrel)
+- [ ] #3d-scrapper-8 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7).
+- [x] #3d-volt use Blender mcp to sculpt a higher quality model of the Scrapyard Master, see this image as reference promotion/hero/volt-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. 
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp) 
+  add #3d-volt-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the volt master is show as 3d or as a 2d version.
+  Sculpted and in the game (2026-12-23): 23,938 triangles with the ink outline (the drawn one: 18,660), vertex-painted after the reference, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=voltMaster&view=both`. Source: tools/blender/volt_master.py. His arena's purple light turned gold to mustard; his file carries a light correction for his body.
+  He has no cameo (only the Scrapyard, Blaze and Frost Masters have one).
+- [x] #3d-volt-1 review the new Volt Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Round 1 (owner): great, but sparks that stand still look bad. The sparks on his hands and shoulders are live lightning now, striking anew 13 times a second in every state (fight, stunned, defeat, lab, portrait).
+  His attacks got their effects like the Blaze Master's: orbs of lightning (Orb Storm, homing salvo, Vex's Orb Storm, his echo's volley), a ring of arcs for Volt Ring, charged blast and roar, a real bolt from his hand for Chain Bolt and Short Circuit.
+- [x] #3d-volt-2 put him in the game: move his file out of review/ (the fight then has him, loaded with the level), make the light version for weak devices, lower his head weak spot to his new face (his eyes are 6 mm outside the old one; the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the bolts and at the Volt arena, look at the bolts of his attacks leaving the balls of his hands
+  Light version 9,987 triangles with his lightning. The weak spot sits on his mask, the skipped test is on again. The ring attacks, orbs and bolts were looked at in the real arena, on a strong and a weak device.
+- [x] #3d-volt-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+- [x] #3d-volt-4 the debrief cutscene: his hologram ("next, the Volt Master") framed for the crest of bolts, the card clear of his face
+  The card hangs clear of his crest.
+- [x] #3d-volt-5 his hologram in the Lab hall, over the Volt pedestal
+- [ ] #3d-volt-6 the Fortress: his echo, and whatever the Grand Master wears of him (on hold with #3d-scrapper-6)
+- [ ] #3d-volt-8 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] Fortress softlock (owner, 2026-12-23): a retry after falling to the Grand Master put Flux in Vex's empty arena, with no way up.
+  With Vex beaten, every way back leads to the Grand Master's roof: retry, respawn, revive, reload, New Game+. A save already stuck there starts the giant's fight when loaded, and a Flux who is anywhere else during that fight is brought up.
+- [x] #3d-gale use Blender mcp to sculpt a higher quality model of the Scrapyard Master, see this image as reference promotion/hero/gale-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. 
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp) 
+  add #3d-gale-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the gale master is show as 3d or as a 2d version.
+  Sculpted and in the game (2026-12-23): 24,926 triangles with the ink outline (the drawn one: 19,528), vertex-painted after the reference, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=galeMaster&view=both`. Source: tools/blender/gale_master.py. The turbines in his hands and the whirl in his chest turn all the time, in every state (three small bones of his own).
+  The raised arms (tornado and the like) and the dive hold the hands a little wider, for every Master: his intakes cut into his head. He has no cameo.
+- [x] #3d-gale-1 review the new Gale Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Round 1 (owner): the model is great.
+- [x] #3d-gale-2 put him in the game: move his file out of review/ (the fight then has him, loaded with the level), make the light version for weak devices, lower his head weak spot to his new face (his eyes are 6 mm outside the old one; the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the crest and at the Gale arena (does the green armour stand out before its green walls, the white feathers on its white floor?)
+  Light version 9,941 triangles. The weak spot sits on his face, the skipped test is on again. He, his attacks and his arena were looked at on a strong and a weak device: the crest and the cape stand out before the green walls. The boss lab shows the light version of every Master that has one (`light`, `new + light`).
+- [x] #3d-gale-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+- [x] #3d-gale-4 the debrief cutscene: his hologram ("next, the Gale Master") framed for the crest and the cape, the card clear of his face
+  The card hangs clear of his crest.
+- [x] #3d-gale-5 his hologram in the Lab hall, over the Gale pedestal
+- [x] #3d-gale-6 his attacks' effects, as Blaze and Volt got them: real feathers for the feather attacks and the homing salvo, wind for the ring attacks (charged blast, roar), the tornado
+  Notched white feathers with a glowing quill for Feather Fan, Feather Storm, the homing salvo and his echo's volley; a ring of wind with feathers in it for the charged blast, the roar and his dive's landing; the tornado is a real funnel; the Razor Cyclone's three blades circle him, then fly as spinning crescents.
+- [ ] #3d-gale-7 the Fortress: his echo, and whatever the Grand Master wears of him (on hold with #3d-scrapper-6)
+- [ ] #3d-gale-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-magnet use Blender mcp to sculpt a higher quality model of the Magnet Master, see this image as reference promotion/hero/gale-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-magnet-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the magnet master is show as 3d or as a 2d version.
+  (Reference used: promotion/hero/magnet-master.jpeg.)
+  Sculpted and in the game (2026-12-23): 24,778 triangles with the ink outline, light version 9,542, vertex-painted after the reference, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=magnetMaster&view=both`. Source: tools/blender/magnet_master.py. Live lightning leaps between the poles of his hands and up his horns. He has no cameo.
+  The charge (his, the Scrapyard Master's, the Drill Master's) holds the leading arm a little lower and straighter: his magnet cut 5 cm into his head.
+- [x] #3d-magnet-1 review the new Magnet Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Yes (owner, 2026-12-23).
+- [x] #3d-magnet-2 put him in the game: move his files out of review/, lower his head weak spot to his new face (the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the horns and at the Magnet arena (does the cobalt armour stand out before its cobalt walls?)
+  He, his attacks and his arena were looked at on a strong and a weak device: the silver, the ink line and the bright horns stand out before the dark cobalt walls.
+- [x] #3d-magnet-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+- [x] #3d-magnet-4 the debrief cutscene: his hologram ("next, the Magnet Master") framed for the horns, the card clear of his face
+  The card hangs higher and the camera aims higher, clear of the horns; on a phone on its side it stands in the top left corner.
+- [x] #3d-magnet-5 his hologram in the Lab hall, over the Magnet pedestal
+- [x] #3d-magnet-6 his attacks' effects, as the others got them: square horseshoe magnets like his hands for the missiles, Polar Storm and the homing salvo, red and blue field lines for the ring attacks (charged blast, roar, Polar Storm's ring) and for the pull
+  Red and blue square horseshoes with a live arc between their poles (missiles, Polar Storm, homing salvo, turn about); a twisted red and blue coil with field arches and iron filings standing up behind it for the ring attacks (roar, charged blast, Polar Storm's ring, the clamp); field lines and filings running into him for the pull; in the Scrap Storm lumps of scrap rise off the floor on two field lines each, then fly.
+- [ ] #3d-magnet-7 the Fortress: his echo, and whatever the Grand Master wears of him (on hold with #3d-scrapper-6)
+- [ ] #3d-magnet-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] The Masters' holograms in the Lab hall stood in their pads and in the portal behind (owner, 2026-12-23): they float over the pad now, nearer its middle, each clear of the portal's frame as it turns (the Gale Master's cape too). Tested for every Master.
+- [x] #3d-tide use Blender mcp to sculpt a higher quality model of the tide Master, see this image as reference promotion/hero/tide-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-tide-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the tide master is show as 3d or as a 2d version.
+  (promotion/hero/tide-master.jpeg does not exist: sculpted after the written redesign in promotion/gemini/cover-prompts.md and the old model's colours.)
+  Sculpted, in review (2026-12-23): 24,944 triangles with the ink outline, light version 10,034, vertex-painted, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=tideMaster&view=both`. Source: tools/blender/tide_master.py. He has no cameo.
+  His lances hung up to 13 cm into the floor and through his boot as he walked, dashed and slammed: a hanging arm is carried outside the leg and bends to keep its tip up now (both models). Tested.
+- [x] #3d-tide-1 review the new Tide Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Yes (owner, 2026-12-23).
+- [x] #3d-tide-2 put him in the game: move his files out of review/, set his head weak spot to his new face (the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the fin and at the Tide arena (does the blue armour stand out before its teal walls?)
+  Done: files in place, weak spot on his new face, test back on. The ring stands clear of his face, the blue and gold armour stands out before the teal walls.
+- [x] #3d-tide-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+  Done.
+- [x] #3d-tide-4 the debrief cutscene: his hologram ("next, the Tide Master") framed for the fin, the card clear of his face
+  Done: checked at 1280x720, 800x360 and 390x844; nothing to move.
+- [x] #3d-tide-5 his hologram in the Lab hall, over the Tide pedestal: clear of the pad and the portal (tridents, fin)
+  Done: clear of pad and portal; nothing to move.
+- [x] #3d-tide-6 his attacks' effects, as the others got them: real bubbles of water for the bubble volley and the homing salvo, a breaking wave for the tidal wave and the ring attacks (charged blast, roar), water for the whirlpool and the flood
+  Done: a breaker for the ring attacks and the tidal wave, bubbles, driven drops for the salvo, a turning pool for the whirlpool, a water surface for the flood with its dry spots at the pillars. All of it rides on the arena's own tide (0 to 0.75 m).
+- [ ] #3d-tide-7 the Fortress: his echo, and whatever the Grand Master wears of him (on hold with #3d-scrapper-6)
+- [ ] #3d-tide-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] A lump of the Magnet Master's Scrap Storm flew through him (owner, 2026-12-23): one that would cross him rises over his horns first and is thrown from up there. Tested.
+- [x] #3d-drill use Blender mcp to sculpt a higher quality model of the Drill Master, see this image as reference promotion/hero/drill-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-drill-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the drill master is show as 3d or as a 2d version.
+  Sculpted, in review (2026-12-23): 21,514 triangles with the ink outline, light version 8,803, vertex-painted, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=drillMaster&view=both`. Source: tools/blender/drill_master.py. He has no cameo.
+  Both hand drills and the crest turn all the time (the old ones stood still). He carries his arms further out as he walks, digs in, throws, shoots and rams (both models): a drill cut 12 cm into his head before he dug in. Measured over every attack, the walk, the stun and the defeat: head, legs and floor stay clear; as he winds up for the drill bombs the collar of the raised drill presses 4 cm into the edge of his shoulder pad. Tested.
+- [x] #3d-drill-1 review the new Drill Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: yes (owner, 2026-12-23).
+- [x] #3d-drill-2 put him in the game: move his files out of review/, set his head weak spot to his new face (the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the crest and at the Deep Mine arena (does the brass stand out from the rock?)
+  Done: in the game with VITE_APP_HD_BOSSES=true, the light one on weak devices (and slow medium ones). The weak spot sits on his eyes and goes with his head when he flies or dives. The ring stands over the crest and sinks with him as he bores himself in; brass and grey steel stand out from the brown mine, his ink line does the rest.
+- [x] #3d-drill-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+  Done: drill-master.webp; every place that shows a Master's face takes it from there.
+- [x] #3d-drill-4 the debrief cutscene: his hologram ("next, the Drill Master") framed for the crest, the card clear of his face
+  Done: nothing to change: crest and face clear of the card at 1280x720, 800x360 and 390x844.
+- [x] #3d-drill-5 his hologram in the Lab hall, over the Drill pedestal: clear of the pad and the portal (crest, drills, spikes)
+  Done: nothing to change: he stands clear of pad and portal (`hubHolo.test.ts` measures him).
+- [x] #3d-drill-6 his attacks' effects, as the others got them: real drill bombs with a turning tip (now plain balls), the same small for the homing salvo, a mound of earth that runs over the floor while he digs and rock flying where he bursts out, a ring of breaking ground for the quake and the ring attacks (charged blast, roar), sparks off his drills in the charge
+  Done: broken ground (`fx/drillWave.ts`): slabs of the floor heave up in the ring of the quake and the roar, brass bombs with a turning drill (small ones for the salvo), rock with ore out of the roof, a mound over him and over each decoy while they dig. The charge and the charged blast are gone (#3d-drill-8).
+- [ ] #3d-drill-7 the Fortress: his echo, and the Grand Master's left foot (now the old one; on hold with #3d-scrapper-6)
+- [x] #3d-drill-8 the Drill Master behind the drill on his helmet (owner, 2026-12-23): for burrow and decoyBurrow a small jump, then head first into the earth, spinning; a dug-earth decal there and where he comes out, fading slowly after 4 seconds. For the charge and the charged blast a jump at Flux with his head as the weapon, whirling about his own axis
+  Done: the wind-up of both burrows is 1.05 s (was 0.6), he can be shot until he is under. He now comes up inside the red ring (he used to dig on for 0.7 s after it was drawn). `boreFlight`: 16 m/s along a line set 0.2 s before he goes, 13 m at most, unblockable but for a perfect block; a step aside is enough, into a wall he is dizzy. Tests in `drillMaster.test.ts`.
+- [ ] #3d-drill-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-sky the Rotor arena made lighter (owner, 2026-12-23), and with it the Sky Docks and Neon: fewer buildings and vehicles by device tier, plain vehicles and one flat plane for the sea of clouds on all but strong devices, no ink outline past 40 m in any level. Numbers in PERF-LEDGER.md.
+- [x] #3d-neon use Blender mcp to sculpt a higher quality model of the Neon Master, see this image as reference promotion/hero/neon-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-neon-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the neon master is show as 3d or as a 2d version.
+  Sculpted, in review (2026-12-23): 22,813 triangles with the ink outline, light version 9,932, vertex-painted, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=neonMaster&view=both`. Source: tools/blender/neon_master.py. He has no cameo.
+  His blades are carried off the floor and past the legs like the Tide Master's lances (both models). Measured over every attack, the walk and the taunts: one blade is 3 cm in the floor for one frame at the slam's impact, nothing else touches.
+- [x] #3d-neon-1 review the new Neon Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: yes (owner, 2026-12-23: "the model is good, wire it in")
+- [x] #3d-neon-2 put him in the game: move his files out of review/, set his head weak spot to his new face (the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the halo and at the Neon arena (does the black armour stand out in the dark?)
+  Done: in the game (VITE_APP_HD_BOSSES=true), light version on weak devices; the weak spot is on his eyes and its test is back on; his black armour stands out against the dark arena by its own light. A hit or the roar now flashes him pink: white turned the black armour grey.
+- [x] #3d-neon-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+  Done: baked; shown wherever his picture is.
+- [x] #3d-neon-4 the debrief cutscene: his hologram ("next, the Neon Master") framed for the halo, the card clear of his face
+  Done: the halo stands clear of the card, his face of the caption (1280x720 and 390x844).
+- [x] #3d-neon-5 his hologram in the Lab hall, over the Neon pedestal: clear of the pad and the portal (blades, halo)
+  Done: feet, blades and halo clear of the pad and the portal.
+- [x] #3d-neon-6 his attacks' effects, as the others got them: blades of light like his own for the boomerang, the volley and the homing salvo, neon rings for the ring attacks (charged blast, roar, laser grid), lines of light for the grid's cross
+  Done: tubes of neon with an equaliser leaping up behind them for his rings, a fence of light for the grid's cross, crossed blades and single blades of light in flight, light trailing off his blades. No homing salvo or charged blast any more, see #3d-neon-10.
+- [ ] #3d-neon-7 the Fortress: his echo, and the Grand Master's head (now the old one; on hold with #3d-scrapper-6)
+- [ ] #3d-neon-8 the cover he is on, painted from the new model
+- [ ] #3d-neon-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-neon-10 the Neon Master as a melee fighter (owner, 2026-12-23): a lunge in a 720 degree turn for the homing salvo, a whirlwindDash (the Scrapper's whirlwind, 4x as fast forward, 2x the spin) for the charged blast, the lights down for 5 s with two harmless shadow copies while he winds up
+  Done: spinLunge (blockable), whirlwindDash (22 m/s, 32 rad/s, its line on the floor first; a perfect block or a step aside; dizzy into a wall), shadowCopies (at most every 16 s; out of the dark come the dash, the lunge or, below half health, the afterimages). He fights at 2.2-4 m instead of 5-9 and throws only after a player more than 4.5 m away.
+- [x] #3d-rotor use Blender mcp to sculpt a higher quality model of the Rotor Master, see this image as reference promotion/hero/rotor-master.jpeg (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-rotor-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the rotor master is show as 3d or as a 2d version.
+  Sculpted, in review (2026-12-23): 24,106 triangles with the ink outline, light version 9,856, vertex-painted, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=rotorMaster&view=both`. Source: tools/blender/rotor_master.py. He has no cameo.
+  His rotor, both fist propellers, the little one in his chest and both back fans turn all the time (the old one's stood still). He carries his arms further out as he walks (both models): a propeller cut 19 cm into his knee. Measured over every attack, the walk, the stun and the defeat: nothing touches. Tested.
+- [x] #3d-rotor-1 review the new Rotor Master in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: yes (owner, 2026-12-23).
+- [x] #3d-rotor-2 put him in the game: move his files out of review/, set his head weak spot to his new face (the skipped test in sculptedBoss.test.ts goes back on), look at the telegraph ring over the rotor and at the Rotor arena (does the lime armour stand out?)
+  Done: both files moved, the weak spot sits on his goggles, the test is back on. The telegraph ring stands clear over the rotor; lime armour, grey joints and green eyes stand out from the olive walls and the sky, strong and weak. Checked in the real fight.
+- [x] #3d-rotor-3 bake his portrait from the sculpt: boss card, Lab hall marker, mission card, level bar, loading splash, debrief card, credits
+  Done: baked; the other portraits left as they were.
+- [x] #3d-rotor-4 the debrief cutscene: his hologram ("next, the Rotor Master") framed for the rotor, the card clear of his face
+  Done: rotor, face and card clear of each other at 1280x720, 800x360 and 390x844; nothing had to move.
+- [x] #3d-rotor-5 his hologram in the Lab hall, over the Rotor pedestal: clear of the pad and the portal (rotor, propellers, fans)
+  Done: clear of pad and portal, rotor and fans included (hubHolo.test.ts measures both his models).
+- [x] #3d-rotor-6 his attacks' effects, as the others got them: real little drones for the swarm, the storm and the homing salvo, finned bombs for the carpet bomb (now plain balls), rotor wash and dust for the downdraft, the dive's landing and the ring attacks (charged blast, roar)
+  Done: little helicopters for the swarm, the storm and the salvo; finned bombs that now fall from under him where he hovers (they used to start at floor height); air pouring off his rotor while he climbs, hovers and blows; a roll of air and dust for the downdraft's gust (slide under it); a ring of streaks and dust for the dive's landing, the charged blast, the roar and the storm's ring. A weak device draws the bombs without an outline: 127 draws at the peak instead of 165.
+- [ ] #3d-rotor-7 the Fortress: his echo, and whatever the Grand Master wears of him (on hold with #3d-scrapper-6)
+- [ ] #3d-rotor-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-light the light boss models for medium devices that struggle to reach 35 fps (owner, 2026-12-23)
+  Done: two windows of play in a row (5 s each, median) under 35 fps and a medium device gets the light sculpt from the next level or retry on; remembered for a week, then measured anew. A weak device always has it, a strong one keeps the full one. Pin: `?perf=models-light` / `models-full`.
+- [ ] #3d-light-2 the same rule for the normal enemies and the mini-bosses, once they have a sculpt with a light version (they only have to ask `lightModels()`)
+- [x] #3d-vex use Blender mcp to sculpt a higher quality model of the Vex-MK1, see 
+  this image as reference promotion/hero/vex-mk1.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-vex-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the rotor master is show as 3d or as a 2d version.
+  Done: 18,633 triangles with the outline (the drawn one has 41k without), a light version of 10,350; same bones, same poses (`vexSculpt.test.ts`), in /boss-lab under vexMk1 with all his attacks, phase 2 with its damage. In the projection under his ship he works as he is. With it, for both models: his dive no longer ends in the floor, the charged blast's bubble is round him instead of over him.
+- [x] #3d-vex-1 review the new Dr. Vex in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: the owner likes him as he is.
+- [x] #3d-vex-2 put him in the game: move his files out of review/, look at the weak spot round the glass, the telegraph ring over it and the Fortress arena (does the crimson stand out from it?)
+  Done: in the Fortress with VITE_APP_HD_BOSSES=true (light on weak and struggling devices); he stands out from the arena, the weak spot sits round the glass. The warning ring and the "get clear" text hung 1 m too high over him (his root is his middle): right over the dome now, for the drawn one too.
+- [x] #3d-vex-3 bake his portrait from the sculpt: boss card, mission card, level bar, loading splash, debrief card, credits
+  Done: skull and cockpit, down to the last tooth. The portrait of the drawn one was still the grey pod of long ago: baked again.
+- [x] #3d-vex-4 the debrief cutscene: his hologram ("next, the Fortress") framed for a pod that hovers, the card clear of his face
+  Done: whole over the Spire, clear of the card, wide and tall screens.
+- [x] #3d-vex-5 his hologram over the Fortress gate in the Lab hall: clear of the floor and the gate (the light model, as every hologram there)
+  Done: he hung with his flames in the floor and his back 0.6 m through the wall, wearing the cracks of phase 2; now 2.2 m tall over the pad, clear of everything (test).
+- [x] #3d-vex-6 the projection under his ship in the tutorial from the sculpt (light on weak and medium devices): the drawn one is 41k triangles, drawn twice
+  Done: the light sculpt on every device (as the Lab hall's): strong 82,244 -> 17,718 triangles, weak and medium 17,606 -> 9,227, the cone included; the drawn one if the file is not here within 5 s.
+- [x] #3d-vex-7 his attacks' effects, as the Masters got them: flame, ice and orbs out of the muzzles they belong to, real mortar shells (now plain balls), lightning for the volt ring, a real beam for the core sweep, a wave of his own for the charged blast and the roar
+  Done (`fx/vexWave.ts`, `sim/vexGuns.ts`): flames leave the left claw, ice the right one, orbs the chin cannon, skull-faced shells the two mortars in turn, skull rockets both claws. The volt ring is lightning, with bolts down off both antennas. The core sweep is a real beam out of his belly; the floor shows exactly the ground it bites, first as a warning, then alight. Roar, charged blast and dive run out as a crimson wall over cracking floor; the blast now bites as the wall gets to Flux, as the Masters' do. The fire wave stayed: it was real fire already. Damage, speeds and timings are unchanged. In the lab and in the game, for the drawn pod too.
+- [ ] #3d-vex-8 whatever the Grand Master fight shows of him (on hold with #3d-scrapper-6)
+- [ ] #3d-vex-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-holo-light the Lab hall's holograms always from the light models, on every device (owner, 2026-12-23)
+  Done: `holoModelsReady`; the fight, the debrief and the portraits keep theirs.
+- [x] #3d-reddish-hero use Blender mcp to sculpt a higher quality model of the foreign reddish hero, see this image 
+  as reference of the current 3d rigged reddish hero model (max 15k triangles for the whole mesh, proper texturing/vertex paint), the show-off hero should still behave and animate the same as the current foreign hero, yet have smoother animations, so he looks even more like a smooth and cool fighter,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-reddish-hero-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the reddish-hero is shown as 3d or as a 2d version.
+  Done (`tools/blender/crimson.py`): 14,798 triangles with the outline, light 8,250; the drawn one is 67,056. In /boss-lab as "crimson": ten single moves, and the whole window show in stretches, against the sculpted hound. New animation for the drawn one too: planted feet, a real run, counter-turning shoulders, and every joint flows after its pose (`easeRival`). Checked in the tutorial's window with both sculpts put in.
+- [x] #3d-reddish-hero-1 review the new Crimson in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as is (owner, 2026-12-24).
+- [x] #3d-reddish-hero-2 put him in the game: the tutorial's window show, behind VITE_APP_HD_BOSSES, his files out of review/, loaded before the window comes into view
+  Done: `figureRigs.ts`, `figuresReady` (both the intro and the mission wait for him, at most 8 s, else he is the drawn one).
+- [x] #3d-reddish-hero-3 his light version in that show on weak and medium devices, and when a device struggles; measure the room before and after
+  Done: by `lightModels()`; a weak device has no window. Measured with the hound: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-reddish-hero-4 a portrait of him baked from the sculpt (he has none; nothing in the debrief, the cards or the credits shows him today), if a later story beat needs one
+  Done: baked (`render-portraits.mjs --hd`), next to his model. Nothing shows it, so it is not shipped: `hdFiles.ts` leaves it out until something does.
+- [ ] #3d-reddish-hero-5 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-flux use Blender mcp to sculpt a higher quality model of the flux, see this image 
+  as reference of the current 3d rigged flux model (max 20k triangles for the whole mesh, proper texturing/vertex paint), the show-off hero should still behave and animate the same as the current foreign hero, yet have smoother animations, so he looks even more like a smooth and cool fighter,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-flux-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the flux is shown as 3d or as a 2d version.
+  Done (`tools/blender/flux.py`, waiting in `models/review/figures`): 19,886 triangles with the outline, light 8,407. In /boss-lab as "flux": idle, walk, jog, hop, victory. He got an ankle in each boot (soles flat, heel to toe) and his upper body follows through (`easeHero`).
+  Second sculpt (owner, 2026-12-24): shape for shape after the drawn Flux, only the ears from the first one; 19,967 triangles, light 8,615. His hips, chest and shoulders work in the walk and the jog; the victory arm swings clear of his head.
+- [x] #3d-flux-1 review the new Flux in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as is (owner, 2026-12-24).
+- [x] #3d-flux-2 gear colours on the sculpt: main, accent, buster, core and visor as tintable slots in the file (its pieces are named for them already), and the sabre
+  Done: the slots take the colours of any kit under the painted shading (`fluxPaint.ts`); eyes never change, the red visor paint works; the sabre arm is the left one mirrored. Tested for every slot.
+- [x] #3d-flux-3 put him in the game behind the switch: the Lab hall, the exit run, the intro (runner and sleeper), each with its own poses on the new ankles
+  Done: hall (behind him and through his eyes), exit run, beam-in, the third-person cams, intro street and capsule. Soles stay flat in the slides and the wall jump too; in the hall and the exit his upper body follows through.
+- [x] #3d-flux-4 the first-person cannon from the same sculpt (its own small file), with the charge glow, the barrier and the gear colours
+  Done: `tools/blender/flux_arm.py`: 5,111 triangles with the outline, 81 KB; glow, barrier, gear and weapon colours, and the copied weapon's hologram.
+- [x] #3d-flux-5 the Shade is built on his body: the sculpt in its colours, the light one for weak devices
+  Done: his own file in the Shade's colours, 18,952 triangles (drawn 41k); a weak device gets one of its own, 4.5k with the sabre (at most 5k, as before).
+- [x] #3d-flux-6 the lesson hologram from the light model, as every hologram
+  Done: the light one on every device, in all lessons.
+- [x] #3d-flux-7 his light version on weak, medium and struggling devices; measure the Lab hall and the exit run before and after
+  Done: by `lightModels()`. Measured: PERF-LEDGER.md, 2026-12-24. `?perf=flux-drawn` shows the old one.
+- [x] #3d-flux-8 2D: the hero tab's picture, the model lab's thumbnails, whatever icon or card is rendered from him
+  Done: the hero tab, the level bar and the app icon show the painted emblem, not a render: unchanged. The model lab and with it the store thumbnails now show the sculpt. No icon or card is rendered from him.
+- [ ] #3d-flux-9 rerender screenshots he is in (with #3d-6), check the covers against the new model and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-steel-hound use Blender mcp to sculpt a higher quality model of the steel hound mini-boss, see this image 
+  as reference promotion/hero/steel-hound.jpeg (max 15k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-steel-hound-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the steel-hound is shown as 3d or as a 2d version.
+  Done (`tools/blender/steel_hound.py`): 14,574 triangles with the outline, light 8,977; the drawn one is 21,036. In /boss-lab as "steelHound", run by its own AI: entrance, walk, lunge, breath, howl, hit, stun, defeat. Same moves and timings; its paws now stay flat on the floor in every one of them. Checked in the tutorial's window with both sculpts put in.
+- [x] #3d-steel-hound-1 review the new Steel Hound in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: the hind legs bend the right way (hock and all), a rump of its own, new trot, gallop, skid, circling, stun and collapse; drawn and sculpted share them (owner, 2026-12-24).
+- [x] #3d-steel-hound-2 put it in the game behind the switch: the Blaze stage's challenge room and the tutorial's window show; look at the weak spot over its back and at the shatter when it dies
+  Done: both rooms. The weak spot lies on the furnace along its back (tested); it breaks into its own sculpted pieces.
+- [x] #3d-steel-hound-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: by `lightModels()`. Measured: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-steel-hound-4 its attacks' effects, as the Masters got them: a real flame cone out of its mouth, a burning trail of flames instead of dots, falling embers with a body, smoke and sparks out of the stacks
+  Done: `fx/houndFire.ts`: all of it leaves its real jaws, stacks and paws, on a raised floor too, in the challenge room and in the window show (breath, clash, fireballs).
+- [x] #3d-steel-hound-5 a portrait baked from the sculpt wherever a mini-boss gets a picture (its bar and name card show none today)
+  Done: its face on the challenge bar and, in landscape, the name card (`MiniBossFace.vue`); a mini-boss without a sculpt keeps the trophy.
+- [ ] #3d-steel-hound-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-icebreaker-brute use Blender mcp to sculpt a higher quality model of the steel hound mini-boss, see this image 
+  as reference promotion/hero/icebreaker-brute.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-icebreaker-brute-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the icebreaker-brute is shown as 3d or as a 2d version.
+  Done: `tools/blender/icebreaker_brute.py`: 19,997 triangles with the outline (drawn 26.7k), light 8,876. In /boss-lab only, run by its own AI, all three attacks. Ankles and shoulder plates of its own: real steps, planted boots, fists behind the shield. It has no cameo and is in no cutscene.
+- [x] #3d-icebreaker-brute-1 review the new Icebreaker Brute in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-icebreaker-brute-2 put it in the game behind the switch: the Cryo stage's challenge room; look at the entrance, the weak spot on its back, the broken shield and the shatter when it dies
+  Done: in the Cryo stage's challenge room behind VITE_APP_HD_BOSSES. Entrance, weak spot (on the core in its back), shield and shatter looked at in the game.
+- [x] #3d-icebreaker-brute-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (8,808 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-icebreaker-brute-4 its attacks' effects, as the Masters got them: cut ice crystals for the plain cones of the ice spikes, the thrown boulder the one it lifts, ice shards and frost where they land, the shield breaking into its slabs
+  Done: `fx/bruteIce.ts`: the Frost Master's cut spikes and snow in its lanes and round the boulder's landing, shards, frost on the floor; the boulder it lifts is the one that flies; the shield falls into its own five slabs and boss. Nothing of it is drawn right before Flux's eyes.
+- [x] #3d-icebreaker-brute-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: baked, in the challenge bar and on the name card.
+- [ ] #3d-icebreaker-brute-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-arc-spider use Blender mcp to sculpt a higher quality model of the steel hound mini-boss, see this image 
+  as reference promotion/hero/arc-spider.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-arc-spider-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the arc-spider is shown as 3d or as a 2d version.
+  Done: `tools/blender/arc_spider.py`: 18,013 triangles with the outline (drawn 20,304), light 7,812. In /boss-lab only, run by its own AI, all three attacks. Eight legs as painted: it walks on the drawn one's six (no foot slides, whichever way it goes or turns), the front pair are scythe arms it fights with. It has no cameo and is in no cutscene.
+- [ ] #3d-arc-spider-1 review the new Arc Spider in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+- [ ] #3d-arc-spider-2 put it in the game behind the switch: the Volt stage's challenge room; look at the entrance down its thread, the lens (its weak spot) from behind, its legs along the walls, the shatter when it dies
+- [ ] #3d-arc-spider-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+- [ ] #3d-arc-spider-4 its attacks' effects, as the Masters got them: the pylons sculpted like its coil, the Volt Master's lightning between them, a spun web for the flat rings, sparks off its scythes in the dash
+- [ ] #3d-arc-spider-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+- [ ] #3d-arc-spider-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] The reward chest hid the mini-boss as it fell apart (owner, 2026-12-24).
+  Done: it comes one second after the mini-boss broke apart and opens by itself, in every challenge room. Leaving or reloading in between does not cost the prize.
+- [] #3d-lodestone-golem use Blender mcp to sculpt a higher quality model of the lodestone-golem mini-boss, see this image 
+  as reference promotion/hero/lodestone-golem.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-lodestone-golem-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the lodestone-golem is shown as 3d or as a 2d version.
+- [] #3d-burrow-wyrm use Blender mcp to sculpt a higher quality model of the burrow-wyrm mini-boss, see this image 
+  as reference promotion/hero/burrow-wyrm.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-burrow-wyrm-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the burrow-wyrm is shown as 3d or as a 2d version.
+- [] #3d-puffer-matriarch use Blender mcp to sculpt a higher quality model of the puffer-matriarch mini-boss, see this image 
+  as reference promotion/hero/puffer-matriarch.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-puffer-matriarch-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the puffer-matriarch is shown as 3d or as a 2d version.
+- [] #3d-glitch-stalker use Blender mcp to sculpt a higher quality model of the glitch-stalker mini-boss, see this image 
+  as reference promotion/hero/glitch-stalker.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-glitch-stalker-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the glitch-stalker is shown as 3d or as a 2d version.
+- [] #3d-saw-gyro use Blender mcp to sculpt a higher quality model of the saw-gyro mini-boss, see this image 
+  as reference promotion/hero/saw-gyro.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-saw-gyro-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the saw-gyro is shown as 3d or as a 2d version.
+- [] #3d-sentinel-prototype use Blender mcp to sculpt a higher quality model of the sentinel-prototype mini-boss, see this image 
+  as reference promotion/hero/sentinel-prototype.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
+  add #3d-sentinel-prototype-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
+  the sentinel-prototype is shown as 3d or as a 2d version.
+
+- [] #3d-bullwark use Blender mcp to sculpt a higher quality model of the bullwark enemy, see this image 
+  as reference of the current bullwark model (max 5k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new enemy model with its triangle size and all units attack animations.
+  Depending on the result we'll then can update the in-game model.
+  add #3d-bullwark-XX in roadmap.md to update intro cutscene and portraits and absolutely anywhere where 
+  the bullwark is shown as 3d or as a 2d version.
 
 - [ ] #Mobile do the Age rating form for me, you know the game, it should be 13+ as no
   direct data is collected aside from the ad networks, find out which data
   they collect and fill it correctly in brave, remove china mainland. do the
   new screenshots in the right screenshots formats for App store, save them in
-  src/assets/promotion/app-store and upload to app store. choose the best
+  promotion/app-store and upload to app store. choose the best
   scenes from the game, like 1 puzzle with a crate golem in attack mode, 1 platforming level with the hammers, 1
   cart ride, 2 bosses (grand master bot and blaze master) and 1 screenshot of
   the show fight in the tutorial level with a big guarddroid on the side that launches a ranged attack. update the privacy answers and update
@@ -808,8 +1180,8 @@ Wait for my "go" to start implementation, ask to review the decisions first.
     Reverb Communications
 
 - [] #press-kit please create a press kit with the new neon covers, the standard covers in    
-  /src/assets/promotion and the preview videos and the lastest v2 trailer and   
-  the shorts trailers and include all full-hd screenshots of the game from /src/assets/promotion and put it under src/assets/promotion
+  /promotion and the preview videos and the lastest v2 trailer and   
+  the shorts trailers and include all full-hd screenshots of the game from /promotion and put it under promotion
 
 - [] #short-generation make an ultra-high engaging short video that blasts through the roof on       
   tiktok and youtube reusing the other video content and trimming the short to  

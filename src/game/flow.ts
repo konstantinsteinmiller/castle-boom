@@ -104,6 +104,8 @@ export interface IntroHandle extends Pick<import('./engine/app').GameMode, 'scen
 type IntroFactory = (opts: {
   replay: boolean
   onStart: () => void
+  /** The start gate went up (no argument), or was pressed after so many seconds. */
+  onGate: (pressedAfter?: number) => void
   onLive: () => void
   onEnd: (skipped: boolean) => void
 }) => IntroHandle | Promise<IntroHandle>
@@ -381,7 +383,7 @@ let introProbe: () => Promise<boolean> = () => new Promise((resolve) => {
   const verdict = (): boolean => {
     const g = gaps.slice(3).sort((a, b) => a - b)
     if (g.length < 4) return false
-    return g[g.length >> 1] <= INTRO_MAX_FRAME_MS
+    return g[g.length >> 1]! <= INTRO_MAX_FRAME_MS
   }
   let done = false
   const timer = setTimeout(() => { done = true; resolve(verdict()) }, INTRO_PROBE_TIMEOUT_MS)

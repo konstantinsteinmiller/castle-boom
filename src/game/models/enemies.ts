@@ -10,7 +10,7 @@ import {
 import { legL, legR, gaitDir, gaitLegs, stanceDrop, poseLegs } from './gait'
 import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooperAct } from './trooperAct'
 import { buildShade, buildBulwark } from './newFoes'
-import { buildScrapper } from './bosses'
+import { buildSmallBossRig } from './bosses'
 
 /**
  * ─── Machine enemies ─────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ export const BASE_COLORS: Record<EnemyKind, EnemyColors> = {
   // The Glow Stalker: near-black plating, magenta seams, eyes that burn.
   stalker: { main: '#22223a', deep: '#14141f', accent: '#ff3fd2', eye: '#3ff4ff', metal: '#3a3a52' },
   // The Shade (owner, 2026-12-21): Flux in graphite black, red eyes, a red saber.
-  // The Scrapper's little clones wear its own rig (`buildScrapper`): these are unused.
+  // The Scrapper's little clones wear its own look (`buildSmallBossRig`): these are unused.
   scrapling: { main: '#ffc21a', deep: '#6f7a90', accent: '#c9763a', eye: '#ff4050', metal: '#6f7a90' },
   shade: { main: '#2a2a36', deep: '#121219', accent: '#34343f', eye: '#ff2a3a', metal: '#3a3a4c' },
   // The Bulwark: a red guard droid, an amber trim, its energy shield red-orange.
@@ -1410,7 +1410,7 @@ export const buildEnemyRig = (kind: EnemyKind, colors?: EnemyColors): Rig => {
     case 'puffer': return buildPuffer(c)
     case 'stalker': return buildStalker(c)
     case 'shade': return buildShade(c)
-    case 'scrapling': return buildScrapper()
+    case 'scrapling': return buildSmallBossRig('scrapper')
     case 'bulwark': return buildBulwark(c)
     case 'ember': return buildEmber(c)
     case 'spotter': return buildSpotter(c)

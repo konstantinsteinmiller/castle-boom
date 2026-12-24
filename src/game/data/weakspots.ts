@@ -21,7 +21,7 @@ import type { BossId } from '../models/bosses'
  * (×1.18), and the spot with them.
  */
 
-export type WeakPart = 'head' | 'back' | 'tail' | 'core' | 'dome'
+export type WeakPart = 'head' | 'back' | 'tail' | 'core' | 'body' | 'dome'
 
 export interface WeakSpot {
   part: WeakPart
@@ -59,7 +59,7 @@ export const ENEMY_WEAK: Record<EnemyKind, WeakSpot> = {
   stalker: spot('head', 1.05, 0.2, 0.18),
   // The Shade: Flux's big head.
   shade: spot('head', 1.22, 0.04, 0.24),
-  scrapling: spot('head', 1.95, 0.1, 0.3),
+  scrapling: spot('head', 2.18, 0.12, 0.3),
   // The Bulwark: the power pack on its back (its front is all shield).
   bulwark: spot('back', 1.08, -0.3, 0.2),
   // Its white-hot heart, low on its front.
@@ -94,16 +94,24 @@ export const ENEMY_WEAK_MORE: Partial<Record<EnemyKind, readonly WeakSpot[]>> = 
 export const BOSS_WEAK: Record<BossId, WeakSpot> = {
   // The Masters are androids: the head. The Scrapper's engine sits on its
   // back; Vex's Mk-I is a skull under a glass dome.
-  scrapper: spot('back', 1.85, -0.95, 0.42),
-  blazeMaster: spot('head', 1.98, 0.08, 0.32),
-  frostMaster: spot('head', 1.98, 0.08, 0.32),
-  voltMaster: spot('head', 1.98, 0.08, 0.32),
-  galeMaster: spot('head', 1.98, 0.08, 0.32),
-  magnetMaster: spot('head', 1.98, 0.08, 0.32),
-  drillMaster: spot('head', 1.98, 0.08, 0.32),
-  tideMaster: spot('head', 1.98, 0.08, 0.32),
-  neonMaster: spot('head', 1.98, 0.08, 0.32),
-  rotorMaster: spot('head', 1.98, 0.08, 0.32),
+  scrapper: spot('back', 1.99, -0.95, 0.42),
+  // His face sits lower than the others', under the crest and the fire: from
+  // the chin to the gem on his brow.
+  blazeMaster: spot('head', 1.86, 0.1, 0.32),
+  // His too: the mask, from the chin to the band of his crown.
+  frostMaster: spot('head', 1.8, 0.1, 0.32),
+  // His as well: between the respirator and the riveted band.
+  voltMaster: spot('head', 1.82, 0.1, 0.32),
+  // (…and the Gale Master's)
+  galeMaster: spot('head', 1.82, 0.1, 0.32),
+  magnetMaster: spot('head', 1.82, 0.1, 0.32),
+  // (his eyes, under the drill)
+  drillMaster: spot('head', 1.75, 0.1, 0.32),
+  tideMaster: spot('head', 1.82, 0.1, 0.32),
+  // (his eyes, between the mask and the bars of his brows)
+  neonMaster: spot('head', 1.78, 0.1, 0.32),
+  // (his goggles, under the brow of the helmet)
+  rotorMaster: spot('head', 1.76, 0.1, 0.32),
   vexMk1: spot('dome', 0.85, 0, 0.45)
 }
 
@@ -118,7 +126,7 @@ export interface WeakBody {
   boss: boolean
   kind: EnemyKind
   /** Its motion state: the lean a pitching spot follows. */
-  mo?: { tilt: number }
+  mo?: { tilt: number; boss?: { flip: number; sink: number; mid: number } | null }
   /** `weak`: a challenge mini-boss's own spot (its registry entry's). */
   def: { aimY: number; id?: string; weak?: WeakSpot }
 }
@@ -148,6 +156,13 @@ export const weakSpotAt = (e: WeakBody, out: { x: number; y: number; z: number; 
     const a = e.mo.tilt * w.pitch.k
     fwd += w.pitch.arm * Math.sin(a)
     up += w.pitch.arm * (Math.cos(a) - 1)
+  }
+  const b = e.mo?.boss
+  if (b && b.flip > 0) {
+    // Head first (the Drill Master), it goes with him about his middle
+    const high = up - b.mid
+    up = b.mid - b.sink + high * Math.cos(b.flip) - fwd * Math.sin(b.flip)
+    fwd = high * Math.sin(b.flip) + fwd * Math.cos(b.flip)
   }
   out.x = e.x + (sy * fwd + cy * w.side) * s
   out.z = e.z + (cy * fwd - sy * w.side) * s

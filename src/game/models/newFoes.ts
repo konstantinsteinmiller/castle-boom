@@ -1,9 +1,11 @@
-import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, xform, type Rig, pose, nudge } from './kit'
+import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, xform, type Rig, pose, poseAdd, nudge } from './kit'
 import { buildHero, buildHeroLite, animateHeroWalk, animateHeroHop, VEX_VISOR, FLUX_HEAD, type HeroBuildOpts } from './hero'
 import { deviceTier } from '@/game/engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
+import { fluxSculpt } from './figureRigs'
 import type { EnemyColors } from './enemies'
-import type { EnemyMotion } from './motion'
+import { JOG_GAIT, JOG_BOB, gaitAmp, type EnemyMotion } from './motion'
+import { legL } from './gait'
 
 /**
  * ─── The Shade and the Bulwark (owner, 2026-12-21) ──────────────────────────
@@ -33,15 +35,21 @@ const SHADE_LEGACY = perfFlag('shade-legacy')
 
 /** The Shade: Flux's rig in black (~41k triangles with its outline), and on a
  *  weak device a low-poly one on the same bones, at most 5k (owner,
- *  2026-12-22). `lite` forces either (tests). */
+ *  2026-12-22). `lite` forces either (tests). With Flux's sculpt here, his body
+ *  in its colours (`fluxPaint.ts`), the lightest one on a weak device. */
 export const buildShade = (c: EnemyColors, lite = deviceTier() === 'weak' && !SHADE_LEGACY): Rig => {
   const colors = { main: c.main, accent: c.accent, buster: c.main, core: c.eye }
   const o: HeroBuildOpts = { saber: { blade: SHADE_BLADE, hilt: SHADE_HILT }, head: { main: c.main, visor: VEX_VISOR, lens: SHADE_LENS, halo: SHADE_HALO, glass: FLUX_HEAD.glass }, gloss: false }
-  return lite ? buildHeroLite(colors, o) : buildHero(colors, o)
+  return fluxSculpt('shade')?.(colors, o) ?? (lite ? buildHeroLite(colors, o) : buildHero(colors, o))
 }
 
 /** What the Shade is doing, for its pose. */
-export type ShadeAct = 'idle' | 'crouch' | 'air' | 'windup' | 'slash' | 'recover'
+/** (`air` is a plain jump; `strike` the leap that comes down on Flux with
+ *  the saber.) */
+export type ShadeAct = 'idle' | 'crouch' | 'air' | 'strike' | 'windup' | 'slash' | 'recover'
+
+/** The strike leap: the saber comes down over this last share of the flight. */
+const STRIKE_DOWN = 0.24
 
 /**
  * The Shade's pose. `k` 0..1 runs through the act (the crouch's depth, the
@@ -52,7 +60,12 @@ export type ShadeAct = 'idle' | 'crouch' | 'air' | 'windup' | 'slash' | 'recover
 export const poseShade = (rig: Rig, act: ShadeAct, k: number, squash: number, base: number, t: number, m: EnemyMotion): void => {
   if (act === 'crouch') animateHeroHop(rig, k, 0, t)
   else if (act === 'air') animateHeroHop(rig, 0, Math.min(1, k * 2), t)
-  else animateHeroWalk(rig, m, t)
+  else if (act === 'strike') animateHeroHop(rig, 0, Math.min(1, k * 2.5, (1 - k) / 0.3), t)
+  else {
+    animateHeroWalk(rig, m, t, JOG_GAIT, JOG_BOB)
+    // Leaning into its run, as Flux does through the Lab.
+    poseAdd(rig, 'spine', 0.12 * m.walk, 0, 0)
+  }
   // The saber arm (R: the cannon's arm, mirrored onto his right by the rig)
   if (act === 'windup') {
     // Drawn up and back over the shoulder, the body turned into it.
@@ -60,6 +73,16 @@ export const poseShade = (rig: Rig, act: ShadeAct, k: number, squash: number, ba
     pose(rig, 'elbowR', -0.7 * k - 0.2, 0, 0)
     pose(rig, 'chest', 0.05, 0.45 * k, 0)
     pose(rig, 'shoulderL', -0.4 * k, 0, -0.5 * k)
+  } else if (act === 'strike') {
+    // Up over the shoulder through the flight, down as it lands (the
+    // slash's own swing: `recover` takes over from its end).
+    const up = Math.min(1, k * 3)
+    const dn = Math.max(0, (k - 1 + STRIKE_DOWN) / STRIKE_DOWN)
+    const u = 1 - (1 - dn) * (1 - dn)
+    pose(rig, 'shoulderR', -0.55 - 1.95 * up + 2.1 * u, -0.2 + 0.6 * up - 0.9 * u, 0.25 + 0.3 * up - 1.1 * u)
+    pose(rig, 'elbowR', -0.6 - 0.3 * up + 0.6 * u, 0, 0)
+    pose(rig, 'chest', -0.12 * up + 0.24 * u, 0.45 * up - 0.95 * u, 0)
+    pose(rig, 'shoulderL', -0.4 * up, 0, -0.5 * up)
   } else if (act === 'slash') {
     // Down and across: from over the shoulder to low at the other hip.
     const u = 1 - (1 - k) * (1 - k)
@@ -76,7 +99,9 @@ export const poseShade = (rig: Rig, act: ShadeAct, k: number, squash: number, ba
     pose(rig, 'elbowR', -0.3, 0, 0)
   } else if (act === 'idle' || act === 'crouch') {
     // Saber low and forward, ready; a bounce on its toes when it stands.
-    pose(rig, 'shoulderR', -0.55, -0.2, 0.25)
+    // (On the run the arm swings against the leg, like the other one.)
+    const swing = act === 'idle' ? (legL.th / JOG_GAIT.A) * 0.35 * gaitAmp(m.walk) : 0
+    pose(rig, 'shoulderR', -0.55 - swing, -0.2, 0.25)
     pose(rig, 'elbowR', -0.6, 0, 0)
     if (act === 'idle') nudge(rig, 'hips', 0, -0.012 * (1 - m.walk) * (0.5 + 0.5 * Math.sin(t * 7)), 0)
   }

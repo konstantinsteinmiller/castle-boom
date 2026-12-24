@@ -572,6 +572,13 @@ export class ClimbRun {
     return false
   }
 
+  /** How high water stands over the floor `y` at (x, z) (m; 0: dry). */
+  waterOver(x: number, y: number, z: number): number {
+    let d = 0
+    for (const f of this.features) d = Math.max(d, f.waterOver?.(x, y, z) ?? 0)
+    return d
+  }
+
   shotHits(x: number, y: number, z: number, r: number, charge: number): boolean {
     for (const f of this.features) if (f.shotHits?.(x, y, z, r, charge)) return true
     return false

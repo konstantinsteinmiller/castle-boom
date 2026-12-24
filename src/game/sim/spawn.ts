@@ -225,7 +225,9 @@ export const spawnTutorial = async (
       // The slide lesson's Stomper stands far across its room, straight in
       // from the way in: its pounce comes through the doorway at Flux.
       const slideTeacher = kind === 'hopper' && !!gate?.steps.includes('slide')
-      const at = (blockTeacher ? besideHoloTrooper(nav, map, plan, room) ?? exitSpot(nav, map, room, gate!.door, dx, dz, taken) : null)
+      const post = map.castPosts?.[room.id]?.[kind]
+      const at = (post ? [cellCenter(post[0]), cellCenter(post[1])] as [number, number] : null)
+        ?? (blockTeacher ? besideHoloTrooper(nav, map, plan, room) ?? exitSpot(nav, map, room, gate!.door, dx, dz, taken) : null)
         ?? (slideTeacher ? pounceSpot(nav, map, room, dx, dz) : null) ?? teachSpot(nav, room, dx, dz, taken)
       if (!at) break
       taken.push(at)
@@ -246,6 +248,7 @@ export const spawnTutorial = async (
       // earlier room, and a gate waiting for its room to go quiet sent the
       // player all the way back (a playtest note).
       e.leash = roomLeash(room)
+      if (post) e.post = { x: at[0], z: at[1] }
       // The block lesson's Trooper keeps its spot: it walked out of the room.
       if (blockTeacher) e.rooted = true
       // The golem room's golem calls a Burst Drone down at 30 % (Event-Analysis 2.1.3).

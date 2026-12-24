@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
   Quaternion, RingGeometry, SphereGeometry, Vector3, type Object3D
 } from 'three'
-import { buildHero, buildViewmodel, animateHeroIdle, animateHeroWalk, animateHeroHop, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
+import { buildHero, buildViewmodel, animateHeroIdle, animateHeroWalk, animateHeroHop, heroFeet, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
 import { buildEnemyRig, poseHeli, poseTrooper, poseHopper } from '../models/enemies'
 import { pose, poseToward, nudge, atDetail, type Rig } from '../models/kit'
 import { newMotion, cycleLen, swingA, HERO_GAIT, TAU } from '../models/motion'
@@ -10,6 +10,7 @@ import { buildChargedShot, type ChargedShotFx } from './chargedShot'
 import { buildBarrier, type BarrierFx } from '../models/barrier'
 import type { TrainId } from '../sim/training'
 import { dashPose } from '../models/dash'
+import { fluxSculpt } from '../models/figureRigs'
 import type { WeaponId } from '../data/weapons'
 import { buildChest, buildCrate, type PropMesh } from '../models/props'
 import { THEMES, type Theme } from '../world/themes'
@@ -316,7 +317,7 @@ export class LessonHologram {
     this.fx = holoMaterial(id === 'weapon' ? opts.weaponColor ?? '#ffd84a' : id === 'slide' ? '#ff4a4a' : id === 'gel' ? '#8dff7a' : '#9ff4ff')
     // A ghost: at low detail (#perf-Analysis 2026-12-19: the full hero was 21k triangles a hologram).
     this.rigMat = this.mat.clone()
-    this.flux = holoRig(atDetail(HOLO_DETAIL, () => buildHero()), this.rigMat)
+    this.flux = holoRig(fluxSculpt('fluxHolo')?.() ?? atDetail(HOLO_DETAIL, () => buildHero()), this.rigMat)
     this.root.add(this.flux.root)
     const kind = id === 'charge' ? 'heli' : id === 'block' ? 'trooper' : id === 'slide' ? 'hopper' : null
     this.foeMat = kind ? holoMaterial(HOLO_FOE_COLOR) : null
@@ -766,6 +767,7 @@ export class LessonHologram {
       poseToward(this.flux, 'kneeR', 1.33, 0, 0, crouch)
       poseToward(this.flux, 'chest', 0.22, 0, 0, crouch)
       if (crouch > 0) nudge(this.flux, 'hips', 0, -0.088 * crouch, 0)
+      heroFeet(this.flux, Math.max(cling, push, tuck, reach))
     }
     // The kick's sparks: a ring on the face where he hits it and where he
     // pushes off.

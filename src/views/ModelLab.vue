@@ -18,7 +18,7 @@ import {
   type Object3D, type SkinnedMesh, type Texture
 } from 'three'
 import { getRenderer } from '@/game/engine/renderer'
-import { buildHero, animateHeroIdle, animateHeroVictory, buildViewmodel, DEFAULT_HERO_COLORS, type Viewmodel, type HeroColors } from '@/game/models/hero'
+import { buildFlux, animateHeroIdle, animateHeroVictory, buildViewmodel, DEFAULT_HERO_COLORS, type Viewmodel, type HeroColors } from '@/game/models/hero'
 import { BASES, BASE_BY_ID } from '@/game/data/items'
 import { WEAPONS, WEAPON_IDS, type WeaponId } from '@/game/data/weapons'
 import { buildDoor, buildTeleporter, buildCrate, buildBarrel, buildChest, buildBolt, buildCapsule, buildDataCore } from '@/game/models/props'
@@ -34,10 +34,18 @@ import { glowVC, toonVC, outlineMat } from '@/game/models/toon'
 import { stoneGeo } from '@/game/fx/rubble'
 import { buildBoulder } from '@/game/models/stageProps/rock'
 import { pose, nudge, type Rig, type V3 } from '@/game/models/kit'
-import { buildBossRig, poseBoss, type BossAct, type BossId } from '@/game/models/bosses'
+import { buildBossRig, poseBoss, useHdRig, type BossAct, type BossId } from '@/game/models/bosses'
+import { SCULPTED, bossModelsReady, figuresReady } from '@/game/models/bossModels'
+import { byBoss } from '@/game/models/hdFiles'
+import { buildSculptedRig, loadSculpt, type SculptData } from '@/game/models/sculpted'
 import { BASE_COLORS, buildEnemyRig, poseHardhat, poseTrooper, poseHeli, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem, poseSpotter, SPOTTER_LENS, type EnemyKind } from '@/game/models/enemies'
 import { newMotion } from '@/game/models/motion'
 import { buildShade, poseShade } from '@/game/models/newFoes'
+import { buildVexShip } from '@/game/sim/tutorialOpening'
+import { drawScrapPup, posePup, type PupRig } from '@/game/models/scrapPup'
+import { buildPupSculpt } from '@/game/models/pupSculpt'
+import pupFull from '@/assets/models/pup/scrap-pup.bin?url'
+import pupLite from '@/assets/models/pup/scrap-pup-lite.bin?url'
 import { golemColors, SPOT_R } from '@/game/sim/enemies'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '@/game/fx/searchBeam'
 import { SHOT_STYLES, buildShotProp, poseShotProp, type ShotProp } from '@/game/fx/weaponShots'
@@ -49,7 +57,14 @@ const models = ['hero', 'hubview', 'turn', 'gear', 'viewmodel', 'fp', 'thumb', '
 let bossRigs: Array<{ id: BossId; rig: Rig }> = []
 let enemyRigs: Array<{ kind: EnemyKind; rig: Rig }> = []
 const shadeMotion = newMotion(1, 'shade')
+let pups: PupRig[] = []
+let pupSculpts: SculptData[] = []
+let pupTurn: number | null = null
 const hashQuery = new URLSearchParams(location.hash.split('?')[1] ?? '')
+/** `m=pup`: `sit=1` sitting up, `pace=3` driving (m/s). */
+const pupSit = Number(hashQuery.get('sit') ?? 0)
+const pupOnly = Number(hashQuery.get('only') ?? -1)
+const pupPace = Number(hashQuery.get('pace') ?? 0)
 const current = ref(hashQuery.get('m') ?? 'hero')
 /** Fixed turntable angle in degrees (`#/models?m=hero&angle=0`); spins when absent. */
 const fixedAngle = hashQuery.has('angle') ? Number(hashQuery.get('angle')) * Math.PI / 180 : null
@@ -264,8 +279,8 @@ interface ThumbShot {
   bosses?: ThumbBoss[]
 }
 interface ThumbEnemy { kind: EnemyKind; at: V3; yaw: number; act?: number }
-/** A boss frozen in `act` (`k` 0..1 into it, at animation time `t`), `scale` times its size. */
-interface ThumbBoss { id: BossId; at: V3; yaw: number; scale?: number; act?: BossAct; k?: number; t?: number }
+/** A boss frozen in `act` (`k` 0..1 into it, at animation time `t`), `scale` times its size; `pose` turns single bones after that. */
+interface ThumbBoss { id: BossId; at: V3; yaw: number; scale?: number; act?: BossAct; k?: number; t?: number; pose?: Record<string, V3> }
 
 /**
  * Braced, three-quarter to the camera: the cannon raised and out to screen
@@ -543,6 +558,7 @@ const applyThumb = (shot: ThumbShot): void => {
     r.root.rotation.y = b.yaw + shot.turn
     r.root.scale.setScalar(b.scale ?? 1)
     poseBoss(r, b.id, b.t ?? 0.4, b.act ?? 'idle', b.k ?? 0)
+    for (const [name, [x, y, z]] of Object.entries(b.pose ?? {})) pose(r, name, x, y, z)
   })
   camera.fov = shot.fov
   camera.position.copy(thumbAt(shot.cam, shot.turn))
@@ -570,6 +586,41 @@ const thumbPng = (): string => {
   r.clear()
   if (thumbScene) r.render(thumbScene, camera)
   return r.domElement.toDataURL('image/png')
+}
+
+/**
+ * Flux or the shot's bosses alone on a flat colour, for a cover whose figures
+ * are the game's own models and only the scene around them is painted
+ * (tools/promotion/hero-covers.mjs): rendered once on black and once on white,
+ * the two give the exact cut-out. `rims` are the lights the painted energy
+ * throws on him. Also says where the muzzle lands in the picture (0..1).
+ */
+interface ThumbCut { shot: Partial<ThumbShot>; layer: 'hero' | 'boss'; bg: string; rims?: { color: string; at: V3; power: number; range?: number }[]; hemi?: number; sun?: number }
+const thumbRims = new Group()
+const thumbCut = (o: ThumbCut): { png: string; muzzle: [number, number] } => {
+  const sc = thumbScene
+  if (!sc || !thumbHero) throw new Error('no thumb scene')
+  const shot = { ...thumbBase, ...o.shot, pose: { ...thumbBase.pose, ...o.shot.pose } }
+  applyThumb(shot)
+  const keep = new Set<Object3D>(o.layer === 'hero' ? [thumbHero.root] : thumbBosses.map((b) => b.root))
+  for (const c of sc.children) c.visible = keep.has(c) || c instanceof DirectionalLight || c instanceof HemisphereLight
+  for (const c of sc.children) {
+    if (c instanceof HemisphereLight) { c.color.set('#ffffff'); c.groundColor.set('#8088a8'); c.intensity = o.hemi ?? 1 }
+    else if (c instanceof DirectionalLight && c !== thumbKey) { c.color.set('#ffffff'); c.intensity = o.sun ?? 1 }
+  }
+  thumbRims.clear()
+  for (const r of o.rims ?? []) {
+    const l = new PointLight(new Color(r.color), r.power, r.range ?? 6, 1.2)
+    l.position.copy(thumbAt(r.at, shot.turn))
+    thumbRims.add(l)
+  }
+  sc.add(thumbRims)
+  thumbRims.visible = true
+  sc.fog = null
+  sc.background = new Color(o.bg)
+  const png = thumbPng()
+  const m = thumbHero.bones.elbowR!.localToWorld(new Vector3(0, -0.36, 0)).project(camera)
+  return { png, muzzle: [(m.x + 1) / 2, (1 - m.y) / 2] }
 }
 
 const buildThumb = async (shot: ThumbShot): Promise<void> => {
@@ -612,7 +663,7 @@ const buildThumb = async (shot: ThumbShot): Promise<void> => {
     // only crowded the foreground of the wide shots)
     thumbAnchor.set(map.start.x, 0, map.start.z)
   }
-  thumbHero = buildHero()
+  thumbHero = buildFlux()
   buildCharge()
   buildFiredShot()
   sc.add(thumbHero.root, thumbCharge, thumbFired, thumbLight, thumbKey, thumbKey.target)
@@ -638,20 +689,21 @@ const show = (name: string) => {
   bossRigs = []
   heroRigs = []
   shotProps = []
+  pups = []
   camera.fov = 35
   camera.updateProjectionMatrix()
   const th = THEMES.scrapyard
   if (name === 'thumb') {
     void buildThumb(thumbBase)
   } else if (name === 'hero') {
-    rig = buildHero(heroTint)
+    rig = buildFlux(heroTint)
     stage.add(rig.root)
     camera.position.set(0, 1.0, 4.2 / zoom)
     camera.lookAt(0, zoom > 1.5 ? 1.15 : 0.78, 0)
   } else if (name === 'hubview') {
     // Flux where the hub stands him (sim/hub.ts), seen through its camera:
     // landscape by default, `portrait=1` for the phone framing.
-    rig = buildHero(heroTint)
+    rig = buildFlux(heroTint)
     rig.root.position.set(0, 0.38, 0)
     rig.root.rotation.y = 0.25
     stage.add(rig.root)
@@ -668,7 +720,7 @@ const show = (name: string) => {
   } else if (name === 'turn') {
     // Front, three-quarter, side, back — one frame for a turnaround sheet.
     ;[0, 35, 90, 180].forEach((deg, i) => {
-      const r = buildHero(heroTint)
+      const r = buildFlux(heroTint)
       r.root.position.x = (i - 1.5) * 1.3
       r.root.rotation.y = (deg * Math.PI) / 180
       stage.add(r.root)
@@ -681,7 +733,7 @@ const show = (name: string) => {
     const rows = GEAR_ROWS.filter((_r, i) => only === null || i === only)
     rows.forEach((row, ri) => {
       row.forEach((ids, i) => {
-        const r = buildHero(gearColors(ids))
+        const r = buildFlux(gearColors(ids))
         r.root.position.set((i - (row.length - 1) / 2) * 1.05, (rows.length - 1 - ri) * 1.8, 0)
         r.root.rotation.y = fixedAngle ?? 0.35
         stage.add(r.root)
@@ -777,6 +829,24 @@ const show = (name: string) => {
     }
     camera.position.set(0, 1.4, 4.2 / zoom)
     camera.lookAt(0, 0.85, 0)
+  } else if (name === 'pup') {
+    // `m=pup`: strong devices' sculpt, the light one, the one drawn in code; `only=0..2`
+    pups = [...pupSculpts.map(buildPupSculpt), drawScrapPup()].filter((_, i) => pupOnly < 0 || i === pupOnly)
+    pups.forEach((r, i) => {
+      r.root.position.set((i - (pups.length - 1) / 2) * 0.8, 0, 0)
+      stage.add(r.root)
+    })
+    camera.position.set(0, 0.9, 3.4 / zoom)
+    camera.lookAt(0, 0.46, 0)
+  } else if (name === 'ship') {
+    // `m=ship`: Vex's full ship (above) and the weak device's light one (below)
+    for (const [lite, y] of [[false, 6], [true, -6]] as const) {
+      const g = buildVexShip(lite)
+      g.position.set(0, y, 0)
+      stage.add(g)
+    }
+    camera.position.set(20 / zoom, -5 / zoom, 26 / zoom)
+    camera.lookAt(0, 0, 0)
   } else if (name === 'enemies' || (ENEMIES as string[]).includes(name)) {
     const kinds = name === 'enemies' ? ENEMIES : [name as EnemyKind]
     kinds.forEach((kind, i) => {
@@ -907,10 +977,13 @@ const loop = () => {
     const x = p.root.position.x
     poseShotProp(p, x, 0.9, 0, 1, 0, 0, shotSize, still ? 0.3 : t)
   }
+  for (const r of pups) posePup(r, still ? 0 : t, pupPace, 0, 0, pupSit)
+  if (pups.length) for (const r of pups) r.root.rotation.y = pupTurn ?? fixedAngle ?? t * 0.6
   for (const { id, rig: r } of bossRigs) poseBoss(r, id, t, 'idle', 0)
   if (bossRigs.length > 1) stage.rotation.y = fixedAngle ?? Math.sin(t * 0.4) * 0.4
   if (enemyRigs.length > 1) stage.rotation.y = fixedAngle ?? Math.sin(t * 0.4) * 0.5
   if (heroRigs.length > 0 || current.value === 'hubview') stage.rotation.y = 0
+  else if (pups.length) stage.rotation.y = 0
   else if (spotBeam) stage.rotation.y = fixedAngle ?? 0
   else if (current.value !== 'props' && current.value !== 'shots' && current.value !== 'rocks' && enemyRigs.length <= 1 && bossRigs.length <= 1) stage.rotation.y = fixedAngle ?? t * 0.6
   const r = getRenderer()
@@ -918,16 +991,29 @@ const loop = () => {
   r.render(scene, camera)
 }
 
-onMounted(() => {
+onMounted(async () => {
+  // The sculpted bosses stand here too, as in the game
+  await Promise.all([bossModelsReady(SCULPTED), figuresReady(['flux', 'fluxArm', 'shade'])])
+  if (current.value === 'pup') pupSculpts = await Promise.all([loadSculpt(pupFull), loadSculpt(pupLite)])
+  // `review=1`: those still waiting for the owner's yes as well (their covers)
+  if (hashQuery.get('review') === '1') {
+    const list = byBoss(import.meta.glob<string>('@/assets/models/review/*.bin', { query: '?url', import: 'default', eager: true }))
+    await Promise.all(Object.entries(list).map(async ([id, url]) => { const d = await loadSculpt(url); useHdRig(id as BossId, () => buildSculptedRig(d)) }))
+  }
+  if (gone) return
   // Handle for headless screenshot scripts (dev-only page)
   ;(window as unknown as { __lab: unknown }).__lab = {
     scene, stage, fpScene, getRig: () => rig, getRigs: () => heroRigs, getVm: () => fpVm, show,
+    /** `m=pup`: turn them (degrees) without loading the page again. */
+    turnPups: (deg: number) => { pupTurn = deg * Math.PI / 180 },
     /** `m=thumb`: true once the backdrop is built and the first pose applied. */
     get thumbReady () { return thumbReady },
     /** `m=thumb`: re-pose / re-frame the current backdrop (`{ cam, look, fov, yaw, pose, … }`). */
     thumb: (o: Partial<ThumbShot> = {}) => applyThumb({ ...thumbBase, ...o, pose: { ...thumbBase.pose, ...o.pose } }),
     /** `m=thumb`: the frame as a PNG data URL, read off the canvas (scripts/render-thumbnail.mjs). */
-    thumbPng
+    thumbPng,
+    /** `m=thumb`: Flux or the bosses alone on a flat colour (tools/promotion/hero-covers.mjs). */
+    thumbCut
   }
   bakeTextures()
   const r = getRenderer()
@@ -950,7 +1036,8 @@ onMounted(() => {
   loop()
 })
 watch(current, show)
-onUnmounted(() => cancelAnimationFrame(raf))
+let gone = false
+onUnmounted(() => { gone = true; cancelAnimationFrame(raf) })
 </script>
 
 <style scoped lang="sass">

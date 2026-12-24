@@ -1,15 +1,16 @@
 import { Group, Mesh, type BufferGeometry, type Object3D } from 'three'
 import { buildBossRig, poseBoss } from '../../models/bosses'
 import { BOSSES } from '../../data/bosses'
-import { merge, paint, pose, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
+import { merge, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
 import { buildCrate, type PropMesh } from '../../models/props'
 import { glowVC, outlineMat, toonVC } from '../../models/toon'
 import { makeBlobShadow } from '../../fx/markers'
 import { CELL, WALL_H, type CameoSpec, type MapData, type Terrain } from '../../world/levelGen'
 import { hasLineOfSight, isSolidAt, type Nav } from '../../world/nav'
 import { roomAt } from '../lessons'
-import { CAMEO_CRATES, CAMEO_QUEUE_GAP, crateSpots, leverSpot } from '../../world/cameoSpots'
+import { CAMEO_CRATES, CAMEO_QUEUE_GAP, MASTER_LEVER, crateSpots, leverLean, leverSpot } from '../../world/cameoSpots'
 import { leapTop } from '../scrapperCameo'
+import { PoseEase, poseLever, poseMasterScratch, posePanic } from '../../models/cameoPoses'
 import { CameoGait, walkEase } from '../cameoGait'
 import { BOSS_GAIT } from '../../models/motion'
 import type { ClimbBody, ClimbHost } from '../climb'
@@ -57,6 +58,11 @@ export const DROPS: ReadonlyArray<{ bolts: number; also?: PickupKind }> = [{ bol
 const CLEAR = 1
 
 type Host = Pick<ClimbHost, 'fx' | 'sfx' | 'shake' | 'map' | 'nav' | 'theme' | 'propParent' | 'enemies' | 'spawnPickup'>
+
+const smooth = (u: number): number => {
+  const k = Math.max(0, Math.min(1, u))
+  return k * k * (3 - 2 * k)
+}
 
 const wrap = (a: number): number => {
   let d = a
@@ -180,15 +186,18 @@ const machine = (parts: BufferGeometry[], headParts: BufferGeometry[], glow: Buf
   return { root, head, parts: [...parts, ...headParts] }
 }
 
-/** A floor lever: a base and a handle that swings toward its puller. */
+/** A floor lever: a base, and a yoke with a bar across it for a Master's big
+ *  hand, which swings toward its puller. */
 export const buildLever = (): { root: Group; handle: Group; parts: BufferGeometry[] } => {
+  const { pivot, len } = MASTER_LEVER
   const parts = [
-    xform(paint(rbox(0.5, 0.35, 0.5, 0.08), DARK), [0, 0.15, 0]),
-    xform(paint(rbox(0.36, 0.06, 0.36, 0.02), HAZARD), [0, 0.33, 0])
+    xform(paint(rbox(0.66, 0.35, 0.42, 0.08), DARK), [0, 0.15, 0]),
+    xform(paint(rbox(0.56, 0.06, 0.3, 0.02), HAZARD), [0, 0.33, 0])
   ]
   const handleParts = [
-    xform(paint(rcyl(0.05, 0.95, 0.01, 8), STEEL), [0, 0.47, 0]),
-    xform(paint(sph(0.11, 10, 8), '#e0322a'), [0, 0.98, 0])
+    ...[-0.245, 0.245].map(x => xform(paint(rbox(0.06, len + 0.06, 0.085, 0.02), STEEL), [x, len / 2, 0])),
+    // The bar, a little past the yoke at both ends.
+    xform(paint(rcyl(0.042, 0.6, 0.012, 12), '#e0322a'), [0, len, 0], [0, 0, Math.PI / 2])
   ]
   const root = new Group()
   const g = merge(parts)
@@ -196,7 +205,8 @@ export const buildLever = (): { root: Group; handle: Group; parts: BufferGeometr
   l.renderOrder = -1
   root.add(new Mesh(g, toonVC()), l)
   const handle = new Group()
-  handle.position.y = 0.3
+  handle.position.y = pivot
+  handle.rotation.x = leverLean(0)
   const hg = merge(handleParts)
   const hl = new Mesh(hg, outlineMat(0.02))
   hl.renderOrder = -1
@@ -212,39 +222,6 @@ export const buildIceBlock = (): { mesh: Mesh; geo: BufferGeometry } => {
     xform(paint(rbox(0.5, 0.08, 0.3, 0.04), '#ffffff'), [-0.25, CRATE + 0.18, 0.2])
   ])
   return { mesh: new Mesh(geo, toonVC()), geo }
-}
-
-// ─── Poses ────────────────────────────────────────────────────────────────────
-
-/** Its right hand on the lever, pulled down by k (0 up … 1 down). */
-export const poseLever = (rig: Rig, k: number): void => {
-  pose(rig, 'shoulderR', -1.1 + 0.6 * k, 0, 0.25)
-  pose(rig, 'elbowR', -0.5 + 0.3 * k, 0, 0)
-  pose(rig, 'chest', 0.12 * k, -0.15, 0)
-}
-
-/**
- * Caught: the right hand up behind its head, scratching (on top of the
- * gait). Built for a Master's narrow shoulders and big round head: the upper
- * arm goes up and OUT to the side, the elbow folds the hand back over the
- * helmet's side (the Scrapper's inward reach put a Master's fist in its own
- * face), the head tilts into the hand, sheepish.
- */
-export const poseMasterScratch = (rig: Rig, t: number): void => {
-  const s = Math.sin(t * 14)
-  pose(rig, 'shoulderR', -2.25 + s * 0.06, -0.72, 0.92)
-  pose(rig, 'elbowR', -2.22 + Math.sin(t * 14 + 1.2) * 0.2, 0, 0)
-  pose(rig, 'head', 0.15, 0.15, -0.25)
-  pose(rig, 'chest', 0.02, 0.06, -0.05)
-}
-
-/** A panicked wave: the right hand high and flapping, the head shaking. */
-export const posePanic = (rig: Rig, t: number): void => {
-  pose(rig, 'shoulderR', -2.85, 0, -0.35 + Math.sin(t * 24) * 0.35)
-  pose(rig, 'elbowR', -0.45 + Math.sin(t * 24 + 1) * 0.35, 0, 0)
-  pose(rig, 'shoulderL', 0.3, 0, -0.5)
-  pose(rig, 'head', 0.05, Math.sin(t * 13) * 0.3, 0)
-  pose(rig, 'chest', -0.08, Math.sin(t * 13) * 0.08, 0)
 }
 
 // ─── The feature ──────────────────────────────────────────────────────────────
@@ -273,6 +250,7 @@ export class MasterCameo implements StageFeature {
   private released = false
   /** Its legs, stepped by how far it really goes (`CameoGait`). */
   private readonly gait: CameoGait
+  private readonly ease = new PoseEase()
 
   constructor(private readonly h: Host, private readonly c: CameoSpec, t: Terrain) {
     this.land = cameoLanding(h.map, h.nav, c)
@@ -321,6 +299,7 @@ export class MasterCameo implements StageFeature {
     this.shade.position.set(c.x, this.y0 + 0.02, c.z)
     parent.add(this.actor, this.shade)
     poseBoss(this.rig, c.boss, 0, 'idle', 0, this.gait.m)
+    poseLever(this.rig, c.boss, 0)
     this.pose(0)
   }
 
@@ -338,6 +317,7 @@ export class MasterCameo implements StageFeature {
       this.idleT += dt
       this.gait.step(this.actor.position.x, this.actor.position.z, this.yaw, dt)
       poseBoss(this.rig, this.c.boss, this.idleT, 'idle', 0, this.gait.m)
+      poseLever(this.rig, this.c.boss, 0)
       this.pose(0)
       if (here === this.c.room) this.started = true
       return
@@ -372,9 +352,10 @@ export class MasterCameo implements StageFeature {
       const u = (t % WORK_EVERY) / WORK_EVERY
       this.gait.step(r.position.x, r.position.z, this.yaw, dt)
       poseBoss(this.rig, id, t, 'idle', 0, m)
-      const pull = n < WORK_CRATES ? (u < 0.25 ? u / 0.25 : u < 0.6 ? 1 - (u - 0.25) / 0.35 : 0) : 0
-      poseLever(this.rig, pull)
-      this.lever.handle.rotation.x = -0.6 + pull * 1.2
+      // A haul, a moment held, and pushed back up.
+      const pull = n < WORK_CRATES ? smooth(u / 0.25) * (1 - smooth((u - 0.4) / 0.35)) : 0
+      poseLever(this.rig, id, pull)
+      this.lever.handle.rotation.x = leverLean(pull)
       if (n < WORK_CRATES) this.work(n, u)
       if (n !== this.worked && n < WORK_CRATES) {
         this.worked = n
@@ -383,13 +364,17 @@ export class MasterCameo implements StageFeature {
       return
     }
     this.pose(0)
+    this.lever.handle.rotation.x = leverLean(0)
+    const next = (at: number, secs: number): void => { if (t0 < at) this.ease.cut(this.rig, secs) }
     if (t < NOTICE_AT + PANIC_FOR) {
+      next(NOTICE_AT, 0.22)
       // It turns to Flux and waves, panicked.
       this.turnTo(Math.atan2(p.x - r.position.x, p.z - r.position.z), dt, 9)
       // Turning on the spot: the feet shuffle round with it.
       this.gait.step(r.position.x, r.position.z, this.yaw, dt)
       poseBoss(this.rig, id, t, 'idle', 0, m)
-      posePanic(this.rig, t)
+      posePanic(this.rig, id, t)
+      this.ease.ease(this.rig, dt)
       if (t0 < NOTICE_AT) {
         this.h.sfx('alert', r.position.x, r.position.z)
         this.h.fx.sparks(r.position.x, this.y0 + 2.9, r.position.z, '#ffe27a', 8, 3, 0.16)
@@ -399,6 +384,7 @@ export class MasterCameo implements StageFeature {
     const awayEnd = NOTICE_AT + PANIC_FOR + AWAY_FOR
     if (t < awayEnd) {
       // Caught: it backs off toward the way out, its eyes on Flux.
+      next(NOTICE_AT + PANIC_FOR, 0.3)
       const u = (t - NOTICE_AT - PANIC_FOR) / AWAY_FOR
       // Steps off, keeps a pace, stops: the legs step by the distance covered.
       const e = walkEase(u)
@@ -408,7 +394,8 @@ export class MasterCameo implements StageFeature {
       this.turnTo(Math.atan2(p.x - r.position.x, p.z - r.position.z), dt, 8)
       this.gait.step(r.position.x, r.position.z, this.yaw, dt)
       poseBoss(this.rig, id, t, 'idle', 0, m)
-      poseMasterScratch(this.rig, t)
+      poseMasterScratch(this.rig, id, t, t - NOTICE_AT - PANIC_FOR)
+      this.ease.ease(this.rig, dt)
       return
     }
     // The turn, the crouch, the leap over the wall.
@@ -417,12 +404,14 @@ export class MasterCameo implements StageFeature {
       this.finish()
       return
     }
+    next(awayEnd, 0.2)
     const [bx, bz] = [this.c.away.x, this.c.away.z]
     this.turnTo(Math.atan2(land[0] - bx, land[1] - bz), dt, 12)
     const s = t - awayEnd
     if (s < CROUCH) {
       this.gait.step(bx, bz, this.yaw, dt)
       poseBoss(this.rig, id, t, 'tele', s / CROUCH, m)
+      this.ease.ease(this.rig, dt)
       return
     }
     if (!this.leapt) {
@@ -537,7 +526,7 @@ export class MasterCameo implements StageFeature {
     this.actor.removeFromParent()
     this.shade.removeFromParent()
     this.shade.geometry.dispose()
-    this.rig.root.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose() })
+    this.rig.root.traverse(o => { (o as Mesh).geometry?.dispose() })
     this.rig.material.dispose()
     this.rig.glowMaterial.dispose()
     for (const c of this.crates) {

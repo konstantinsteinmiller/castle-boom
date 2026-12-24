@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, ShaderMaterial } from 'three'
+import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, SkinnedMesh } from 'three'
 
 /**
  * ─── A hologram's light (#173) ───────────────────────────────────────────────
@@ -61,6 +61,27 @@ void main() {
   #include <colorspace_fragment>
 }
 `
+
+const DEPTH_ONLY = new MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
+/** The same, and what stands behind it dimmed to night. */
+export const DARK_BACK = new MeshBasicMaterial({ color: '#0b1138', transparent: true, opacity: 0.85, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, fog: false })
+
+/**
+ * Light only a hologram's nearest surface: the same skinned body drawn first
+ * into depth. For a sculpted boss: his burning hair is a dozen blades deep,
+ * and added up they burn out to a white blot over his face.
+ * `dark`: where bright things can stand behind it, which would shine through.
+ */
+export const holoFrontOnly = (body: SkinnedMesh, dark = false): SkinnedMesh => {
+  const pre = new SkinnedMesh(body.geometry, dark ? DARK_BACK : DEPTH_ONLY)
+  pre.bind(body.skeleton, body.bindMatrix)
+  pre.frustumCulled = false
+  // After everything solid, before the light
+  pre.renderOrder = 3
+  body.renderOrder = 4
+  body.parent!.add(pre)
+  return pre
+}
 
 export class HoloMaterial extends ShaderMaterial {
   /** Its colour (linear, as every three.js Color). */

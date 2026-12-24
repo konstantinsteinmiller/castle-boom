@@ -72,6 +72,8 @@ export interface StageFeature {
   /** Something of this feature that hurts is within r (m) of (x, z): a
    *  kill-cam holds off, Flux is in a hurry. */
   hazardNear?(x: number, z: number, r: number): boolean
+  /** How high the water stands over the floor `y` at (x, z) (m; 0: dry). */
+  waterOver?(x: number, y: number, z: number): number
   /** A player shot's step, from (px, py, pz) to (x, y, z), before the walls
    *  stop it: true when the feature caught it (the shot ends there). */
   shot?(s: Shot): boolean

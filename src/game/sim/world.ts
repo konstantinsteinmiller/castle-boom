@@ -8,6 +8,18 @@ import type { Nav } from '../world/nav'
 import type { MapData } from '../world/levelGen'
 import type { Particles } from '../fx/particles'
 import type { FloorMarkers, ShockRings } from '../fx/markers'
+import type { FrostWave } from '../fx/frostWave'
+import type { FireWave } from '../fx/fireWave'
+import type { VoltWave } from '../fx/voltWave'
+import type { WindWave } from '../fx/wind'
+import type { MagnetWave } from '../fx/magnetWave'
+import type { TideWave } from '../fx/tideWave'
+import type { ScrapWave } from '../fx/scrapWave'
+import type { NeonWave } from '../fx/neonWave'
+import type { RotorWave } from '../fx/rotorWave'
+import type { DrillWave } from '../fx/drillWave'
+import type { VexWave } from '../fx/vexWave'
+import type { ShadowCopies } from './shadowCopies'
 import type { ShotProp, ShotStyle } from '../fx/weaponShots'
 
 /**
@@ -44,9 +56,16 @@ export interface Enemy {
   /** A lesson's machine: stays asleep whatever it sees until it is hurt. */
   hold?: boolean
   /** A tutorial doorway teaser (`sim/roomPayoff.ts`): asleep, it walks to
-   *  (x, z), facing its way (`back`: facing lx, lz, backing off), and does
-   *  not wake from sight meanwhile. */
+   *  (x, z), facing its way and then (lx, lz) (`back`: at a run, home), and
+   *  does not wake from sight meanwhile. */
   tease?: { x: number; z: number; lx: number; lz: number; back: boolean }
+  /** A rooted machine hit away from its spot (while it peeked): it goes back
+   *  there whatever else it does. */
+  backTo?: { x: number; z: number }
+  /** Its post in its room (#233): with Flux outside the room it goes back
+   *  there and holds, instead of following him into the doorway (two of them
+   *  stacked up in it), and it never leaves its leash. */
+  post?: { x: number; z: number }
   /** The slide lesson's Stomper (`enemies.pounce`): it stands its ground, no
    *  hops and no attacks of its own, until the lesson sends it at Flux. */
   pounce?: boolean
@@ -299,6 +318,8 @@ export interface Shot {
   tz: number
   t: number
   dur: number
+  /** How high it arches (m; none: a lob's own). */
+  rise?: number
   color: string
   sprite: Sprite
   core: Mesh | null
@@ -331,6 +352,8 @@ export interface Shot {
   prop?: ShotProp | null
   /** …and its size against the prop's own (a Master's is larger than Flux's). */
   propSize?: number
+  /** A lobbed shell's `t` one tick ago (it is drawn in between). */
+  pt?: number
   props?: Partial<Record<ShotStyle, ShotProp>>
 }
 
@@ -423,6 +446,29 @@ export interface World {
   slowPlayer?(mul: number, dur: number): void
   /** Flux frozen solid for `dur` s (#211, the Frost Master's Absolute Zero): he cannot walk, slide or shoot; a hit breaks it early. */
   freezePlayer?(dur: number): void
+  /** The Frost Master's frost wave (`fx/frostWave.ts`), in a level that has him. */
+  frost?: FrostWave | null
+  /** …and the Blaze Master's fire wave (`fx/fireWave.ts`). */
+  fire?: FireWave | null
+  /** …and the Volt Master's lightning (`fx/voltWave.ts`). */
+  volt?: VoltWave | null
+  /** …and the Gale Master's wind (`fx/wind.ts`). */
+  wind?: WindWave | null
+  /** …and the Magnet Master's: his field. */
+  magnet?: MagnetWave | null
+  /** …and the Tide Master's water (`fx/tideWave.ts`). */
+  tide?: TideWave | null
+  /** …and the Scrapyard Master's scrap (`fx/scrapWave.ts`). */
+  scrap?: ScrapWave | null
+  /** …and the Neon Master's light (`fx/neonWave.ts`), and his two copies in the dark (`sim/shadowCopies.ts`). */
+  neon?: NeonWave | null
+  /** …and the Rotor Master's wash (`fx/rotorWave.ts`). */
+  rotor?: RotorWave | null
+  /** …and the Drill Master's broken ground, his mounds and holes (`fx/drillWave.ts`). */
+  drill?: DrillWave | null
+  /** …and Dr. Vex's crimson light and beam (`fx/vexWave.ts`); he has `volt` too. */
+  vexWave?: VexWave | null
+  shadows?: ShadowCopies | null
   /** The arena's cover pillar nearest (x, z) takes a hit (#211: Absolute Zero wears its shelter down). */
   crackPillar?(x: number, z: number): void
   /** The arena's crates and barrels, lifted off the floor for the Magnet Master's Scrap Storm (#211): where each stood. */
@@ -435,7 +481,7 @@ export interface World {
    *  `noChip`: a block takes all of it (a Master's homing missile, #188).
    *  `blast`: neither the shield nor a slide's i-frames take any of it —
    *  only being out of its reach does (a Master's charged blast, #188). */
-  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
+  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
   shake(amount: number): void
   sfx(name: string, x?: number, z?: number): void
 }

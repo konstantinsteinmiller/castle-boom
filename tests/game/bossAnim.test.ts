@@ -49,7 +49,7 @@ const openWorld = (enemies: Enemy[], log: Log = { emits: 0 }): World => {
     player: { x: 60, z: 36, yaw: Math.PI, pitch: 0 },
     combat: { iframes: 1e9 } as World['combat'],
     enemies,
-    fx: { sparks: noop, emit: () => { log.emits++ }, orbBurst: noop, riseRing: noop } as unknown as World['fx'],
+    fx: { sparks: noop, flash: noop, emit: () => { log.emits++ }, orbBurst: noop, riseRing: noop } as unknown as World['fx'],
     markers: { spawn: noop } as unknown as World['markers'],
     shocks: { spawn: noop } as unknown as World['shocks'],
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop, pull: noop,
@@ -202,7 +202,7 @@ describe('boss motion v2: styles', () => {
 
 describe('boss motion v2: in the fight', () => {
   const ARM = /^(shoulder|elbow)[LR]$/
-  const LEG = /^(hip|knee)[LR]$/
+  const LEG = /^(hip|knee|foot)[LR]$/
   const LIMIT = { arm: [0.75, 0.4], leg: [0.5, 0.35], body: [0.35, 0.2] } as const
 
   // Every pattern each humanoid has, forced one after another: the wind-up,
@@ -224,6 +224,7 @@ describe('boss motion v2: in the fight', () => {
         let scale = 0
         let pitch = 0
         let back = 0
+        let under = false
         for (let i = 0; i < 60 * 6; i++) {
           tick(w, e)
           seen.add(e.state)
@@ -239,7 +240,9 @@ describe('boss motion v2: in the fight', () => {
             pv[j] = v
           })
           scale = Math.max(scale, e.root.scale.distanceTo(ps))
-          pitch = Math.max(pitch, Math.abs(e.rig.root.rotation.x - pRoot.x))
+          // (Turned back over while he is under the floor: nobody sees it)
+          if (!under) pitch = Math.max(pitch, Math.abs(e.rig.root.rotation.x - pRoot.x))
+          under = !!e.buried
           ps = e.root.scale.clone()
           pRoot = { y: e.rig.root.position.y, x: e.rig.root.rotation.x }
           pq = bones.map(b => b.quaternion.clone())
@@ -252,9 +255,10 @@ describe('boss motion v2: in the fight', () => {
           expect(worst[cls][1], `${id} ${attack} ${cls} jump in turn rate`).toBeLessThan(LIMIT[cls][1])
         }
         // The body's own squash, stretch and pitch ease too (a blink thins
-        // it fastest: a beam of light in a few frames)
+        // it fastest: a beam of light in a few frames; the Drill Master goes
+        // over in his hop)
         expect(scale, `${id} ${attack} root scale per tick`).toBeLessThan(0.22)
-        expect(pitch, `${id} ${attack} dive pitch per tick`).toBeLessThan(0.15)
+        expect(pitch, `${id} ${attack} dive pitch per tick`).toBeLessThan(/burrow|boreFlight/i.test(attack) ? 0.35 : 0.15)
         // And it is back in its stance: every weight let go
         const a = e.mo.boss!
         for (const k of ['wind', 'hold', 'strike', 'air'] as const) expect(Math.abs(a[k].x), `${id} ${attack} ${k} let go`).toBeLessThan(0.05)

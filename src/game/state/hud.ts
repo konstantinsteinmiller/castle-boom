@@ -146,6 +146,9 @@ export const hud = shallowReactive({
    *  a drone ('aim'), holds fire to a full charge ('hold') and lets go
    *  ('release'); the HUD shows that input held meanwhile. */
   chargeShow: '' as '' | 'aim' | 'hold' | 'release',
+  /** Flux stands before a lesson board, his controls held (`sim/boardShow.ts`):
+   *  the crosshair and the input glyphs keep off the board. */
+  boardShow: false,
   /** Atlas's current line is a lesson intro: the gold bubble. */
   atlasGold: false,
   /** The tutorial checklist (mission 1): each lesson, done or not. */

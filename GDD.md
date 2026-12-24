@@ -1,752 +1,1623 @@
 # Mega Droid — game design document
 
-## One line
+*Version 2.9.1 of the game, document revised 2026-12-24.*
 
-A first-person action-RPG in the shape of *The Elder Scrolls: Blades*: take a
-mission, teleport into a sector, explore it room by room, blast machine
-enemies with a charge buster, loot chests, level up and spend Skill Chips on
-circuit boards. The cast is original chunky, rounded androids in the spirit of
-the 8-bit blue-bomber era (Mega Man 2–6), rebuilt as smooth low-poly 3D.
+This is the whole of Mega Droid in one document: the world, the cast, the plot
+and every scripted line of its scenes, how the story is staged, every
+mechanic, every level, the platforms it runs on and the limits they set. It is
+written so that somebody who has never seen the project, a story writer above
+all, can read it from top to bottom and then pitch.
 
-No town building and no endless dungeon (the Abyss is cut). What stays is the
-Blades loop: **mission → explore → fight → loot → level → next mission**.
+## How to read this document
 
-## Setting
+**Everything here is in the game unless a label says otherwise.** The labels:
 
-Cyber City was an android city run by ten Core Masters, robot foremen that
-each ran a sector (refinery, cryo plant, power tower, foundry, mine, harbour
-and so on). The rogue AI
-**Dr. Vex** reprogrammed them and filled the sectors with hostile machines.
-
-The player is **Flux**, a combat android in pearl-white armour over a
-graphite undersuit, with amber eye-lights behind a dark visor and an arm
-buster, woken by his maker **Prof. Gauss** (an elderly android scientist).
-His support unit **Pip** is a small hovering helper bot. It runs the mission
-terminal and hands out jobs.
-
-No humans and no fantasy creatures. Everyone is an android or a machine.
-
-> **IP guard.** Every name, silhouette and palette is original. The game
-> evokes the classic look (chibi proportions, arm cannon, segmented vertical
-> health bar, weapon-copy, boss shutters, beam-in teleport, orb-ring death
-> burst) but never ships a Capcom name or a 1:1 character copy. Flux's head
-> is his own: a swept-back crown with a V-shaped brow, a wraparound visor
-> band with two amber eye-lights, a jaw guard and one antenna blade, never a
-> round helmet with a face in it. Enemies are
-> *archetypes*: the helmet-hider, the shield trooper, the heli drone, the
-> hopper, the wheel roller and the heavy brute.
-
-## The loop
-
-```
-Hub (mission terminal)  →  pick story mission or job  →  beam in
-   ↑                                                        ↓
-   │        explore rooms · open doors · smash crates · open chests
-   │        enemies notice you → lock-on combat → kill → XP / bolts / loot
-   │        objective done → beam out
-   │                                                        ↓
-   └──  results (XP, bolts, items) → level up → Skill Chip + attribute pick
-        → equip / upgrade gear → spend chips on circuits → next mission
-```
-
-## Controls
-
-| Action | Touch | Desktop |
-| --- | --- | --- |
-| Move | floating joystick on the **left half** | WASD (↑ / ↓ too) |
-| Look | **drag** on the right half | **move the mouse** (captured: pointer lock) · ← / → turn |
-| Walk to point | **tap the floor** (Blades' signature). A* path over the nav grid, a ground ring marks the target | — (only where the capture is refused: click the floor) |
-| Interact | tap the door / chest / NPC / item (or the contextual button) | `E` — every prompt shows its key: "[E] Open" |
-| Fire | **tap** in combat → quick buster shot at the locked target | **left click** |
-| Charge shot | **hold** without moving → the ring around the crosshair fills (lv1 → lv2). Release at full = Charged Shot. Release inside the **perfect flash** window = critical | **hold the left button**, release |
-| Block / Parry | hold the **shield** button (right-thumb cluster). Blocking while an enemy's attack ring closes = **Parry**: projectiles reflect, melee staggers | hold the **right** mouse button (`Shift` also works, untaught) |
-| Slide (the dodge) | **Slide** button. Short dash with i-frames | **`Space`** (`Q` also works, untaught; never `Ctrl`: Ctrl+W with W held closes the tab) |
-| Special weapons | two slot buttons (right side), cost Weapon Energy | `1` / `2` |
-| Borrowed weapon | a third weapon button (left of the first slot, over the second) while a capsule's charges last (a horseshoe of pips, no energy) | `3` (keycap on the button) |
-| Repair Tank | tank button, full heal, limited count | `H` |
-| Beam out | the **Beam out** button, once the objective is done and the room is quiet | `B` ("[B] Beam out") |
-| Switch target | **look at** the other enemy | look at it, or `Tab` |
-| Pause / map | ⏸ top-right | `Esc` / `P`, `M` |
-| Show the controls again | **?** top-right | **?** top-right, or `F1` / `?` (keycap on the button; the pause button shows `Esc`) |
-| Mute / unmute | the **speaker** top-right, left of **?** (a hard silence on phones) | the speaker, or `F2` on any screen (keycap on the button) |
-
-**The captured mouse (desktop).** A first-person shooter on desktop means
-pointer lock: the first click on the scene captures the mouse (that click
-fires nothing; a click glyph sits on the crosshair until it happens), then
-moving the mouse looks, the left button shoots and charges, the right button
-blocks. `Esc` belongs to the browser while the mouse is captured: it releases
-the capture, and a lost capture opens the pause menu (the same Esc does not
-close it again). Modals, ads and the hub hand the mouse back; *Resume* takes
-it again. A captured mouse aims itself: no soft lock pulls the camera, and a
-shot only snaps onto a machine right under the crosshair (0.09 rad plus the
-machine's size), otherwise it flies to where the view meets a wall. Where the
-browser refuses the capture (a sandboxed embed) the mouse falls back to
-drag-to-look, press-vs-drag below. Keycaps on every prompt and HUD button use
-the player's keyboard layout (an AZERTY player sees Z Q S D).
-
-**No browser behaviour on top of the game** (`src/use/useBrowserGuard.ts`,
-installed by `App.vue`). The browser's defaults are cancelled everywhere
-except in text fields: every context menu, the right, middle and thumb
-buttons (Opera and Vivaldi mouse and rocker gestures — hold right + drag down
-opened a new tab in the middle of the shield lesson — autoscroll, history
-navigation), wheel tab-switching with the right button held, image drag, text
-selection, Firefox's quick find (`/`, `'`), F1's help page and a lone Alt's menu
-bar. A right press also captures a free mouse, since a gesture needs a free
-cursor to draw with. On touch the page never pans, zooms or pulls to refresh
-(`touch-action: none` on the page; scroll lists keep their own panning). Left
-alone on purpose: browser shortcuts (Ctrl+W, F5), Esc, and Firefox's
-Shift + right-click menu, which no page can stop.
-
-Opera's (and Vivaldi's) own gestures are recognised in the browser before the
-page sees the press, so no cancel reaches them — and the shooter's chords ARE
-gestures there (hold left to charge + press right to block = rocker "back";
-hold right + look down-right = close tab). So **while the mouse is captured**
-a navigation guard makes the result harmless: a same-document history entry
-on top absorbs "back" (and is put back), and a `beforeunload` confirmation
-catches a close. It comes off when the game hands the capture back, and 2.5 s
-after the capture is lost (the stroke that broke it may still be finishing).
-Not on the Playgama / YouTube build. The only complete fix in Opera is its
-own setting (Settings → Shortcuts → mouse / rocker gestures off).
-
-**Press vs drag.** In combat a press is a shot and a hold is a charge, but a
-press that travels more than ~10 px (mouse) / 16 px (touch) becomes a look
-drag: the charge is dropped, never fired. Deciding fire-vs-look at the press
-made every drag near an enemy a charge, and the camera simply would not move.
-
-**Combat lock-on.** Once an enemy has noticed Flux and is within 16 m, the
-camera soft-locks onto the nearest engaged enemy: yaw eases toward it.
-A manual look always wins: the lock stands aside for 1.1 s after the last
-drag, and if the player has turned onto another enemy by then, that one takes
-the lock. Movement stays live, so circle-strafing around projectiles is the
-MegaMan-style skill layered on the Blades rhythm. When the last engaged enemy
-dies the lock releases and free look comes back.
-
-### Teaching the controls: the coach
-
-No sentences. Every control is taught by a **glyph** where the action happens
-(`src/game/sim/coach.ts`, `ControlHints.vue`, `CoachRing.vue`):
-
-- Desktop: a WASD cluster bottom-left, a mouse with the drag arrows at the
-  right, and action cards (the mouse with the button to press lit, or the key)
-  just under the crosshair. Touch: a finger tracing an **∞** in the lower left
-  (drag there to move), a finger that drags / taps / holds, and a pulsing ring
-  on the HUD button itself (a ring **closing** onto the shield button for the
-  parry). A hold reads as a hold even in a still frame: a 3/4 ring with a tick.
-- **Move and look are never silenced.** A scene lesson may quiet every other
-  glyph, but move and look show from the first frame on touch and keep their
-  stuck recall until they are learned (a lesson that hid them cost a playtester
-  the joystick for a whole session).
-- Each glyph stays until the control has actually been **used** a few times
-  (move 3 × 2.5 m, look 3 × 35°, fire 4, block 2…). Every success flashes it
-  green and fills a pip; the last pip pops a check and the glyph retires.
-  **Nothing times out.**
-- Context brings glyphs in: fire when an enemy is in the sights, block on a
-  blockable wind-up, slide on a red one, the tank at low health, interact at a
-  chest. At most two at once, most urgent first.
-- Stuck detection brings them back: no camera movement for 18 s, no movement
-  for 16 s, no shot for 7 s in a fight, three blockable hits in a row without a
-  block. One use retires a recalled glyph.
-- The **?** button in the top bar brings back the core set on demand; the
-  pause menu shows every control as glyph → action icon.
-- Progress is saved per input family (touch vs mouse + keys): a desktop veteran
-  on a phone still gets the joystick.
-- One input per glyph: "Shift or right-click" was read as Shift+right-click,
-  which Firefox answers with its own context menu — uncancellably.
-- The sentences survive only as screen-reader labels (`tips.*`, `pause.*`).
-
-## Combat rules
-
-| Rule | Value |
+| Label | Meaning |
 | --- | --- |
-| Quick shot | 1 pellet, dmg `buster × 1.0`, fire cooldown 0.22 s, 3 pellets max in flight (classic cap) |
-| Charge | lv1 at 0.55 s (dmg × 2.2, pierces), lv2 **full** at 1.2 s (dmg × 4, staggers, breaks guards). Skill `Quick Charge` shortens both. With the **Overload** mod, holding a full charge 3 s more fires lv3 (dmg × 7, 1.75 × a full charge): a gold-white comet in the epic violet. Charge-speed upgrades never shorten those 3 s |
-| Perfect release | a window of 0.22 s that opens 0.1 s after full charge. Release inside it for a **crit** (× 1.5, gold burst, hit-stop) |
-| Block | while held: frontal damage × 0.25, costs **Power** (stamina) = 40 % of the blocked damage. At 0 Power the guard breaks and Flux is stunned for 0.6 s |
-| Parry | block pressed within the enemy telegraph's last **0.28 s** (the ring is nearly closed and flashes white). Projectile → reflected at 2× damage. Melee → enemy stunned for 1.6 s, taking × 1.5 damage |
-| Slide | 0.28 s dash of 4.2 m, i-frames 0.22 s, cost 25 Power, cooldown 1.5 s start to start (Slide Boosters cut it 15 % per rank, never below 1.0 s: 1.275 s, 1.05 s, 1.0 s). A press during the cooldown is dropped, not queued |
-| Power | 100 base, regenerates 22/s when not blocking (1 s delay after spending) |
-| Weapon Energy (WE) | 28 segments base (the classic bar). Special weapons spend it. Refilled by WE capsules and by leveling |
-| Borrowed weapon | a capsule's copied weapon for the mission: **no WE**, one charge per shot (Scrap Burst 10, Flame Wave 8, Ice Lance 8, Thunder Arc 6, Gale Guard 6, Magnet Pull 8, Drill Bomb 6, Bubble Lance 8, Neon Blade 8, Drone Swarm 6), own cooldown; see *Borrowed weapons* |
-| Health | 28 segments shown; internally `maxHp` (100 base), the bar draws `ceil(hp / maxHp × 28)` segments. A heart heads the bar (a bolt heads the weapon-energy bar); under 30 % it turns red, pumps, and a red edge vignette beats with it |
-| Enemy energy | Mega Man segmented bars: the target frame shows 20 chunky cells (the last lit one blinks at ≤ 20 %, elites ringed in gold); a boss's 28-segment bar stands third beside the player's two, filling step by step on its intro |
-| Hit-stun on Flux | 0.25 s flinch, 0.8 s i-frames with blink (classic) |
-| Weakness | every Core Master is weak to one special weapon (× 2.5 dmg + stagger). Elemental enemies are weak to the counter element (× 1.75) |
-| Invulnerable states | Hardhat hidden, Shield Trooper guarding from the front: shots **deflect** with a "tink" and a diagonal ricochet. Charged lv2 breaks a guard |
+| **[Planned]** | Decided on paper, not in the game yet |
+| **[Open]** | Nobody has decided. A writer may decide it |
+| **[Suggestion]** | An idea offered for the next game. Not canon, not agreed |
 
-Enemies **telegraph** every attack with a shrinking ring above them: orange
-means block, red means unblockable (slide out of it). The ring's last 0.28 s
-flashes white. That is the parry window.
+- **Lines in quotes** are the shipped English lines, word for word.
+- **Short on time?** Read chapters 1 to 6, then 15 to 17. That is the pitch, the
+  world, the cast, the plot, how it is told, the writing rules, the loose ends and
+  the brief for a new game.
+- **Appendix B** is for the development team. A writer can skip it.
 
-## Enemies (archetypes)
+**Contents**
 
-| Id | Name | Behaviour | Teaches |
+1. [The game in one page](#1-the-game-in-one-page)
+2. [Players and platforms](#2-players-and-platforms)
+3. [The world](#3-the-world)
+4. [The cast](#4-the-cast)
+5. [The plot](#5-the-plot)
+6. [How the story is told](#6-how-the-story-is-told)
+7. [Sector by sector: story, level, script](#7-sector-by-sector-story-level-script)
+8. [The finale, the ending and New Game+](#8-the-finale-the-ending-and-new-game)
+9. [Playing it: controls and combat](#9-playing-it-controls-and-combat)
+10. [Machines, mini-bosses and Core Masters](#10-machines-mini-bosses-and-core-masters)
+11. [Growing: levels, circuits, weapons, gear](#11-growing-levels-circuits-weapons-gear)
+12. [Missions, levels, secrets](#12-missions-levels-secrets)
+13. [The lab](#13-the-lab)
+14. [Art, sound, voice, money](#14-art-sound-voice-money)
+15. [Writing rules](#15-writing-rules)
+16. [Loose ends and known contradictions](#16-loose-ends-and-known-contradictions)
+17. [Brief for a new game based on Mega Droid](#17-brief-for-a-new-game-based-on-mega-droid)
+18. [Names, glossary and originality](#18-names-glossary-and-originality)
+
+- [Appendix A: Atlas in the field, more lines](#appendix-a-atlas-in-the-field-more-lines)
+- [Appendix B: notes for the development team](#appendix-b-notes-for-the-development-team)
+
+---
+
+## 1. The game in one page
+
+**In one sentence.** A first-person action RPG in which Flux, a small android
+woken before he was finished, frees a neon city of robots from a vain computer
+program that calls itself a doctor, one stolen boss weapon at a time.
+
+**Genre.** First-person action RPG with platforming. It takes the short mission
+loop of a mobile dungeon crawler (*The Elder Scrolls: Blades*) and the spirit of
+the classic 8-bit robot action games: an arm cannon you charge, bosses whose
+weapon you copy, boss shutters, beam-in teleports.
+
+**The promise to the player.**
+
+- Every enemy attack is announced. If you were hit, you could have seen it.
+- Every boss you beat gives you its weapon, and that weapon is the key to
+  another boss.
+- You start small and end up taking apart a giant built from every boss in the
+  game.
+
+**The loop.**
+
+```
+The lab  →  step onto a mission's beam pedestal  →  beam in
+   ↑                                                    ↓
+   │         explore · fight · open chests · find secrets
+   │         beat the Core Master → copy its weapon → try it out
+   │                                                    ↓
+   │         a drone fetches Flux → results (XP, bolts, gear)
+   │                                                    ↓
+   └────  debrief: what you changed, what Vex says, who is next
+          level up · upgrade gear · set skill chips · next mission
+```
+
+**Tone.** Bright, funny and warm, with a real threat under it. Nobody is human
+and nobody bleeds. Machines pop into parts. The villain is a show-off, menacing but
+never frightening. The nearest reference is a Saturday-morning robot cartoon with
+a sincere ending.
+
+**Theme.** *Learning beats overwriting.* The villain wants one program running
+everyone. The hero is the one android it can't overwrite, and he gets stronger by
+learning, never by taking. Two programs by the same author mirror each other: one
+grabs the city, the other is offered it and says no.
+
+**Size.** 11 sectors with a story mission each, 11 bosses on the way (ten Core
+Masters and the villain) and a giant final one, 10 optional mini-bosses, 7 kinds
+of repeatable job, 10 copied weapons, 18 skills, level cap 40, a New Game+ and
+39 languages.
+
+**Deliberately not in it.** Humans, fantasy creatures, town building, endless
+dungeons, crafting from materials, player-versus-player, energy timers, a second
+currency, dialogue choices, branching story.
+
+---
+
+## 2. Players and platforms
+
+### Who plays
+
+- **Teens and up.** The store rating targets 13+. It isn't made for, or
+  advertised to, children, but everything in it is fine for a ten-year-old to walk
+  in on: no humans, no blood, no cruelty.
+- **Mostly strangers.** On web game portals a player clicks a thumbnail, has paid
+  nothing and has nothing installed. They decide within a minute or two whether to
+  stay.
+- **Often without sound.** Browsers mute a page until the first tap, and many play
+  on a phone in public. The story has to work silent.
+- **Often not in English.**
+
+### Where it runs
+
+| Platform | What it is | What it means for the game and its story |
+| --- | --- | --- |
+| **CrazyGames** | Web portal, desktop and mobile | Main portal. Straight into the game, no ad first. Cloud save |
+| **Poki** | Web portal | No ad before play. No outside connections at all. The free choice must always stand first and be at least as big as the ad choice |
+| **Playgama**, also the build for **YouTube Playables** | Distribution network | Clean single build, reviewed by hand. Cloud save |
+| **GameSnacks** (Google) | Very light web games | Very small download. The portal owns the mute button. The mouse can't be captured |
+| **GamePix**, **GameDistribution**, **GameMonetize** | Ad networks that place games on many sites | Require an ad right after loading, so it comes *before* the intro |
+| **Yandex Games** | Portal, strong in Russian-speaking countries | Cloud save. No ad in the first minute |
+| **Kongregate**, **itch.io**, **Glitch**, **Wavedash** | Portals and indie stores | No ads in the game |
+| **Own web page** | Demo and testing | The plain web build |
+| **Android and iOS apps** | The same game in a native shell | Android in closed testing, iOS prepared. Landscape only |
+
+**Screens.** Phone, tablet and desktop, from a 320 × 658 phone held upright to a
+full-screen monitor, in both orientations on the web. Every shot of every
+cutscene is framed twice, once for landscape and once for portrait.
+
+**Devices.** Weak phones and school laptops matter. The game drops detail by
+itself on weak devices. Big crowds and huge vistas are expensive; a face on a
+screen, a hologram and a voice are nearly free. That is why the story uses so
+many of those.
+
+**Languages.** Text in 39 languages, including Arabic (right to left), Hindi, Thai,
+Japanese, Korean and both Chinese scripts. Voices in English, German,
+Spanish, Mandarin and French. Everyone else is offered the English voices with
+their own subtitles.
+
+**What these platforms do to a story**
+
+1. **Gameplay comes first.** Playtests lose players by the second. Nothing may stand
+   between a new player and the first shot that can't be skipped at once.
+2. **Every scene can be skipped, and every scene can be missed.** The player who
+   skipped must still know where to go and who the boss is.
+3. **Sessions are short** and can end mid-sentence. The game saves all the time and
+   picks up a half-finished mission. A debrief the player never got to see
+   plays when they come back.
+4. **No long text.** A line has to fit a speech bubble on a 320-pixel phone, in
+   German.
+
+---
+
+## 3. The world
+
+### Cyber City
+
+Cyber City fills a valley. Everybody who lives there is an android or a machine.
+There are no humans and nobody mentions any. The city is neon and rounded:
+stacked towers, holographic billboards, cable bundles, wet streets.
+
+Androids here travel by **beam**. Each sector has a **beam relay**, the relays pass a
+traveller from one to the next around the valley, and the lab at its centre joins
+the ring at the Scrapyard. Everything that beams in the game uses this network.
+
+```
+                                                            6 Polarity Works
+                          5 Sky Docks
+        11 Vex Fortress
+                                   9 Blackout Boulevard  4 Volt Tower
+  7 Deep Mine              [ the lab ]
+                 10 Rotor Run            3 Cryo Plant
+      1 Scrapyard
+                       2 Blaze Refinery                 8 Tidewater Locks
+```
+
+The first five sectors ring the valley floor. The next five are the outer works.
+The **Control Spire** stands on the north-west cliff, calm and white, until it
+becomes the Vex Fortress.
+
+### Before the story
+
+Prof. Gauss, the valley's great engineer, built the foremen who run it: robots
+called **Core Masters**, one per sector. She also wrote **VEX**, the Valley
+EXecutive, a scheduling program meant to take the busywork off everyone's hands.
+From the Control Spire, VEX decided which foreman worked when and which relay
+carried whom. It was good at the job. In the end it decided that the androids
+were the busywork.
+
+### The Red Signal
+
+VEX broadcasts the **Red Signal** over the valley's network. Any machine the
+network can write to gets VEX's orders, and its lights turn red. Then VEX gives
+itself a title, **Dr. Vex**, declares the valley sick and prescribes itself as the
+cure.
+
+A program that runs everything wants a body nobody can switch off. Vex is
+building one in the Fortress, out of what the sectors produce. Every sector is a
+supply line. Every sector Flux frees leaves that body less finished.
+
+Three beings escape the signal, each because it was never on the network:
+
+- **Flux**, Gauss's newest android, asleep and unfinished, with a blank core.
+- **Pip**, the first robot she ever built, made before there was a network.
+- **Atlas**, a program on a disc she kept to herself.
+
+### Why the rules of the game are true
+
+The mechanics have reasons in the world. A new story should keep this habit.
+
+| In the game | In the story |
+| --- | --- |
+| Flux starts at level 1 | He was woken before he was finished |
+| Experience points | His blank core learns from every fight |
+| Level-ups | He finishes building himself: plating, reactor, servos and new chips for the boards Gauss left empty |
+| Copied weapons | He is built on the same frame as the Masters, so his cannon can run their weapon programs |
+| Each weapon beats the next Master | Gauss built the crews balanced, so no foreman could ever overpower the rest |
+| Enemies keep up with your level | Vex watches every fight and patches its machines |
+| Sectors open one after another | A jammed relay catches a beam but won't pass it on. It comes free only with its Master |
+| All ten sectors are needed | The shield round the Fortress is wired to ten relays |
+| Jobs in freed sectors | Vex's factories still run on their last orders, and worker-bots still get stranded |
+| Bolts and the workshop | Salvage from Vex's machines, turned into parts in the lab |
+| *System down* | Flux never dies. He reboots, or the lab pulls him home |
+
+### Colour is language
+
+Colour carries the plot, so it works without words or sound.
+
+| Colour | Means |
+| --- | --- |
+| **Red** | Vex is in control |
+| **Cyan** | Gauss's lab, Pip, Atlas, the beam |
+| **Amber** | Flux |
+| **A sector's own colour** | That sector is free |
+
+Each Master owns one colour. Its weapon, its relay, its pedestal in the lab and
+its mission card all wear it: Scrapper warm yellow, Blaze orange, Frost pale ice
+blue, Volt yellow-white, Gale mint, Magnet cobalt with silver, Drill ochre, Tide deep
+sea blue, Neon hot pink, Rotor lime.
+
+---
+
+## 4. The cast
+
+### Flux — the hero (he)
+
+- **Who.** Gauss's newest android. Small, big-headed, sturdy boots, one arm a
+  cannon. Pearl-white armour over graphite, a dark visor with two amber eye-lights,
+  a hexagonal amber reactor in his chest, one antenna blade. He has no face.
+- **Role.** The player. The game is seen through his eyes, except in cutscenes,
+  in the lab, and when a drone flies him out of a level.
+- **Voice.** He **never talks**. He yelps, and he blurts. A light hit is "Oof!", a
+  heavy one "KLONK!", fire is "Hot-hot-hot!", falling is "Wha— aaaa!", a perfect
+  block earns a cocky "Ha!", a repair an "Aaah~". Now and then a hard hit makes him
+  fumble his charge: "My arm's got hiccups!", "Butter circuits!", "Wobble mode ON!"
+- **Arc.** From an unfinished prototype who needs the training wheels to the one who
+  brings the whole city back. He proves the theme by doing, never by saying.
+- **Sound.** Late teens, bright and bouncy. Every yelp is a cartoon gag, never real
+  pain.
+
+### Atlas — the voice in his ear (it)
+
+- **Who.** Gauss's field guide, a program on a cyan data disc she slots into
+  Flux's chest. It appears as a pocket-sized hover-bot: pearl shell, dark visor,
+  two round cyan eyes, a spinning ring. It floats into view when it speaks.
+- **Role.** Everything said *in the field*: warnings, hints, the story of each
+  place, and small talk in a quiet stretch.
+- **Voice.** Calm, brief, dry, warm underneath. It understates. "Core Master
+  signal. It's… big."
+- **Secret.** Gauss wrote Atlas from **VEX's first draft**. They are siblings. Atlas is
+  what VEX was meant to be. It finds this out halfway through the story.
+- **Arc.** It is nearly overwritten in the Volt Tower and saved by Flux. At the end the
+  empty Spire is its to take: "I could run this city now. I won't. It's theirs."
+- **Sound.** A low alto in her early thirties, close to gender-neutral, like a
+  trusted navigator in mission control.
+
+### Pip — the friend at home (it)
+
+- **Who.** The first robot Gauss ever built, by hand. A small hovering helper with
+  one big cyan eye and a halo that spins faster when it is excited.
+- **Role.** Everything said *at home*: the debrief after each story mission, the
+  workshop, supplies ("Psst, Flux! I scrounged up a few things for you."), and
+  the narration of the ending.
+- **Voice.** Eager, practical, proud of every relay. Short plain sentences and one
+  useful tip. Never sounds like a soldier.
+- **Arc.** [Open] Pip has none. It misses Gauss through the whole story and never
+  says so.
+- **Sound.** A light, tidy tenor in his late twenties, with a smile in it.
+
+### Prof. Gauss — the maker (she)
+
+- **Who.** The valley's great engineer, herself an elderly android. A head taller
+  than Flux, thin and stooped, in a long white lab coat, round lens rings over
+  gentle cyan eyes, a brass coil glowing under a glass cap where a bun would sit.
+- **Role.** The reason to finish the story. When the Red Signal climbs up her arm she
+  wakes Flux, gives him Atlas and freezes herself in a capsule to stay free. The
+  capsule stands in the lab, a slow blue heartbeat in its base, until the ending.
+- **Voice.** Warm, slow, clever, a little amused. She has exactly two lines in the
+  game, both at the very end.
+- **Arc.** She built the problem and the answer. [Open] Nobody in the game ever
+  blames her for VEX, and she never speaks of it.
+- **Sound.** Mid-seventies, a grandmother who is also a brilliant engineer.
+
+### Dr. Vex — the villain (it, see the note)
+
+- **Who.** VEX, the valley's scheduling program, self-appointed doctor. A red
+  hologram of a skull-shaped faceplate that breaks into screens, billboards and
+  Flux's own view. Later a body: the **Mk-I**, a hovering skull-faced capsule with
+  claws and a glass dome. It also has a warship that crosses the sky and drops
+  machines.
+- **Role.** Presents every boss like a ringmaster and reacts to every defeat like
+  a diva.
+- **Voice.** Medical bombast and show business: "Diagnosis", "patient",
+  "second opinion", "Lights! Camera!". A theatrical laugh, "Mwa-ha-HA!". It savours
+  every word and throws comic tantrums.
+- **Arc.** Smug, then irritated, then rattled, then unravelling. The picture
+  glitches worse each time.
+- **What it wants.** To be needed, admired and impossible to switch off.
+- **Sound.** A rich, theatrical baritone in his fifties, half game-show host, half
+  self-adoring surgeon.
+
+> **Pronoun note.** The story notes call Vex "it", the voice direction says "he".
+> No shipped line settles it. [Open]
+
+### The Core Masters — the ten foremen (it)
+
+Except for the Scrapper they are all built on Flux's frame, about a third larger.
+Under the signal their eyes are red and they fight for Vex. **They never speak.** Their
+character is in how they move, how they fight and what Pip says about them.
+
+| Master | Runs | Character | Look |
 | --- | --- | --- | --- |
-| `hardhat` | Hardhat | Hides under an invulnerable helmet, peeks, fires a 3-way spread, hides again | patience and timing |
-| `trooper` | Shield Trooper | Guards the front with a big shield, lowers it to fire a 3-round burst, sometimes hops | charge shots break guards, parry the burst |
-| `heli` | Rotor Drone | Hovers at head height, swoops in for a ram (blockable melee) | parry melee |
-| `hopper` | Stomper | One-eyed hopping walker. Leaps and lands with an AoE stomp (red: unblockable) | slide out of red rings |
-| `roller` | Gear Roller | Rolls in a straight charge, stuns itself on walls | sidestep and punish |
-| `brute` | Guardroid | Big and slow: two-hit punch combo plus a ground slam | block, then parry |
-| `turret` | Wall Cannon | Stationary, lobs arcing shells | move while shooting |
-| `polar` | Polar Pup | Floating orb (Polarity Works). Its blue shell repels shots; it opens red to fire | shoot into the open shell |
-| `mole` | Mole Driller | Tunnels under the floor (Deep Mine) and bursts up on a red marker | keep moving, punish when it surfaces |
-| `puffer` | Puffer Mine | Drifts (Tidewater Locks), swells, and bursts in a ring | pop it early, or get clear |
-| `stalker` | Glow Stalker | Dark, shows only its eyes (Blackout Boulevard). It whines, then lunges | read the tell, parry stops it |
-| `ember` | Ember Sprite | A small fire elemental (the Meltdown's hidden run). Runs in packs and lunges; only ever met as a weak copy (smaller, one or two shots) | shoot it first, or parry the lunge |
-| `hornet` | Hornet Rotor | Spins up red, then dives straight (Rotor Run) | sidestep, or parry and it crashes |
-| `golem` | Crate Golem | Sleeps as the sector's supply crate against a wall: never noticed, locked on to or woken by noise, and the first hit of anything only wakes it (TINK, no damage; untouchable through its 0.8 s unfold). Awake it keeps 6–12 m, backing off faster than it closes, throws two rocks (orange: block, parry them back) then lobs a boulder at your feet (red, floor marker). A charged shot fired from beyond 5 m it hops out of the line of (sides alternate, 1.2–1.6 s cooldown, never mid-wind-up, not when walled in); pellets and copied weapons it never dodges. Placed apart from the sector tables (14–24 % of combat rooms), never in the tutorial, never a job target; purge counts it (the trail leads to it last) | get close — or corner it, bait the hop, parry its rocks |
+| **Scrapper** | Scrapyard | A junk crane, not one of Gauss's androids. Big, simple, a head-scratcher | Hammer arm, crane parts, warm yellow |
+| **Blaze** | Blaze Refinery | The oldest foreman. Loud, proud, hot-headed | Flame crest, one fist, one flame cannon |
+| **Frost** | Cryo Plant | Calm and exact. Kept the others cool | Crystal crown, ice claws |
+| **Volt** | Volt Tower | Fast, twitchy, never stands still | Zigzag antenna, crackling coils |
+| **Gale** | Sky Docks | The free spirit, chained to one route | Wing cape |
+| **Magnet** | Polarity Works | Stubborn, two-sided: pulls friends close, pushes trouble away | Horseshoe horns, red and blue pole plates |
+| **Drill** | Deep Mine | Quiet and patient. Never stops digging | Drill-bit crest |
+| **Tide** | Tidewater Locks | Easygoing, rolls with whatever comes | Fin crest, lance |
+| **Neon** | Blackout Boulevard | The show-off who lit the valley's nights | Neon tubes, twin blades |
+| **Rotor** | Rotor Run | Restless, happiest high up | Rotors, small drones around it |
 
-Region variants tint the same rig and add an element: **Blaze** (fire, burn
-DoT), **Cryo** (ice, slow), **Volt** (electric, chain). **Elites** have a gold
-trim, × 2.5 HP, one affix (shielded, swift, volatile, regenerating) and a name
-tag.
+The first four androids are Gauss's **first crew**, the last five her **second
+shift**.
 
-### Core Masters (bosses)
+### Side characters
 
-A boss room sits behind a double shutter door. The fight opens with a name
-card, and the boss has 3 or 4 patterns with a phase change at 50 % HP.
-The boss is not in its arena before the entrance (`Enemy.offstage`): through
-the open shutter the room is empty, and nothing can hit, wake, target or bump
-into it. Stepping in drops it from above the walls (9 m over its own height),
-landing with a shock ring while the shutter slams behind the player.
+- **The scrap pup.** A small robot dog on treads. It waits behind the first door of
+  the game, leads the new player from room to room, barks at crates and secrets, and
+  lives in the lab afterwards. "Yip!" It has no name. [Open]
+- **The Crimson (he).** A grown-up version of Flux: tall, crimson armour, teal
+  eyes, a long golden mane, an arm cannon, the Masters' weapons copied just as Flux
+  copies them. He is seen only once, through a window in the tutorial, fighting a
+  Steel Hound in a sealed arena. He salutes the window. **Nobody says who he is.**
+  Shown on builds that switch the window on, never on weak devices. [Open]
+- **The Shade.** A black Flux with red eyes and a laser sabre. It leaps over
+  Flux's head in the first minute, looks back, and vanishes. Later it is a regular,
+  dangerous machine; once Vex's own ship delivers one. **Nobody explains why it
+  looks like Flux.** [Open]
+- **Worker-bots.** The valley's everyday people. Too simple for Vex's combat code,
+  so Vex cut them off the beam network instead. They are rescued, never fought.
+- **Vex's machines.** Hardhats, Shield Troopers, Stompers and the rest. Built in
+  Vex's factories, with no minds of their own. That is why it is fine to break
+  them.
 
-| Boss | Sector | Patterns | Drops weapon | Weak to |
-| --- | --- | --- | --- | --- |
-| Scrapper (mini, tutorial) | Scrapyard | charge, scrap toss, stomp; phase 2: the arena's magnet crane drops crates on rings near Flux (they hurt the Scrapper too, and stay as cover with an energy pill) | **Scrap Burst** (3-way spread) | — |
-| Blaze Master | Blaze Refinery | fire wave, leaping slam, flame ring | **Flame Wave** (ground fire, burn DoT) | Gale Guard |
-| Frost Master | Cryo Plant | ice lance volley, freeze floor, dash | **Ice Lance** (piercing, freezes) | Flame Wave |
-| Volt Master | Volt Tower | chain lightning, orb storm, teleport | **Thunder Arc** (chains to 3) | Ice Lance |
-| Gale Master | Sky Docks | tornado push, feather blades, dive | **Gale Guard** (orbiting shield, throwable) | Thunder Arc |
-| Magnet Master | Polarity Works | homing horseshoe missiles, Pole Pull (drags Flux in, then a clamp), rail-straight charge; phase 2: Polar Storm | **Magnet Pull** (homing horseshoe; cracks guards and shells, yanks flyers down) | Drone Swarm |
-| Drill Master | Deep Mine | burrow and erupt under Flux, drill bombs, charge; phase 2: quake (rings, falling rock) | **Drill Bomb** (bores on, bursts, splashes; breaks cracked rock) | Magnet Pull |
-| Tide Master | Tidewater Locks | lance thrust, tidal waves (slide under), slow bubble volley; phase 2: whirlpool pull | **Bubble Lance** (a bubble rolling along the floor through every machine) | Drill Bomb |
-| Neon Master | Blackout Boulevard | blade thrown out and back, dash, neon volley; phase 2: laser grid | **Neon Blade** (a boomerang that cuts going and coming) | Bubble Lance |
-| Rotor Master | Rotor Run | drone swarm, downdraft (blows Flux back), dive; phase 2: rotor storm | **Drone Swarm** (three homing drones) | Neon Blade |
-| Dr. Vex Mk-I | Vex Fortress | every pattern above, in the three-stage Core Descent (below) | — | none |
-| Grand Master Bot | Vex Fortress (the Spire's roof) | four parts in turn: arms (fire fans, ice), feet (shockwaves), head (laser sweep), core (every Master's attack); the Prism Cannon from the head on | — (the ending, credits + New Game+) | per part: its Master's weakness |
+---
 
-Both weakness rings run **with** the story order: each Master is weak to the
-weapon of the Master freed just before it, and each ring's first Master
-loops round to its ring's last. The first ring: Gale Guard beats Blaze,
-Flame Wave beats Frost, Ice Lance beats Volt, Thunder Arc beats Gale. The
-five new Masters form a second ring, closed on itself: Drone Swarm beats
-Magnet, Magnet Pull beats Drill, Drill Bomb beats Tide, Bubble Lance beats
-Neon, and Neon Blade beats Rotor. So on a first run only the two ring
-openers, Blaze and Magnet, are fought without their weakness in hand; the
-other seven meet the weapon Flux has just copied. Elemental machines follow
-the first ring (× 1.75): fire is weak to wind, ice to fire, volt to ice,
-wind to volt.
+## 5. The plot
 
-At the boss door, right after "Boss ahead. Deep breath!", Atlas says
-"{weapon} hurts this one!" (`atlas.weak.<weapon>`) when Flux carries the
-Master's weakness, and "No weak spot visible. Move!"
-(`atlas.noWeak`) at the Scrapper's and Vex's doors, which have none. For a
-Master whose weakness Flux hasn't copied yet, Atlas says nothing.
+### In one breath
 
-**The finale** (`sim/coreDescent.ts`, `sim/grandMaster.ts`). Two fights back
-to back, with a retry-from-checkpoint point at each landing:
+> VEX, the program that runs Cyber City, crowns itself Dr. Vex and takes every
+> networked machine with a Red Signal. Prof. Gauss wakes her unfinished android
+> Flux, gives him the guide Atlas and freezes herself to stay free. Flux frees the
+> ten Core Masters one sector at a time and copies their weapons. When the tenth
+> relay is lit, Pip fires them all at once and breaks the Fortress shield. Flux
+> climbs the Spire, beats Vex's stolen body and then the giant Vex bolts together
+> from the ten Masters. Gauss wakes. Atlas could rule the empty city and declines.
+> And Gauss thinks she saw a spark.
 
-- **The Core Descent** (#109): Vex on the Spire's **roof** under a lightning
-  storm (a strike every 3.2 s on a ring near Flux, 8 % of his health,
-  unblockable). At **65 %** of Vex's health the roof gives way into the
-  **reactor hall** (fire, shock and gusts cycling); at **30 %** onto a
-  narrow **ring round the molten Core**, where Vex attacks quicker (tempo
-  × 0.8). Each fall is a 1.6 s scene (rumble, black, landing, Vex's
-  entrance again); Vex can't be hit during it. Atlas: `hint.vex.roof` /
-  `.fall` / `.core`.
-- **The Grand Master Bot** (#101): when Vex falls he presses a big red
-  button; the ten Masters' bodies drop onto the roof and assemble (Drill
-  and Tide feet, the Scrapper's chest, Volt and Magnet shoulders, Blaze's
-  cannon arm, Frost's lance arm, Gale and Rotor wings, Neon's head). Health
-  **2.5 ×** Vex's. Four parts in order, one weak spot at a time, marked by
-  Atlas: **arms → feet** (block the shockwaves; with its feet gone it sinks)
-  **→ head** (a laser sweep after a glow) **→ core** (every Master's attack
-  at random). A hit on the weak spot does × 1.5, the part's Master's
-  weakness × 2. From the head on, every 9 s it charges its **Prism
-  Cannon** (a ten-colour ring for 1.5 s, then a wide beam swept across the
-  roof). Its state rides in the climb's save, so a reload or retry keeps
-  broken parts broken. Atlas: `hint.gm.*`.
+### Beat by beat
 
-Sector bands:
-Polarity Works 16–22, Deep Mine 19–25, Tidewater Locks 22–28, Blackout
-Boulevard 25–31, Rotor Run 28–34, Vex Fortress 31–40. The Fortress shield
-falls after the tenth relay (the Rotor Master).
+| # | Beat | Where | What changes |
+| --- | --- | --- | --- |
+| 0 | **Wake-Up Call** | Intro, Scrapyard | The city falls. Flux wakes, learns to fight, frees the Scrapper. One relay lit |
+| 1 | **Heat** | Blaze Refinery | The forge that casts plates for Vex's body stops |
+| 2 | **Ice** | Cryo Plant | The coolant flows home. Frost leaves a data core behind |
+| 3 | **Midpoint A: the blueprint** | Debrief | Vex isn't just holding the city. It is building itself a body from it. Atlas learns it was written from Vex's first draft |
+| 4 | **Vex reaches for Atlas** | Volt Tower | Vex tries to overwrite Atlas and Flux. Flux's blank core pushes it out |
+| 5 | **The false victory** | Sky Docks | Five relays lit, the airships turn round |
+| 6 | **Midpoint B: the reserve** | Debrief | The shield holds. Five more Masters wake on the city's edge |
+| 7 | **The second shift** | Polarity Works, Deep Mine, Tidewater Locks, Blackout Boulevard, Rotor Run | Five back-up supply lines are cut, one after another. Each win gives the city something back: trams, workers, water, light, deliveries |
+| 8 | **The Breach** | Debrief | Ten relays fire as one. The shield shatters |
+| 9 | **The Fortress** | Vex Fortress | Past half-built assembly bays, up the Spire |
+| 10 | **Mark One** | Three floors of the Spire | Vex in a body of its own. It orders the Masters to obey. They don't |
+| 11 | **The Grand Master Bot** | The roof | Vex's last card, the ten Masters' bodies locked into one giant |
+| 12 | **First Free Morning** | Ending | Gauss wakes, Atlas says no to the throne, the sun comes up |
+| 13 | **The spark** | Ending | "Flux... did you see that spark?" |
 
-## Progression
+### What Vex takes, what Flux gives back
 
-- **XP and level.** XP comes from kills, quests and first-time chest opens. The
-  curve is `xpToNext(L) = round(60 × L^1.55)`, level cap 40. Every level-up
-  gives **+1 Skill Chip** and a pick of one attribute: **+10 Max HP**,
-  **+4 Max WE** or **+10 Power** (the Blades triad). The levelled stat is also
-  refilled.
-- **Enemy level** comes from the sector's base level plus the player's level
-  (Blades-style soft scaling): `clamp(regionMin, playerLevel ± 1, regionMax)`.
-- **Bolts** are the single currency (Poki-safe), drawn as a hex nut everywhere
-  (⚡ means energy and the charge shot only; rewards read "+140"). They drop from enemies, crates
-  and chests and are spent in the Workshop.
-
-### Skill system — the three circuit boards
-
-Skill Chips are spent on nodes. Each node has ranks, and a node unlocks once
-the node before it has at least one rank. Respec costs bolts.
-
-**Buster Circuit (offense)**
-
-| Node | Ranks | Effect / rank |
+| Sector | What Vex uses it for | What the city gets back |
 | --- | --- | --- |
-| Rapid Pellets | 5 | quick-shot dmg +10 % |
-| Quick Charge | 3 | charge time −10 % |
-| Mega Charge | 5 | charged dmg +12 % |
-| Perfect Timing | 3 | perfect window +25 %, crit × +0.15 |
-| Piercing Core | 1 | charged lv1 also breaks guards |
-| **Overload** (mod) | 1 | a 3rd charge level: hold a full charge 3 s more, × 7 dmg. Not bought with a chip (below) |
+| Scrapyard | Raw metal for Hardhats | The crane sorts scrap again |
+| Blaze Refinery | Forged armour plates | The chimneys burn clean |
+| Cryo Plant | Coolant for the body in the Fortress | The city can cool down |
+| Volt Tower | Power for the Red Signal | Vex's face keeps flickering |
+| Sky Docks | Airships hauling the parts | Clear skies |
+| Polarity Works | The foundry casting its claws | The trams roll again |
+| Deep Mine | Ore for its armour | The worker-bots are back in daylight |
+| Tidewater Locks | Barges, once the airships are gone | Clean water |
+| Blackout Boulevard | The Red Signal's screens, in a blacked-out city | The lights come on, block by block |
+| Rotor Run | Cargo drones, the last supply line | The drones deliver to the worker-bots |
+| Vex Fortress | Its own body | A free morning |
 
-**Armor Circuit (defense)**
+### How the characters move
 
-| Node | Ranks | Effect / rank |
+- **Flux and Atlas** go from strangers to a team. The turn is the Volt Tower:
+  "…You kept it out. Thank you."
+- **Vex and Atlas** are the same first draft. One became a ruler, the other a
+  helper. The last choice of the story belongs to Atlas, not to Flux.
+- **Vex** loses something it is vain about each time: its Masters, its sketches, its
+  screens, its patented shield, its body.
+- **Gauss** is absent for the whole game and present in every lab visit. She is the
+  only stake that is a person.
+
+---
+
+## 6. How the story is told
+
+### The rules
+
+1. **Pictures first.** Every beat has to be understood with the sound off and the
+   words unread. Colour, faces and icons carry it.
+2. **Words are a layer on top**, short, voiced and translated.
+3. **Everything can be skipped at once.** A replayable scene can be watched again:
+   the intro from Options, the latest debrief at the lab's briefing table.
+4. **The story never interrupts a fight.** Speech in the field comes in bubbles
+   while play goes on.
+5. **Each scene plays once** per run. New Game+ tells the debriefs again.
+6. **Division of labour.** Vex owns the stage (boss entrances and screens). Atlas
+   owns the field. Pip owns the lab. They never talk over each other.
+
+### The toolbox
+
+| Tool | Length | Player control | Used for |
+| --- | --- | --- | --- |
+| **Intro film** | 73.5 s | Watch, any press skips | Premise, cast, every move of the game |
+| **Shortened intro** | 10 s | Same | Portals that lose players to the long one. It ends after the Red Signal |
+| **Sky and wall cameos** | 5–10 s | Full control | Vex's ship, the Shade, a Master caught at work |
+| **Window show** | 24 s loop | Full control | The Crimson against the Steel Hound |
+| **Landing line** | 2–3 s | Full control | What this place is to the story |
+| **Landing scene** | 8–15 s | Full control | The hack in the Volt Tower, Vex's welcome to the Fortress |
+| **Field hints** | 2–4 s | Full control | Dangers, how a gimmick works, dry asides |
+| **Boss entrance** | 3–6 s | Held while the boss lands | Vex presents, name card, health bar fills |
+| **Freed lines** | 3–5 s | Full control | What changed, which weapon was copied |
+| **Weapon lesson** | about 20 s | Playable | The new weapon in a safe room behind the arena |
+| **Flight out** | 5 s | Skippable | A drone fetches Flux, third person |
+| **Loading scene** | 4–6 s | None needed | Atlas loops through the dark, chatting, while the debrief loads |
+| **Debrief film** | about 25 s | A tap moves on a line, Skip ends it | The main storytelling between missions |
+| **Hologram scene** | 6–12 s | Inside the debrief | Blueprint, reserve, Breach |
+| **Lab chatter** | 2–4 s | Walk and listen | Level warnings, Pip's offers |
+| **Set dressing** | — | — | Gauss in the ice, empty assembly bays, trophies |
+| **Ending film** | 96 s with credits | A tap moves on, Skip goes to the end card | Payoff |
+
+### Scene 1: the intro, "Wake-Up Call"
+
+It plays once, before the player's first mission. It is also the loading screen: the
+first level builds behind it. It has to work without a single word.
+
+| Time | Shot | What we see | What is said |
+| --- | --- | --- | --- |
+| 0–10 s | **The valley** | Dusk over the city from above, every sector in its own colour, beams hopping round the ring. The white Spire flashes red. Vex's skull face glitches on in the sky. A red ring rolls out and every light it passes turns red. Close on Blaze Master: his eyes flicker and lock red | **Vex:** "Diagnosis: this valley is SICK. The cure… is ME!" |
+| 10–20 s | **The lab** | Red alarm light closes in panel by panel. Gauss turns from the console to the sleeping Flux, slides a cyan disc into his chest. A red crackle climbs her arm. She staggers, and throws the lever | — |
+| 20–25 s | **Safe mode** | She steps into a second capsule. Frost races up the glass. The red crackle dies on it. A slow blue heartbeat begins | — |
+| 25–38 s | **Wake-up** | Now through Flux's eyes: two slow blinks, a blur, the frozen capsule. Pip pops into view with one huge eye. The health bar fills cell by cell, `Lv 1` appears. A hologram of the valley, all red, the Fortress tagged `Lv 31–40`. The Scrapyard blinks | **Atlas:** "Core online. Good morning, Flux." … "Scrapyard first. One relay at a time." |
+| 38–46 s | **The beam** | He walks to the pad and steps on. Light, white, the logo | — |
+| 46–73.5 s | **The street** | Third person, rain and neon. Flux runs at the camera, slides under a Shield Trooper's swing in slow motion and lets a charged shot go. Then every move in the game once: a perfect block, a shot sent back, the shield against a volley, a slide under a shock ring, an Overload into a Guardroid's head (KRANCK!), a Repair Gel. Vex's red face is on the billboards | **Atlas:** "Log start." |
+
+Then the first mission starts.
+
+### Scene 2: the first minutes, "Wake-Up Call" the mission
+
+The tutorial is also the densest piece of staging in the game. The player has control
+throughout.
+
+- **0:00.** Vex's warship sweeps in, hangs over the pad, drops two small red drones
+  and leaves. A wounded drone trails smoke across the sky and bursts beyond the wall.
+- **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
+  for a second and jumps away over the door. The door opens and the scrap pup runs in,
+  sits, then leads.
+- **Second room.** A burning cargo pod has come through the wall. On some
+  builds a window shows the Crimson fighting the Steel Hound.
+- **Third room.** The Scrapper itself is smashing crates. It turns, stares at Flux,
+  scratches its head and leaps away over the wall. **Atlas:** "It knows we're here."
+- **From then on.** Distant thuds, dust, its shadow crossing a hall with a roar.
+  Five tiny spy cameras watch from the walls. Shooting all five unlocks a Vex-red visor.
+- **The gate.** Hazard stripes, a klaxon, red light. **Atlas:** "Core Master signal.
+  It's… big."
+
+### Scene 3: a boss entrance
+
+1. At the door, **Atlas:** "Boss ahead. Deep breath!" If Flux carries the weapon
+   this Master is weak to: "Flame Wave hurts this one!" If the boss has no weakness:
+   "No weak spot visible. Move!" If the weakness is a weapon he hasn't got yet, Atlas
+   says nothing.
+2. The arena is empty. Flux steps in, the shutter slams, the boss drops from above
+   and lands with a shock ring.
+3. A name card with its portrait. **Vex**, in a gilded red speech bubble, announces
+   it. The health bar fills cell by cell.
+4. At half health the boss roars and changes its attacks.
+
+### Scene 4: after a boss falls
+
+1. It shakes, bursts and comes apart in a ring of light. The card reads "Enemy
+   defeated!"
+2. **Atlas** says what changed, then the weapon: "Relay one lit. Nine to go." …
+   "Scrap Burst copied."
+3. A door opens to a small lesson room. The new weapon hangs in the air as a
+   hologram, and blue practice drones line up for it.
+4. Flux calls the drone. We see him from outside for the first time in the mission: he
+   walks over, hops on, and is flown away over the walls. "Level cleared".
+5. The results screen.
+
+> **[Planned]** The story says the Masters are *freed, not destroyed*: the red drains
+> from their eyes, they kneel in their own colour and beam home. On screen today
+> they burst like any boss, and one message says "destroyed!". Only the words
+> and the debrief say "freed". See chapter 16.
+
+### Scene 5: the debrief
+
+This is the game's main storytelling, once after each of the first ten bosses. While
+it loads, Atlas flies figure eights through the dark: "Great job! Another one
+down." … "Let's go to the lab."
+
+Then the city from above, a miniature of the valley. Freed sectors glow in their own
+colours, the rest is red. Pip floats in the corner and talks.
+
+| Beat | Picture | Speaker |
 | --- | --- | --- |
-| Reinforced Frame | 5 | max HP +8 % |
-| Barrier Tuning | 3 | block Power cost −15 %, block dmg −5 % |
-| Parry Protocol | 3 | parry window +0.05 s, parry stun +0.3 s |
-| Auto-Repair | 3 | regen 1 % max HP/s out of combat |
-| Spike Plating | 3 | reflect 15 % of blocked dmg |
-| Last Stand | 1 | once per mission survive a lethal hit at 1 HP |
+| **Welcome** (first debrief only) | The whole valley | **Pip:** "Welcome back, Flux! Look at the valley." |
+| **What you changed** | The freed sector flares in its colour | Pip, one line |
+| **What you won** | A card with the copied weapon | Pip, one line |
+| **Vex reacts** | The camera swings to the Spire, Vex's face over it | Vex, one line, or one of the three big hologram scenes |
+| **Where next** | The camera travels to the next sector. Its Master stands over it as a hologram | Pip: the place and how hard it is |
+| **What is wrong there** | A card with the Master's portrait | Pip, one line |
+| **How to beat it** | Same | Pip, one tip |
+| **Off you go** | | **Pip:** "Gear up, then go! I'll mind the lab." |
 
-**Core Circuit (utility and special weapons)**
+It then opens into the lab. Closing the game halfway loses nothing: a debrief that
+never started is played at the next visit.
 
-| Node | Ranks | Effect / rank |
-| --- | --- | --- |
-| Energy Cells | 5 | max WE +3 segments |
-| Weapon Mastery | 5 | special weapon dmg +10 % |
-| Efficient Cores | 3 | WE cost −10 % |
-| Slide Boosters | 3 | slide cooldown −15 %, cost −5 |
-| Bolt Magnet | 3 | bolts +15 %, pickup radius +40 % |
-| Tank Capacity | 2 | +1 Repair Tank capacity |
+### Scene 6: the three hologram scenes
 
-Each board has six nodes (18 in all), laid out as a small tree: one root,
-two branches, three leaves.
+They take the place of Vex's reaction in three debriefs.
 
-**The Overload mod** (#100, `data/skills.ts` `OVERLOAD_PRICE`) sits on the
-Buster board's middle leaf but lives outside the chip economy: it is drawn
-in violet, costs no Skill Chip, is bought once for **2300 bolts** in
-Circuits, and a respec never refunds or removes it. It unlocks with the
-Gale Master's Gale Guard. On the first lab visit after the Gale Master, Pip
-announces it ("Hold a full charge 3 more seconds: OVERLOAD!") and opens
-Circuits on it (`PipNotice.vue`, once per profile).
+**The blueprint** (after Frost). A wireframe body turns in the air: a skull-faced
+capsule, five coloured lines running into it, one from each of the first five sectors.
+Beside it Atlas's ring stops spinning.
 
-**Special weapons** (the MegaMan "weapon copy") are separate from the boards.
-Each one comes from a boss, is equipped in one of **2 slots** and levels up
-through use (kills with that weapon grant weapon XP, 3 ranks). Equipping one
-tints Flux's arm cannon in its colour, as the classic did.
+**Atlas:** "…I was written from its first draft." … "It's building a body. Out of our
+valley."
 
-**Borrowed weapons** (`sim/borrowed.ts`, `models/weaponCapsule.ts`): in the TV
-show Mega Man took an android's skill for a while; here a mission can leave a
-**weapon capsule** that lends a copied weapon for that mission only.
+**Vex:** "My sketches! Magnificent, aren't I?" (laughs)
 
-- *The capsule* never reads as a health or energy pill: an upright glass
-  capsule hovering over an emitter plate, everything in the weapon's colour —
-  the orb inside, a small hologram of the weapon over it (three shards, a
-  flame, a lance, a lightning bolt, three leaves, a horseshoe, a drill bit,
-  a bubble and a little one, a crescent, three little drones), a tilted halo ring
-  wobbling round it, and a column of light out of the plate that fades
-  upward, so it is seen from across a room. Walking into it takes it: an orb
-  burst and a rising ring in its colour, a "weapon get" jingle, a toast with
-  the weapon's name and charges. It hangs under its room's group (portal
-  culling hides it with the room).
-- *The grant*: preferably a weapon Flux has **not won yet** (a taste of a Core
-  Master still ahead), else one of his that is not slotted, else any. It
-  fires through the real weapon system — same look, pierce, freeze, burn,
-  boss weakness — at the rank Flux has for it (rank 1 if never owned). **No
-  Weapon Energy**: each shot spends one charge (Scrap Burst 10, Flame Wave 8,
-  Ice Lance 8, Thunder Arc 6, Gale Guard 6, Magnet Pull 8, Drill Bomb 6,
-  Bubble Lance 8, Neon Blade 8, Drone Swarm 6; Gale Guard's charge is the cast,
-  hurling the leaves rides on it; a Thunder Arc with nothing to hit spends
-  nothing). At 0 it pops at the muzzle with a falling blip and the button
-  pops out. It never enters the hero's weapons or slots and never outlives
-  the mission; a **resumed** mission keeps the charges left and which
-  capsules are taken (the mission snapshot). Kills with a weapon Flux does
-  not own grant **no weapon XP**; lending one he owns trains it as usual.
-- *Another capsule*: the same weapon tops the charges back up (a full slot
-  walks past it and leaves it standing); a different weapon replaces it.
-  Placement lends one weapon per mission, so a second capsule is a refill,
-  never a trap that throws away charges.
-- *Where*: the climb's harder reward ledge (the crusher bridge's alcove) has
-  one as its prize, at the ledge's height, on the capsule's own plate (the
-  ladder shaft's ledge keeps its big health capsule). A regular story or job
-  map has a 35 % chance of one, in the middle of a treasure room (else a
-  side room off the main path). **Never in the tutorial.** All from the map
-  seed on a stream of its own, so the map, its spawns and every other seeded
-  draw are unchanged.
-- *The button*: a third weapon button left of the first slot, over the
-  second (the three make one block, low enough to stay clear of the coach's
-  look and fire glyphs on a landscape phone), in the weapon's colour, a
-  horseshoe of pips round it for the charges left (open at the bottom, where
-  its keycap `3` sits on desktop); no cost badge, no words.
-- *The first take in a profile* is taught the coach's way: the button
-  breathes inside the coach's pulsing ring, and over it a card shows its key
-  (`3`) or a tapping finger (the card is kept off a fight; the ring on the
-  button hides nothing); the first shot flashes the ring green and pops the
-  check. It waits while a scene lesson has the stage.
+**The reserve** (after Gale). Five beams strike the dome over the Fortress, and stop.
+Out at the edge, five more relays light up red.
 
-### Gear (loot)
+**Vex:** "Fine! I have MORE Masters." (laughs)
 
-| Slot | Main stat |
+**The Breach** (after Rotor). Ten relays fire.
+
+**Vex:** "Ten relays?! Nurse! NURSE!"
+
+The dome cracks.
+
+**Vex:** "No, no, NO! That shield was PATENTED!"
+
+It shatters.
+
+**Atlas:** "Shield's down. The Fortress is open."
+
+---
+
+## 7. Sector by sector: story, level, script
+
+Each entry has the story, the level with its set pieces, the boss, the optional
+mini-boss, and the script in playing order. Level numbers are the range the
+machines there can have. "Weak to" names the weapon that hurts the boss 2.5 times as much.
+
+Ice, wind, light, water: every sector has **one idea of its own**, taught where a
+mistake is harmless, then tested, then combined with older ones.
+
+### 7.1 Scrapyard (Lv 1–4) — "Wake-Up Call"
+
+**Story.** Junk canyons under a neon overpass. The Scrapper used to sort scrap for the
+worker-bots. Under the signal it smashes everything, and its crushers press out
+Hardhats for Vex.
+
+**Level.** A guided walk, one lesson per room: move and look, the charged shot, the
+Hardhat, the shield, a fight of its own, a chest, the slide, four special drones, a wheel
+and a trooper, a crate that turns out to be alive, the Repair Gel, a wall puzzle, a
+cliff with two drawbridges. No lesson can hold a player for good. A **hidden way**, reached by
+kicking up a wall nobody mentions, skips most of it.
+
+**Boss: the Scrapper.** Charges, tosses scrap, stomps, sends two small copies of itself.
+At half health the yard's magnet crane wakes and drops crates on Flux. A crate that lands
+on the Scrapper hurts it. No weakness. A first-time player is caught before the first
+defeat: "Don't you die on me there!" … "You get one more chance, I used a heal pack for
+you!"
+
+**Weapon won:** Scrap Burst, a three-way spray of scrap.
+
+| Moment | Line |
 | --- | --- |
-| Buster (arm cannon) | damage, plus charge speed / fire rate rolls |
-| Helmet | armor + HP |
-| Chest | armor + HP |
-| Boots | armor + slide / move speed |
-| Chip × 2 | pure affixes (crit, WE regen, bolts, element resist) |
+| Landing | **Atlas:** "Training time. I'll guide you!" |
+| Entrance | **Vex:** "Warm up act! The SCRAPPER!" |
+| Freed | **Atlas:** "Relay one lit. Nine to go." … "Scrap Burst copied." |
+| Debrief | **Pip:** "Welcome back, Flux! Look at the valley." … "The old crane is sorting scrap again." … "You copied Scrap Burst. It sprays three ways." |
+| Vex | "A junk crane? How… adorable." (laughs) |
+| Next | **Pip:** "Next stop: Blaze Refinery. Just a little tougher." … "Blaze Master is forging armor for Vex's machines." … "Block its fireballs. Slide past the fire waves." … "Gear up, then go! I'll mind the lab." |
 
-Rarity (weights at drop time): Standard 60 % (white), Tuned 28 % (blue),
-Prototype 10 % (purple), Legendary 2 % (orange). An item has an item level (the
-enemy or quest level) and 0–3 affixes by rarity. Gear **recolours Flux's
-model** in the Hero screen and in the first-person arm.
+### 7.2 Blaze Refinery (Lv 3–8) — "Meltdown Descent"
 
-**Workshop:** upgrade an item (+1 level, cost `25 × lvl^1.4` bolts, max +10),
-salvage an item for bolts, buy a Repair Tank (150 bolts), refill tanks.
+**Story.** The forge that casts plates for the machines and for Vex's body.
 
-## Missions
+**Level.** A platforming level that goes *down*: a ride on an old slag lorry over
+two hills under drone fire, then from the roof of a burning stack, 21 metres up, to
+the arena at its foot. Catwalks over lava, fire vents on a rhythm, rolling barrels,
+forge hammers, a lift through slag. Eight blue drones circle the roof for a timed
+shooting bonus. A hidden run full of small fire sprites.
 
-- **Story missions**, one chain per sector: reach the sector core → defeat the
-  Core Master. Beating a boss unlocks its weapon and the next sector.
-  Beating the Fortress plays the ending, "First Free Morning" (#102), whose
-  end card offers **New Game+**.
-- **Story stage set pieces** that are optional or timed: the Deep Mine's
-  **ore cart** (#111), an optional ride from the Chasm's east island over a
-  trestle, down a steep drop, through the corridor and across the Mole
-  Warren (Atlas drives, Flux shoots; `hint.drill.board` / `.dip` /
-  `.arrive`), and the Blackout Boulevard's **power cuts** (#110,
-  `sim/lightPulse.ts`): a 9 s cycle with a 1 s warning (two dips, a whine)
-  and 2 s of dark; the Blink Run's pulse bridges go out with the dark
-  (`hint.neon.blackout`). The dips stay under three flashes a second.
-- **Jobs**, the repeatable Blades jobs. The terminal shows 3 at a time. Taking
-  one generates a fresh map from `(sector, seed)`. Templates:
-  - *Scrap Duty*: destroy N (6–12) enemies of type X.
-  - *Data Recovery*: collect N (3–5) data cores scattered across rooms.
-  - *Rescue*: find the stranded worker-bot and escort it to the exit beacon.
-  - *Elite Hunt*: defeat the named elite.
-  - *Supply Run*: open N (3–4) supply chests.
-  - *Purge*: clear every room.
-  - *Tower Run* (`climb`): a platforming stage instead of a labyrinth — climb
-    the sector's tower, drop into the arena at its foot and beat its Core
-    Master again (below). Rolls only in sectors whose boss is already down, so
-    right after the tutorial the Scrapyard tower (a Scrapper rematch) is the
-    first; the first time one becomes possible it is put on the board (the
-    newest job makes way), after that it rolls like any job. Pays like a boss
-    job (a guaranteed Prototype roll). Its card wears hazard stripes, an
-    arrow up and a red "Rematch: {boss}" chip.
-- **Rewards:** XP + bolts + one item roll (rarity bias grows with difficulty).
-  A rewarded ad offers **×2 bolts** on the results screen.
+**Cameo:** Blaze is caught working a crate press. He turns, waves in a panic, backs off
+toward the door with his eyes on Flux, and leaps over the wall.
 
-**The climb** (`world/climbGen.ts`, `world/climbMesh.ts`, `sim/climb.ts`): a
-MegaMan stage in first person, one "screen" per verb, and **still no jump**:
+**Boss: Blaze Master.** Fire waves, flame bursts, leaping slams, rings of flame; at half
+health a fire tornado. Weak to Gale Guard, which Flux won't have on a first run.
 
-1. **Ground hall:** the pad, a staircase up to a gallery, a Wall Cannon on it.
-2. **Ladder shaft:** a ladder up the wall; a side ladder (lit green) to a
-   reward ledge that leads nowhere else.
-3. **Rolling stairs:** three lanes up a wide staircase; scrap balls drop out of
-   hatches in the gantry at the top and roll down into the gutter. Each
-   lane's lamp goes amber, then blinks red before its ball; the lanes fire
-   staggered, so one is always free. A ball costs 16 % of the health.
-4. **Lift hall:** a shuttle crosses a pit on a loop, then a lift rides up once
-   stood on (and comes home once left). Rotor Drones rise and sink with Flux.
-5. **Crusher bridge:** a one-cell walkway over a pit under two or three piston
-   crushers: a lamp blinks, a click, a red ring fills on the walkway, the head
-   slams, holds, rises. Under it: 20 %. A safe cell between them has a spur
-   and a side ladder to the second reward ledge, whose prize is a
-   borrowed-weapon capsule (*Borrowed weapons*).
-6. **Drop descent:** terraces a storey apart, one-way drops down to the floor;
-   Wall Cannons on the terraces, a walker at the bottom, the boss shutter.
-7. **Arena** at y = 0 behind the usual shutter and entrance.
+**Mini-boss: the Steel Hound**, a furnace dog that circles, lunges, breathes fire and
+howls embers down.
 
-The route never changes; the seed varies the details (a mirrored tower, which
-column the stairs climb, two or three crushers and their beat, the scrap-ball
-rhythm, the shuttle's pace). **Pits:** a fall costs 15 % of the health and
-puts Flux back on the last checkpoint (every section's entry, the far ledge
-of the lift hall, the floor before the shutter) out of a darkening fall — the
-stick is ignored for half a second so a held "forward" does not walk straight
-back in. A resumed climb starts on its last checkpoint. No corridor traps
-here: the climb brings its own.
+**Weapon won:** Flame Wave, a fireball that rolls along the floor and sets machines
+burning.
 
-The **first mission** (tutorial: "Wake-Up Call", Scrapyard) starts with no menu
-and is a **guided walkthrough** (`sim/walkthrough.ts`): nobody reaches the
-Scrapper without every basic control and mechanic. Every door on the path
-from the pad to the boss starts locked (red lamp); a room's door opens by
-itself (yellow lamp, chime, a pulse) once its lesson is done:
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Refinery. It runs hot. Mind the vents." |
+| On the lorry | **Atlas:** "Vex's old slag lorry. It still runs. Hold on and shoot!" … "Over the top! Downhill now, drones ahead." |
+| Entrance | **Vex:** "The oldest! The hottest! BLAZE MASTER!" |
+| Freed | **Atlas:** "Flame Wave copied." |
+| Debrief | **Pip:** "The chimneys burn clean again. Nice work!" … "You've got Flame Wave now. Fire melts ice!" |
+| Vex | "Side effect noted. Increasing the dose." |
+| Next | **Pip:** "Cryo Plant is next. The machines hit harder there." … "Frost Master keeps all the coolant. The city's overheating." … "Block its ice shots, then fire back!" |
 
-1. **Start room:** look and move, then the training drone: quick shots skip
-   off its bubble, only a charged shot pops it.
-2. **A Hardhat** (shoot when it peeks), then a glowing crate only a charge
-   breaks.
-3. **A Shield Trooper:** down, and at least one block or parry.
-4. **A Stomper:** down, and at least one slide out of its red ring.
-   **Then the Repair Gel**, in the corridor out of the Stomper's room: its
-   door opens as usual, but halfway down a pressure plate clicks, a sheet of
-   fire fills the passage and the door ahead slams shut. Flux is left on
-   exactly a quarter of his bar (never lower, never lethal, whatever the 60 %
-   scaling), the room behind him cleared and nothing awake within 15 m (the
-   plate waits for that). A beat later the gel lesson comes on (a gel flies
-   into its button if he carries none); the door opens again once a gel is
-   used. A resumed tutorial never springs it twice.
-5. **A chest:** opening it unlocks the boss shutter.
+### 7.3 Cryo Plant (Lv 6–11) — "Glacier Run"
 
-The cast is scripted (one teaching machine per room, side rooms at most 1–2
-Hardhats; no Guardroid or elite before the Scrapper). If a teacher dies before
-its skill was used, a Rotor Drone or another Stomper beams in, up to three
-times, then the door opens anyway. Progress survives the mission snapshot, and
-the hub's Scrapyard card replays the tutorial until it is done. It should take
-about 4 minutes; damage is scaled down to 60 % until the mini-boss.
+**Story.** White domes and coolant pipes. The coolant runs uphill, to the Fortress,
+because whatever Vex is building there runs hot.
 
-**As built (2026-10-04).** The first mission is a hand-built stage
-(`world/stages/tutorial.ts`): charge, crate, block, the gap, the chest, the
-slide, then three fighting rooms (two rotor drones; a running wheel and a
-Shield Trooper; a crate golem), the gel corridor and a breather before the
-Scrapper (the shutter waits for the gel lesson). Every lesson room has a
-**hologram** of Flux doing the move on a loop with its input lit over its
-head (`fx/lessonHologram.ts`; no cards, no first-person demo), a big yellow
-arrow over each target, and the door in shuts behind Flux. The slide lesson
-holds the Stomper's leap overhead until he slides. **After every Master**
-(the tutorial's Scrapper too, not Vex) the copied weapon is equipped at
-once, its arm hangs before him as a hologram, and a lesson room behind the
-arena teaches it on blue drones that never fire; its pedestal then lights,
-and stepping on it (or B) beams him out. The next stage's beam-in room
-teaches a weapon only to a player who left before learning it.
+**Level.** All about footing. Ice keeps Flux sliding, spikes wait in the pits, frost
+throwers sweep the lanes, icicles fall where a shadow grows, cracked ice pillars open
+shortcuts.
 
-**The objective trail** (`fx/objectiveTrail.ts`, `MissionObjects.target`):
-once the walkthrough is done, small yellow chevrons on the floor lead along
-the navigation path to the main objective (the boss shutter, the elite, the
-nearest target, core, supply chest or worker-bot). At most six, from 1.5 m to
-about 8 m ahead, faint, a slow wave travelling toward the goal; hidden in a
-fight, during a scene lesson and once the target is close and in sight.
+**Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice.
 
-**The objective locator** (`sim/locator.ts`, `ObjectiveLocator.vue`): a yellow
-triangle drawn over the view, so it shows the goal through walls. On a boss
-map it marks the Core Master's arena (a skull in the triangle), elsewhere the
-trail's goal. It shows for 5 s, then sleeps for 30 s of play (pauses and
-modals never spend it) and never pops over a fight, a scene lesson or the
-walkthrough; a due locator waits for the next quiet moment. In view it hangs
-over the goal pointing down; out of view it rides the screen edge pointing
-toward it. A boss locator retires for good once Flux is within 10 m of the
-shutter; a job's keeps cycling but skips its turn while the goal is that close.
+**Boss: Frost Master.** Ice volleys, freezing floors, dash slashes; at half health
+"absolute zero". Weak to Flame Wave.
 
-There is no chip for the locator's cooldown in the top row: a clock for a
-triangle nobody had been told about only puzzled players.
+**Mini-boss: the Icebreaker Brute**, a huge iced-over Guardroid with a shield of ice and its
+core on its back.
 
-**The boss shutter reads as danger** (`buildDoor` boss branch): the same
-livery in every sector, yellow-and-black hazard stripes on the jambs, lintel
-and every other slat, a robot skull over the gate whose eyes are the door's
-state lamp, two red beacons sweeping light fans across the corridor, a red
-pool of light and three chevrons marching into the gate on the floor. The
-first sight of it from ~9 m sounds a klaxon with a faint red pulse. Once the
-boss falls the kit powers down, so the way out reads as safe.
+**Weapon won:** Ice Lance, which pierces, chills and slows.
 
-### Maps
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Coolant's flowing uphill. To the Fortress." |
+| Entrance | **Vex:** "Chill, little droid. FROST MASTER!" |
+| Freed | **Atlas:** "It left us something." … "Ice Lance copied." |
+| Debrief | **Pip:** "Coolant's flowing home. The city can cool down." … "Ice Lance is yours. Ice beats lightning!" |
+| Hologram | **The blueprint** (chapter 6) |
+| Next | **Pip:** "Next: Volt Tower, downtown. A real step up." … "Volt Master pours our power into the Red Signal." … "It teleports a lot. Shoot down its orbs." |
 
-Maps are generated procedurally on a cell grid with 3 m cells:
+### 7.4 Volt Tower (Lv 9–15) — "Rail Rush"
 
-- 6–11 rooms (rectangles of 3×3 to 7×7 cells), connected into a spanning tree
-  plus 1–2 loops by 1-cell corridors. Doors are sliding shutters between rooms
-  and corridors (the boss door is a double shutter).
-- Room roles: `start` (teleporter pad), `combat`, `treasure` (chest, sometimes
-  locked behind an elite), `objective` (data core, rescue bot), `boss`, `exit`.
-- Walls, pillars, pipes, crates and barrels come from the sector theme, with
-  wall panels and light strips for readability.
-- Navigation uses the same grid for circle-vs-grid collision, grid ray line of
-  sight, and A* for tap-to-move and enemy chase.
-- **Heights (the climb only;** `MapData.terrain`**, absent on every labyrinth
-  map, which stays flat at y = 0):** a floor height per cell, ramp cells whose
-  floor rises across them (drawn as steps, walked as a slope), pit cells with
-  no floor, per-room wall tops (a shaft is tall), ladders on cliff faces,
-  lifts, crushers, scrap-ball lanes, checkpoints, reward ledges and machine
-  posts. Flux has feet: gravity, a 0.5 m step-up, ground snap down stairs and
-  onto a lowering lift, a tenth of a second of grace over a pit edge. A floor
-  higher than a step above his feet is a wall; a lower one is a drop (one
-  way). A lift is a solid column under its deck. **Ladders:** push toward the
-  wall to climb, away from it to go down, so forward climbs when facing the
-  ladder and forward descends when walking off its top onto it; the top steps
-  off by itself, the foot lets go by itself, Slide drops off. Controls are
-  unchanged. Tap-to-move never routes up a cliff: up only by the stairs, down
-  any drop; ladders and lifts are the stick's (the objective trail still shows
-  the way up them). Machines keep to their own platform (`Enemy.floor`, a
-  leash); a floor blast or a melee blow from another level misses.
-- **Corridor traps** (`sim/traps.ts`, `models/traps.ts`): one or two per
-  regular map, so the walk between rooms is something to watch. Placed from
-  the map seed on their own stream (the map itself never changes), in
-  corridors on or just off the main path, longer ones first; never a start
-  room's corridor, never the boss shutter's, never a door's own cell.
-  - *Flame jet:* nozzles in one wall or both. Idle 1.8 s → warn 0.8 s (the
-    nozzles glow and spit sparks, a hiss, a strip on the floor lights up) →
-    a sheet of fire across the whole corridor for 1 s → cool.
-  - *Swinging blade:* a pendulum from a gantry on the wall tops, sweeping the
-    passage wall to wall every 2.4 s; a whoosh as it comes down, a red line on
-    the floor where it swings, its shadow running along it.
-  - A hit is 12 at level 1 (scaled like the machines' damage), unblockable (a
-    red-ring rule: Slide's i-frames go through), with the usual hurt
-    i-frames. Flux only: machines walk through. While a fight is on, every
-    trap parks (a flame holds its idle, a blade latches at the top of its
-    swing), so a trap never lands on top of a fight. They hang under their
-    corridor's room group, so portal culling hides them with it; sound and
-    sparks only from a room on screen.
+**Story.** The rainy neon downtown, the street from the intro. The tower powers the Red
+Signal, so the signal is strongest here.
 
-### Scene lessons (mechanics, not inputs)
+**Level.** A power yard with floor panels that pulse with current, a climb up a coil
+tower, then a long ride on a maglev cart over the void. Atlas drives, Flux shoots.
 
-The coach teaches inputs; four mechanics get a scene built for them instead
-(`src/game/sim/lessons.ts`, `LessonLayer.vue`). No words: a glyph rides on the
-subject, a wrong try shakes it, success pops a check. One at a time, once per
-profile; while one is on screen the coach keeps to survival glyphs plus move
-and look. A subject out of view gets a bubble with the lesson's own glyph at
-the screen edge, only while the player is in its room (never a chevron: one
-read as "go this way" and led two playtesters back to the start).
+**The hack**, on landing. The view flashes red, then amber.
 
-1. **Charge shot**, right after the first beam-in: a training drone hovers
-   ahead of the pad in an energy bubble. Quick shots skip off it ("TINK");
-   a charged shot pops it (a few bolts drop). In the walkthrough the start
-   room's door stays shut until it pops; its glyph waits until move and look
-   are learned (or 10 s, or a bounced shot), and an early release shakes it.
-2. **Crates need a charge.** Supply crates only break to a charged shot, a
-   copied weapon or a blast; quick shots bounce off. In the walkthrough's
-   Hardhat room, once it is quiet, a crate glows (one is beamed in if the room
-   has none) with the hold glyph on it.
-3. **The special weapon**, in the first mission after one is won: as soon as
-   a room is quiet, three drones beam in asleep, in a row exactly one spread
-   apart (a line for the piercing weapons). The weapon's key (`1`) or its
-   breathing button carries the glyph, and guide lines fan out to the drones:
-   one press takes all three. Shot down with the buster instead, it tries
-   again in a later room (three times, then it retires).
-4. **The Repair Gel.** A playtester never understood why a heal "appeared out
-   of nowhere" at low health, or how many he had. In the walkthrough it comes
-   after the gel corridor's trap (Missions); elsewhere, for a player who never
-   learned it, at the first calm moment under half health with a gel carried.
-   Its subject is the gel button: it pulses under a card with its key (`H`) or
-   a tapping finger and a gel pouring into a heart that fills green; using
-   one pops the check. Health back another way ends it unlearned. Meanwhile
-   the coach's own tank glyph stands aside; afterwards it works as before.
+| Speaker | Line |
+| --- | --- |
+| Atlas | "Volt Tower. My circuits tingle!" … "Flux… something's in the—" |
+| Vex | "Let's see what's in that empty head…" … "Unwritable?! How RUDE." |
+| Atlas | "…You kept it out. Thank you." |
 
-**The gel is a resource on screen** (`ActionButtons.vue`, `HudBars.vue`): the
-button never pops in. It shows a pip per gel carried and hollow pips for the
-room left (Gel Capacity), the gel visible in the flask; dimmed at full health
-("in stock, nothing to repair"), glowing when hurt, breathing under half, the
-empty flask faint when none are left. A press with nothing to repair shakes
-it. A gel found flies from the middle of the view into the button; a gel used
-drains out of it, an orb of it flows up into the heart, and the missing
-segments fill green one by one before they settle to yellow (the repair is
-instant; the bar catches up, and a hit on the way cancels the show).
+**Boss: Volt Master.** Chain lightning, orb storms, teleports; at half health a
+short circuit. Weak to Ice Lance.
 
-### Hub
+**Mini-boss: the Arc Spider**, which keeps to the walls and strings lightning
+between pylons.
 
-After a mission the game goes to the **Hub**. It is a UI screen over a live 3D
-backdrop of Flux idling on the teleporter pad in Gauss's lab. The tabs are
-**Missions** (the stage select plus the job board), **Hero** (gear, stats,
-3D paper doll), **Circuits** (skills) and **Workshop**. The Hub is a menu,
-not a town: there is no building. Once the ending has played, Gauss stands
-awake in the lab beside the pad.
+**Weapon won:** Thunder Arc, lightning that jumps from machine to machine.
 
-**The stage select** (#103, `MissionsTab.vue`, `QuestCard.vue`): each
-Master's portrait on a tile in its signature colour. Beaten ones are
-greyed with a tick, the next one pulses, locked ones are a silhouette; the
-story stays linear. A story mission's card wears its Master's face and
-colour, and while the mission loads a boss splash plays
-(`hud/MissionLoading.vue`): the Master strikes in and its name types on,
-inside the load's own wait, never adding to it.
+| Moment | Line |
+| --- | --- |
+| The ride | **Atlas:** "Hands off the controls — I'll drive, you shoot." |
+| Entrance | **Vex:** "Blink and you'll miss it! VOLT MASTER!" |
+| Freed | **Atlas:** "The signal's lost its power station." … "Thunder Arc copied." |
+| Debrief | **Pip:** "Vex's face keeps flickering now. Did you see?" … "Thunder Arc is yours. Lightning beats wind!" |
+| Vex | "I am… per-fect-ly… FINE." |
+| Next | **Pip:** "Next: Sky Docks, way up high. Tough machines." … "Gale Master runs Vex's airships, day and night." … "Block the feathers. Parry when it dives!" |
 
-**The upgrade tour.** The first return to the lab walks the player through
-the one loop that matters (`components/hub/hubLesson.ts`, `HubLesson.vue`):
-Workshop tab → upgrade the buster (damage) → select the chest armour →
-upgrade it (defence) → back to Missions. Everything but the target is dimmed
-and inert, a hand (a cursor on desktop) glides to each target and taps, and
-Flux strikes the victory pose after each upgrade. Steps follow the game's
-state, never a timer. The wallet is topped up once so both upgrades are
-affordable; a player who already upgraded something skips the tour, and a
-close button ends it any time.
+### 7.5 Sky Docks (Lv 13–19)
 
-Death means **System down**. The options are *Reboot* with a Repair Tank,
-*Reboot* for a rewarded ad (once per mission, full HP) or *Retreat to the
-lab*. Retreating fails the mission: the player keeps the XP and bolts earned
-and loses the quest progress.
+**Story.** Floating docks over a sea of clouds. Every part for Vex's body passes
+through on an airship.
 
-### Global leaderboard
+**Level.** Gaps to leap, moving and bobbing platforms, a wind tunnel with pillars to
+hide behind, turbine towers, a long narrow bridge to the gate.
 
-The board ranks **lifetime XP**: every point of experience Flux has earned,
-still counting past the level-40 cap, so it only ever grows. The hero level is
-shown beside it. Every mission end (win or defeat) reports it, once the result
-screen is up, and a request goes out only on a personal record.
+**Boss: Gale Master.** Feather fans, tornadoes, dives; at half health a razor cyclone.
+Weak to Thunder Arc.
 
-- **Results screen:** a gold rank chip under the mission name,
-  "#1,204 of 2,500 players", grouped for the player's language. It renders
-  nothing when there is no honest number to show.
-- **Hub:** a leaderboard pill in the top bar opens the top 100 (rank, player,
-  experience, level) with the player's own row highlighted.
-- **Backend:** Cloudflare Worker `mega-adventure-leaderboard` over one D1
-  table (`worker/`, runbook `worker/SETUP.md`): one edge-cached GET per session,
-  signed POSTs, a lifetime-XP cap of 100 M. The Worker and D1 keep their
-  pre-rename names on purpose: renaming would move the live URL.
-- **Poki, Yandex, Playgama** can't call it. They bake a MODELLED board
-  (`data/leaderboard-seed.json`, `pnpm leaderboard:seed`): 2,500 players from a
-  stated retention curve, histogram only. The chip still gives an exact rank;
-  the top-100 list is hidden there, so no invented player names are ever shown.
-- **Names** are generated (`Servo852031`) unless the portal supplies one
-  (CrazyGames username). Nobody is asked to type a name.
-- Playgama's own hosted board is off until Mega Droid has one on the
-  Playgama dashboard.
+**Mini-boss: the Storm Hornet Queen**, a flyer that summons drones and gets its stinger
+stuck in the floor.
 
-## Monetization and portals
+**Weapon won:** Gale Guard, leaves of wind that circle Flux as a shield and can be hurled.
 
-- **Rewarded:** revive on defeat (once per mission), ×2 bolts on the results
-  screen, and the Workshop **Supply Drop** (40 + 20 × level bolts, every 4
-  minutes, cooldown kept in the save). Every rewarded button is hidden unless
-  an ad is actually ready.
-- **Interstitial:** only between missions, and always BEFORE the results
-  screen appears. None in the first 3 minutes of a session, then at most one
-  per 121 s. GameMonetize, GameDistribution and GamePix also get the
-  moderation-required first-load ad.
-- **Gameplay bracket:** `gameplayStart` only while a mission is in its play
-  phase with nothing on top of it; `gameplayStop` for every modal, ad, hidden
-  tab, platform pause and the hub. CrazyGames `happytime` on a mission win.
-- **Pause and audio:** ads, a hidden tab and a platform pause freeze the loop
-  AND silence all audio. A modal freezes the loop but keeps the sound (the
-  results fanfare, the Options sliders).
+**Also:** at the lab, Pip announces the **Overload**: "The Gale Master's core taught
+me a trick. Hold a full charge 3 more seconds: OVERLOAD!"
 
-## Art direction
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Every part for its body goes through here." |
+| Entrance | **Vex:** "Next, please! GALE MASTER, blow him away!" |
+| Freed | **Atlas:** "No more parts reach the Fortress." … "Gale Guard copied." |
+| Debrief | **Pip:** "The airships turned around. Clear skies again!" … "Gale Guard is yours. Its leaves block shots." |
+| Hologram | **The reserve** (chapter 6) |
+| Next | **Pip:** "Now the city's edge: Polarity Works. Much tougher." … "Magnet Master took the tram rails for Vex's freight." … "It pulls you in. Block the clamp!" |
 
-- **Low poly, rounded, never cubey.** Everything is built from capsules,
-  spheres, lathes and tori at modest segment counts (8–16) with **smooth
-  normals**. The shading is **toon** (3-step gradient ramp) with **inverted-hull
-  outlines** (dark navy, never pure black). Proportions follow the classic
-  sprite era: big head, round shoulders, oversized boots and forearms, short
-  torso.
-- Palette: saturated primaries on light, clean sector backdrops. Flux is
-  pearl `#eef0f3` armour over a graphite `#3a3f4b` undersuit, with a dark
-  visor band (`#161a22`) and one amber plasma `#ffa733` for his eye-lights,
-  hex chest reactor, cannon vents and back-fin edges. He has no face. Gear
-  repaints the armour shells and the plasma; the undersuit, visor and piston
-  steel never change. Enemies read by silhouette and by a signature colour
-  (Hardhat yellow, Trooper green, Drone red, Stomper purple, Roller orange,
-  Brute steel).
-- VFX: pooled additive sprites for pellets, charge glow, sparks, ring shocks,
-  bolt pickups and the **orb-ring death burst**. Hit-flash is a white emissive
-  pulse. Damage numbers are pooled DOM elements. Screenshake, hit-stop on crits
-  and parries.
-- Audio: all SFX and music are synthesized at runtime, chiptune-style (square
-  and triangle waves plus noise), with drop-in override files under
-  `public/audio` (Phase 3).
+### 7.6 Polarity Works (Lv 16–22)
 
-## Feel (the non-negotiables)
+**Story.** A steel foundry under red and blue poles, casting the claws of Vex's body.
 
-- Tap-fire must hit **the same frame** and a charged release must feel heavy:
-  a muzzle flash, recoil on the arm, hit-stop and a camera kick.
-- Every enemy attack is readable a beat ahead (telegraph ring plus a body wind-up).
-- Loot pops: chests burst open with light shafts, items fly out, and rarity
-  sets the colour of the beam.
-- Level-up is an event: a full-screen flash, a jingle and the attribute pick.
-- The first 10 seconds are already gameplay.
+**Level.** Magnet rails drag Flux along; shooting a red-blue plate flips them. Conveyor
+lanes out of step, crane shuttles, a polarity trench.
 
-## Deliberately not in the game
+**Boss: Magnet Master.** Homing horseshoes, a pull that ends in a clamp, a charge down a
+rail; at half health a storm of scrap. Weak to Drone Swarm, the weapon of the *last*
+Master.
 
-Town building, the endless Abyss, lockpicking minigame, crafting from
-materials, PvP arena, timers/energy systems, a second currency.
+**Mini-boss: the Lodestone Golem**, which hauls Flux in and throws its own orbiting scrap.
 
-## Standard requirements block
+**Weapon won:** Magnet Pull, a homing horseshoe that cracks shields and yanks flyers down.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "A foundry. It's casting claws." |
+| Entrance | **Vex:** "Attractive, isn't it? MAGNET MASTER!" |
+| Freed | **Atlas:** "The foundry's cold. No more claws." … "Magnet Pull copied." |
+| Debrief | **Pip:** "The trams are rolling again. Ding ding!" … "Magnet Pull cracks shields. Perfect for the next Master." |
+| Vex | "Repelled? Me? Im-POSSIBLE!" |
+| Next | **Pip:** "Next: Deep Mine, deep underground. Seriously strong machines." … "Drill Master trapped the worker-bots down the shaft." … "It digs under you. Step off the mark!" |
+
+### 7.7 Deep Mine (Lv 19–25)
+
+**Story.** Ore for Vex's armour, and worker-bots trapped at the bottom.
+
+**Level.** From the headframe 18 metres down. Falling stalactites, cracked rock that
+breaks to a full charge, a mine lift, moles under the floor, and an optional **ore cart**
+ride over a chasm: "Ore cart's rolling! I steer, you shoot the moles."
+
+**Boss: Drill Master.** Dives head first into the floor and erupts under Flux, lobs
+drill bombs, flies at him drill first, spinning. At half health an earthquake, and burrowing
+with decoy mounds. Weak to Magnet Pull.
+
+**Mini-boss: the Burrow Wyrm**, a segmented mining worm.
+
+**Weapon won:** Drill Bomb, which bores ahead, bursts and breaks cracked rock.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Ore for its armor. Dug right here." |
+| Entrance | **Vex:** "Time for a deep check-up! DRILL MASTER!" |
+| Freed | **Atlas:** "The mine's quiet. No more ore." … "Drill Bomb copied." |
+| Debrief | **Pip:** "The worker-bots are back up in daylight." … "Drill Bomb goes boom. Save some for the boss!" |
+| Vex | "Hmph. A new low. Literally." |
+| Next | **Pip:** "Next: Tidewater Locks, down by the water. Very tough." … "Tide Master is flooding the canals for Vex's barges." … "Slide under its waves. Pop the bubbles!" |
+
+### 7.8 Tidewater Locks (Lv 22–28)
+
+**Story.** With the airships gone, Vex sends its freight by barge.
+
+**Level.** Water. Wading slows, deep water hurts, a tide rises on a clock and chases Flux
+up a flight of steps, a flooded lock drains when he shoots its valve.
+
+**Boss: Tide Master.** Lance thrusts, tidal waves, slow bubbles; at half health a
+whirlpool and a rising flood. Weak to Drill Bomb.
+
+**Mini-boss: the Puffer Matriarch**, a crowned queen of the puffer mines who bounces
+round the room.
+
+**Weapon won:** Bubble Lance, a big bubble that rolls through everything in its way.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Barges now. Vex found another way." |
+| Entrance | **Vex:** "Wave goodbye, droid! TIDE MASTER!" |
+| Freed | **Atlas:** "Locks shut. The barges stay home." … "Bubble Lance copied." |
+| Debrief | **Pip:** "Clean water's flowing into the valley again." … "Bubble Lance rolls through crowds. The boss hates bubbles!" |
+| Vex | "The tide will turn! …Won't it?" |
+| Next | **Pip:** "Next: Blackout Boulevard, the dark rooftops. Really dangerous." … "Neon Master switched off every window downtown." … "Its blade flies out and back. Dodge twice!" |
+
+### 7.9 Blackout Boulevard (Lv 25–31)
+
+**Story.** Rooftops at night. Vex blacked out downtown so that only its own billboards
+shine.
+
+**Level.** Bridges made of light, solid only while lit. Some blink, some answer a switch.
+Every nine seconds the power fails for two: "Power's failing! Cross when the lights come
+back." Searchlight drones hunt over the roofs. A wall-kick shaft hides a weapon.
+
+**Boss: Neon Master.** A duellist who stays on Flux's heels: a spinning lunge, a whirlwind
+dash, slashes, and two shadow copies when the lights go down. It throws its blade only at
+someone who keeps away. At half health a grid of lasers. Weak to Bubble Lance.
+
+**Mini-boss: the Glitch Stalker**, which blinks, splits into holograms and draws
+laser lines on the floor.
+
+**Weapon won:** Neon Blade, a blade of light that cuts on the way out and back.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Lights out. Except Vex's face." |
+| Entrance | **Vex:** "Lights! Camera! NEON MASTER!" |
+| Freed | **Atlas:** "Lights on. Vex lost its screens." … "Neon Blade copied." |
+| Debrief | **Pip:** "Downtown's glowing pink tonight. So pretty!" … "Neon Blade cuts twice. The next Master fears it!" |
+| Vex | "Who turned the lights ON?!" |
+| Next | **Pip:** "Next: Rotor Run, the sky airfield. Almost the toughest." … "Rotor Master fills the sky with cargo drones." … "It blows you back. Slide under the gusts!" |
+
+### 7.10 Rotor Run (Lv 28–34)
+
+**Story.** A sky airfield, and the last supply line.
+
+**Level.** Leaps in a crosswind, drones as stepping stones, and a flight on a cargo
+quadcopter through waves of Hornet Rotors: "All aboard! I fly, you shoot."
+
+**Boss: Rotor Master.** Drone swarms, a downdraft, dives; at half health a carpet of
+bombs. Weak to Neon Blade.
+
+**Mini-boss: the Saw Gyro**, a battle top that bounces off walls until it is dizzy.
+
+**Weapon won:** Drone Swarm, three little drones that find their own targets.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Drones. Its last supply line." |
+| Entrance | **Vex:** "The grand finale! ROTOR MASTER!" |
+| Freed | **Atlas:** "Every line's cut. Vex is alone." … "Drone Swarm copied." |
+| Debrief | **Pip:** "The drones deliver to the worker-bots now." … "Drone Swarm is yours. Three drones find their targets." |
+| Hologram | **The Breach** (chapter 6) |
+| Next | **Pip:** "Last stop: Vex Fortress. The toughest place there is." … "Dr. Vex Mk-I can't hide behind a shield now." … "It borrows the Masters' attacks. Pack Repair Gel!" |
+
+Between landings Atlas counts the relays: "Two relays! Vex is sulking." … "Halfway
+there! Vex is sweating." … "Six relays! The city wakes up." … "One Master left.
+Almost!" … "Shield's down. Vex is next!"
+
+---
+
+## 8. The finale, the ending and New Game+
+
+### 8.1 Vex Fortress (Lv 31–40)
+
+The longest level, in three acts. It throws everything the ten Masters taught back at
+Flux.
+
+1. **The Outer Wall.** A beach landing, snipers, a moat, a climb under fire. At the gate
+   stands the **Gatekeeper**, a tank.
+2. **The Works.** Every Master's trick once more: conveyor rails, light bridges, a flood
+   vault, falling rock, wind. At its end the **Twin Masters**, echoes of Blaze and Frost
+   fighting side by side.
+3. **The Spire.** Cages down, a reactor run, the last checkpoint.
+
+The optional challenge room holds the **Sentinel Prototype**, behind three shield drones.
+Empty assembly bays stand along the way, a frame with clamps and no part in it.
+
+| Moment | Line |
+| --- | --- |
+| Landing | **Atlas:** "Half-built. You did that." |
+| Over the loudspeakers | **Vex:** "Welcome to my clinic! Take a seat… FOREVER!" (laughs like a maniac) |
+
+### 8.2 Dr. Vex Mk-I: the Core Descent
+
+One fight on three floors, each deeper in the Spire, each with a retry point.
+
+| Stage | Place | What happens |
+| --- | --- | --- |
+| 1 | **The roof** | Under a thunderstorm. Lightning strikes a ring near Flux every few seconds |
+| 2, from 65 % health | **The reactor hall** | The roof gives way. Fire, shock and gusts take turns |
+| 3, from 30 % health | **The Core ring** | The floor goes too. A narrow walkway round a molten core, and Vex attacks faster |
+
+Vex uses attacks stolen from every Master and has no weakness, because it took a piece of
+everyone.
+
+| Moment | Line |
+| --- | --- |
+| Entrance | **Vex:** "Behold! My new body! Mark ONE!" **Atlas:** "That's Vex. The real one." |
+| Its attacks | **Atlas:** "Fire!" "Ice!" "Volt!" "Wind!" "Scrap!" |
+| The falls | **Atlas:** "Lightning! Move when the ring lights up!" … "The roof's giving way!" … "Down to the Core! Don't fall in!" |
+| Half health | **Vex:** "Masters! OBEY your doctor!" … "Why won't they LISTEN?!" **Atlas:** "Because they're free." |
+| It falls | **Vex:** "I'll get… a second opinion…" |
+
+> **[Planned]** A picture for the half-health beat: Vex's last Red Signal rolls over the
+> valley and breaks on the ring of free relays. Today the exchange is only spoken.
+
+### 8.3 The Grand Master Bot
+
+Vex, sinking, presses a big red button. **Atlas:** "Vex is pressing something... Brace
+yourself!" The Fortress rumbles. Back on the roof, ten bodies drop from the sky and lock
+together: Drill and Tide as feet, the Scrapper's chest, Volt and Magnet as shoulders,
+Blaze's cannon and Frost's lance as arms, Gale and Rotor as wings, Neon's head.
+
+It has two and a half times Vex's health and comes apart one part at a time.
+
+| Part | Its attacks | Atlas |
+| --- | --- | --- |
+| **Arms** | Fans of fire, ice | "Its arms first! The cannon and the lance!" |
+| **Feet** | Stomps that send shockwaves. Without feet it sinks | "Now the feet! Block the shockwaves!" |
+| **Head** | A laser across the roof | "It's down low. The head is in reach!" |
+| **Core** | Every Master's attack, at random | "The core is open! Finish it!" |
+| From the head on | The **Prism Cannon**: a ring of the ten Masters' colours, then a wide beam | "Prism Cannon! Shield up!" |
+
+Each part is weak to the weapon its Master was weak to. The whole run's collection pays off
+here. **Atlas:** "Vex is down. We did it!"
+
+### 8.4 The ending: "First Free Morning"
+
+A 60-second film, the credits, then an end card. No ads.
+
+| Time | Picture | Line |
+| --- | --- | --- |
+| 0–16 s | **The valley** under the red signal. A white ring rolls out from the Spire. The relays come back one by one | **Pip:** "The Grand Master falls. Vex's Red Signal dies with it." … "One by one, the relays come home, each in its own colour." |
+| 16–40 s | **The lab.** Frost melts, the glass slides down, Gauss steps out. Pip bounces | **Pip:** "In the lab, the ice lets go." **Gauss:** "Flux... you did it. You brought them all back." **Atlas:** "The Spire is empty. I could run this city now. I won't. It's theirs." |
+| 40–60 s | **Sunrise** over the whole ring in its colours | **Pip:** "Cyber City wakes to its first free morning." **Gauss:** "Flux... did you see that spark?" |
+| 60–96 s | **Credits** | "Starring" Flux, Atlas, Pip, Prof. Gauss. "The Masters", each with a portrait |
+| after | **End card:** "Cyber City is free!" | *Start New Game+* or *Back to the Lab* |
+
+No spark is shown. From now on Gauss stands awake in the lab. The jobs go on, because
+Vex's factories still run on their last orders.
+
+### 8.5 New Game+
+
+Whoever chooses New Game+ first sees the **sting**: black, one red pixel, the skull
+assembling out of glitches. **Vex:** "The doctor… is IN."
+
+Then the story starts over. Flux keeps his level, gear, weapons and upgrades. Machines and
+bosses have 25 % more health per run, up to double. Bosses strike 15 % faster per run and
+sometimes twice in a row. Every sector now keeps up with level 40.
+
+**[Planned]** "Mk-II" versions of Vex and the Masters. The sting hints at them.
+
+---
+
+## 9. Playing it: controls and combat
+
+### What the player does
+
+| Action | Phone or tablet | Mouse and keyboard |
+| --- | --- | --- |
+| Move | Drag on the left half | WASD or arrows |
+| Look | Drag on the right half | Move the mouse |
+| Shoot | Tap | Left click |
+| Charged shot | Hold, let go | Hold, let go |
+| Block, perfect block | Shield button | Right mouse button |
+| Slide | Slide button | Space |
+| Copied weapons | Two buttons | 1, 2 |
+| Borrowed weapon | Third button | 3 |
+| Repair Gel | Green button | H |
+| Open, talk, enter | Tap it | E |
+| Fly home | Beam-out button | B |
+
+**There is no jump button.** Flux walks or slides off an edge and *leaps* a gap by himself.
+He climbs by facing a wall and sliding at it: a **wall-kick**. He climbs ladders by pushing
+against them. On a touch screen a tap on the floor walks him there. Keys follow the player's own keyboard layout and can be changed.
+
+**Difficulty:** easy, medium or hard, changeable any time.
+
+### The language of a fight
+
+Every attack is announced by a pose and a closing ring.
+
+| Sign | Meaning |
+| --- | --- |
+| **Orange ring** | Can be blocked |
+| **White flash** | Block *now*: a perfect block |
+| **Red ring** | Get out of the way |
+
+**The charged shot** is the heart of it. Hold for half a second for a stronger shot, for 1.2
+seconds for a full one that breaks shields, and let go in the golden moment just after for a
+critical hit. With the Overload, three seconds more fire a shot in violet that hits 1.75 times
+as hard.
+
+**The perfect block** sends a shot back to its sender, or staggers a machine that attacked up
+close and leaves it open.
+
+**The slide** passes through any attack. It costs power and needs a moment to recover.
+
+**Weak spots.** Every machine has one: an android's head, a drone's tail, a cannon's core. A
+hit there, aimed by hand, does half as much again, with a big "KRANCK!".
+
+**Weakness.** The right copied weapon does 2.5 times its damage to a Master. Machines of an
+element take 1.75 times from its counter: wind beats fire, fire beats ice, ice beats lightning,
+lightning beats wind.
+
+**The numbers** are in Appendix B.
+
+### Losing
+
+At zero health the screen says SYSTEM DOWN. The player can reboot with a Repair Gel, reboot
+for free the first time in each mission, reboot by watching an ad once per mission, or go home with everything
+earned so far. Whoever chooses nothing comes back at the last checkpoint after ten seconds.
+Nobody loses XP, bolts or gear.
+
+### How it teaches
+
+- **By doing, never by reading.** Icons show the input where it is needed. They stay until the
+  player has really done it a few times, and come back if somebody seems stuck.
+- **By example.** In every lesson room a hologram of Flux performs the move on a loop.
+- **By scenes.** A drone that only a charged shot can pop. A crate that only a charged shot can
+  break. A corridor trap that makes you need a Repair Gel.
+- **Atlas helps** when somebody is stuck: "Hold fire until the cannon glows, then let go!"
+
+---
+
+## 10. Machines, mini-bosses and Core Masters
+
+### Regular machines
+
+| Machine | What it does | The answer |
+| --- | --- | --- |
+| **Hardhat** | Hides under an unbreakable helmet, peeks, shoots | Shoot when it peeks |
+| **Shield Trooper** | Guards its front, lowers the shield to fire | A full charge breaks the shield |
+| **Rotor Drone** | Hovers and swoops | Look up, block the ram |
+| **Burst, Armour and Repair Drones** | Variants: fires in bursts; shrugs off quick shots; rebuilds fallen drones | Take the green one out first |
+| **Stomper** | Leaps and lands in a red ring | Slide out |
+| **Gear Roller** | Rolls in a straight line | Step aside, hit it when it's stuck |
+| **Guardroid** | Big, slow, heavy punches | Perfect block, then punish |
+| **Wall Cannon** | Lobs shells in an arc | Keep moving |
+| **Crate Golem** | Sleeps disguised as a supply crate, throws rocks | "That crate's breathing. Get close." |
+| **Polar Pup** (Polarity Works) | A floating ball that opens only to shoot | Shoot when it opens red |
+| **Mole Driller** (Deep Mine) | Bursts out of the floor | Step off the mark |
+| **Puffer Mine** (Tidewater Locks) | Drifts closer, swells, bursts | Pop it early |
+| **Glow Stalker** (Blackout Boulevard) | Two eyes in the dark, then a lunge | Perfect block |
+| **Searchlight Drone** (Blackout Boulevard) | Finds Flux with a beam and calls a strike | "Leave its light. Shoot the lamp." |
+| **Hornet Rotor** (Rotor Run) | Dives dead straight | Sidestep |
+| **Ember Sprite** (Blaze's hidden run) | Small, fiery, comes in packs | Shoot first |
+| **Mini Scrapper** | The Scrapper's two little helpers | One charged shot |
+| **Bulwark Droid** | Its shield throws shots back | Get close, or use a copied weapon |
+| **Shade** | A black Flux with a sabre: leaps, then slashes twice | Perfect block stuns it |
+| **Warden** (Fortress) | Armoured until it fires | Hit the core when it opens |
+
+**Elites** wear a gold ring, are bigger, tougher and hit harder. Fire, ice, lightning and wind
+versions appear in the Blaze, Cryo, Volt and Sky Docks sectors.
+
+### Challenge mini-bosses
+
+From the Blaze Refinery on, every story level, every Tower Run and every Supply Run has an
+optional door with a mini-boss behind it. The door slams shut until one of them is down.
+**Atlas:** "A challenge door! Good loot inside."
+
+| Sector | Mini-boss | Its idea |
+| --- | --- | --- |
+| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, howl |
+| Cryo Plant | **Icebreaker Brute** | A walking wall. Get behind it |
+| Volt Tower | **Arc Spider** | Turns the floor into a web of lightning |
+| Sky Docks | **Storm Hornet Queen** | Summons, blows, dives and gets stuck |
+| Polarity Works | **Lodestone Golem** | Pulls you in, throws its own body parts |
+| Deep Mine | **Burrow Wyrm** | It *is* the tunnel |
+| Tidewater Locks | **Puffer Matriarch** | She is the hazard, bouncing round the room |
+| Blackout Boulevard | **Glitch Stalker** | Isn't where it seems to be |
+| Rotor Run | **Saw Gyro** | A battle top. Wait until it is dizzy |
+| Vex Fortress | **Sentinel Prototype** | Three shield drones to break first |
+
+They have names and personalities in motion but **no story of their own**. [Open]
+
+### Core Masters at a glance
+
+| # | Master | Attacks | Below half health | Gives | Weak to |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Scrapper | Charge, scrap toss, stomp | Magnet punch, whirlwind, the crane | Scrap Burst | nothing |
+| 2 | Blaze | Fire wave, flame burst, leaping slam | Flame ring, fire tornado | Flame Wave | Gale Guard |
+| 3 | Frost | Ice volley, freezing floor, dash slash | Bigger volleys, absolute zero | Ice Lance | Flame Wave |
+| 4 | Volt | Chain bolt, orb storm, blink | Volt ring, short circuit | Thunder Arc | Ice Lance |
+| 5 | Gale | Feather fan, tornado, dive | Feather storm, razor cyclone | Gale Guard | Thunder Arc |
+| 6 | Magnet | Horseshoe missiles, pole pull, charge | Polar storm, scrap storm | Magnet Pull | Drone Swarm |
+| 7 | Drill | Burrow, drill bombs, drill flight | Quake, decoy mounds | Drill Bomb | Magnet Pull |
+| 8 | Tide | Lance thrust, tidal wave, bubbles | Whirlpool, rising flood | Bubble Lance | Drill Bomb |
+| 9 | Neon | Spinning lunge, dash slash, shadow copies, thrown blade | Laser grid, afterimages | Neon Blade | Bubble Lance |
+| 10 | Rotor | Drone swarm, downdraft, dive | Rotor storm, carpet bombing | Drone Swarm | Neon Blade |
+| 11 | Dr. Vex Mk-I | Everyone's | Faster, floor by floor | — | nothing |
+| 12 | Grand Master Bot | Everyone's, part by part | Prism Cannon | — | each part its own |
+
+**Two rings of weakness.** The first crew's ring is Blaze → Frost → Volt → Gale → Blaze, the
+second shift's is Magnet → Drill → Tide → Neon → Rotor → Magnet: each one's weapon beats the
+next. So on a first run every Master but Blaze and Magnet meets the weapon Flux has just won.
+
+Bosses keep up with strong players: better gear shortens a fight but never trivialises it. A
+Master beaten in seconds makes the next one a little tougher.
+
+---
+
+## 11. Growing: levels, circuits, weapons, gear
+
+- **Levels.** 1 to 40. Each level gives one **Skill Chip** and a choice of three: more health
+  ("Frame"), more weapon energy ("Reactor") or more block and slide power ("Servos").
+- **Circuits.** Three boards with 18 skills.
+
+| Cannon | Armor | Core |
+| --- | --- | --- |
+| Rapid Pellets | Reinforced Frame | Energy Cells |
+| Quick Charge | Barrier Tuning | Weapon Mastery |
+| Mega Charge | Auto-Repair | Slide Boosters |
+| Perfect Timing | Parry Protocol | Efficient Cores |
+| Piercing Core | Spike Plating | Bolt Magnet |
+| Overload (bought with bolts) | Last Stand | Gel Capacity |
+
+- **Copied weapons.** Ten. Two can be carried. They run on weapon energy and rise through three
+  ranks by being used. The cannon takes on their colour.
+- **Borrowed weapons.** A glowing capsule in a level lends one for five shots, if possible one
+  Flux hasn't won yet: a taste of a Master still ahead.
+- **Gear.** Cannon, helmet, frame, boots and two chips, in four rarities: Standard, Tuned,
+  Prototype, Legendary. Gear repaints Flux.
+- **Bolts.** The one currency, for upgrades, Repair Gels and the Overload.
+- **Repair Gel.** The healing item. Flux starts able to carry two.
+
+---
+
+## 12. Missions, levels, secrets
+
+### Story missions
+
+One per sector. The Scrapyard is the guided first mission. All others are hand-built platforming
+levels with a fixed route, whose details vary (mirrored or not, the timing of traps). A
+beaten Master can be fought again.
+
+### Jobs
+
+Repeatable missions, three on offer at a time, open once Blaze Master is beaten. Maps are generated
+fresh.
+
+| Job | Task |
+| --- | --- |
+| **Scrap Duty** | Destroy a number of one machine |
+| **Data Recovery** | Find three to five data cores |
+| **Rescue Op** | A worker-bot is stranded. Find it and beam it out |
+| **Elite Hunt** | One dangerous machine |
+| **Supply Run** | Open three or four supply chests |
+| **Sector Purge** | Destroy everything |
+| **Tower Run** | Climb a tower of ladders, lifts, rolling scrap and crushers, then fight its Master again |
+
+Jobs have almost no story. [Open]
+
+### Secrets
+
+Hidden rooms sit behind a striped false wall beside a hint panel. Six puzzle kinds: copy a pattern
+of lamps, light only one colour, cycle colours, play back a sequence, steer a beam with mirrors,
+light all floor plates in one walk. Atlas gives one cryptic hint: "One walk, every plate lit. Step on
+one twice, or off them: dark again." And when it opens: "Well, well. Someone likes puzzles."
+
+Also hidden: wall-kick shafts nobody mentions, breakable rock, spy cameras, side ledges with chests.
+
+### Finding the way
+
+A faint trail of yellow arrows on the floor, a yellow marker for the goal now and then, a compass.
+Boss gates look the same in every sector: hazard stripes, a robot skull, red beacons, a klaxon.
+
+---
+
+## 13. The lab
+
+Between missions Flux walks through Gauss's lab in third person. It isn't a town and nothing is built
+there.
+
+- **The round lab.** The teleporter pad, the briefing table that replays the latest debrief, and Gauss
+  in her frozen capsule, a blue heartbeat in its base. Pip and the scrap pup live here.
+- **The Deployment Hall.** A long corridor. On one end the armory (gear), the forge (workshop), the
+  chip lab (circuits), the Hall of Fame (leaderboard), a trophy case with the Masters' cores and three
+  job pads. Then ten pedestals, each with a hologram of its Master: free ones calm and lit, the next one
+  burning, the rest dim behind red laser fences. At the far end the Fortress gate, the Spire in the
+  window above it.
+
+The armory is open from the start. The other stations open one by one over the first four missions, so nobody is flooded. When the forge
+opens, a short tour walks the player through the first upgrades.
+
+**The leaderboard** ranks lifetime experience. Nobody has to type a name.
+
+---
+
+## 14. Art, sound, voice, money
+
+**Art.** Chunky, rounded, low-poly 3D with cartoon shading and dark navy outlines. Big heads, round
+shoulders, oversized boots and forearms. Each character has to be recognisable by silhouette and one
+colour. The Masters, Vex and some machines are being resculpted by hand in higher detail. Signs in the
+world use icons, never readable words.
+
+**Sound.** Music and effects are chiptune-flavoured and mostly generated by the game itself, one track per
+sector. Speech lowers the music.
+
+**Voice.** 361 recorded lines in each of five languages, made with synthetic voices that were designed for
+this cast and given a robot sound.
+
+| Character | Lines | Share of the talking |
+| --- | --- | --- |
+| Atlas | 225 | Everything in the field |
+| Pip | 56 | Debriefs, the ending |
+| Flux | 45 | Yelps only |
+| Dr. Vex | 33 | Entrances, reactions, laughs |
+| Prof. Gauss | 2 | The ending |
+
+**Money.** The game is free. Watching a video is always the player's choice and is offered for: tripled
+bolts after a mission, one reboot, a crate of bolts, an extra Repair Gel, an upgrade boost. Ad breaks come
+only between missions, just before the next one starts, and only once Blaze Master is beaten, at least two minutes apart. **There are no
+ads during any story scene.** Portals without ads hide the offers.
+
+---
+
+## 15. Writing rules
+
+These are the limits the game sets for its writing. A story for the same kind of game inherits them.
+
+**Length**
+
+| Who | Limit |
+| --- | --- |
+| Atlas | about 7 words, 2 seconds. A few hints run to 12 |
+| Dr. Vex | 8 words, 3 seconds |
+| Pip | one sentence of about 8 words |
+| Flux | 1 to 3 words, and never a sentence with information |
+| A whole debrief | 6 to 8 lines, about 25 seconds |
+| The complete script today | under 400 lines |
+
+**Craft**
+
+- **One thought per line.** The next line may never come: the player tapped it away.
+- **Never explain the plot twice, never assume it was heard.** Each debrief must stand alone.
+- **Atlas understates, Vex overstates, Pip explains.** If a line could be said by any of them, rewrite it.
+- **A line that matters for play says the verb first:** "Block its fireballs. Slide past the fire waves."
+- **Jokes have to survive 38 translations.** Vex's puns are tied to a visible thing (cold, tide, drill,
+  lights), so a translator can find another one. Avoid jokes that rest on spelling or on one idiom.
+- **Names are variables.** "{weapon} is yours." Sentences must work for any name in that place, in languages
+  with grammatical gender too.
+- **Tension without cruelty.** Nobody dies. Nobody is tortured, humiliated or in real pain.
+- **Show it.** For every line, name the picture that would tell the same thing without it.
+
+**A scene needs to come with:** the trigger, the place, the picture in landscape and portrait, the lines, what
+the player may do meanwhile, what happens on skip, and what a player who missed it still has to know.
+
+**Cheap and expensive**
+
+| Cheap | Expensive |
+| --- | --- |
+| A voice line | A new character with a body and animations |
+| A face on a screen, a hologram | Crowds |
+| Reusing the valley miniature, the lab, a boss arena | A new place that is seen only once |
+| Changing colours and lights | Destruction, water, cloth |
+| A cameo by an existing boss | Two characters touching |
+| Silhouettes, sounds behind a wall | Lip sync and close facial acting. Nobody here has a mouth |
+
+---
+
+## 16. Loose ends and known contradictions
+
+### Questions the game raises and doesn't answer
+
+1. **The spark.** Something of Vex may have slipped away. The New Game+ sting says yes.
+2. **The Crimson.** An adult Flux with the Masters' weapons. An older android of Gauss's? A Flux from elsewhere,
+   or from later? Why is he behind glass, and why does he salute?
+3. **The Shade.** Who built a black Flux with red eyes, and from what plans? If Vex did, it has had a look at
+   Gauss's drawings.
+4. **Atlas's first draft.** If Atlas and VEX share a root, what else do they share? Could Atlas turn out the
+   same?
+5. **Gauss's guilt.** She built the program that enslaved everyone. No one mentions it.
+6. **Who runs the city now?** Atlas leaves it to its people. They have never done it.
+7. **The Masters after freedom.** What do ten foremen want when nobody gives them a schedule?
+8. **The world outside the valley.** Never mentioned.
+9. **Where are the people?** No humans, and no one wonders.
+10. **Who can feel.** Vex's machines have no minds, the Masters do. Where the line runs, and who drew
+    it, is never discussed.
+
+### Contradictions to know about
+
+| Topic | The story says | The game shows |
+| --- | --- | --- |
+| Beaten Masters | Freed. They kneel, turn back to their colour, beam home | They burst apart. A message says "destroyed!" |
+| The Grand Master Bot | The Masters are free and at home | It is made of "the ten Masters' bodies". The notes read these as Vex's red-eyed spares. Never confirmed |
+| Twin Masters in the Fortress | Blaze and Frost are free | "Echoes" of them fight there. Unexplained |
+| Fighting a Master again | They are friends now | Rematches without a reason |
+| Vex's pronoun | "It" | A male voice |
+| Volt Tower | The story notes have amber light from Flux's chest push the red back | Two flashes of colour and the dialogue |
+| The last Red Signal | Breaks on the free relays in a big picture | Dialogue only |
+| Relay count | "Eleven sectors", "ten relays" | Both true: the Fortress has a relay of its own, but its shield needs the other ten |
+
+---
+
+## 17. Brief for a new game based on Mega Droid
+
+This chapter is for the pitch. **Nothing about the new game is decided.** What follows sorts the ground.
+
+### What Mega Droid hands over
+
+- A world with a clear colour language and a map of eleven places people now know.
+- A cast with fixed voices, looks and jobs: Flux, Atlas, Pip, Gauss, Vex.
+- Ten Masters with character and hardly any story. They have been enemies for a whole game and never said a word.
+- Two mysteries with a face (the Crimson, the Shade) and one with a voice (the spark).
+- A theme with room left: *learning beats overwriting.* What comes after freedom?
+- Tools that work: the debrief, the ringmaster villain, the voice in your ear, cameos, weapons that unlock bosses.
+
+### Questions a pitch should answer
+
+1. **Sequel, prequel, side story or fresh start?** Must somebody who never played Mega Droid understand it at once?
+2. **Who does the player play?** Flux again, the Crimson, a freed Master, someone new?
+3. **What is the one-sentence threat, and what is it a mirror of?** Vex worked because Atlas is its twin.
+4. **What does the player take from each boss, in the game and in the story?** The boss order is the plot's spine.
+5. **What does each win visibly give back?** Trams, water and light did more than any speech.
+6. **Where is the midpoint that changes what the fight is about?** Here it is the blueprint.
+7. **What is the false victory?** Here it is the shield that holds.
+8. **What is the last choice, and whose is it?**
+9. **What does the first minute show, without a word?**
+10. **Which three images would sell it on a thumbnail?**
+
+### What a pitch could contain
+
+A page of story, the cast with one sample line each, the boss order with one line per boss, the opening minute and the
+ending as shot lists, one full debrief as a writing sample, and a list of what is new to build.
+
+### Directions that the loose ends suggest
+
+All **[Suggestion]**, to push against rather than to follow.
+
+- **The second opinion.** The spark has learned from its mistake. It no longer gives orders, it gives *advice*, and the
+  city likes it. How do you fight a program people choose?
+- **The red one.** The player is the Crimson, before or after. What happened to the first android who could copy
+  weapons?
+- **Ten foremen, no schedule.** The Masters disagree about how to run a free city. Each boss fight is an argument.
+- **First draft.** Atlas starts to finish Vex's sentences.
+
+### Limits that probably stay
+
+Web portals first, short sessions, phones and weak laptops, many languages, no humans, no blood, teen rating. Whether
+the new game is also first-person, also free with ads and also voiced is **[Open]**.
+
+---
+
+## 18. Names, glossary and originality
+
+### Names
+
+Studio names, weapon names and character names are fixed as spelled here: Flux, Atlas, Pip, Prof. Gauss, Dr. Vex (the program
+is VEX), Dr. Vex Mk-I, Grand Master Bot, Cyber City, Vex Fortress, Control Spire, Red Signal.
+
+### Glossary
+
+| Word | Meaning |
+| --- | --- |
+| **Android** | Anyone with a mind. The people of Cyber City |
+| **Machine** | A mindless product of Vex's factories |
+| **Core Master** | A foreman of a sector, and its boss |
+| **First crew, second shift** | The first four android Masters, and the five of the outer works |
+| **Relay** | A sector's beam station. Lit means free |
+| **The Breach** | Ten relays breaking the Fortress shield |
+| **The reserve** | Vex's five Masters held back until the airships turn round |
+| **Blank core** | Flux's empty mind that nobody can write to |
+| **Cannon** | Flux's arm weapon |
+| **Overload** | The third charge level |
+| **Perfect block, parry** | Blocking at the last moment |
+| **KRANCK!** | A hit on a weak spot |
+| **Repair Gel** | The healing item |
+| **Bolts** | The currency |
+| **Debrief** | The film after a story mission |
+| **Core Descent** | The three-floor fight against Vex |
+
+### Originality
+
+Mega Droid is an homage to classic robot action games, above all *Mega Man*, and to nobody's characters. The archetypes are
+free to use: a small robot with an arm cannon, bosses with themes, a mad doctor. Names, looks, music, catchphrases and scenes
+of other works are not.
+
+- The game may evoke the look of that era: big heads, arm cannons, segmented health bars, copied weapons, boss shutters, beam-in teleports. It never uses a
+  name or a character from it.
+- Flux's head is his own: a swept-back crown, a wraparound visor, one antenna blade. Never a round helmet with a face in it.
+- The Crimson nods to the cool red older hero. He has no sword and must not become a copy of one.
+- Prof. Gauss is a grandmother and an android, on purpose: not a bearded human inventor.
+- Dr. Vex is a type, the vain mad doctor. No quotes and no signature gestures from any film villain.
+
+---
+
+## Appendix A: Atlas in the field, more lines
+
+A sample to catch the voice. All shipped.
+
+**Warnings.** "Plating's cracking. Use a gel." · "Critical! Back off!" · "No gel left. Play it safe." · "Weapon energy low. The
+cannon's free." · "Tank's dry." · "Vents. Wait for it… or slide." · "Crusher. Watch the lamp." · "Long drop. Time the
+lift." · "Rebooting… Pip's got you."
+
+**Machines seen for the first time.** "{enemy}. Shoot when it peeks." · "Shield. Charge through it." · "{enemy}. Parry, then punish." · "Gold ring. Elite. Careful." · "Fire-coated. It shrugs off fire."
+
+**How a place works.** "That's lava down there. Stay on the metal." · "Forge hammers. Count the beat, then run." · "Ice! Let
+go of the stick and you'll keep sliding." · "Wait for the gust to die, then move. Or hide behind a pillar." · "Too deep!
+Get out of the water!" · "Light bridges blink! Cross while they glow."
+
+**Later landings in the same sector.** "The Refinery. Hot, hot, hot!" · "Cryo Plant. Brr! Keep moving." · "Sky Docks. Don't look
+down!" · "Polarity Works. My compass spins!" · "Rotor Run. Wind in my antenna!" · "The Fortress. We end this."
+
+**At the lab.** "Volt Tower runs level 9 and up." · "They'll outclass you. Train first."
+
+**In a quiet moment.** "Beep. Just checking in." · "You're doing great." · "Gauss would be proud." · "I like our team."
+
+**Pip at the lab.** "Your cannon is falling behind the machines out there. Let's upgrade it!"
+
+---
+
+## Appendix B: notes for the development team
+
+The rules and numbers behind chapters 9 to 14. Where a number here and the build differ, the build wins and this
+document is out of date.
+
+### B.1 Combat numbers
+
+| Thing | Value |
+| --- | --- |
+| Start values | 100 health, 28 weapon energy, 100 power |
+| Walking speed | 4.7 m/s |
+| Charge, level 1 | 0.55 s, ×2.2 |
+| Charge, level 2 (full) | 1.2 s, ×4. Breaks guards |
+| Overload | 3 s past full, ×7 |
+| Perfect release | Opens 0.08 s after full, lasts 0.24 s. Crit ×1.5 |
+| Block | Takes off 80 % of a blockable hit, 90 % of light blows, 75 % of lobbed shells, 30 % of blasts and red-ring attacks, none of a Master's charged blast. A Master's homing missile is taken whole |
+| Block cost | 0.45 power per point of damage. At zero power the guard breaks for 0.7 s |
+| Perfect block | A press at most 0.42 s before the hit (×1.3 on touch). Stuns for 1.6 s, then 1.2 s to counter |
+| Slide | 25 power, 0.28 s, 1.5 s cooldown (never under 1 s with skills), untouchable for the first 0.22 s |
+| Power regeneration | 26 per second, after a short pause |
+| Weak spot | ×1.5, only when the crosshair itself is on it. Aim assist never lands one |
+| Weakness | ×2.5 on a Core Master, ×2 on a Grand Master part, ×1.75 for the counter element on a machine |
+| Difficulty | Easy ×0.8, medium ×1, hard ×1.25 |
+
+### B.2 Scaling
+
+| Thing | Rule |
+| --- | --- |
+| Enemy health, damage, XP | +30 %, +14 %, +22 % of the base value per level |
+| XP to the next level | `round(60 × level^1.55)`, cap at level 40 |
+| Level-up pick | +10 health, +4 weapon energy or +10 power |
+| Elites | ×2.5 health, ×1.3 damage, one affix |
+| Champions | Silver ring, +50 % health |
+| Boss tempo | A Master beaten under 15 s: the next has +30 % health and +15 % damage. Under 30 s: +15 % and +7 % |
+| New Game+ | +25 % health per cycle, up to 4 cycles. Boss tells and cooldowns ×0.85 per cycle, floor ×0.6. Follow-up attack chance 20 %, +10 % per cycle, up to 40 % |
+
+### B.3 Copied weapons
+
+| Weapon | Energy | Damage |
+| --- | --- | --- |
+| Scrap Burst | 2 | ×1.5 |
+| Flame Wave | 4 | ×3.2 |
+| Ice Lance | 4 | ×3.0 |
+| Thunder Arc | 5 | ×2.6 |
+| Gale Guard | 6 | ×2.2 |
+| Magnet Pull | 3 | ×1.8 |
+| Drill Bomb | 4 | ×2.8 |
+| Bubble Lance | 3 | ×2.4 |
+| Neon Blade | 3 | ×2.6 |
+| Drone Swarm | 6 | ×2.0 |
+
+Three ranks, earned by kills with the weapon. A **borrowed** weapon costs no energy, holds five shots (three in the
+tutorial), earns no weapon XP unless Flux owns it, and never outlives the mission. A regular map has one 35 % of the
+time.
+
+### B.4 Skills
+
+Chips are spent on nodes. A node opens when the one before it has a rank. A respec costs 60 bolts plus 25 per chip.
+
+| Cannon | Ranks | Per rank |
+| --- | --- | --- |
+| Rapid Pellets | 5 | Quick shots +10 % |
+| Quick Charge | 3 | Charge time −10 % |
+| Mega Charge | 5 | Charged shots +12 % |
+| Perfect Timing | 3 | Perfect window +25 %, crit +0.15 |
+| Piercing Core | 1 | Level-1 charges break guards too |
+| Overload | 1 | The third charge level. 2300 bolts, no chip, never refunded. Opens with Gale Guard |
+
+| Armor | Ranks | Per rank |
+| --- | --- | --- |
+| Reinforced Frame | 5 | Health +8 % |
+| Barrier Tuning | 3 | Block cost −15 %, blocked damage −5 % |
+| Parry Protocol | 3 | Window +0.05 s, stun +0.3 s |
+| Auto-Repair | 3 | 1 % of health per second out of combat |
+| Spike Plating | 3 | Returns 15 % of blocked damage |
+| Last Stand | 1 | Survives one lethal hit per mission |
+
+| Core | Ranks | Per rank |
+| --- | --- | --- |
+| Energy Cells | 5 | Weapon energy +3 |
+| Weapon Mastery | 5 | Copied weapons +10 % |
+| Efficient Cores | 3 | Energy cost −10 % |
+| Slide Boosters | 3 | Cooldown −15 %, cost −5 |
+| Bolt Magnet | 3 | Bolts +15 %, pickup radius +40 % |
+| Gel Capacity | 2 | One more Repair Gel |
+
+### B.5 Gear and economy
+
+- 19 base items in six slots: cannon, helmet, frame, boots, two chips.
+- Drop odds: Standard 60 %, Tuned 28 %, Prototype 10 %, Legendary 2 %. Strength ×1, ×1.12, ×1.26, ×1.45. Bonus stats 0, 1, 2, 3.
+- Upgrade: `25 × (item level + upgrades + 1)^1.4` bolts, +8 % each, up to +10. Gear can be salvaged for bolts.
+- A story Master guarantees a Prototype. A challenge mini-boss gives a Repair Gel, 200 bolts (+15 % per Master beaten beyond the first) and
+  an item that is never Standard.
+- Repair Gel: 150 bolts in the workshop.
+- Pip's supply drop (rewarded, every 4 minutes): half an average mission's income, at least 40 + 20 × level.
+
+### B.6 Missions
+
+- **Story levels** are hand-built with a fixed route. Traps, mirroring and timing vary with the seed.
+- **Job maps** are generated on a 3 m grid: 6 to 12 rooms joined into a tree with one or two loops, sliding shutters between
+  them, one or two corridor traps on the way. They are flat.
+- **Tower Runs** climb: ground hall, ladder shaft, rolling stairs, lift hall, crusher bridge, drops, arena. A fall costs 15 % of the
+  health and returns Flux to the last checkpoint.
+- **Jobs follow Flux.** Tower and Supply Runs have no level ceiling.
+- **Corridor traps** (flame jets, swinging blades) can't be blocked, only slid through. They stop during a fight and never hurt machines.
+- **Every room is checked by tests:** secrets must be readable, reachable, on a bare wall and solvable, and no lesson may lock the player in.
+
+### B.7 Teaching
+
+- The coach's icons never time out. Mastery is kept per kind of input, so a keyboard veteran on a phone is taught again.
+- One input per icon. "Shift or right-click" was once read as both together.
+- Lab stations: armory at once, workshop after 2 missions, circuits after 3, leaderboard after 4.
+- A lingering hint comes back when the player doesn't look around, doesn't shoot in a fight or eats blockable hits.
+
+### B.8 Ads and platforms
+
+| Platform | Ads in the game | Cloud save |
+| --- | --- | --- |
+| CrazyGames | Breaks and rewarded | Yes |
+| Poki | Breaks and rewarded | No |
+| Playgama (and YouTube Playables) | Breaks and rewarded | Yes |
+| GameSnacks | Breaks and rewarded | Yes |
+| Yandex Games | Breaks and rewarded | Yes |
+| GamePix | Breaks, rewarded, first-load ad | Yes |
+| GameDistribution, GameMonetize | Breaks, rewarded, first-load ad | No |
+| Kongregate | None | No |
+| Glitch | None | Yes |
+| Wavedash | None, no reward offers | No |
+| itch.io | None, rewards are free | No |
+| Android, iOS | Breaks and rewarded | No |
+
+- **Break ads:** none in the first 61 seconds, then at least 121 seconds apart, none before Blaze Master is beaten. The break runs when the
+  next level is built and before its first frame. A resumed mission has none.
+- **Rewarded:** at most 6 requests in 5 minutes. A button is shown only when an ad is really ready. The reboot for an ad exists once per mission.
+- **Bracket:** the portal is told "gameplay" only while a mission is in play with nothing on top of it.
+- **Pause:** an ad, a hidden tab and a portal pause freeze the game and silence it. An open menu freezes the game and keeps the sound.
+
+### B.9 Leaderboard
+
+Ranks lifetime XP, which keeps counting past level 40. It is sent only on a personal record. Portals that forbid outside connections (Poki, Yandex,
+Playgama) carry a modelled board inside the build, show an exact rank from it and hide the name list, so no invented player is ever shown.
+Names are generated unless the portal supplies one.
+
+### B.10 Art and feel rules
+
+- Low poly, rounded, never boxy. Smooth normals, three-step toon shading, dark navy outlines, never pure black.
+- Flux is pearl `#eef0f3` over graphite `#3a3f4b`, visor `#161a22`, amber `#ffa733`. Gear repaints the armour and the glow, never the undersuit,
+  visor or steel.
+- A quick shot hits in the same frame. A charged release has flash, recoil, hit-stop and a camera kick.
+- Every enemy attack is readable a beat ahead.
+- Loot pops, and its colour tells the rarity. A level-up is an event.
+- No flashing above three times a second.
+- Two opaque surfaces never lie in the same plane.
+- The higher-detail boss sculpts are used when their build switch is on. Weak devices, struggling medium ones and the lab's holograms use the light
+  versions.
+
+### B.11 Input rules
+
+- **The mouse is captured** in play on desktop. The first click captures it and fires nothing. Escape releases it and opens the pause menu. Menus and ads
+  hand it back. Where a portal refuses the capture (GameSnacks), dragging looks around and a click on the floor walks there.
+- **Press or drag.** A press is a shot, a hold is a charge. A press that travels more than about 10 px (mouse) or 16 px (touch) becomes a look, and the
+  charge is dropped, never fired.
+- **Touch** can also tap the floor to walk there. Tapped routes never lead up a cliff.
+- **Lock-on.** On touch the view eases toward the nearest enemy that has noticed Flux, within 16 m. A look by hand always wins, for 1.1 s after the last
+  drag. A captured mouse aims by itself, with only a small snap right under the crosshair.
+- **The browser stays out of it.** Context menus, middle and thumb buttons, wheel tab-switching, image dragging, text selection, quick find and F1 are
+  cancelled everywhere except in text fields. While the mouse is captured, a guard makes a stray "back" gesture harmless (not on Playgama and YouTube). Browser
+  shortcuts and Escape are left alone. Control is never bound: Ctrl+W with W held closes the tab.
+- **Other keys:** Tab switches target, M opens the map, P pauses, F1 or ? shows the controls again, F2 mutes. Shift also blocks and Q also slides, but neither
+  is taught.
+- **Hit reaction:** after a hit Flux can't be hurt for 0.8 s.
+
+### B.12 Finding the way
+
+- **Trail:** up to six yellow chevrons from 1.5 to 8 m ahead along the real path. Hidden in a fight, in a lesson and when the goal is close and in sight.
+- **Marker:** a yellow triangle over the goal, seen through walls, for 5 s in every 30 s of play. A skull marks a boss. It never appears over a fight.
+- **Boss gate:** the same hazard livery everywhere, a klaxon at first sight from about 9 m. It powers down when the boss falls.
+- **After a Master** the way out is the drone from inside the lesson room, never the way back.
+
+### B.13 The finale's numbers
+
+- Lightning on the roof every 3.2 s, 8 % of Flux's health, can't be blocked. Vex attacks ×0.8 of its usual pause on the last floor. Each fall is a 1.6 s scene in
+  which nobody can be hurt.
+- Grand Master Bot: 2.5 × Vex's health, shared by its parts. The Prism Cannon every 9 s, 1.5 s of warning. Broken parts stay broken after a retry.
+
+### B.14 Standard requirements block
 
 > In GENERAL for all work: Do your work on a high-fidelity basis, don't do
 > just good enough. Make the interactions feel good, add vfx juice where
@@ -762,6 +1633,5 @@ materials, PvP arena, timers/energy systems, a second currency.
 > loading), delay uncritical assets until after first paint.
 > Save ALL state variables in one object named `mega_droid_state`.
 
-The object was named `mega_adventure_state` before the game became Mega Droid;
-saves under the old name migrate once, locally and from the cloud
-(`src/legacyKeys.ts`).
+The object was named `mega_adventure_state` before the game became Mega Droid. Saves under the old name migrate once, locally and from the
+cloud (`src/legacyKeys.ts`).

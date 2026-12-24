@@ -1,5 +1,5 @@
 import { Vector3, type Object3D } from 'three'
-import { animateHeroWalk } from '../models/hero'
+import { animateHeroWalk, heroFeet } from '../models/hero'
 import { HERO_GAIT, cycleLen, type EnemyMotion, type GaitSpec } from '../models/motion'
 import { poseToward, poseAdd, type Rig } from '../models/kit'
 import { dashPose } from '../models/dash'
@@ -187,6 +187,7 @@ export const poseStreetFlux = (R: Rig, F: Object3D, m: EnemyMotion, st: number, 
   poseToward(R, 'chest', 0.05, 0.2, 0, aimS)
   if (st <= STREET_RELEASE) {
     out.guard = 0
+    heroFeet(R, 0, F.rotation.x)
     layerAndroid(R, st)
     return out
   }
@@ -232,6 +233,7 @@ export const poseStreetFlux = (R: Rig, F: Object3D, m: EnemyMotion, st: number, 
   const up = settle(SHOW_FLEE_TO + 0.3, SHOW_FLEE_TO + 0.6, st) * (1 - settle(SHOW_OVER_HIT + 0.4, SHOW_OVER_HIT + 0.9, st))
   poseToward(R, 'shoulderR', -1.8, 0, 0.12, up)
   poseToward(R, 'chest', 0.05, 0.2, 0, up)
+  heroFeet(R, 0, F.rotation.x)
   layerAndroid(R, st)
   return out
 }

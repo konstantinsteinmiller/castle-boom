@@ -9,7 +9,7 @@ import { Scene, Vector3 } from 'three'
 import { CameoGait, walkEase } from '@/game/sim/cameoGait'
 import { BOSS_GAIT } from '@/game/models/motion'
 import { buildBossRig, poseBoss } from '@/game/models/bosses'
-import { poseMasterScratch } from '@/game/sim/stages/masterCameo'
+import { poseMasterScratch } from '@/game/models/cameoPoses'
 import { ShadeCameo, seesOpen, shadeDue, shadeFrom, shadeGate, SHADE_IN, SHADE_STAND, SHADE_CROUCH, SHADE_OUT } from '@/game/sim/shadeCameo'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { createNav } from '@/game/world/nav'
@@ -81,10 +81,10 @@ describe('a Master\'s head scratch', () => {
     it(`${id}: the hand at the side of the head, never in front of its face`, () => {
       const rig = buildBossRig(id)
       poseBoss(rig, id, 0, 'idle', 0, new CameoGait(BOSS_GAIT[id]!, 2.4, 1.35).m)
-      poseMasterScratch(rig, 0.3)
+      poseMasterScratch(rig, id, 0.3)
       rig.root.updateMatrixWorld(true)
       const head = rig.bones.head!.getWorldPosition(new Vector3())
-      const hand = new Vector3(0, -0.2, 0).applyMatrix4(rig.bones.elbowR!.matrixWorld)
+      const hand = new Vector3(0, -0.35, 0).applyMatrix4(rig.bones.elbowL!.matrixWorld)
       // Up by the head, not down at the chest…
       expect(hand.y).toBeGreaterThan(head.y - 0.05)
       // …beside it, not in front of the face (+z is the way it faces).

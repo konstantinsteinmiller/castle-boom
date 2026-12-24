@@ -300,6 +300,10 @@ export class WaterFeature implements StageFeature {
     return { zone: best, depth }
   }
 
+  waterOver(x: number, y: number, z: number): number {
+    return this.depthAt(x, y, z).depth
+  }
+
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
     for (const z of this.zones) {
       let churn = 0

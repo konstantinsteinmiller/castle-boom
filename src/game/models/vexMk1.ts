@@ -1,6 +1,7 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshToonMaterial, SphereGeometry, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, SphereGeometry, Vector3 } from 'three'
 import { atFullDetail, atDetail, RigBuilder, sph, ell, cap, torus, rcyl, rcone, rbox, dome, paintBy, xform, stripUv, pose, nudge, scaleBone, type Rig, type V3 } from './kit'
-import { toonRamp } from './toon'
+import { cockpitGlass } from './vexGlass'
+import { CRACK_AT, FINGERS, GAP, GAP_F, HINGE, HULL, LEN_U, PLATE, PUFFS, TORN_PH, UNDER, VEX_BONES, on } from './vexBones'
 import { frac, type EnemyMotion } from './motion'
 import type { BossAct } from './bosses'
 import type { VexBlend } from './bossAnim'
@@ -53,11 +54,6 @@ const C = {
   gold: '#ffd36a'
 }
 
-/** The hull ellipsoid's radii (x, y, z). */
-const HULL: V3 = [1.0, 0.68, 0.88]
-/** How far the armour plates stand off the hull. */
-const PLATE = 0.05
-
 /** A piece of the hull ellipsoid, `grow` out from it: polar band th0..th1
  *  (0 = top), azimuth ph0 + phLen (three's convention: π/2 = the front, +z).
  *  Normals are the ellipsoid's own, so the pieces shade as one body. */
@@ -85,29 +81,10 @@ const shell = (th0: number, th1: number, ph0: number, phLen: number, grow: numbe
   return g
 }
 
-/** A point on the hull grown by `grow` (same angles as `shell`). */
-const on = (th: number, ph: number, grow: number): V3 => [
-  -(HULL[0] + grow) * Math.cos(ph) * Math.sin(th),
-  (HULL[1] + grow) * Math.cos(th),
-  (HULL[2] + grow) * Math.sin(ph) * Math.sin(th)
-]
-
-/** The carapace: four plates round the back and sides, `GAP_F` of azimuth
- *  left open either side of the face, `GAP` between plates. */
-const GAP_F = 0.5
-const GAP = 0.07
-const LEN_U = (2 * Math.PI - 2 * GAP_F - 3 * GAP) / 4
-/** Plate 0 (his left flank, toward the front) tears loose in phase 2: it
- *  hangs off its top edge, on its own bone at that hinge. */
-const TORN_PH = Math.PI / 2 + GAP_F + LEN_U / 2
-const HINGE = on(0.21 * Math.PI, TORN_PH, PLATE)
 /** The hinge axis: horizontal, along the plate's top edge. */
 const HINGE_AXIS = new Vector3(Math.sin(TORN_PH), 0, Math.cos(TORN_PH)).normalize()
 /** A body-space point in the torn plate's bone space. */
 const atHinge = (p: V3): V3 => [p[0] - HINGE[0], p[1] - HINGE[1], p[2] - HINGE[2]]
-/** Where its wound is: the opening the plate leaves, on the hull. */
-const WOUND = on(0.33 * Math.PI, TORN_PH, 0.04)
-
 /** A surface turned inside out (winding and normals flipped): the back of a
  *  one-sided plate, so a plate swung open is not see-through from inside. */
 const inside = (g: BufferGeometry): BufferGeometry => {
@@ -134,71 +111,10 @@ const flame = (r: number, len: number): BufferGeometry => {
   return xform(g, [0, -len / 2, 0])
 }
 
-let glassGeo: BufferGeometry | null = null
-let glassMat: MeshToonMaterial | null = null
-/** The cockpit glass: a pale-blue see-through bubble (shared, never disposed). */
-const cockpitGlass = (): Mesh => {
-  if (!glassGeo) {
-    glassGeo = stripUv(new SphereGeometry(0.45, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2))
-    glassGeo.scale(1, 1.1, 1)
-    glassGeo.translate(0, 0.08, 0)
-    glassGeo.computeVertexNormals()
-  }
-  glassMat ??= new MeshToonMaterial({ color: '#9fe6ff', gradientMap: toonRamp(), transparent: true, opacity: 0.22, depthWrite: false })
-  const m = new Mesh(glassGeo, glassMat)
-  m.name = 'vexGlass'
-  m.renderOrder = 2
-  return m
-}
-
-/** Where the phase-2 crack runs: the faceplate's forehead. */
-const CRACK_AT: V3 = [0.12, 0.46, 0.84]
-/** Smoke puffs over the phase-2 wound. */
-const PUFFS = 3
-
-/** The finger bones of a claw (three, 120° apart round the wrist, one in front). */
-const FINGERS = 3
-
 /** Dr. Vex's machine: the Mk-I hover pod (see the block comment above). */
 const buildVexAt = (): Rig => {
   const b = new RigBuilder()
-  b.bone('body', null, [0, 0, 0])
-    .bone('dome', 'body', [0, 0.62, 0])
-    .bone('pilot', 'dome', [0, 0.3, 0.03])
-    .bone('handL', 'dome', [-0.27, 0.2, 0.06])
-    .bone('handR', 'dome', [0.27, 0.2, 0.06])
-    .bone('beacon', 'dome', [0, 0.6, 0])
-    .bone('clawL', 'body', [-0.86, -0.05, 0.12])
-    .bone('clawR', 'body', [0.86, -0.05, 0.12])
-    .bone('muzzleL', 'clawL', [0, -0.76, 0.04])
-    .bone('muzzleR', 'clawR', [0, -0.78, 0.04])
-  b.mirror((_sd, t) => {
-    for (let i = 0; i < FINGERS; i++) b.bone(`pin${t}${i}`, `claw${t}`, [0, -0.5, 0.04], [0, (i / FINGERS) * Math.PI * 2, 0])
-  })
-  b.bone('cannon', 'body', [0, -0.5, 0.52])
-    .bone('orb', 'cannon', [0, 0, 0.36])
-    .bone('mortar', 'body', [0, 0.44, -0.6], [-0.55, 0, 0])
-    .bone('antL', 'body', [-0.42, 0.55, -0.35], [-0.2, 0, 0.3])
-    .bone('antR', 'body', [0.42, 0.55, -0.35], [-0.2, 0, -0.3])
-    .bone('core', 'body', [0, -0.7, 0])
-    .bone('lobL', 'mortar', [-0.13, 0.4, 0])
-    .bone('lobR', 'mortar', [0.13, 0.4, 0])
-    .bone('tipL', 'antL', [0, 0.5, 0])
-    .bone('tipR', 'antR', [0, 0.5, 0])
-    // Phase 2: the torn plate, the wound's sparks and smoke, a cracked face,
-    // two alarm sirens, Vex fuming
-    .bone('plate', 'body', HINGE)
-    .bone('spark', 'body', WOUND)
-    .bone('crack', 'body', CRACK_AT)
-    .bone('sirenL', 'body', [-0.55, 0.53, 0.25])
-    .bone('sirenR', 'body', [0.55, 0.53, 0.25])
-    .bone('lampL', 'sirenL', [0, 0.045, 0])
-    .bone('lampR', 'sirenR', [0, 0.045, 0])
-    .bone('fume', 'pilot', [0.13, 0.12, 0.06])
-  for (let i = 0; i < PUFFS; i++) b.bone(`puff${i}`, 'body', WOUND)
-  const UNDER: Array<[number, number]> = [[-0.3, 0.25], [0.3, 0.25], [-0.3, -0.25], [0.3, -0.25]]
-  UNDER.forEach(([x, z], i) => b.bone(`jet${i}`, 'body', [x, -0.76, z]))
-  b.mirror((sd, t) => b.bone(`jetB${t}`, 'body', [sd * 0.36, -0.12, -0.91], [Math.PI / 2, 0, 0]))
+  for (const [name, parent, p, r] of VEX_BONES) b.bone(name, parent, [...p], r && [...r])
 
   // ── Hull: dark cap under the dome, the glowing seam zone, the belt, the belly
   const P = Math.PI

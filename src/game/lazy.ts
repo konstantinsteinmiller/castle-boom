@@ -32,6 +32,10 @@ export const loadStreetModule = () => import('./models/street')
 /** The hall's holograms (the Masters over their pedestals, the valley over
  *  the briefing table): fetched once the walkable lab is up (#173). */
 export const loadHubHoloModule = () => import('./models/hubHolo')
+/** The sculpted bosses' loader (`models/bossModels.ts` asks for it). */
+export const loadHdBossModule = () => import('./models/hdBosses')
+/** The sculpted scrap pup's (`pupReady`). */
+export const loadPupSculptModule = () => import('./models/pupSculpt')
 
 /** The mission's HUD, its overlays, the modals and the story layers: Vue
  *  components in chunks of their own, so their CSS is not in the first load

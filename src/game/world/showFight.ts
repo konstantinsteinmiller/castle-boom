@@ -1,4 +1,4 @@
-import type { HoundPose } from '../models/miniBoss/steelHound'
+import { HOUND_GAIT, newHoundPose, type HoundPose } from '../models/miniBoss/steelHound'
 import type { RivalPose } from '../models/rival'
 
 /**
@@ -48,7 +48,7 @@ export const LIFT_AT = { x: 0, z: -3.3, hw: 1.2, hd: 0.85, low: 0.22, high: 2.05
 export const JETS: ReadonlyArray<{ x: number; z: number }> = [{ x: -4.3, z: -0.3 }, { x: -1.35, z: -0.3 }, { x: 2.7, z: -0.3 }]
 /** When each jet burns: [jet, from, to] (s). */
 export const BURNS: ReadonlyArray<readonly [number, number, number]> = [
-  [0, 0.5, 1.7], [2, 1.9, 2.8], [2, 5.9, 7.0], [1, 10.2, 11.3], [1, 13.6, 14.6], [0, 14.3, 15.2], [2, 16.9, 18.1], [0, 20.6, 21.6]
+  [0, 0.5, 1.7], [2, 1.9, 2.8], [0, 5.9, 7.0], [1, 10.2, 11.3], [1, 13.6, 14.6], [0, 14.3, 15.2], [1, 16.9, 18.1], [0, 20.6, 21.6]
 ]
 /** How long before a jet burns its grate glows (s). */
 export const BURN_WARN = 0.6
@@ -465,8 +465,12 @@ export const showAt = (time: number): ShowFrame => {
   const dying = t < BURST_AT ? clamp01((t - 18.8) / (BURST_AT - 18.8)) : 0
   const tell = Math.max(crouchH, inhale, frozen ? 0 : flash)
   const scale = t >= BURST_AT && t < REBORN_AT ? 0.0001 : t >= REBORN_AT ? Math.max(0.0001, smooth(clamp01((t - REBORN_AT) / 0.35))) : 1
+  // A leap is one bound of its gallop: off its hind legs, stretched out, onto its fore legs.
+  const leap = h.move === 'leap' ? 0.08 + 0.5 * h.u : 0
   const houndPose: HoundPose = {
-    run: lunge > 0 || h.move !== 'run' ? 0 : clamp01(Math.abs(hv) / 2.5), phase: pt * 9, crouch: crouchH, lunge,
+    ...newHoundPose(),
+    run: lunge > 0 || h.move !== 'run' ? 0 : clamp01(Math.abs(hv) / 2.5), phase: h.x * Math.sign(Math.sin(hyaw)) * HOUND_GAIT / ACTOR, crouch: crouchH, lunge, bound: leap,
+    brake: h.move === 'skid' ? bell(h.u, 0, 1) * 0.8 : 0, flinch: frozen ? 0 : flash * 0.7,
     inhale, breath, howl, heat: 1 + 1.4 * Math.max(tell, breath), dying, time: pt
   }
 

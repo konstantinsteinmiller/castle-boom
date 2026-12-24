@@ -1,5 +1,6 @@
 import { Color, DoubleSide, FrontSide, Group, LessEqualDepth, Mesh, MeshBasicMaterial, NormalBlending, ShaderMaterial, SkinnedMesh, Vector3, type BufferGeometry, type Object3D, type Scene } from 'three'
 import { buildVex, buildVexLow, poseVex } from '../models/vexMk1'
+import { buildHoloBossRig, hasHoloRig } from '../models/bosses'
 import { deviceTier } from '../engine/sceneTier'
 import { tube, type Rig } from '../models/kit'
 import { HOLO_VERT } from './holoMaterial'
@@ -105,7 +106,9 @@ export class VexHologram {
 
   constructor(private readonly scene: Scene) {
     const low = holoLow()
-    this.rig = low ? buildVexLow(HOLO_LOW_DETAIL) : buildVex()
+    // His light sculpt, on every device (`projectionReady`): it shows no more
+    // than that. Not here, or not in this build: the pod drawn in code.
+    this.rig = hasHoloRig('vexMk1') ? buildHoloBossRig('vexMk1') : low ? buildVexLow(HOLO_LOW_DETAIL) : buildVex()
     this.body = darkHolo(HOLO_DEEP, HOLO_RIM, this.time)
     this.glow = darkHolo('#4a0610', '#c4142c', this.time)
     this.rig.mesh.material = [this.body, this.glow]

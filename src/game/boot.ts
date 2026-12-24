@@ -1,9 +1,11 @@
 import { getRenderer } from './engine/renderer'
 import { createInput } from './engine/input'
+import { fightShowOn } from './engine/sceneTier'
 import { afterPaint, createSlicer, yieldToBrowser, type Slice } from './engine/slicer'
 import type { Camera, Material, Mesh, Object3D, Scene } from 'three'
 import { bakeTextures, loadTextureOverrides } from './world/textures'
 import type { Mission } from './sim/mission'
+import type { BossId } from './models/bosses'
 import { HubMode } from './sim/hub'
 import { app, type GameMode } from './engine/app'
 import { initProfile, profile } from './state/profile'
@@ -12,6 +14,7 @@ import { exposeAnalytics } from '@/use/useAnalytics'
 import { isLocalhost } from '@/utils/isLocalhost'
 import { registerModeFactories, createBootMode, ensureJobs, bootTarget, INTRO_ENABLED, flow } from './flow'
 import { installSynth, loadSfxOverrides } from './audio/synth'
+import { bossModelsReady, figuresIn, figuresReady, mastersIn, projectionReady, pupReady } from './models/bossModels'
 import { loadDebriefModule, loadEndingModule, loadIntroModule, loadMissionModule, preloadUiChunks } from './lazy'
 
 /**
@@ -162,7 +165,13 @@ const settlePrograms = async (slice: Slice): Promise<void> => {
 
 registerModeFactories(
   async (quest, snapshot, onProgress) => {
-    const { Mission, setupFromQuest } = await loadMission()
+    // His sculpt comes down next to the engine: the boss is built with the level,
+    // so entering his room costs nothing.
+    const [{ Mission, setupFromQuest }] = await Promise.all([
+      loadMission(), bossModelsReady(mastersIn(quest.sector), 8000, quest.template !== 'tutorial'),
+      // (The two behind the first level's window, the challenge room's hound: here before either is in view)
+      figuresReady(figuresIn(quest.sector, quest.template === 'tutorial', fightShowOn(), quest.template === 'tutorial' || quest.kind === 'story')), ...(quest.template === 'tutorial' ? [pupReady(), projectionReady()] : [])
+    ])
     const m = await Mission.create(setupFromQuest(quest, snapshot), input, (p) => onProgress?.(p * 0.82))
     performance.mark('mb:created')
     await precompile(m, createSlicer(12), (f) => onProgress?.(0.82 + f * 0.1), { scene: m.vmScene, camera: m.vmCamera })
@@ -178,11 +187,17 @@ registerModeFactories(
   (arrival) => new HubMode(input, arrival),
   // The intro on its own chunk (#121): only a first-timer (or a replay from
   // Options) ever plays it, so a returning player never downloads or parses it.
-  async (opts) => new (await loadIntroModule()).IntroMode(opts),
+  async (opts) => {
+    const [{ IntroMode }] = await Promise.all([loadIntroModule(), bossModelsReady(['blazeMaster'], 5000), figuresReady(['flux'], 5000)])
+    return new IntroMode(opts)
+  },
   // The ending's own chunk, fetched when the Fortress is won.
   async (opts) => new (await loadEndingModule()).EndingMode(opts),
   // The debrief after a story mission, on its own chunk too.
-  async (opts) => new (await loadDebriefModule()).DebriefMode(opts)
+  async (opts) => {
+    const [{ DebriefMode }] = await Promise.all([loadDebriefModule(), bossModelsReady([opts.plan.toBoss as BossId], 4000)])
+    return new DebriefMode(opts)
+  }
 )
 
 let prepared: GameMode | null = null
@@ -209,7 +224,17 @@ export const primeGame = (onProgress: (p01: number) => void): Promise<void> => {
     // A first-timer's tutorial needs the mission engine within seconds (it
     // builds behind the intro): fetch it now, while the CPU builds the intro's
     // set and the network is idle, not after the boot has finished.
-    if (bootTarget(INTRO_ENABLED).kind !== 'hub') void loadMission().catch(() => { /* the build fetches it again */ })
+    const first = bootTarget(INTRO_ENABLED)
+    if (first.kind !== 'hub') void loadMission().catch(() => { /* the build fetches it again */ })
+    // The same for the sculpts the first scene shows.
+    // (The hub fetches its own, for the hall's holograms, once it is up.)
+    if (first.kind === 'intro') void bossModelsReady(['blazeMaster'])
+    else if (first.kind === 'mission') void bossModelsReady(mastersIn(first.quest.sector))
+    // (The tutorial's pup: behind the intro too. In the lab it joins by itself.)
+    const lesson = first.kind === 'intro' || (first.kind === 'mission' && first.quest.template === 'tutorial')
+    if (lesson) void pupReady()
+    if (first.kind === 'hub') void figuresReady(['flux', 'fluxArm'])
+    else void figuresReady(figuresIn(first.kind === 'mission' ? first.quest.sector : 'scrapyard', lesson, fightShowOn()))
     onProgress(0.03)
     await yieldToBrowser()
     getRenderer()

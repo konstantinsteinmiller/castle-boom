@@ -152,6 +152,9 @@ export interface MapData {
   /** (Owner, 2026-12-15) The tutorial's other lesson rooms' wall screens, the
    *  Perfect Block screen's family (`fx/lessonScreen.ts`): the move, its
    *  room, the panel's middle and facing, and its stand-off from the wall. */
+  /** Rooms (by id) whose cast machines stand at a cell of their own and hold
+   *  it (`Enemy.post`), by kind: [i, j]. The rest are placed by the doorway. */
+  castPosts?: Record<number, Partial<Record<string, readonly [number, number]>>>
   lessonScreens?: Array<{ kind: 'charge' | 'slide' | 'kick' | 'weapon'; room: number; x: number; y: number; z: number; yaw: number; off: number }>
   /** Crates on the floor of cells outside any room (the hidden way's long corridor):
    *  `ox`/`oz` push the crate off the cell's centre (m), so the way stays open. */

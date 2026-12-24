@@ -27,6 +27,9 @@
  *   drill      the eruption: the Drill Master bursts from the floor behind a leaping Flux
  *   rotor      the dive: the Rotor Master and its drones swoop out of a dusk sky
  *   (plates of the last four: the composition view, `#/models?m=thumb&v=<id>`)
+ *   hero-plasma, hero-vex, hero-storm   the lunge: Flux shoots AT the viewer, the muzzle huge at the
+ *              lens, the free arm flung back; alone with a cyan ribbon, before Dr. Vex on crimson,
+ *              before the Volt Master on royal blue. Cut into promotion/hero/<name>/ (`out`).
  *
  *   pnpm art:promotion                           paint missing masters → cut → compress
  *   pnpm art:promotion --scenario neon --plates --url U   (re)stage its plates from a dev server
@@ -40,7 +43,7 @@
  *                                                exe from REALESRGAN or ~/tools/realesrgan): the
  *                                                masters come back 1376 wide, a plain upscale to 1920 is soft
  *
- * Deliverables, into src/assets/promotion/: every size as .jpg AND .webp,
+ * Deliverables, into promotion/: every size as .jpg AND .webp,
  * once bare (`<w>x<h>`) and once with the logo lockup (`<w>x<h>-logo`).
  * Portals differ on text: Poki tests text-free covers better and YouTube
  * Playables forbids branding; CrazyGames and GamePix allow the exact title;
@@ -71,7 +74,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(join(ROOT, 'package.json'))
 const sharp = require('sharp')
 const DIR = join(ROOT, 'art-sheets', 'promotion')
-const OUT = join(ROOT, 'src', 'assets', 'promotion')
+const OUT = join(ROOT, 'promotion')
 const rel = (p) => relative(ROOT, p).replace(/\\/g, '/')
 
 const { values: opt } = parseArgs({
@@ -104,15 +107,15 @@ const FAMILIES = {
 
 // ── The cast ────────────────────────────────────────────────────────────────
 
-const FLUX = `- FLUX, the hero: a small, sturdy, chibi-proportioned robot. A big ROUND pearl-white helmet (a smooth dome — no horns, no ears, no fins, no pointed crest) with a wide BLACK visor band across it and two big ROUND glowing AMBER eyes in the visor, a tiny antenna with an amber tip. He is a robot: NO mouth, NO nose, NO teeth, NO eyebrows, no human face anywhere — below the visor the helmet is plain smooth white; all his expression is in the shape of the two amber eyes and the tilt of his head. White rounded armour plates over a black undersuit, an amber hexagon reactor glowing on his chest, chunky white boots. His right arm is a large white ARM CANNON with a glowing amber muzzle.`
+const FLUX = `- FLUX, the hero: a small, sturdy, chibi-proportioned robot. A big ROUND pearl-white helmet (a smooth dome — no horns, no ears, no fins, no pointed crest) with a wide BLACK visor band across it and two big ROUND glowing AMBER eyes in the visor. NOTHING stands on top of the helmet: no antenna, no fin, no light. He is a robot: NO mouth, NO nose, NO teeth, NO eyebrows, no human face anywhere — below the visor the helmet is plain smooth white; all his expression is in the shape of the two amber eyes and the tilt of his head. White rounded armour plates over a black undersuit, an amber hexagon reactor glowing on his chest, chunky white boots. His right arm is a large white ARM CANNON with a glowing amber muzzle.`
 
 /**
  * What a cover must do, as marks a painter can check (the evidence is in
  * store-art/cover-research.md: Poki's and CrazyGames' cover guides, Netflix's
  * artwork tests, Valve's capsule rules).
  */
-const RULES = (accent, ground) => `HIGH-CTR RULES (this image must win a click at 250 px wide, in a grid of forty other games, in under two seconds):
-- ONE subject owns the image: Flux. One opponent only, and it is the threat behind him, never a co-star. No crowd, no third character.
+const RULES = (accent, ground, solo = false) => `HIGH-CTR RULES (this image must win a click at 250 px wide, in a grid of forty other games, in under two seconds):
+- ONE subject owns the image: Flux. ${solo ? 'He is the ONLY character: no opponent, no crowd.' : 'One opponent only, and it is the threat behind him, never a co-star. No crowd, no third character.'}
 - The face is the hook: Flux's black visor and amber eyes are the sharpest, most readable thing in the picture, large enough to read at postage-stamp size, and they carry an emotion (fierce, determined: the eyes narrowed, the head tilted into the action). Never a neutral stare.
 - Mid-action on a diagonal: the cannon is in use (charging or just fired), the body leans into it. Never a front-on standing pose.
 - The whole silhouette of the WHITE hero separates from the background in greyscale: behind him is ${ground}, never anything pale. No white on white.
@@ -121,6 +124,25 @@ const RULES = (accent, ground) => `HIGH-CTR RULES (this image must win a click a
 - Everything points at the focal point: speed lines, sparks, the opponent's reach.
 - Nothing that matters within the outer eighth of the image on any side; all four corners and the bottom strip are expendable (a portal may lay a badge or a title bar there).
 - The TOP-LEFT (the left half of the top half) holds only background: a portal (CrazyGames) lays its banner over it, up to the horizontal middle. Flux's face is never there, and no logo goes there.`
+
+/** The hero lunge, shared by the three `hero-*` covers: the rig's pose and the lens per aspect. */
+const LUNGE = {
+  at: [0.35, 0.25, -2.4], yaw: -0.35, crouch: 0.1, charge: 0.45, glow: 0.8, turn: 4.56, key: 1, fired: 0, lights: false,
+  pose: {
+    chest: [0.42, 0.12, 0.2], head: [-0.42, 0.05, -0.2], shoulderR: [-1.5, 0, 0.42], elbowR: [-0.04, 0, 0], shoulderL: [0.1, 0, -2.35],
+    elbowL: [-0.35, 0, 0], hipR: [-0.95, 0, 0.55], kneeR: [0.45, 0, 0], hipL: [0.45, 0, -0.95], kneeL: [1.5, 0, 0]
+  }
+}
+const LUNGE_LENS = {
+  '16x9': { cam: [-0.32, 0.78, -1.42], look: [0.16, 1.02, -2.6], fov: 84 },
+  '2x3': { cam: [-0.12, 0.8, -1.22], look: [0.2, 1.05, -2.6], fov: 96 },
+  '1x1': { cam: [-0.28, 0.8, -1.42], look: [0.18, 1.02, -2.6], fov: 86 }
+}
+/** Plate frames for a lunge cover; `boss(family)` places its opponent (none = Flux alone). */
+const lungeFrames = (boss) => Object.fromEntries(Object.entries(LUNGE_LENS).map(([f, lens]) => [f, { ...LUNGE, ...lens, ...(boss ? { bosses: [boss(f)] } : {}) }]))
+const LUNGE_POSE = `THE POSE — take it from the plate and push it to the limit; it is the whole idea of this cover. Flux SHOOTS STRAIGHT AT THE VIEWER in a deep, twisting forward lunge under an extreme wide-angle lens. His ARM CANNON (his right arm, on the LEFT side of the picture) is thrust right up to the lens, violently foreshortened: we look INTO the round open muzzle, a big circle, the largest shape in the picture, wider than his helmet, its rim overlapping his shoulder. Behind it, up and to the right, his head is ducked forward and tilted, visor and both amber eyes glaring over the cannon straight at us. His other arm is flung BACK and up behind him to the right, open black hand with fingers spread, small with distance. His torso twists between them. His front leg stamps toward the viewer at the bottom, the big white boot large and foreshortened; his back leg is bent and folded behind him to the right. One strong diagonal runs from the muzzle, lower left, to the open hand, upper right. Exactly TWO arms (one cannon, one hand) and TWO legs. HIS HELMET, as in the plate: a thick glossy BLACK BROW BAND wraps the front of the white dome like a raised visor peak, and under it sits the dark eye window with the two amber eyes; the band is always there.`
+/** Said when the finished plasma cover rides along as the pose to match. */
+const LUNGE_REF = 'TWO IMAGES ARE ATTACHED. The first is the plate (who is in the scene). The second is a finished cover of the same series: take from it how Flux is DRAWN (helmet, brow band, eyes, armour, the round muzzle we look into, the painting style). But this is a NEW DRAWING, not a recolour: do not trace or copy that figure. Its camera, its crop, the angle of head, cannon and body must be clearly different, as THE CAMERA OF THIS COVER says. Do not take its colours, its cyan energy, its ribbon or its background.'
 
 const SCENARIOS = {
   scrapper: {
@@ -376,6 +398,83 @@ Keep EVERYTHING already sharp exactly as it is: Flux (clean white, dark ink outl
     },
     check: 'Flux with a ROUND white helmet, black visor, round amber eyes looking at the viewer, white arm cannon with the charge · ONE big lime-green-and-black Rotor Master with a rotor halo, plus three small drones',
     logo: { landscape: [0.2, 0.84, 0.22], portrait: [0.5, 0.86, 0.6], tall: [0.5, 0.85, 0.56], square: [0.5, 0.84, 0.44], classic: [0.24, 0.84, 0.3] }
+  },
+
+  'hero-plasma': {
+    variant: 'tall',
+    out: 'hero/plasma',
+    families: ['16x9', '2x3', '1x1'],
+    world: 'a dark void of deep midnight indigo: no room, no walls, only a soft violet glow and speed streaks. IGNORE the walls and floor of the plate',
+    cast: [
+      `${FLUX} Furious focus: his amber eyes narrowed to a fierce glare.`
+    ],
+    moment: `${LUNGE_POSE}
+
+THE MOMENT — the shot leaves the barrel. In this cover his energy is electric CYAN: a blazing cyan-white ball of plasma bursts in the muzzle with sharp star-shaped flares, and from it one broad, smooth, glowing RIBBON of cyan plasma whips across the front of the picture, sweeping low past his waist and curving away off the right edge, tapering, see-through at its rim. Cyan light rims his white armour. He is ALONE: no opponent at all.`,
+    rules: RULES('midnight indigo-violet, and the electric cyan of the plasma (his eyes and chest reactor stay amber, two small warm sparks in all that blue)', 'deep midnight indigo, almost black at the corners', true),
+    shots: {
+      landscape: 'THE SHOT — WIDE 16:9, low camera, tilted. The muzzle and its glow fill the left-centre of the frame from the middle down, whole, clear of the left edge. Flux\'s helmet sits right of the centre line in the upper half, huge and never cut by the top edge, his eyes on the viewer. The open hand reaches toward the upper right, the front boot stamps at lower centre. The cyan ribbon is one clean S-curve from the muzzle to the right edge, passing below his chest, never across his face. Nothing else in the picture: a dark, clean ground.',
+      tall: 'THE SHOT — TALL 2:3, a poster read on one diagonal. Flux\'s helmet is huge in the upper-middle, right of centre, his eyes on the viewer; the muzzle, bigger still, bursts toward us at centre-left below it, whole inside the frame; the front boot stamps at the bottom centre, the open hand flung to the right. The cyan ribbon is one clean S-curve from the muzzle to the right edge, passing below his chest, never across his face. Nothing else in the picture: a dark, clean ground.',
+      square: 'THE SHOT — SQUARE 1:1, a store tile read at 250 px: fewer things, each bigger. The muzzle fills the lower left, whole inside the frame; Flux\'s helmet fills the upper right half, his eyes on the viewer. Legs and the open hand are secondary and may run small or off the edge. The cyan ribbon is one clean S-curve from the muzzle to the right edge, passing below his chest, never across his face. Nothing else in the picture: a dark, clean ground.'
+    },
+    check: 'Flux ALONE, a ROUND white helmet, black visor, two amber eyes looking at the viewer · the round muzzle facing the lens, huge, cyan plasma in it · one cyan ribbon · two arms, two legs',
+    frames: lungeFrames()
+  },
+
+  'hero-vex': {
+    variant: 'vex',
+    out: 'hero/vex',
+    // The villain's face is in the top right: the logo stays off it.
+    logoCorners: ['bottom-right'],
+    refs: ['hero-plasma'],
+    refNote: LUNGE_REF,
+    families: ['16x9', '2x3', '1x1'],
+    world: 'a blood-crimson void with a simple radial burst of darker crimson rays: no buildings, no floor, no rubble',
+    cast: [
+      `${FLUX} Utterly unafraid, furious: his amber eyes narrowed to a fierce glare.`,
+      '- DR. VEX MK-I, the one opponent, the villain: a colossal hovering skull-shaped war machine, dark gunmetal, two round eye sockets burning RED, a grille of white teeth, a glowing red band, white claws spread wide. It fills the upper right BEHIND Flux, a huge DARK shape on the crimson, only its red eyes and teeth bright: menacing but cartoon. It stays darker and softer than Flux and never touches his outline.'
+    ],
+    moment: `${LUNGE_POSE}
+
+THE CAMERA OF THIS COVER — a tight CLOSE-UP, waist up, nearly head-on, from slightly below: no legs, no boots, no floor. The muzzle is so close to the lens that its round rim fills the lower left like a porthole, facing us almost squarely.
+
+THE MOMENT — he fires at US with the villain rising at his back. Deep in the barrel a GOLD-white blast ignites: a hot white core with short, thick, stylised golden flame petals bursting evenly outward all around the rim, TOWARD the viewer, chunky sparks flying past the camera. There is NO beam and NO flame stream going to the side. Gold light rims his white armour.`,
+    rules: RULES('deep crimson, and the gold-white of the blast', 'deep crimson and black shadow (the villain stays dark; no pale metal behind his helmet)'),
+    shots: {
+      landscape: 'THE SHOT — WIDE 16:9, tight. The muzzle fills the lower left, whole, clear of the left edge. Flux\'s helmet is huge just right of the centre line, dipped low over the cannon, never cut by the top edge, his eyes on the viewer. His free arm is swung back to the lower right, its open hand low, well clear of the skull. The skull machine fills the whole upper right behind him, bigger than Flux, cropped by the top and right edges, both red eyes and the teeth in plain view, nothing in front of them. The upper left is empty crimson.',
+      tall: 'THE SHOT — TALL 2:3, a poster, tight, waist up. The skull machine fills the top third, both red eyes and its teeth in plain view above Flux\'s helmet. Flux\'s helmet is huge in the middle, his eyes on the viewer. The muzzle, bigger still, fills the lower left, whole inside the frame, facing us. The lowest tenth is dark crimson.',
+      square: 'THE SHOT — SQUARE 1:1, a store tile read at 250 px: three big shapes. The muzzle fills the lower left, whole inside the frame, facing us; Flux\'s helmet, huge, centre-right, his eyes on the viewer; the dark skull with two red eyes across the top right above his helmet, in plain view. No legs.'
+    },
+    check: 'Flux with a ROUND white helmet, black visor, two amber eyes looking at the viewer · the round muzzle facing the lens, huge, gold blast · ONE dark skull machine with two red eyes behind him · two arms, two legs',
+    frames: lungeFrames((f) => ({ id: 'vexMk1', at: f === '16x9' ? [2.9, 2.0, -4.3] : [1.35, 3.0, -4.4], yaw: -0.4, scale: 1.7, act: 'tele', k: 0.8 }))
+  },
+
+  'hero-storm': {
+    variant: 'volt',
+    out: 'hero/storm',
+    // The villain's face is in the top right: the logo stays off it.
+    logoCorners: ['bottom-right'],
+    refs: ['hero-plasma'],
+    refNote: LUNGE_REF,
+    families: ['16x9', '2x3', '1x1'],
+    world: 'a saturated ROYAL BLUE storm sky, big soft cloud shapes, no room and no walls (IGNORE the purple walls of the plate)',
+    cast: [
+      `${FLUX} Thrilled, daring: his amber eyes narrowed and bright.`,
+      '- THE VOLT MASTER, the one opponent, a robot boss: a bulky robot in deep PURPLE armour with yellow trim, a yellow lightning-bolt crest on its round helmet, two glowing white-cyan eyes, a round glowing core on its chest, forearms crackling with electricity. It hovers in the upper right BEHIND Flux, about as tall as he is in the picture, arms raised to strike, a step darker and softer than him.'
+    ],
+    moment: `${LUNGE_POSE}
+
+THE CAMERA OF THIS COVER — an airborne DIVE seen from below: he plunges out of the sky DOWN at the viewer, head and cannon first, tilted hard, his body foreshortened and rising away behind him, both legs trailing up and back toward the upper right, small with distance, boots spread (the legs differ from the plate on purpose). No ground anywhere.
+
+THE MOMENT — thunder. He has leapt clear of the lightning and fires at US: a blazing YELLOW-white charged ball bursts in the muzzle, thick cartoon lightning bolts of yellow wrap the barrel and fork out toward the camera on all sides. Yellow light rims his white armour.`,
+    rules: RULES('saturated royal blue, and the electric yellow of the charge and its bolts', 'saturated royal blue darkening to navy (never pale clouds)'),
+    shots: {
+      landscape: 'THE SHOT — WIDE 16:9, tilted. The muzzle, the biggest shape, comes at us in the lower left-centre, whole. Flux\'s helmet, huge, is right behind it in the centre, tilted, his eyes on the viewer, never cut. His body and legs trail away up to the right; his open hand is flung out to the right. The Volt Master hovers in the far upper right behind, whole head visible, touching neither hand nor boots. The upper left is empty storm blue.',
+      tall: 'THE SHOT — TALL 2:3, a poster read top to bottom as one plunge. Top: his legs trail up and away, small, the Volt Master behind at the top right, its head visible. Middle: Flux\'s helmet, huge, tilted, his eyes on the viewer. Lower left of centre: the muzzle, biggest of all, whole inside the frame, facing us. The lowest tenth is dark navy.',
+      square: 'THE SHOT — SQUARE 1:1, a store tile read at 250 px: few, big things. The muzzle fills the lower left, whole inside the frame, facing us; Flux\'s helmet, huge, tilted, centre-right, his eyes on the viewer; the Volt Master small at the top right behind him, its head visible.'
+    },
+    check: 'Flux with a ROUND white helmet, black visor, two amber eyes looking at the viewer · the round muzzle facing the lens, huge, yellow charge · ONE purple Volt Master with a lightning-bolt crest behind him · two arms, two legs',
+    frames: lungeFrames((f) => ({ id: 'voltMaster', at: { '16x9': [4.3, 1.5, -4.0], '2x3': [2.5, 2.9, -4.3], '1x1': [3.1, 2.4, -4.2] }[f], yaw: -0.6, scale: 1.9, act: 'attack', k: 0.6 }))
   }
 }
 
@@ -499,7 +598,7 @@ if (!opt['no-generate'] && todo.length) {
         const lead = f !== LEAD && existsSync(masterOf(LEAD)) ? join(SDIR, `look-${LEAD}.jpg`) : null
         // `refs`: other scenarios' painted masters, attached after the plate as character references.
         const refs = []
-        for (const id of SC.refs ?? []) {
+        for (const id of lead ? [] : SC.refs ?? []) {
           const to = join(SDIR, `ref-${id}-${f}.jpg`)
           await sharp(join(DIR, 'painted', id, `cover-${f}.jpg`)).resize({ width: 1280, height: 1280, fit: 'inside' }).jpeg({ quality: 90 }).toFile(to)
           refs.push(to)
@@ -509,7 +608,9 @@ if (!opt['no-generate'] && todo.length) {
           ? `${promptFor(f)}
 
 TWO IMAGES ARE ATTACHED. The first is the plate (who and where). The second is the FINISHED landscape cover of this same scene: match it exactly in painting style, palette, lighting and in how Flux and his opponent look — it must read as the same artwork — but RECOMPOSE it for this aspect as THE SHOT says. Do not crop or stretch it.`
-          : promptFor(f)
+          : SC.refNote ? `${promptFor(f)}
+
+${SC.refNote}` : promptFor(f)
         const { bytes } = await painter.paint({
           refFile: null, styleFiles: lead ? [ref, lead] : [ref, ...refs], prompt, timeoutMs: g.timeoutSeconds * 1000,
           onPhase: (phase, quiet) => { if (!(quiet && phase === last)) { last = phase; console.log(`    ${phase}`) } }
@@ -558,7 +659,10 @@ const upscaled = (src, f) => {
   return dest
 }
 
-mkdirSync(OUT, { recursive: true })
+// `out`: a scenario kept beside the store set, in its own folder, its files prefixed with that folder's name.
+const TO = SC.out ? join(OUT, SC.out) : OUT
+const PREFIX = SC.out ? `${SC.out.split('/').pop()}-` : ''
+mkdirSync(TO, { recursive: true })
 const written = []
 for (const f of families) {
   const fam = FAMILIES[f]
@@ -572,10 +676,10 @@ for (const f of families) {
   const box = { left: Math.round(meta.width * t), top: Math.round(meta.height * t), width: Math.round(meta.width * (1 - 2 * t)), height: Math.round(meta.height * (1 - 2 * t)) }
   for (const [w, h] of fam.out) {
     const bare = await sharp(src).extract(box).resize(w, h, { fit: 'cover', position: 'centre', kernel: 'lanczos3' }).png().toBuffer()
-    const logo = await withCoverLogo(bare, w, h, LOGO_WIDTH[fam.shape])
+    const logo = await withCoverLogo(bare, w, h, LOGO_WIDTH[fam.shape], SC.logoCorners)
     for (const [name, buf] of [[`${w}x${h}`, bare], [`${w}x${h}-logo`, logo]]) {
-      const jpg = join(OUT, `${name}.jpg`)
-      const webp = join(OUT, `${name}.webp`)
+      const jpg = join(TO, `${PREFIX}${name}.jpg`)
+      const webp = join(TO, `${PREFIX}${name}.webp`)
       await sharp(buf).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toFile(jpg)
       await sharp(buf).webp({ quality: 92, smartSubsample: true }).toFile(webp)
       written.push(jpg, webp)
@@ -583,10 +687,11 @@ for (const f of families) {
     console.log(`  ${painted ? 'painted' : 'PLATE (not painted yet)'} ${ID} ${f} → ${w}x${h} (.jpg .webp, bare and -logo)`)
   }
 }
-if (written.length) {
+// The hero sets skip the compressor: it took them from SHARP to SOFT/BLURRY on blur-probe, and a portal re-encodes its upload anyway.
+if (written.length && !SC.out) {
   // Absolute: the compressor resolves --only from its own working directory.
   const only = written.flatMap((p) => ['--only', p])
-  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compress-images.mjs'), OUT, '--backup-dir', 'promotion-backup', '--fresh', ...only], { stdio: 'inherit', cwd: ROOT })
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compress-images.mjs'), TO, '--backup-dir', 'promotion-backup', '--fresh', ...only], { stdio: 'inherit', cwd: ROOT })
   if (r.status !== 0) console.log('! compression failed — the deliverables stand uncompressed')
 }
 if (stopped) { console.log(`stopped: ${stopped}`); process.exit(1) }

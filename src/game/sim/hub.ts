@@ -9,19 +9,19 @@ import type { GameMode } from '../engine/app'
 import { getRenderer, fovForAspect } from '../engine/renderer'
 import { sceneQuality } from '../engine/quality'
 import { consumeEdges, isPointerLocked, releasePointerLock, requestPointerLock, type Input } from '../engine/input'
-import { buildHero, buildViewmodel, animateHeroIdle, animateHeroVictory, animateHeroWalk, type Viewmodel } from '../models/hero'
+import { buildFlux, buildViewmodel, animateHeroIdle, animateHeroVictory, animateHeroWalk, easeHero, type Viewmodel } from '../models/hero'
 import { buildPip, animatePip } from '../models/npc'
 import { buildScrapPup, posePup, type PupRig } from '../models/scrapPup'
 import { buildTeleporter, type PadMesh } from '../models/props'
 import { buildLabConsole, tickLabScreens } from '../models/labConsole'
 import { rcyl, rbox, torus, sph, ell, cap, xform, paint, paintBy, merge, lathe, rcone } from '../models/kit'
 import { toonVC, glowVC, outlineMat, isolateSceneMaterials } from '../models/toon'
-import { HERO_GAIT, newMotion, cycleLen, type GaitSpec, type EnemyMotion } from '../models/motion'
+import { JOG_GAIT, JOG_BOB, newMotion, cycleLen, type GaitSpec, type EnemyMotion } from '../models/motion'
 import type { BossId } from '../models/bosses'
 import type { Diorama } from '../models/diorama'
 import {
   buildHallShell, buildLabFront, buildSpire, newParts, padParts, padDisc, portalFrame, portalScreen, buildWeaponRack,
-  buildForge, forgeHammer, forgeAnvil, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, doorCurtainGeometry, PAD_R, PAD_TOP,
+  buildForge, forgeHammer, forgeAnvil, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, doorCurtainGeometry, PAD_R, PAD_TOP, HOLO_H, GATE_HOLO_H, HOLO_LIFT, HOLO_BOB, holoSpot,
   C, type Parts
 } from '../models/hubHall'
 import { THEMES, type SectorId } from '../world/themes'
@@ -48,6 +48,8 @@ import { SECTOR_COLOR } from '../data/signature'
 import { WEAPONS, WEAPON_IDS } from '../data/weapons'
 import type { Quest } from '../data/quests'
 import { loadHubHoloModule } from '../lazy'
+import { figuresReady, holoModelsReady, pupReady } from '../models/bossModels'
+import { fluxSculpt } from '../models/figureRigs'
 import { flow, jobsOpen, startDebrief, briefingToReplay, deployFromPad, padQuest, type HubArrival } from '../flow'
 import { hubTab, hubLesson, type HubTab } from '@/components/hub/hubLesson'
 import { isUnlocked, unlockCount } from '@/components/hub/hubUnlocks'
@@ -185,9 +187,9 @@ export const buildLabFrontSet = (): Group => {
 // ─── The walkable lab (#173) ─────────────────────────────────────────────────
 
 /** Flux's jog through the hall: a longer swing than the mission walk's. */
-export const HUB_GAIT: GaitSpec = { ...HERO_GAIT, A: 0.66, beta: 0.44 }
+export const HUB_GAIT: GaitSpec = JOG_GAIT
 /** …with a level body: a quarter of the walk's hip rise and fall. */
-export const HUB_BOB = 0.25
+export const HUB_BOB = JOG_BOB
 /** The chase camera: distance behind Flux, its tilt down, the pivot's height. */
 const CAM_DIST = 4.4
 const CAM_PITCH = -0.2
@@ -217,17 +219,8 @@ const FP_T = 0.55
 /** The forge hammer's lift (rad) and the moment in its 3.4 s beat it lands. */
 const HAMMER_LIFT = 0.5
 const HAMMER_HIT = 2.72
-/** A pedestal's hologram: its height and how high it floats over the pad. */
-const HOLO_H = 2.05
-const HOLO_LIFT = 0.16
-/** …standing behind the pad, toward the portal: Flux on the pad faces it. */
-const HOLO_BACK = 1.05
 /** Gauss's frost in the hub: a thin veil, her face and coat through it. */
 const GAUSS_VEIL = 0.4
-
-/** Where a pedestal's Master stands: behind its pad, on its emitter. */
-const holoSpot = (p: Poi): [number, number] =>
-  p.side !== 0 ? [p.x + p.side * HOLO_BACK, p.z] : [p.x, p.z + HOLO_BACK * 1.4]
 
 type Act = 'land' | 'brief' | 'walk' | 'beam'
 
@@ -608,7 +601,7 @@ export class HubMode implements GameMode {
     hubUi.places = this.slots.map(sl => ({ id: sl.poi.id, state: sl.state }))
 
     // Flux and Pip.
-    this.hero = buildHero(heroColors())
+    this.hero = buildFlux(heroColors())
     this.heroRoot.add(this.hero.root)
     this.shadow = makeBlobShadow(0.5)
     s.add(this.heroRoot, this.shadow)
@@ -665,14 +658,22 @@ export class HubMode implements GameMode {
     // The scrap pup that led Flux through the tutorial (Event-Analysis 2.1.3,
     // #223, `sim/tutorialLife.ts`): it lives here now, in front of his capsule.
     if (profile.world.seen.includes('pup:rescued')) {
-      this.pup = buildScrapPup()
-      const l = Math.hypot(FLUX_CAP_AT.x, FLUX_CAP_AT.z) || 1
-      const k = Math.max(0, 1 - 1.5 / l)
-      this.pup.root.position.set(FLUX_CAP_AT.x * k, 0, FLUX_CAP_AT.z * k)
-      s.add(this.pup.root)
+      // (Its sculpt is here already after the tutorial; else it joins with it.)
+      void pupReady().then(() => {
+        if (this.disposed) return
+        this.pup = buildScrapPup()
+        const l = Math.hypot(FLUX_CAP_AT.x, FLUX_CAP_AT.z) || 1
+        const k = Math.max(0, 1 - 1.5 / l)
+        this.pup.root.position.set(FLUX_CAP_AT.x * k, 0, FLUX_CAP_AT.z * k)
+        s.add(this.pup.root)
+      })
     }
     s.add(this.fx.points)
     this.trail = new HubTrail(s)
+
+    // His sculpt, if its file is not here yet: he steps into it as it arrives.
+    const drawn = !fluxSculpt('flux')
+    void figuresReady(['flux', 'fluxArm'], 15000).then(() => { if (drawn && fluxSculpt('flux') && !this.disposed) this.dressHero() })
 
     // Where he turns up.
     const sp = this.spawn()
@@ -688,7 +689,7 @@ export class HubMode implements GameMode {
     this.pipAt.set(sp.x, 1.8, sp.z)
 
     // The holograms stream in once the hall is up.
-    void loadHubHoloModule().then(m => this.addHolograms(m)).catch((e) => console.warn('[hub] holograms failed to load', e))
+    void Promise.all([loadHubHoloModule(), holoModelsReady()]).then(([m]) => this.addHolograms(m)).catch((e) => console.warn('[hub] holograms failed to load', e))
   }
 
   // ─── Building ──────────────────────────────────────────────────────────────
@@ -792,8 +793,10 @@ export class HubMode implements GameMode {
       if (p.kind === 'story' || p.kind === 'gate') {
         const [hx, hz] = holoSpot(p)
         const em = newParts()
-        em.toon.push(xform(paint(rcyl(0.5, 0.12, 0.04, 20), C.gun), [hx, 0.06, hz]))
-        em.glow.push(xform(paint(torus(0.42, 0.04, 6, 28), color), [hx, 0.125, hz], [Math.PI / 2, 0, 0]))
+        // Its emitter: a ring of light on the pad (the gate's giant stands half
+        // behind its own, on a plinth as high)
+        if (p.kind === 'gate') em.toon.push(xform(paint(rcyl(0.5, PAD_TOP + 0.05, 0.04, 20), C.gun), [hx, (PAD_TOP + 0.05) / 2, hz]))
+        em.glow.push(xform(paint(torus(0.34, 0.03, 6, 28), color), [hx, PAD_TOP + 0.065, hz], [Math.PI / 2, 0, 0]))
         add(em)
       }
       if (p.kind === 'story' && p.side !== 0) {
@@ -931,7 +934,7 @@ export class HubMode implements GameMode {
       const tint = sl.state === 'locked' ? '#ff2d3f'
         : sl.state === 'cleared' ? new Color(sl.color).lerp(new Color(CLEARED), 0.55).getStyle()
           : new Color(sl.color).lerp(new Color('#ffffff'), 0.3).getStyle()
-      const h = m.buildMasterHolo(boss, tint, sl.poi.kind === 'gate' ? HOLO_H * 1.5 : HOLO_H)
+      const h = m.buildMasterHolo(boss, tint, sl.poi.kind === 'gate' ? GATE_HOLO_H : HOLO_H)
       this.owned.push({ mat: h.mat })
       const [hx, hz] = holoSpot(sl.poi)
       h.root.position.set(hx, HOLO_LIFT, hz)
@@ -1098,12 +1101,16 @@ export class HubMode implements GameMode {
 
   /** Rebuild Flux in his current gear colours (after equipping). */
   refreshHero(): void {
+    this.dressHero()
+    this.fx.riseRing(this.walker.x, 0.4, this.walker.z, '#7ff4ff', 0.8, 18)
+  }
+
+  private dressHero(): void {
     this.heroRoot.remove(this.hero.root)
     this.hero.mesh.geometry.dispose()
-    this.hero = buildHero(heroColors())
+    this.hero = buildFlux(heroColors())
     this.heroRoot.add(this.hero.root)
     this.vm.setColors(heroColors())
-    this.fx.riseRing(this.walker.x, 0.4, this.walker.z, '#7ff4ff', 0.8, 18)
   }
 
   /** A little cheer (level up, an upgrade). */
@@ -1307,7 +1314,7 @@ export class HubMode implements GameMode {
           sl.holo.rotation.y = p.yaw + Math.sin(t * 0.5 + p.z) * 0.6
           sl.holo.scale.set(1, Math.max(0.01, smooth(0, 1, sl.holoOn)), 1)
           const [hx] = holoSpot(p)
-          sl.holo.position.y = HOLO_LIFT + Math.sin(t * 1.2 + p.z) * 0.05
+          sl.holo.position.y = HOLO_LIFT + Math.sin(t * 1.2 + p.z) * HOLO_BOB
           if (st === 'locked' && Math.random() < 0.05) sl.holo.position.x = hx + (Math.random() - 0.5) * 0.1
           else sl.holo.position.x = hx
         }
@@ -1485,6 +1492,7 @@ export class HubMode implements GameMode {
     if (this.victoryT >= 0 && w.stride < 0.05) animateHeroVictory(R, this.victoryT)
     else if (w.stride > 0.03) animateHeroWalk(R, m, this.t, HUB_GAIT, HUB_BOB)
     else animateHeroIdle(R, this.t)
+    easeHero(R, dt)
     this.heroRoot.position.set(x, 0.0 + this.padLift(x, z), z)
     this.heroRoot.rotation.set(0.12 * w.stride, yaw, 0)
     this.heroRoot.scale.set(1, 1, 1)

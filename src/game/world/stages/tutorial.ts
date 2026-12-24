@@ -375,6 +375,10 @@ export const generateWakeUpCall = (seed: number): MapData => {
   map.lessonScreens = LESSON_SCREENS.map(s => ({ ...s, off: SCREEN_OFF }))
   map.walkSteps = TUTORIAL_STEPS
   map.walkCast = TUTORIAL_CAST
+  // (#233) The Crossing hall's Shade waits well inside, not at the door; the
+  // Wheel hall's two keep the hall's far corners, apart, and hold them until
+  // Flux is in (they followed him out and stacked up in the doorway).
+  map.castPosts = { 4: { shade: [38, 5] }, 8: { roller: [14, L(10)], trooper: [14, L(14)] } }
   map.roomStyle = TUTORIAL_ROOM_STYLE
   // The charge lesson's pose (its drones are placed ahead of it, its demo
   // shot plays from it): just inside the charge room's door, facing in.

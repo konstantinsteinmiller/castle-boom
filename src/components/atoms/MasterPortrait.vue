@@ -23,8 +23,11 @@ import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { MASTER_COLOR } from '@/game/data/signature'
 import type { BossId } from '@/game/models/bosses'
+import { FACES } from '@/game/models/hdFiles'
 import type { PortraitState } from './portraitState'
 
+/** His portrait: baked from his sculpt where he has one. */
+const fileOf = (id: BossId): string => FACES[id] ?? servedPath(`${import.meta.env.BASE_URL}images/masters/${id}.webp`)
 
 /** Every Master's portrait, fetched once when the browser is idle (eleven
  *  ~3 KB files): the boss splash on the mission loader mounts while the
@@ -34,7 +37,7 @@ const preloadPortraits = (): void => {
   if (preloaded || typeof window === 'undefined') return
   preloaded = true
   const go = (): void => {
-    for (const id of Object.keys(MASTER_COLOR)) new Image().src = servedPath(`${import.meta.env.BASE_URL}images/masters/${id}.webp`)
+    for (const id of Object.keys(MASTER_COLOR) as BossId[]) new Image().src = fileOf(id)
   }
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 })
   else setTimeout(go, 1500)
@@ -47,7 +50,7 @@ const props = withDefaults(defineProps<{ id: BossId; state?: PortraitState; size
 })
 
 const { t } = useI18n()
-const src = computed(() => servedPath(`${import.meta.env.BASE_URL}images/masters/${props.id}.webp`))
+const src = computed(() => fileOf(props.id))
 /** Hidden while locked: the colour is part of the reveal too. */
 const color = computed(() => (props.state === 'locked' ? '#5b6380' : MASTER_COLOR[props.id] ?? '#ffffff'))
 </script>

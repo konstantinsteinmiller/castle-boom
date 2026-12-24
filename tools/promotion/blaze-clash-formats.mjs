@@ -9,9 +9,12 @@
  * sizes are cut with Lanczos, the logo comes from logoOverlay.mjs (never
  * top-left), and the file list is the one the neon set used.
  *
+ * `frost` after the step: the same for frost-clash (#3d-frost-9), a challenger:
+ * its files go to store-art/covers/frost-clash/, never over the live set.
+ *
  *   node tools/promotion/blaze-clash-formats.mjs plates   the outpaint plates
  *   node tools/promotion/blaze-clash-formats.mjs paint    paint the missing masters
- *   node tools/promotion/blaze-clash-formats.mjs cut      upscale, cut, logo → src/assets/promotion/
+ *   node tools/promotion/blaze-clash-formats.mjs cut      upscale, cut, logo → promotion/
  */
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -23,9 +26,10 @@ import { LOGO_WIDTH, withCoverLogo } from './logoOverlay.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const sharp = createRequire(join(ROOT, 'package.json'))('sharp')
-const MASTER = join(ROOT, 'art-sheets', 'promotion', 'painted', 'blaze-clash', 'cover-16x9.jpg')
-const DIR = join(ROOT, 'art-sheets', 'promotion', 'blaze-clash', 'formats')
-const OUT = join(ROOT, 'src', 'assets', 'promotion')
+const FROST = process.argv[3] === 'frost'
+const MASTER = FROST ? join(ROOT, 'art-sheets', 'promotion', 'frost-clash', 'painted-b.jpg') : join(ROOT, 'art-sheets', 'promotion', 'painted', 'blaze-clash', 'cover-16x9.jpg')
+const DIR = join(ROOT, 'art-sheets', 'promotion', FROST ? 'frost-clash' : 'blaze-clash', 'formats')
+const OUT = FROST ? join(ROOT, 'store-art', 'covers', 'frost-clash') : join(ROOT, 'promotion')
 const ESRGAN = process.env.REALESRGAN ?? join(homedir(), 'tools', 'realesrgan', 'realesrgan-ncnn-vulkan.exe')
 mkdirSync(DIR, { recursive: true })
 
@@ -41,10 +45,14 @@ const FAMILIES = {
  * laid back over the painting with feathered top and bottom edges, so the
  * fighters are never shrunk or redrawn.
  */
-const BAND = { left: 75, top: 25, width: 1275, height: 687 }
+const BAND = FROST ? { left: 100, top: 16, width: 1176, height: 736 } : { left: 75, top: 25, width: 1275, height: 687 }
 const BANDED = {
   '1x1': { size: [1275, 1275], top: 0.5, scene: 'Above them: the dark furnace-room walls with rising flames, smoke and a few flying rubble chunks. Below them: the glowing furnace floor with fire, molten light and debris.' },
   '9x16': { size: [1275, 2267], top: 0.51, scene: 'ONE coherent tall furnace scene, like looking up a burning furnace shaft: ABOVE them, dark brick furnace walls with big columns of black smoke and tall flames rising to the top, embers and a few big flying rubble blocks; BELOW them, a wide fire pit with roaring flames, a stone ledge and a glowing iron GRATE at the bottom, more rubble flying up. No repeated bands, no horizontal stripes: it reads as one continuous space.' }
+}
+if (FROST) {
+  BANDED['1x1'] = { size: [1176, 1176], top: 0.52, scene: 'Above them: the dark hall, LEFT half warm brick furnace wall with rising flames and embers, RIGHT half dark frozen rock with hanging icicles and cold mist, the two meeting softly in the middle. Below them: the floor, burning rubble and fire on the left, ice, frost and snow mist on the right.' }
+  BANDED['9x16'] = { size: [1176, 2091], top: 0.51, scene: 'ONE coherent tall scene, like looking up a high hall: ABOVE them, on the LEFT dark brick furnace walls with tall flames, smoke and embers, on the RIGHT a dark frozen cavern wall with long icicles and cold blue mist, meeting softly in the middle; BELOW them, on the LEFT burning rubble and fire, on the RIGHT cracked ice, snow and frozen rocks. No repeated bands, no horizontal stripes: it reads as one continuous space.' }
 }
 /** Every file, as the neon set had it: [w, h, family, formats bare, formats logo]. */
 const SIZES = [
@@ -60,15 +68,17 @@ const SIZES = [
   [1080, 1920, '9x16b', ['jpg', 'webp'], ['jpg', 'webp']],
   [800, 1200, '9x16b', ['jpg', 'webp'], ['jpg', 'webp']]
 ]
+// 8:5 is a trim of frost-clash's 16:9: its fighters fit (x 122–1248 of 1344).
+if (FROST) SIZES.find(([w]) => w === 1360)[2] = '16x9'
 const prompt = (f) => `Edit this image: the sharp painting in the middle is the finished artwork; the SOFT BLURRED areas around it (${f === '4x3' ? 'the strips at the top, bottom and sides' : 'above and below it'}) are empty space to paint. Extend the painting into them seamlessly, so the result is ONE sharp, finished, full-bleed image in exactly this ${f.replace('x', ':')} shape, with no visible border, frame or seam. There must be NO straight horizontal line, edge or change of light where the old picture ended: the fire, the walls and the floor flow continuously through those places, as one painting.
 
-In the extended area continue the scene: the furnace hall — above, the dark furnace-room walls and ceiling with rising flames, embers and a few flying debris chunks; below, the glowing floor of the furnace with fire, molten light and debris. Keep it simpler and a bit darker than the middle, so the fight stays the focus. No new characters, no extra limbs, no copies of the robots.
+${FROST ? 'In the extended area continue the scene: on the LEFT the furnace side (brick walls, rising flames, embers; burning rubble on the floor), on the RIGHT the frozen side (dark rock, icicles, cold mist; ice and snow on the floor).' : 'In the extended area continue the scene: the furnace hall — above, the dark furnace-room walls and ceiling with rising flames, embers and a few flying debris chunks; below, the glowing floor of the furnace with fire, molten light and debris.'} Keep it simpler and a bit darker than the middle, so the fight stays the focus. No new characters, no extra limbs, no copies of the robots.
 
-Keep EVERYTHING already sharp exactly as it is: Flux (clean white, dark ink outlines), his cannon and the cyan ball, the Blaze Master and his fist behind the ball, the impact. Same glossy painterly style. Everything crisp: no blur, no smears. No text, no logo, no frame.`
+Keep EVERYTHING already sharp exactly as it is: ${FROST ? 'Flux (clean white, dark ink outlines), his cannon and its fire blast, the Frost Master, his ice crown and ice claws, the impact' : 'Flux (clean white, dark ink outlines), his cannon and the cyan ball, the Blaze Master and his fist behind the ball, the impact'}. Same glossy painterly style. Everything crisp: no blur, no smears. No text, no logo, no frame.`
 
 const bandPrompt = (f) => `Edit this image: the sharp painting band in the middle shows two robots fighting; the DARK, SOFT areas above and below it are empty space to paint. Paint the scene into them so the result is ONE sharp, finished, full-bleed ${f.replace('x', ':')} image with no visible seam, edge or band. ${BANDED[f].scene}
 
-Do NOT change, move, shrink or redraw the two robots or anything inside the sharp band; do not add any other character, limb or robot copy. Same glossy painterly cartoon style, warm fire light. Everything crisp: no blur, no smears. No text, no logo, no frame.`
+Do NOT change, move, shrink or redraw the two robots or anything inside the sharp band; do not add any other character, limb or robot copy. Same glossy painterly cartoon style, ${FROST ? 'warm fire light on the left, cold blue light on the right' : 'warm fire light'}. Everything crisp: no blur, no smears. No text, no logo, no frame.`
 
 /** The cover with the 4x band laid back over the 4x painting (both already upscaled). */
 const bandComposite = async (paint4, band4, f) => {
@@ -104,7 +114,7 @@ if (step === 'plates') {
     const band = await sharp(MASTER).extract(BAND).png().toBuffer()
     const y = Math.round(H * top - BAND.height / 2)
     // A dark warm plain fill: nothing of the fighters, so no ghosts.
-    await sharp({ create: { width: W, height: H, channels: 3, background: '#2a1208' } })
+    await sharp({ create: { width: W, height: H, channels: 3, background: FROST ? '#1c1a24' : '#2a1208' } })
       .composite([{ input: band, left: 0, top: y }])
       .jpeg({ quality: 92 }).toFile(join(DIR, `plate-${f}b.jpg`))
     writeFileSync(join(DIR, `prompt-${f}b.txt`), bandPrompt(f))
@@ -120,24 +130,28 @@ if (step === 'plates') {
   const big = {}
   for (const f of ['16x9', ...Object.keys(FAMILIES), ...Object.keys(BANDED).map((b) => `${b}b`)]) {
     const src = f === '16x9' ? MASTER : join(DIR, `cover-${f}.jpg`)
+    // (The challenger may be cut before all of it is painted.)
+    if (FROST && !existsSync(src)) { console.log(`not painted yet: ${f}`); continue }
     const dest = join(DIR, `x4-${f}.png`)
     const r = spawnSync(process.execPath, [join(homedir(), '.claude', 'skills', 'worker-budget', 'budget.mjs'), 'run', '--want', '2', '--', ESRGAN, '-i', src, '-o', dest, '-n', 'realesrgan-x4plus-anime', '-s', '4', '-j', '1:2:1'], { stdio: 'ignore' })
     if (r.status !== 0 || !existsSync(dest)) throw new Error(`upscale ${f} failed`)
     big[f] = dest
   }
   for (const b of Object.keys(BANDED)) {
+    if (!big[`${b}b`]) continue
     const out = join(DIR, `final-${b}b.png`)
     writeFileSync(out, await bandComposite(big[`${b}b`], big['16x9'], b))
     big[`${b}b`] = out
   }
   mkdirSync(OUT, { recursive: true })
   for (const [w, h, f, bare, logo] of SIZES) {
+    if (!big[f]) continue
     // Small sizes (a 4x master shrunk 6-8x) get a light unsharp mask, or 512x512 probes soft.
     let pipe = sharp(big[f]).resize(w, h, { fit: 'cover', position: 'centre', kernel: 'lanczos3' })
     if (w <= 640) pipe = pipe.sharpen({ sigma: 0.6, m1: 0.5, m2: 1.5 })
     const img = await pipe.png().toBuffer()
     // Square: the top-right holds the Blaze Master's crown, so the logo goes on the floor.
-    const withLogo = await withCoverLogo(img, w, h, undefined, f === '1x1b' ? ['bottom-left', 'bottom-right'] : undefined)
+    const withLogo = await withCoverLogo(img, w, h, FROST && w === 1360 ? 0.165 : undefined /* clear of his crown */, f === '1x1b' ? ['bottom-left', 'bottom-right'] : undefined)
     for (const [name, buf, fmts] of [[`${w}x${h}`, img, bare], [`${w}x${h}-logo`, withLogo, logo]]) {
       for (const fmt of fmts) {
         const p = join(OUT, `${name}.${fmt}`)
@@ -150,6 +164,7 @@ if (step === 'plates') {
     }
     console.log(`${w}x${h}`)
   }
+  if (FROST) process.exit(0)
   // The Playgama share image (1.91:1, link previews): the 4x 16:9 master trimmed
   // top and bottom (both fighters stay whole: they span y 25–712 of 768), the logo
   // on, a light sharpen. Replaces the in-game render cut (it probed soft).

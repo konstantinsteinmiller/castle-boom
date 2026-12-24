@@ -1,6 +1,8 @@
 import { Group, type Material } from 'three'
 import { RigBuilder, sph, torus, cap, rcone, type Rig, type V3, pose, nudge, scaleBone } from './kit'
 import { PAL } from './palette'
+import { RIVAL_BONES } from './figureBones'
+import { followPose } from './follow'
 import {
   fluxHead, fluxFist, FLUX_HEAD, blob, pill, oval, clathe, hexGlow, busterProfile, busterSlot, muzzleRing, heroGloss,
   type HeroColors, type Ring
@@ -90,30 +92,7 @@ export const rivalParts = (c = RIVAL_COLORS): RigBuilder => {
   const b = new RigBuilder()
   const suit = PAL.heroSuit
   const dark = PAL.heroSuitDeep
-  b.bone('hips', null, [0, 1.08, 0])
-    .bone('spine', 'hips', [0, 0.1, 0])
-    .bone('chest', 'spine', [0, 0.2, 0])
-    .bone('neck', 'chest', [0, 0.28, 0])
-    .bone('head', 'neck', [0, 0.04, 0])
-    .bone('tail0', 'neck', [0, 0.24, -0.2])
-    .bone('tail1', 'tail0', [0, -0.2, -0.02])
-    .bone('tail2', 'tail1', [0, -0.2, -0.01])
-    .bone('tail3', 'tail2', [0, -0.19, 0])
-    .bone('pack', 'chest', [0, 0.13, -0.19])
-    .bone('flameL', 'pack', [-0.085, -0.15, -0.03])
-    .bone('flameR', 'pack', [0.085, -0.15, -0.03])
-    .bone('shoulderL', 'chest', [-0.33, 0.19, 0])
-    .bone('elbowL', 'shoulderL', [0, -0.29, 0])
-    .bone('ward', 'elbowL', [0, -0.26, 0.02])
-    .bone('shoulderR', 'chest', [0.33, 0.19, 0])
-    .bone('elbowR', 'shoulderR', [0, -0.29, 0])
-    .bone('muzzle', 'elbowR', [0.035, -0.56, 0])
-    .bone('hipL', 'hips', [-0.135, -0.07, 0])
-    .bone('kneeL', 'hipL', [-0.008, -0.45, 0])
-    .bone('ankleL', 'kneeL', [0, -0.44, 0])
-    .bone('hipR', 'hips', [0.135, -0.07, 0])
-    .bone('kneeR', 'hipR', [0.008, -0.45, 0])
-    .bone('ankleR', 'kneeR', [0, -0.44, 0])
+  for (const [name, parent, at] of RIVAL_BONES) if (!name.startsWith('pad')) b.bone(name, parent, [...at])
 
   // ── Pelvis: crimson briefs, a gold belt, a white tasset, a skirt plate each side ──
   b.part('hips', blob((v) => { v.set(v.x * 0.178, v.y * (v.y < 0 ? 0.115 : 0.08), v.z * 0.135) }, 20, 12), c.armor, { p: [0, -0.025, 0] })
@@ -275,67 +254,123 @@ export const buildRival = (c = RIVAL_COLORS): Rig => {
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 
-/** Pose him for this frame. Every channel arrives eased, so nothing pops between moves. */
+/** Thigh and shin (m). */
+const THIGH = 0.45
+const SHIN = 0.44
+/** …and his ankle to his toecap. */
+const TOE = 0.26
+
+/**
+ * Pose him for this frame. Every channel arrives eased, so nothing pops
+ * between moves; `easeRival` then lets every joint swing after it, so he moves
+ * like one body. The legs are posed against the FLOOR, not against his hips,
+ * and his height comes out of them: whatever he does, the foot he stands on
+ * stands on it.
+ */
 export const poseRival = (rig: Rig, p: RivalPose): void => {
   const T = p.time
-  const run = p.run
+  const { run, crouch, wall, dash, guard } = p
   const air = p.jump
-  const crouch = p.crouch
-  const wall = p.wall
-  const dash = p.dash
-  const guard = p.guard
   const hold = Math.max(p.aim, p.charge)
   const still = 1 - Math.max(run, air, dash, wall)
-  // The body: a breath at rest, a bob at the run, down for the crouch and the dash, shaking on the charge.
+  const set = still * (1 - crouch)
+  const stride = Math.sin(p.phase) * run
+  // At rest he breathes and shifts his weight from foot to foot; a held charge shakes him.
   const shake = Math.sin(T * 63) * 0.011 * p.charge
   const breath = Math.sin(T * 2.2)
-  nudge(rig, 'hips', shake, 0.012 * breath * still + 0.055 * Math.abs(Math.sin(p.phase)) * run - 0.3 * crouch - 0.4 * dash + 0.06 * air, 0)
-  pose(rig, 'hips', 0.16 * run + 0.34 * crouch + 0.62 * dash - 0.2 * air + 0.05 * p.recoil + 0.18 * wall + p.flip, -0.22 * hold + 0.2 * guard, 0)
-  pose(rig, 'spine', 0.05 * run - 0.1 * p.recoil + 0.1 * dash, 0.2 * hold - 0.2 * guard, 0)
-  pose(rig, 'chest', 0.04 * run - 0.12 * p.recoil + 0.02 * breath * still, 0.12 * hold - 0.18 * guard, 0)
-  pose(rig, 'neck', -0.1 * run - 0.45 * dash - 0.2 * crouch - 0.2 * p.pitch * hold - 0.12 * p.triumph, 0.1 * hold + 0.1 * still * Math.sin(T * 0.7) * (1 - hold), 0)
-  pose(rig, 'head', 0, 0, 0)
-  // The cannon arm: loose at the side, level at the target (pitch following it), kicked by a shot, raised in triumph.
+  const sway = Math.sin(T * 0.95) * set * (1 - 0.7 * hold)
+
+  // ── The legs, as angles in the world ──
+  let reach = 0
+  const legs = [-1, 1].map((s) => {
+    const front = s < 0
+    const a = p.phase + (front ? 0 : Math.PI)
+    // The leg behind him folds as it comes forward, and opens again to land.
+    const fold = 0.5 + 0.5 * Math.cos(a - 0.35)
+    const hip = (Math.sin(a) * 0.92 - 0.1) * run - 0.78 * crouch - (front ? 1.05 : -0.18) * air
+      - (front ? 1.3 : -0.8) * dash - (front ? 1.35 : 0.1) * wall + set * ((front ? -0.17 : 0.12) + (front ? -0.22 : 0.18) * hold)
+    const knee = (0.16 + 1.5 * fold * fold) * run + 1.4 * crouch + (front ? 1.55 : 0.75) * air + (front ? 1.15 : 0.95) * dash
+      + (front ? 1.9 : 0.5) * wall + set * ((front ? 0.24 : 0.2) + (front ? 0.24 : 0.08) * hold)
+    reach = Math.max(reach, THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee))
+    // Flat on the floor standing; toe down behind him at the run, pointed in the air.
+    const flat = -(hip + knee)
+    const foot = lerp(flat, 0.42, Math.max(air, wall)) * (1 - 0.55 * run) + 0.3 * run * Math.max(0, Math.sin(a))
+    return { s, hip, knee, foot, reach: THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee) }
+  })
+  const grounded = 1 - Math.max(air, wall)
+  const spring = 0.05 * Math.abs(stride)
+  // No toe hangs lower than the floor: as far as its foot's height lets it
+  for (const l of legs) l.foot = Math.min(l.foot, Math.asin(Math.min(1, (reach + spring - l.reach) / TOE)) - l.hip - l.knee + 2 * (1 - grounded))
+  nudge(rig, 'hips', shake + 0.018 * sway, (reach - THIGH - SHIN) * grounded + spring + 0.05 * air + 0.006 * breath * set, 0)
+
+  // ── The body: lean into it, the shoulders against the hips ──
+  const lean = 0.2 * run + 0.3 * crouch + 0.58 * dash - 0.16 * air + 0.04 * p.recoil + 0.18 * wall
+  const turn = -0.36 * hold * (1 - guard) + 0.24 * guard - 0.2 * stride
+  pose(rig, 'hips', lean + p.flip, turn, 0.035 * sway - 0.05 * Math.cos(p.phase) * run)
+  const spine = 0.08 * run - 0.1 * p.recoil + 0.1 * dash + 0.08 * crouch
+  const chest = 0.06 * run - 0.13 * p.recoil + 0.022 * breath * still - 0.06 * p.triumph
+  pose(rig, 'spine', spine, 0.28 * hold * (1 - guard) - 0.22 * guard + 0.22 * stride, -0.03 * sway + 0.04 * Math.cos(p.phase) * run)
+  pose(rig, 'chest', chest, 0.18 * hold * (1 - guard) - 0.2 * guard + 0.22 * stride, -0.02 * sway)
+  // His eyes stay on what he looks at, whatever his body does.
+  const bent = lean + spine + chest
+  const look = Math.sin(T * 0.7) * 0.1 * set * (1 - hold)
+  const nod = -0.82 * bent - 0.22 * p.pitch * hold - 0.14 * p.triumph
+  pose(rig, 'neck', nod * 0.6, 0.1 * hold + look * 0.5 - 0.2 * stride, -0.02 * sway)
+  pose(rig, 'head', nod * 0.4, look * 0.5, 0)
+
+  // ── The cannon arm: loose at the side, level at the target (its pitch following it), kicked by a shot, raised in triumph ──
   const high = p.triumph
   const level = Math.max(0, hold - high)
   const relaxed = 1 - Math.max(level, high)
-  const up = -Math.PI / 2 - p.pitch
-  pose(rig, 'shoulderR',
-    relaxed * (-0.14 + 0.5 * Math.sin(p.phase) * run + 0.9 * dash - 0.35 * air + 0.5 * wall) + level * up - 2.85 * high + 0.34 * p.recoil,
-    0.1 * level, relaxed * (0.2 + 0.25 * air) + 0.18 * high)
-  pose(rig, 'elbowR', relaxed * (-0.34 - 0.4 * run) - 0.06 * level + 0.24 * p.recoil, 0, 0)
-  // The off arm: swinging against the stride, bracing the barrel for the charge, thrown out in the air, up for the parry.
+  const armR = relaxed * (-0.12 + 0.62 * stride + 0.75 * dash + 0.25 * air + 0.5 * wall + 0.03 * breath * set)
+    + level * (-Math.PI / 2 - p.pitch - bent * 0.85) - 2.85 * high + 0.34 * p.recoil
+  const wideR = relaxed * (0.17 + 0.3 * air + 0.1 * run + 0.15 * dash) + 0.18 * high
+  pose(rig, 'shoulderR', armR, 0.1 * level, wideR)
+  pose(rig, 'elbowR', relaxed * (-0.3 - 0.75 * run - 0.25 * air) - 0.06 * level + 0.24 * p.recoil, 0, 0)
+  // The off arm: against the stride, bracing the barrel for the charge, thrown out in the air, up for the parry.
   const brace = p.charge * (1 - guard)
   const loose = (1 - guard) * (1 - brace)
-  pose(rig, 'shoulderL',
-    loose * (-0.62 * Math.sin(p.phase) * run - 0.5 * air + 0.95 * dash - 1.9 * wall - 0.12 * high - 0.08) - 1.12 * brace - 1.45 * guard,
-    0.2 * brace + 0.5 * guard,
-    loose * (-0.22 - 0.5 * air - 0.28 * high) + 0.3 * brace + 0.12 * guard)
-  pose(rig, 'elbowL', loose * (-0.35 - 0.55 * run - 0.45 * air - 0.9 * high) - 1.05 * brace - 1.2 * guard, 0, 0)
-  // Legs: a long stride, folded in the leap and the crouch, split in the dash, one foot planted for the wall kick.
-  for (const t of ['L', 'R'] as const) {
-    const a = t === 'L' ? 0 : Math.PI
-    const front = t === 'L'
-    const s = front ? -1 : 1
-    const sw = Math.sin(p.phase + a) * 0.85 * run
-    const lift = Math.max(0, Math.cos(p.phase + a)) * 1.2 * run
-    const set = still * (1 - crouch)
-    const hipX = sw - 0.75 * crouch - (front ? 0.95 : 0.2) * air - (front ? 1.25 : -0.6) * dash - (front ? 1.35 : 0.1) * wall + (front ? -0.22 : 0.14) * hold * set
-    const knee = lift + 0.1 + 1.35 * crouch + (front ? 1.5 : 0.85) * air + (front ? 1.1 : 0.35) * dash + (front ? 1.9 : 0.5) * wall + 0.18 * hold * set
-    pose(rig, `hip${t}`, hipX, 0, s * (0.04 + 0.07 * hold * set + 0.05 * crouch))
-    pose(rig, `knee${t}`, knee, 0, 0)
-    // The foot stays flat on the floor standing, points down in the air.
-    pose(rig, `ankle${t}`, lerp(-(hipX + knee) * 0.9, 0.3, Math.max(air, wall)) * (1 - 0.6 * run) - 0.16 * crouch - 0.34 * dash * (front ? 0 : 1), 0, -s * (0.04 + 0.07 * hold * set))
+  const armL = loose * (-0.8 * stride - 0.35 * air + 0.95 * dash - 1.9 * wall - 0.12 * high - 0.06 + 0.3 * level + 0.03 * breath * set) - 1.12 * brace - 1.45 * guard
+  const wideL = loose * (-0.19 - 0.62 * air - 0.28 * high - 0.1 * run - 0.2 * level) + 0.3 * brace + 0.12 * guard
+  pose(rig, 'shoulderL', armL, 0.2 * brace + 0.5 * guard, wideL)
+  pose(rig, 'elbowL', loose * (-0.35 - 1.0 * run - 0.4 * air - 0.9 * high - 0.5 * level) - 1.05 * brace - 1.2 * guard, 0, 0)
+  // The shoulder plates go half the way with their arms (the sculpted one's own bones).
+  if (rig.bones.padL) {
+    pose(rig, 'padL', Math.max(-0.75, armL * 0.42), 0, wideL * 0.4)
+    pose(rig, 'padR', Math.max(-0.75, armR * 0.42), 0, wideR * 0.4)
   }
-  // The mane streams behind him at speed and in the air, whips with every shot, sways at rest.
-  const lag = 0.55 * run + 0.5 * air + 0.9 * dash + 0.4 * p.recoil + 0.35 * wall
-  const wave = (k: number): number => Math.sin(T * (2.4 + k) + k) * (0.07 + 0.02 * k + 0.1 * Math.max(run, air, dash))
-  pose(rig, 'tail0', 0.28 + lag + wave(0) - p.flip * 0.12, 0, Math.sin(T * 1.7) * 0.1)
-  pose(rig, 'tail1', -0.08 + 0.35 * lag + wave(1), 0, Math.sin(T * 2.1 + 1) * 0.12)
-  pose(rig, 'tail2', -0.06 + 0.3 * lag + wave(2), 0, Math.sin(T * 2.8 + 2) * 0.12)
-  pose(rig, 'tail3', 0.22 * lag + wave(3), 0, Math.sin(T * 3.3 + 3) * 0.1)
+
+  for (const { s, hip, knee, foot } of legs) {
+    const t = s < 0 ? 'L' : 'R'
+    const out = 0.045 + 0.075 * hold * set + 0.06 * crouch + 0.05 * dash
+    // (His body's lean is not his legs'; a somersault takes them along.)
+    pose(rig, `hip${t}`, hip - lean, -turn * 0.45, s * out - 0.035 * sway)
+    pose(rig, `knee${t}`, knee, 0, 0)
+    pose(rig, `ankle${t}`, foot, -turn * 0.3, -s * out)
+  }
+
+  // ── The mane hangs down whichever way he leans, streams behind him at speed and in the air, whips with every shot ──
+  const lag = 0.62 * run + 0.5 * air + 0.95 * dash + 0.4 * p.recoil + 0.35 * wall
+  const wave = (k: number): number => Math.sin(T * (2.4 + 1.1 * Math.max(run, dash)) - k * 0.75) * (0.05 + 0.025 * k + 0.09 * Math.max(run, air, dash))
+  const side = (k: number): number => Math.sin(T * 1.7 - k * 0.7) * (0.06 + 0.025 * k)
+  pose(rig, 'tail0', 0.26 + lag - (bent + nod * 0.6) * 0.8 + wave(0) - p.flip * 0.12, 0.3 * stride, side(0))
+  pose(rig, 'tail1', -0.06 + 0.32 * lag + wave(1), 0, side(1))
+  pose(rig, 'tail2', -0.05 + 0.26 * lag + wave(2), 0, side(2))
+  pose(rig, 'tail3', 0.18 * lag + wave(3), 0, side(3))
   // The pack's flames flare with the thrust (a flicker on top), gone at rest.
   const f = p.thrust > 0.02 ? p.thrust * (0.82 + 0.18 * Math.sin(T * 41)) : 0.0001
   scaleBone(rig, 'flameL', f)
   scaleBone(rig, 'flameR', f * (0.92 + 0.08 * Math.sin(T * 37 + 1)))
 }
+
+/** How fast each joint follows its pose (1/s): hips first, then up the body and
+ *  out along the limbs, the mane last. The rest go at `REST`. */
+const FOLLOW: Record<string, number> = {
+  hips: 34, spine: 26, chest: 22, neck: 17, head: 14, padL: 16, padR: 16, shoulderL: 20, elbowL: 17, shoulderR: 30, elbowR: 26, tail0: 11, tail1: 8.5, tail2: 7, tail3: 6
+}
+const REST = 34
+
+/** Let him flow into the pose just set (call it after `poseRival`): each joint
+ *  swings after its pose, the outer ones later. `dt` 0, or more than a third
+ *  of a second: he takes it at once. */
+export const easeRival = (rig: Rig, dt: number): void => followPose(rig, dt, FOLLOW, REST)

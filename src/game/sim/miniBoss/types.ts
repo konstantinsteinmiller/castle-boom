@@ -67,6 +67,11 @@ export interface MiniBossBehaviour<M = unknown> {
   /** Drop what it has drawn in the world (floor fx): a stun cut its attack
    *  short, or it died. */
   clear?(w: World, e: Enemy, m: M): void
+  /** Ticks while it is stunned (`fight` does not): what it has put in the
+   *  world goes on by itself. */
+  reeling?(w: World, e: Enemy, m: M, dt: number): void
+  /** Its own pose shows it stunned: the framework does not rock it. */
+  reels?: true
   /** A shot from (fromX, fromZ) skips off its guard (TINK; `combat.ts`): an
    *  ice shield up in front, say. A full charge breaks it like any guard. */
   guarded?(e: Enemy, m: M, fromX: number, fromZ: number): boolean

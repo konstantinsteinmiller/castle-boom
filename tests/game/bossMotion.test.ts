@@ -22,6 +22,7 @@ import { buildBossRig, poseBoss, type BossId, type BossAct } from '@/game/models
 import { poseVex } from '@/game/models/vexMk1'
 import { newMotion, BOSS_FIDGET_LEN, BOSS_GAIT, cycleLen, swingA, frac, TAU, type EnemyMotion } from '@/game/models/motion'
 import { pose, nudge, scaleBone, type Rig } from '@/game/models/kit'
+import { plantFeet } from '@/game/models/plantFeet'
 import { createNav } from '@/game/world/nav'
 import type { MapData } from '@/game/world/levelGen'
 import type { Enemy, World } from '@/game/sim/world'
@@ -81,6 +82,8 @@ const legacyPoseBoss = (rig: Rig, id: BossId, t: number, act: BossAct, k: number
     pose(rig, 'elbowL', -0.5, 0, 0)
     pose(rig, 'elbowR', -0.5, 0, 0)
   }
+  // They sank into the floor; since 2026-12-23 every pose ends here
+  plantFeet(rig, act === 'air' ? 0 : 1)
 }
 
 const rigs = new Map<BossId, [Rig, Rig]>()
@@ -345,7 +348,7 @@ describe('boss motion: in the fight', () => {
       e.cd = 999
       tick(w, e, 60)
       const g = BOSS_GAIT[id]!
-      const sole: [number, number, number] = id === 'scrapper' ? [0, -0.62, 0.06] : [0, -0.335, 0.045]
+      const sole: [number, number, number] = id === 'scrapper' ? [0, -0.18, 0.06] : [0, -0.11, 0.045]
       let slip = 0
       let travel = 0
       let prev: { leg: string; x: number; z: number } | null = null
@@ -357,7 +360,7 @@ describe('boss motion: in the fight', () => {
         bx = e.x
         bz = e.z
         const u = frac(e.mo.phase / TAU)
-        const leg = u < g.beta ? 'kneeL' : 'kneeR'
+        const leg = u < g.beta ? 'footL' : 'footR'
         e.root.updateMatrixWorld(true)
         const s = e.rig.bones[leg]!.localToWorld(new Vector3(...sole))
         if (prev && prev.leg === leg) slip += Math.hypot(s.x - prev.x, s.z - prev.z)
@@ -376,7 +379,7 @@ describe('boss motion: in the fight', () => {
   // quickest, the legs' stride by design up to 0.275) and its change from the
   // tick before (the angular velocity's jump: ≤ 0.35 for a limb).
   const ARM = /^(shoulder|elbow)[LR]$/
-  const LEG = /^(hip|knee)[LR]$/
+  const LEG = /^(hip|knee|foot)[LR]$/
   const LIMIT = { arm: [0.75, 0.4], leg: [0.5, 0.35], body: [0.35, 0.2] } as const
   it.each(HUMANOIDS)('%s: no pops from the entrance through telegraphs, attacks and recoveries', (id) => {
     const { w, e } = arena(id, 23)
@@ -434,6 +437,54 @@ describe('boss motion: in the fight', () => {
       }
     }
     expect(played, 'some taunt played').toBeGreaterThan(0)
+  })
+
+  it.each([['tideMaster', 0.716], ['neonMaster', 0.68]] as const)('%s carries his long arms off the floor: a fast swing may graze it, nothing rests in it', (id, long) => {
+    const { w, e } = arena(id)
+    const low = { L: 0, R: 0 }
+    let worst = 0
+    let least = 0
+    for (let i = 0; i < 40 / DT; i++) {
+      // Flux keeps walking round him, so he walks too
+      w.player.x = e.x + Math.sin(i * DT * 0.5) * 9
+      w.player.z = e.z + Math.cos(i * DT * 0.5) * 9
+      tick(w, e, 1)
+      e.rig.root.updateMatrixWorld(true)
+      for (const side of ['L', 'R'] as const) {
+        const tip = e.rig.bones[`elbow${side}`]!.localToWorld(new Vector3(0, -long, 0))
+        const y = tip.y - e.rig.root.getWorldPosition(new Vector3()).y
+        least = Math.min(least, y)
+        low[side] = y < -0.02 ? low[side] + 1 : 0
+        worst = Math.max(worst, low[side])
+      }
+    }
+    expect(worst * DT, 'seconds in the floor at a time').toBeLessThanOrEqual(0.1)
+    expect(least).toBeGreaterThan(-0.2)
+  })
+
+  it('the Rotor Master walks and fights without a propeller in his knees', () => {
+    // A fist's propeller: a disc under the elbow. The knee: a tube, his boot's cuff
+    const [hub, reach, tube] = [-0.286, 0.226, 0.105]
+    const { w, e } = arena('rotorMaster')
+    const v = new Vector3()
+    const cut = new Set<string>()
+    for (let i = 0; i < 40 / DT; i++) {
+      w.player.x = e.x + Math.sin(i * DT * 0.5) * 9
+      w.player.z = e.z + Math.cos(i * DT * 0.5) * 9
+      tick(w, e, 1)
+      if (i % 3) continue
+      e.rig.root.updateMatrixWorld(true)
+      for (const side of ['L', 'R'] as const) {
+        const into = e.rig.bones[`elbow${side}`]!.matrixWorld.clone().invert().multiply(e.rig.bones[`knee${side}`]!.matrixWorld)
+        for (let y = 0.05; y > -0.2; y -= 0.02) {
+          for (let a = 0; a < TAU; a += TAU / 12) {
+            v.set(Math.cos(a) * tube, y, Math.sin(a) * tube).applyMatrix4(into)
+            if (Math.abs(v.y - hub) < 0.012 && Math.hypot(v.x, v.z) < reach) cut.add(`${side} ${e.state} ${e.attack}`)
+          }
+        }
+      }
+    }
+    expect([...cut]).toEqual([])
   })
 
   it('the entrance shows the ready stance, not the A-pose', () => {

@@ -2,14 +2,14 @@
 // ─── pnpm promo:screens ────────────────────────────────────────────────────
 // 20 gameplay screenshots for store pages / socials, taken from the REAL game
 // (the trailer's staged shots, tools/preview-video/scenarios/_shots.mjs), real
-// time, 1920x1080. Each lands in src/assets/promotion/screens/ as NN-name.jpg
+// time, 1920x1080. Each lands in promotion/screens/ as NN-name.jpg
 // and NN-name.webp, both compressed.
 //
 //   node tools/promotion/screens.mjs                 all 20
 //   node tools/promotion/screens.mjs --only vex,lab  just these ids
 //   node tools/promotion/screens.mjs --stores        the store set (Google Play 1920x1080, App Store
 //                                                    iPhone 6.9" 2868x1320, iPad 13" 2752x2064) into
-//   src/assets/promotion/screens/stores/NN-id-WxH.png. Real viewport x dpr, never upscaled.
+//   promotion/screens/stores/NN-id-WxH.png. Real viewport x dpr, never upscaled.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,16 +24,16 @@ import { settle } from '../preview-video/scenarios/_drive.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(join(ROOT, 'package.json'))
 const sharp = require('sharp')
-const OUT = join(ROOT, 'src/assets/promotion/screens')
+const OUT = join(ROOT, 'promotion/screens')
 const RAW = process.env.SCREENS_RAW ?? join(ROOT, 'preview-videos', 'screens-raw')
 const log = createLogger('screens')
 const STORES = process.argv.includes('--stores')
-// --app-store: the six App Store scenes at the two sizes Apple takes for a landscape game (iPhone 6.9" 2868x1320, iPad 13" 2752x2064) into src/assets/promotion/app-store/.
+// --app-store: the six App Store scenes at the two sizes Apple takes for a landscape game (iPhone 6.9" 2868x1320, iPad 13" 2752x2064) into promotion/app-store/.
 const APPSTORE = process.argv.includes('--app-store')
 const APPSTORE_IDS = ['grand-master-core', 'blaze-fight', 'window-fight', 'crate-golem', 'forge-hammers', 'cart-ride']
-const APPSTORE_OUT = join(ROOT, 'src/assets/promotion/app-store')
+const APPSTORE_OUT = join(ROOT, 'promotion/app-store')
 const STORE_IDS = ['brawl', 'glacier-run', 'weapon-capsule', 'blaze-master', 'volt-master', 'neon-master', 'grand-master-core', 'the-lab']
-const STORE_OUT = join(ROOT, 'src/assets/promotion/screens/stores')
+const STORE_OUT = join(ROOT, 'promotion/screens/stores')
 const STORE_VARIANTS = [
   { cssWidth: 960, cssHeight: 540, width: 1920, height: 1080, dpr: 2 },
   { cssWidth: 956, cssHeight: 440, width: 2868, height: 1320, dpr: 3 },

@@ -9,7 +9,8 @@ const routes: RouteRecordRaw[] = [
   ...(import.meta.env.DEV
     ? [
         { path: '/models', name: 'models', component: () => import('@/views/ModelLab.vue') },
-        { path: '/levels', name: 'levels', component: () => import('@/views/LevelLab.vue') }
+        { path: '/levels', name: 'levels', component: () => import('@/views/LevelLab.vue') },
+        { path: '/boss-lab', name: 'boss-lab', component: () => import('@/views/BossLab.vue') }
       ]
     : []),
   { path: '/:pathMatch(.*)*', redirect: '/' }

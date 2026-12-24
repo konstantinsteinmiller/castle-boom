@@ -225,6 +225,28 @@ export const setOutlinesVisible = (on: boolean): void => {
   outlinesOn = on
   for (const m of outlineCache.values()) m.visible = on
   for (const m of outlineCopies) m.visible = on
+  if (ink) ink.visible = on && inkOn
+}
+
+let ink: MeshBasicMaterial | null = null
+let inkOn = true
+/** The bare walls' ink lines (`world/wallInk.ts`): unlit decals on a wall's own
+ *  face. The glow parts' program, so nothing new is compiled. They write their
+ *  depth: a wall drawn after them would paint them over. */
+export const levelInk = (): MeshBasicMaterial => {
+  if (ink) return ink
+  ink = rigGlow()
+  ink.polygonOffset = true
+  ink.polygonOffsetFactor = -1
+  ink.polygonOffsetUnits = -2
+  ink.visible = outlinesOn && inkOn
+  sharedMats.add(ink)
+  return ink
+}
+/** Show or hide the walls' ink alone (a weak device's frame rate decides). */
+export const setLevelInkVisible = (on: boolean): void => {
+  inkOn = on
+  if (ink) ink.visible = outlinesOn && on
 }
 
 /**

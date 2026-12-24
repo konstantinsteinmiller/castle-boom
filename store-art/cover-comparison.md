@@ -56,7 +56,7 @@ fist, and the impact is painted in the same style as the rest. Its 16:9 master i
 `art-sheets/promotion/painted/blaze-clash/cover-16x9.jpg`; the steps are in
 `tools/promotion/blaze-clash-collage.mjs`.
 
-The store set in `src/assets/promotion/` is that cover now, with **the same file
+The store set in `promotion/` is that cover now, with **the same file
 names as before**, so nothing that points at them changes:
 
 | Family | Files | Made from |
@@ -79,7 +79,7 @@ calmest corner, never top-left: top-right on the wide, 4:3 and tall formats, on 
 floor (bottom-left) on the squares. Every master went through Real-ESRGAN 4x (anime
 model) and every file passes blur-probe. Tool:
 `node tools/promotion/blaze-clash-formats.mjs plates|paint|cut`. The previous
-neon set is in `src/assets/promotion/old neon/`.
+neon set is in `promotion/old neon/`.
 
 Which to upload where is unchanged (below): bare files for Poki and Playgama,
 `-logo` files for CrazyGames, GamePix and Steam.
@@ -94,7 +94,7 @@ every format is the same picture, recomposed, not cropped.
 
 ![The shipped set, with the logo](covers/shipped-logo-sheet.jpg)
 
-In `src/assets/promotion/`: eleven sizes (800x800, 1920x1080, 1080x1920,
+In `promotion/`: eleven sizes (800x800, 1920x1080, 1080x1920,
 800x1200, 1360x850, 800x450, 400x225, 512x512, 628x628, 512x384, 512x340),
 each as `.jpg` and `.webp`, bare (`<w>x<h>`) and with the logo (`<w>x<h>-logo`).
 The logo is laid on afterwards, never painted: lower-left on the wide and

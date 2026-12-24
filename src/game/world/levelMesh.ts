@@ -5,6 +5,7 @@ import { CELL, WALL_H, Cell, cellCenter, type MapData, type Door } from './level
 import type { Theme } from './themes'
 import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
+import { inkMesh, wallInk, type InkWall } from './wallInk'
 import { rcyl, cap, rbox, xform, paint, paintBy, merge, sph, torus } from '../models/kit'
 import { mulberry32 } from './rng'
 import { wallPipe, wallPipeY } from './wallPipe'
@@ -248,6 +249,8 @@ export const buildLevel = async (
   const batches = Array.from({ length: nRooms }, () => new QuadBatch())
   const decor: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
   const glows: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+  /** A light build's walls: their ink lines alone (`wallInk.ts`). */
+  const inkWalls: InkWall[] = []
 
   const cFloor = new Color(theme.floor)
   const cFloorAlt = new Color(theme.floorAlt)
@@ -314,6 +317,7 @@ export const buildLevel = async (
         const inset = 0.06
         const ox = e.n[0] * inset
         const oz = e.n[2] * inset
+        if (LITE) inkWalls.push({ owner: o, ax, az, bx, bz, nx: e.n[0], nz: e.n[2], low: 0, top: WALL_H, foot: 0 })
         // Rounded top cap + baseboard (the "no hard edges" rule for walls).
         if (!LITE) decor[o]!.push(xform(piece('capTop', () => paint(cap(0.2, CELL - 0.4, 10, 3), theme.trim)), [mx, WALL_H, mz], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
         if (!LITE) decor[o]!.push(xform(piece('baseboard', () => paint(baseboardGeo(), theme.wallLow)), [mx + ox, 0.14, mz + oz], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
@@ -377,6 +381,7 @@ export const buildLevel = async (
   const rooms: Group[] = []
   const bounds: LevelMeshes['bounds'] = []
   const floorMat = toonVCMap(levelAtlas())
+  const ink = wallInk(inkWalls, () => true)
   for (let r = 0; r < nRooms; r++) {
     const g = new Group()
     const geo = batches[r]!.build()
@@ -402,6 +407,8 @@ export const buildLevel = async (
       const gg = merge(glows[r]!)
       g.add(new Mesh(gg, glowVC()))
     }
+    const lines = ink.get(r)
+    if (lines) g.add(inkMesh(lines))
     rooms.push(g)
     root.add(g)
     onProgress(0.75 + ((r + 1) / nRooms) * 0.25)

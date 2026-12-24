@@ -31,6 +31,7 @@ import { createBoss, startBossIntro, updateBoss } from '@/game/sim/bosses'
 import { BOSS_REACH } from '@/game/sim/attackReach'
 import { ATTACK_STYLE } from '@/game/models/bossAnim'
 import { BOSSES } from '@/game/data/bosses'
+import { FROST_SPEED } from '@/game/fx/frostWave'
 import { createNav } from '@/game/world/nav'
 import type { MapData, Pillar } from '@/game/world/levelGen'
 import type { BossId } from '@/game/models/bosses'
@@ -269,6 +270,18 @@ describe('Absolute Zero', () => {
     expect(c.hits[0]!.o.blast).toBe(true)
   })
 
+  it('bites when the wave gets to him, not before', () => {
+    const { e, w, c } = acting('frostMaster', 'absoluteZero', 14)
+    const cast = vi.fn()
+    ;(w as unknown as { frost: unknown }).frost = { cast }
+    run(w, e, 14 / FROST_SPEED - 0.1)
+    expect(cast).toHaveBeenCalledTimes(1)
+    expect(c.freezes).toHaveLength(0)
+    run(w, e, 0.2)
+    expect(c.freezes).toEqual([3])
+    expect(c.hits).toHaveLength(1)
+  })
+
   it('a pillar between them takes the cast and a crack: no freeze, no damage', () => {
     const { e, w, c } = acting('frostMaster', 'absoluteZero', 8, { pillars: [{ x: 60, z: 34, r: 0.7 }] })
     run(w, e, 1)
@@ -317,6 +330,35 @@ describe('the Magnet Master\'s scrap storm', () => {
     expect(c.shots).toHaveLength(3)
     expect(c.shots[0]).toEqual({ x: 40, z: 20 })
     expect(c.shots[1]).toEqual({ x: 80, z: 20 })
+  })
+})
+
+describe('a lump of scrap that would fly through the Magnet Master', () => {
+  it('goes up over his horns and is thrown from there; the others fly straight', () => {
+    for (const [from, over] of [[[0, -6], true], [[0.8, -9], true], [[0, -2], true], [[9, 0], false]] as const) {
+      const { e, w } = acting('magnetMaster', 'scrapStorm', 8)
+      const P = w.player
+      const l = Math.hypot(P.x - e.x, P.z - e.z)
+      const [fx, fz] = [(P.x - e.x) / l, (P.z - e.z) / l]
+      const at = { x: e.x + fx * from[1] - fz * from[0], y: 0, z: e.z + fz * from[1] + fx * from[0] }
+      const shot: number[][] = []
+      const hung: number[][] = []
+      Object.assign(w, {
+        takeArenaCrates: () => [at],
+        fireEnemyShot: (_e: unknown, ...v: number[]) => { shot.push(v) },
+        magnet: { hold: (k: number, _x: number, _y: number, _z: number, x: number, y: number, z: number) => { if (k === 0) hung.push([x, y, z]) } }
+      })
+      run(w, e, 1)
+      const [x, y, z, dx, dy, dz] = shot[0]! as [number, number, number, number, number, number]
+      // Hanging and in flight: never within the lump's own reach of him, horns and all.
+      const path = [...hung, ...Array.from({ length: 40 }, (_, i) => [x + (dx * i) / 40, y + (dy * i) / 40, z + (dz * i) / 40])]
+      for (const q of path) {
+        const near = Math.hypot(q[0]! - e.x, q[2]! - e.z)
+        if (near < 1) expect(q[1], `${from}: ${near.toFixed(2)} m from his middle`).toBeGreaterThan(3.1)
+      }
+      expect(y > 3).toBe(over)
+      if (!over) expect([x, z].map(v => +v.toFixed(3))).toEqual([at.x, at.z].map(v => +v.toFixed(3)))
+    }
   })
 })
 

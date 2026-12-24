@@ -1,5 +1,5 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Scene, SphereGeometry, SRGBColorSpace, WebGLCubeRenderTarget, type WebGLRenderer, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
+  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CubeCamera, Scene, SphereGeometry, SRGBColorSpace, WebGLCubeRenderTarget, type WebGLRenderer, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   Quaternion, ShaderMaterial, Vector3, type Material
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -50,6 +50,9 @@ const SKYLINE_LEGACY = perfFlag('skyline-legacy')
 /** Experiment (`?perf=city-baked`): the still skyline baked once into a
  *  cube map round the level's centre and drawn as a backdrop (`bake`). */
 export const CITY_BAKED = perfFlag('city-baked')
+/** Baseline arm (`?perf=opensky-legacy`): the open-sky levels' city as big
+ *  as before 2026-12-23 (every building, vehicle and cloud). */
+const OPENSKY_LEGACY = perfFlag('opensky-legacy')
 /** A weak device's share of the low tier's near buildings (#perf-Analysis
  *  2026-12-20: the owner's "about 70 % fewer"). */
 export const WEAK_CITY = 0.3
@@ -85,7 +88,7 @@ void main() {
   // their own phase (aW.x), every vertex of a puff by the same offset.
   if ( aW.y < -0.5 ) {
     hazeMax *= uCloudHaze;
-    if ( aW.y < -1.5 ) wp.xz += vec2( sin( uTime * 0.05 + aW.x ), cos( uTime * 0.037 + aW.x * 1.7 ) ) * CLOUD_DRIFT;
+    if ( aW.y < -1.5 && aW.y > -2.5 ) wp.xz += vec2( sin( uTime * 0.05 + aW.x ), cos( uTime * 0.037 + aW.x * 1.7 ) ) * CLOUD_DRIFT;
   }
   #ifdef WINDOWS
     // A light merged into the skyline's mesh (aW.y = 2, GLOW_MARK) keeps
@@ -102,6 +105,8 @@ void main() {
   vW = aW;
   // Windows: along the wall (baked arc length), and storeys up it.
   vUv = vec2( aW.x / 2.6, position.y / 3.4 );
+  // (The flat sea of clouds, aW.y = -3, is drawn by where it lies.)
+  if ( aW.y < -2.5 ) vUv = wp.xz;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `
@@ -110,6 +115,7 @@ const FRAG = /* glsl */`
 #include <common>
 #include <color_pars_fragment>
 uniform vec3 uFog;
+uniform vec3 uSea;
 uniform vec3 uGlass;
 uniform vec3 uLit;
 uniform float uNight;
@@ -119,6 +125,21 @@ varying vec2 vW;
 varying vec2 vUv;
 void main() {
   vec3 c = vColor.rgb;
+  float haze = vHaze;
+  #if !defined( GLOW ) && !defined( VEHICLE )
+    // The flat sea of clouds: two triangles from horizon to horizon, its
+    // swell two soft-edged tones drawn here, its haze by the pixel.
+    if ( vW.y < -2.5 ) {
+      vec2 q = vUv * 0.030 + vec2( uTime * 0.004, 0.0 );
+      float s = sin( q.x + 1.3 * sin( q.y * 0.9 ) ) * sin( q.y * 1.2 + 1.1 * sin( q.x * 0.7 ) )
+        + 0.45 * sin( q.x * 2.7 - q.y * 1.9 + 1.7 * sin( q.y * 2.1 ) );
+      float d = distance( vec3( vUv.x, -0.5, vUv.y ), cameraPosition );
+      float px = clamp( fwidth( s ) * 1.2, 0.03, 1.0 );
+      float dip = 0.5 * smoothstep( 0.25 + px, 0.25 - px, s ) + 0.5 * smoothstep( -0.35 + px, -0.35 - px, s );
+      c = mix( c, uSea, dip * 0.62 * ( 1.0 - smoothstep( 120.0, 420.0, d ) ) );
+      haze = smoothstep( 90.0, 620.0, d );
+    }
+  #endif
   #ifdef VEHICLE
     // One mesh per vehicle kind, body and lights together: the lights
     // (vW.y = 1) never sink into the night, and blink like beacons.
@@ -154,7 +175,7 @@ void main() {
     // Beacons: vW.x > 0 is a blink phase (aircraft warning lights).
     if ( vW.x > 0.0 ) c *= 0.15 + 0.85 * step( 0.55, fract( uTime * 0.7 + vW.x ) );
   #endif
-  gl_FragColor = vec4( mix( c, uFog, vHaze ), 1.0 );
+  gl_FragColor = vec4( mix( c, uFog, haze ), 1.0 );
   #include <colorspace_fragment>
 }
 `
@@ -183,6 +204,7 @@ const cityMat = (look: CityLook, kind: 'body' | 'glow' | 'vehicle', hazeMax: num
     uniforms: {
       uFog: { value: look.fog },
       uGlass: { value: look.glass },
+      uSea: { value: new Color('#ffffff') },
       uLit: { value: look.lit },
       uNight: { value: look.night },
       uTime: { value: 0 },
@@ -319,6 +341,22 @@ const seaRim = (sides: number, radii: number[], cols: Color[]): BufferGeometry =
   g.setAttribute('color', new Float32BufferAttribute(col, 3))
   g.setIndex(idx)
   return finish(g, false)
+}
+
+/**
+ * The sea of clouds as one flat plane of two triangles, from horizon to
+ * horizon (owner, 2026-12-23: for every device that is not strong). `aW.y` =
+ * -3 has the shader draw its swell.
+ */
+const flatSea = (cx: number, cz: number, c: Color): BufferGeometry => {
+  const R = 900
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute([cx - R, -0.5, cz - R, cx - R, -0.5, cz + R, cx + R, -0.5, cz + R, cx + R, -0.5, cz - R], 3))
+  g.setAttribute('normal', new Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3))
+  g.setAttribute('color', new Float32BufferAttribute([c, c, c, c].flatMap(k => [k.r, k.g, k.b]), 3))
+  g.setAttribute('aW', new Float32BufferAttribute([0, -3, 0, -3, 0, -3, 0, -3], 2))
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  return g
 }
 
 /** Place a geometry (translate, rotate, scale), as the kit's `xform`. */
@@ -960,73 +998,88 @@ const ZAXIS = new Vector3(0, 0, 1)
 
 // ── Vehicle models (low detail: seen from 60 m and more) ──
 
-const quadcopter = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(rbox(1.4, 0.5, 1.4, 0.3), '#3c4458', [0, 0, 0]),
-  solid(rbox(3.4, 0.18, 0.25, 0.3), '#6d7890', [0, 0.1, 0], [0, Math.PI / 4, 0]),
-  solid(rbox(3.4, 0.18, 0.25, 0.3), '#6d7890', [0, 0.1, 0], [0, -Math.PI / 4, 0]),
-  ...[0, 1, 2, 3].map(i => solid(rcyl(0.75, 0.08, 0.02, 10), '#9aa6b8', [Math.cos(Math.PI / 4 + i * Math.PI / 2) * 1.2, 0.3, Math.sin(Math.PI / 4 + i * Math.PI / 2) * 1.2])),
-  solid(rbox(0.8, 0.5, 0.8, 0.3), '#c68a3e', [0, -0.55, 0])
+/** What they are made of: soft-edged on a strong device, plain boxes and
+ *  six-sided drums on any other (a kit box is 352 triangles, a plain one 12). */
+interface Shapes { box: (w: number, h: number, d: number, round: number) => BufferGeometry; drum: (r: number, h: number, bevel: number) => BufferGeometry; egg: (x: number, y: number, z: number) => BufferGeometry }
+const bare = (g: BufferGeometry): BufferGeometry => { g.deleteAttribute('uv'); return g }
+const SOFT: Shapes = {
+  box: (w, h, d, round) => rbox(w, h, d, round, 8, 6),
+  drum: (r, h, bevel) => rcyl(r, h, bevel, 10, 2),
+  egg: (x, y, z) => ell(x, y, z, 12, 8)
+}
+const PLAIN: Shapes = {
+  box: (w, h, d) => bare(new BoxGeometry(w, h, d)),
+  drum: (r, h) => bare(new CylinderGeometry(r, r, h, 6)),
+  egg: (x, y, z) => ell(x, y, z, 8, 6)
+}
+
+const quadcopter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.box(1.4, 0.5, 1.4, 0.3), '#3c4458', [0, 0, 0]),
+  solid(S.box(3.4, 0.18, 0.25, 0.3), '#6d7890', [0, 0.1, 0], [0, Math.PI / 4, 0]),
+  solid(S.box(3.4, 0.18, 0.25, 0.3), '#6d7890', [0, 0.1, 0], [0, -Math.PI / 4, 0]),
+  ...[0, 1, 2, 3].map(i => solid(S.drum(0.75, 0.08, 0.02), '#9aa6b8', [Math.cos(Math.PI / 4 + i * Math.PI / 2) * 1.2, 0.3, Math.sin(Math.PI / 4 + i * Math.PI / 2) * 1.2])),
+  solid(S.box(0.8, 0.5, 0.8, 0.3), '#c68a3e', [0, -0.55, 0])
 ], [
   light(sph(0.25, 6, 4), '#8dff7a', [1.2, 0.2, 1.2]),
   light(sph(0.25, 6, 4), '#ff3048', [-1.2, 0.2, 1.2])
 ]]
 
-const taxi = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(ell(1.5, 1.0, 2.8, 12, 8), '#ffc21a', [0, 0, 0]),
-  solid(ell(1.25, 0.7, 1.6, 12, 6), '#1d2438', [0, 0.55, 0.3]),
-  solid(rcyl(0.7, 0.5, 0.15, 10), '#3c4458', [1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.7, 0.5, 0.15, 10), '#3c4458', [-1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.7, 0.5, 0.15, 10), '#3c4458', [1.7, -0.2, -1.3], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.7, 0.5, 0.15, 10), '#3c4458', [-1.7, -0.2, -1.3], [0, 0, Math.PI / 2])
+const taxi = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.egg(1.5, 1.0, 2.8), '#ffc21a', [0, 0, 0]),
+  solid(S.egg(1.25, 0.7, 1.6), '#1d2438', [0, 0.55, 0.3]),
+  solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [-1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [1.7, -0.2, -1.3], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [-1.7, -0.2, -1.3], [0, 0, Math.PI / 2])
 ], [
-  light(rbox(2.2, 0.2, 0.2, 0.3), '#fff4c8', [0, 0, 2.75]),
-  light(rbox(2.2, 0.2, 0.2, 0.3), '#ff3048', [0, 0.1, -2.75]),
-  light(rbox(0.8, 0.3, 0.5, 0.3), '#7ff4ff', [0, 1.1, 0.2])
+  light(S.box(2.2, 0.2, 0.2, 0.3), '#fff4c8', [0, 0, 2.75]),
+  light(S.box(2.2, 0.2, 0.2, 0.3), '#ff3048', [0, 0.1, -2.75]),
+  light(S.box(0.8, 0.3, 0.5, 0.3), '#7ff4ff', [0, 1.1, 0.2])
 ]]
 
-const cruiser = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(rbox(2.6, 1.0, 5.4, 0.4), '#f4f7ff', [0, 0, 0]),
-  solid(rbox(2.62, 0.5, 2.4, 0.4), '#1f3b8a', [0, -0.1, -0.2]),
-  solid(ell(1.1, 0.55, 1.6, 10, 6), '#1d2438', [0, 0.6, 0.5]),
-  solid(rcyl(0.55, 0.4, 0.1, 10), '#3c4458', [1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.55, 0.4, 0.1, 10), '#3c4458', [-1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.55, 0.4, 0.1, 10), '#3c4458', [1.6, -0.2, -1.8], [0, 0, Math.PI / 2]),
-  solid(rcyl(0.55, 0.4, 0.1, 10), '#3c4458', [-1.6, -0.2, -1.8], [0, 0, Math.PI / 2])
+const cruiser = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.box(2.6, 1.0, 5.4, 0.4), '#f4f7ff', [0, 0, 0]),
+  solid(S.box(2.62, 0.5, 2.4, 0.4), '#1f3b8a', [0, -0.1, -0.2]),
+  solid(S.egg(1.1, 0.55, 1.6), '#1d2438', [0, 0.6, 0.5]),
+  solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [-1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [1.6, -0.2, -1.8], [0, 0, Math.PI / 2]),
+  solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [-1.6, -0.2, -1.8], [0, 0, Math.PI / 2])
 ], [
-  light(rbox(2.0, 0.18, 0.2, 0.3), '#ffffff', [0, 0, 2.72])
+  light(S.box(2.0, 0.18, 0.2, 0.3), '#ffffff', [0, 0, 2.72])
 ]]
 
 /** One half of the cruiser's light bar (two instances per car, recoloured
  *  each frame: red / blue). */
-const lightbar = (): BufferGeometry[] => [light(rbox(0.7, 0.3, 0.35, 0.3), '#ffffff', [0, 1.05, 0])]
+const lightbar = (S: Shapes): BufferGeometry[] => [light(S.box(0.7, 0.3, 0.35, 0.3), '#ffffff', [0, 1.05, 0])]
 
-const hauler = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(rbox(4, 3, 12, 0.2), '#8e9bb0', [0, 0, 0]),
-  solid(rbox(3.6, 2.4, 3, 0.3), '#e4e9f0', [0, 0.3, 6.6]),
+const hauler = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.box(4, 3, 12, 0.2), '#8e9bb0', [0, 0, 0]),
+  solid(S.box(3.6, 2.4, 3, 0.3), '#e4e9f0', [0, 0.3, 6.6]),
   ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => solid(torus(1.3, 0.35, 4, 12), '#4a5268', [sx! * 3.2, 0.4, sz! * 4.2], [Math.PI / 2, 0, 0])),
-  solid(rbox(3.4, 2.2, 7, 0.2), '#ff8a1f', [0, -2.4, -1])
+  solid(S.box(3.4, 2.2, 7, 0.2), '#ff8a1f', [0, -2.4, -1])
 ], [
-  light(rbox(3, 0.25, 0.2, 0.3), '#fff4c8', [0, 0.3, 8.2]),
-  ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => light(rcyl(0.9, 0.1, 0.02, 10), '#7ff4ff', [sx! * 3.2, 0.2, sz! * 4.2]))
+  light(S.box(3, 0.25, 0.2, 0.3), '#fff4c8', [0, 0.3, 8.2]),
+  ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => light(S.drum(0.9, 0.1, 0.02), '#7ff4ff', [sx! * 3.2, 0.2, sz! * 4.2]))
 ]]
 
-const blimp = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(ell(7, 7, 22, 16, 10), '#e4e9f0', [0, 0, 0]),
-  solid(rbox(3, 2, 6, 0.3), '#4a5268', [0, -7.6, 2]),
-  solid(rbox(0.6, 6, 5, 0.2), '#9aa6b8', [0, 5, -19]),
-  solid(rbox(6, 0.6, 5, 0.2), '#9aa6b8', [0, 0, -19])
+const blimp = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.egg(7, 7, 22), '#e4e9f0', [0, 0, 0]),
+  solid(S.box(3, 2, 6, 0.3), '#4a5268', [0, -7.6, 2]),
+  solid(S.box(0.6, 6, 5, 0.2), '#9aa6b8', [0, 5, -19]),
+  solid(S.box(6, 0.6, 5, 0.2), '#9aa6b8', [0, 0, -19])
 ], [
   // The ad screen along its flank (reads as colour, never words).
-  light(rbox(0.3, 5, 18, 0.1), '#ff5fd0', [7.05, 0, 0]),
-  light(rbox(0.3, 5, 18, 0.1), '#7ff4ff', [-7.05, 0, 0])
+  light(S.box(0.3, 5, 18, 0.1), '#ff5fd0', [7.05, 0, 0]),
+  light(S.box(0.3, 5, 18, 0.1), '#7ff4ff', [-7.05, 0, 0])
 ]]
 
-const freighter = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(rbox(14, 5, 40, 0.2), '#9aa6b8', [0, 0, 0]),
-  solid(rbox(24, 1.6, 12, 0.2), '#6d7890', [0, 0, -8]),
-  solid(rbox(6, 4, 8, 0.3), '#dfe6ee', [0, 3.5, 14])
+const freighter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
+  solid(S.box(14, 5, 40, 0.2), '#9aa6b8', [0, 0, 0]),
+  solid(S.box(24, 1.6, 12, 0.2), '#6d7890', [0, 0, -8]),
+  solid(S.box(6, 4, 8, 0.3), '#dfe6ee', [0, 3.5, 14])
 ], [
-  ...[-4, 0, 4].map(x => light(rcyl(1.6, 0.6, 0.1, 10), '#bff3ff', [x, 0, -20.5], 0, [Math.PI / 2, 0, 0])),
+  ...[-4, 0, 4].map(x => light(S.drum(1.6, 0.6, 0.1), '#bff3ff', [x, 0, -20.5], 0, [Math.PI / 2, 0, 0])),
   light(sph(0.8, 6, 4), '#ff3048', [-12, 0, -8], 0.3),
   light(sph(0.8, 6, 4), '#8dff7a', [12, 0, -8], 0.8)
 ]]
@@ -1209,19 +1262,19 @@ export const cloudSea = (
   }
   // Billows in the gaps between the towers: still, low and flat, so the
   // sea's surface swells round the feet without touching them.
-  scatter(low ? 24 : 70, reach + 28, 215, 11, 0.4, false)
+  scatter(low ? 24 : 40, reach + 28, 215, 11, 0.4, false)
   // Banks where the sky opens up: broad, and drifting.
-  scatter(low ? 6 : 16, reach + 60, 215, 20, 0.45, true)
+  scatter(low ? 6 : 10, reach + 60, 215, 20, 0.45, true)
   // The horizon ridge — tall, overlapping billows round the ground's rim,
   // so the skyline ends in a cloud sea instead of a flat edge.
-  for (let i = 0, n = low ? 14 : 30; i < n; i++) {
+  for (let i = 0, n = low ? 14 : 22; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + r() * (Math.PI * 2 / n)
     const d = 215 + r() * 30
     place(cx + Math.cos(a) * d, cz + Math.sin(a) * d, 34 * (0.6 + r() * 0.8), 0.6 + r() * 0.3, null, true)
   }
   // Islands adrift above the sea: a big puff with two smaller ones on its
   // back, in open sky only.
-  const islands = low ? 2 : 5
+  const islands = low ? 2 : 3
   for (let i = 0, tries = 0; i < islands && tries < 60; tries++) {
     const a = r() * Math.PI * 2
     const d = reach + 60 + r() * 100
@@ -1273,8 +1326,8 @@ const cloudSurface = (
   const from = (a: number) => half
     ? Math.min(half[0] / Math.max(1e-6, Math.abs(Math.cos(a))), half[1] / Math.max(1e-6, Math.abs(Math.sin(a)))) + 14
     : reach + 24
-  const rings = low ? 14 : 22
-  const segs = low ? 56 : 84
+  const rings = low ? 14 : 16
+  const segs = low ? 56 : 64
   const ph = [r() * 6.3, r() * 6.3, r() * 6.3, r() * 6.3]
   const mist = fog.clone().lerp(new Color('#ffffff'), 0.35)
   const inside = (x: number, z: number) => keepOut.some(k => Math.hypot(k.x - x, k.z - z) <= k.r)
@@ -1481,6 +1534,17 @@ export const mergeSkyline = (
 
 const NIGHT: Record<string, number> = { scrapyard: 0.15, blaze: 0.45, cryo: 0.1, volt: 1, gale: 0.1, magnet: 0.55, drill: 0.35, tide: 0.1, neon: 1, rotor: 0.05, fortress: 0.9 }
 
+/** How much city stands round a level, and how much flies in it. `k`: the
+ *  share of all buildings; `marks`: all seven landmarks (else three); `flat`:
+ *  the sea of clouds is one plane. */
+interface SkyPlan { k: number; taxis: number; drones: number; cruisers: number; haulers: number; freighters: number; marks: boolean; flat: boolean }
+const OPEN_SKY: Record<'strong' | 'medium' | 'low' | 'weak', SkyPlan> = {
+  strong: { k: 0.7, taxis: 8, drones: 8, cruisers: 2, haulers: 2, freighters: 1, marks: true, flat: false },
+  medium: { k: 0.4, taxis: 4, drones: 4, cruisers: 0, haulers: 1, freighters: 1, marks: false, flat: true },
+  low: { k: 0.3, taxis: 3, drones: 0, cruisers: 0, haulers: 0, freighters: 1, marks: false, flat: true },
+  weak: { k: WEAK_CITY * 0.4, taxis: 1, drones: 0, cruisers: 0, haulers: 0, freighters: 0, marks: false, flat: true }
+}
+
 /** Seconds between one vehicle joining the sky and the next. */
 const TRICKLE = 0.3
 /** Seconds a streamed piece of skyline takes to rise out of the haze. */
@@ -1503,13 +1567,21 @@ const REVEAL = 2.5
  * third of the low tier's near buildings, coarser still, and two vehicles
  * (a taxi and the blimp) moved at 15 Hz: a player short of frames gains
  * more from them than from a busy sky.
+ *
+ * Over open sky (`Terrain.clouds`: Sky Docks, Neon, Rotor) nothing hides the
+ * city, so there is less of it (2026-12-23): `OPEN_SKY`, by the device's tier,
+ * and on any but a strong device the sea of clouds is one flat plane.
  */
 export const buildCityscape = async (
   map: MapData, theme: Theme, slice: Slice = noSlice, quality: SceneQuality = sceneQuality(),
-  weakSky = quality === 'low' && deviceTier() === 'weak'
+  weakSky = quality === 'low' && deviceTier() === 'weak', mediumSky = quality !== 'low' && deviceTier() === 'medium'
 ): Promise<Cityscape> => {
   const low = quality === 'low'
   const weak = low && weakSky && !CITY_LEGACY
+  const openSky = !!map.terrain?.clouds && !OPENSKY_LEGACY
+  const plan: SkyPlan = openSky ? OPEN_SKY[weak ? 'weak' : low ? 'low' : mediumSky ? 'medium' : 'strong']
+    : { k: weak ? WEAK_CITY * 0.4 : low ? 0.4 : 1, taxis: weak ? 1 : low ? 4 : 12, drones: low ? 0 : 16, cruisers: low ? 0 : 3, haulers: low ? 0 : 4, freighters: weak ? 0 : low ? 1 : 2, marks: !low, flat: false }
+  const shapes = (low || mediumSky) && !OPENSKY_LEGACY ? PLAIN : SOFT
   const r = lcg(map.seed ^ 0xc17c)
   const cx = (map.w * CELL) / 2
   const cz = (map.h * CELL) / 2
@@ -1533,7 +1605,7 @@ export const buildCityscape = async (
   // The rockets' smoke: the vehicles' shading, see-through.
   const smokeMat = vehMat.clone()
   smokeMat.defines = {}
-  smokeMat.fragmentShader = 'uniform float uAlpha;\n' + FRAG.replace('vHaze ), 1.0 );', 'vHaze ), uAlpha );')
+  smokeMat.fragmentShader = 'uniform float uAlpha;\n' + FRAG.replace('haze ), 1.0 );', 'haze ), uAlpha );')
   smokeMat.uniforms.uAlpha = { value: 0.34 }
   smokeMat.transparent = true
   smokeMat.depthWrite = false
@@ -1563,8 +1635,13 @@ export const buildCityscape = async (
   const groundHex = sky ? `#${fog.clone().lerp(new Color('#ffffff'), 0.35).getHexString()}` : '#2a3048'
   const inner = sky ? Math.min(reach + 10, 180) : 240
   const ground = prism(low ? 20 : 40, inner, inner, 0.1, groundHex, 0, false)
-  kit.body.push(at(ground, [cx, -0.6, cz]))
-  if (sky) {
+  if (sky && plan.flat) {
+    // (By night the plane stays dark: `rim` is the palette's own sea tone)
+    const top = night > 0.5 ? sky.rim.clone().lerp(sky.top, 0.35) : sky.top.clone().lerp(new Color(groundHex), 0.25)
+    bodyMat.uniforms.uSea!.value.copy(night > 0.5 ? sky.under : sky.flank).lerp(top, 0.3)
+    kit.body.push(flatSea(cx, cz, top))
+  } else kit.body.push(at(ground, [cx, -0.6, cz]))
+  if (sky && !plan.flat) {
     bodyMat.uniforms.uCloudHaze!.value = sky.haze
     kit.body.push(at(seaRim(low ? 20 : 40, [inner, inner + 25, 240], [new Color(groundHex), sky.rim, sky.rim]), [cx, -0.5, cz]))
   }
@@ -1581,7 +1658,7 @@ export const buildCityscape = async (
     ['tether', (k, x, z) => tether(k, x, z)],
     ['spaceport', (k, x, z) => spaceport(k, x, z)]
   ]
-  const marks = low ? allMarks.filter(([id]) => id === 'halo' || id === 'arcology' || id === 'spaceport') : allMarks
+  const marks = !plan.marks ? allMarks.filter(([id]) => id === 'halo' || id === 'arcology' || id === 'spaceport') : allMarks
   const markAt = marks.map(([id, make], i) => {
     const a = base + (i / marks.length) * Math.PI * 2 + (r() - 0.5) * 0.3
     // Out past the inner traffic rings, so they need not bend round them.
@@ -1592,7 +1669,7 @@ export const buildCityscape = async (
 
   // The regular skyline: three bands, lower near, taller far.
   // (Weak: 30 % of the low tier's, #perf-Analysis 2026-12-20.)
-  const k = weak ? WEAK_CITY * 0.4 : low ? 0.4 : 1
+  const k = plan.k
   const bands: Array<{ from: number; to: number; n: number; h0: number; h1: number; far: boolean }> = [
     // (A dome cluster or a pair of twins spreads up to ~18 m from its spot.)
     { from: reach + 45, to: reach + 75, n: Math.round(26 * k), h0: 14, h1: 40, far: false },
@@ -1620,7 +1697,7 @@ export const buildCityscape = async (
   // Over open sky the towers rise out of a sea of clouds, merged into the
   // near body mesh (no draw call of its own). Drawn from its own seed, so
   // the rest of the city stays the same.
-  const clouds = map.terrain?.clouds ? lcg(map.seed ^ 0xc10d) : null
+  const clouds = map.terrain?.clouds && !plan.flat ? lcg(map.seed ^ 0xc10d) : null
   if (clouds) {
     const keepOut = [...plots.map(p => ({ x: p.x, z: p.z, r: plotBounds(p.b, p.h, p.w).r })), ...markAt.map(m => ({ x: m.x, z: m.z, r: MARK_BOUNDS[m.id]!.r }))]
     kit.body.push(...cloudSea(clouds, fog, cx, cz, reach, keepOut, low, sky!, [cx, cz]))
@@ -1782,8 +1859,8 @@ export const buildCityscape = async (
   }
   // Flying taxis.
   {
-    const [b, g] = taxi()
-    const taxiN = weak ? 1 : low ? 4 : 12
+    const [b, g] = taxi(shapes)
+    const taxiN = plan.taxis
     fleets.push(reg(fleet(b, g, taxiN, vehMat, targets.wrap(taxiN, 4, SINK_FLOOR, (i, t, p, q, s) => {
       const lane = lanes[[0, 1, 2, 3, 5][i % 5]!]!
       along(lane, seedOf(i + 30) * lane.length + t * 17, p, q, 0.08)
@@ -1796,9 +1873,9 @@ export const buildCityscape = async (
   // fewer vehicles is less to place every frame on a phone that is short of
   // both.
   // Quadcopters: small, many, weaving along the inner lanes.
-  if (!low) {
-    const [b, g] = quadcopter()
-    const quadN = n(16)
+  if (plan.drones) {
+    const [b, g] = quadcopter(shapes)
+    const quadN = plan.drones
     fleets.push(reg(fleet(b, g, quadN, vehMat, targets.wrap(quadN, 3.2, SINK_FLOOR, (i, t, p, q, s) => {
       const lane = lanes[i % 2]!
       along(lane, seedOf(i) * lane.length + t * 9, p, q)
@@ -1809,9 +1886,9 @@ export const buildCityscape = async (
     }, QUAD_BANK)), 3.2, 1.5, 'drone'))
   }
   // Police cruisers: fast, on the middle rings, lights flashing.
-  const copN = low ? 0 : 3
+  const copN = plan.cruisers
   const cops = copN ? (() => {
-    const [b, g] = cruiser()
+    const [b, g] = cruiser(shapes)
     return reg(fleet(b, g, copN, vehMat, (i, t, p, q, s) => {
       const lane = lanes[2 + (i % 2)]!
       along(lane, seedOf(i + 60) * lane.length + t * 28, p, q, 0.15)
@@ -1821,15 +1898,15 @@ export const buildCityscape = async (
   })() : null
   if (cops) fleets.push(cops)
   // Their light bars: two halves per car, recoloured every frame.
-  const bars = copN ? new InstancedMesh(mergeGeometries(lightbar()), vehLight, copN * 2) : null
+  const bars = copN ? new InstancedMesh(mergeGeometries(lightbar(shapes)), vehLight, copN * 2) : null
   if (bars) {
     bars.frustumCulled = false
     bars.instanceMatrix.setUsage(DynamicDrawUsage)
   }
   // Cargo haulers on the straight lanes.
-  if (!low) {
-    const [b, g] = hauler()
-    fleets.push(reg(fleet(b, g, n(4), vehMat, (i, t, p, q, s) => {
+  if (plan.haulers) {
+    const [b, g] = hauler(shapes)
+    fleets.push(reg(fleet(b, g, plan.haulers, vehMat, (i, t, p, q, s) => {
       const lane = lanes[5 + (i % 2)]!
       along(lane, seedOf(i + 90) * lane.length + t * 11 * (i % 2 ? 1 : -1), p, q)
       if (i % 2 === 0) q.multiply(tmpQ.setFromAxisAngle(YAXIS, Math.PI))
@@ -1842,7 +1919,7 @@ export const buildCityscape = async (
   // tether and the launch column and lifted over every tower it passes, so
   // it never sails through one (#170).
   {
-    const [b, g] = blimp()
+    const [b, g] = blimp(shapes)
     // Over the lanes that carry traffic (lane 4, on its own ring, carries none).
     route = blimpLane(cx, cz, reach + 120, y0 + 54, obstacles, [0, 1, 2, 3, 5, 6].map(k => lanes[k]!))
     const f = fleet(b, g, 1, vehMat, (_i, t, p, q, s) => {
@@ -1856,10 +1933,10 @@ export const buildCityscape = async (
   // A freighter crossing high over the far city (and over the blimp, where
   // its route has climbed over a tall tower: they never meet). Not on a weak
   // device.
-  if (!weak) {
-    const [b, g] = freighter()
+  if (plan.freighters) {
+    const [b, g] = freighter(shapes)
     const lane = clearLane(chordLane(cx, cz, reach + 150, base + 4.2, Math.max(150, route.peak + BLIMP_BELOW + 14), 230), false, cx, cz, FREIGHTER_CLEAR, 0, obstacles)
-    fleets.push(reg(fleet(b, g, n(2), vehMat, (i, t, p, q, s) => {
+    fleets.push(reg(fleet(b, g, plan.freighters, vehMat, (i, t, p, q, s) => {
       along(lane, i * 230 + t * 7, p, q)
       s.setScalar(1)
       return true

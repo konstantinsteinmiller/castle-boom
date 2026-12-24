@@ -34,6 +34,11 @@ export interface BossDef extends EnemyDef {
    *  `every`-th attack, `n` missiles at `speed` m/s that turn at most
    *  `turn` rad/s after Flux. */
   homing: { every: number; n: number; speed: number; turn: number }
+  /** What comes in their place, on the same counts: a melee Master has no
+   *  use for a blast he must stand still for, or for missiles. */
+  special?: { blast?: string; homing?: string }
+  /** Its patterns that only come with Flux this far away (m): it fights up close and throws after one who keeps running. */
+  away?: { from: number; ids: readonly string[] }
 }
 
 const base = (o: Partial<BossDef> & Pick<BossDef, 'id' | 'hp' | 'dmg' | 'element' | 'weakTo' | 'patterns' | 'patterns2' | 'color'>): BossDef => ({
@@ -93,11 +98,13 @@ export const BOSSES: Record<BossId, BossDef> = {
     blast: { every: 6, r: 5.5 }, homing: { every: 7, n: 4, speed: 9, turn: 2.4 }
   }),
   // The Deep Mine's Master: it burrows and bursts up under Flux, lobs
-  // drill bombs, charges; phase 2 shakes the mine (rings and falling rock).
+  // drill bombs, flies at Flux drill first; phase 2 shakes the mine (rings and falling rock).
   drillMaster: base({
     id: 'drillMaster', stage2: 'decoyBurrow', hp: 720, dmg: 21, element: 'none', weakTo: 'magnetPull', color: MASTER_COLOR.drillMaster,
-    patterns: ['burrow', 'drillBombs', 'charge'], patterns2: ['quake'],
-    blast: { every: 4, r: 6 }, homing: { every: 9, n: 2, speed: 8.5, turn: 2.0 }
+    patterns: ['burrow', 'drillBombs', 'boreFlight'], patterns2: ['quake'],
+    blast: { every: 4, r: 6 }, homing: { every: 9, n: 2, speed: 8.5, turn: 2.0 },
+    // (Owner, 2026-12-23: for the charge and the charged blast, he flies at Flux drill first)
+    special: { blast: 'boreFlight' }
   }),
   // The Tidewater Locks' Master: a lance thrust, tidal waves to slide
   // under, a slow volley of bubbles; phase 2 a whirlpool that pulls.
@@ -106,12 +113,17 @@ export const BOSSES: Record<BossId, BossDef> = {
     patterns: ['dashSlash', 'tidalWave', 'bubbleVolley'], patterns2: ['whirlpool'],
     blast: { every: 5, r: 7 }, homing: { every: 8, n: 3, speed: 8, turn: 1.8 }
   }),
-  // The Blackout Boulevard's Master: a blade thrown out and back, a dash
-  // out of the dark, a neon volley; phase 2 a laser grid of rings.
+  // The Blackout Boulevard's Master: a melee fighter who stays on Flux's
+  // heels. A lunge in two full turns, blades out; a dash down a line, spinning;
+  // a slash; the lights down and two copies of him at Flux's throat while he
+  // winds up. The blade out and back and the neon volley only after one who
+  // keeps away; phase 2 a laser grid of rings.
   neonMaster: base({
     id: 'neonMaster', stage2: 'afterimage', hp: 800, dmg: 23, element: 'none', weakTo: 'bubbleLance', color: MASTER_COLOR.neonMaster,
-    patterns: ['bladeBoomerang', 'dashSlash', 'neonVolley'], patterns2: ['laserGrid'],
-    blast: { every: 5, r: 4.5 }, homing: { every: 7, n: 5, speed: 11, turn: 2.2 }
+    speed: 4.2, range: [2.2, 4],
+    patterns: ['spinLunge', 'dashSlash', 'shadowCopies', 'bladeBoomerang', 'neonVolley'], patterns2: ['laserGrid'],
+    blast: { every: 4, r: 4.5 }, homing: { every: 6, n: 5, speed: 11, turn: 2.2 },
+    special: { blast: 'whirlwindDash', homing: 'spinLunge' }, away: { from: 4.5, ids: ['bladeBoomerang', 'neonVolley'] }
   }),
   // The Rotor Run's Master: a swarm of drones, a downdraft that blows Flux
   // back, a dive from above; phase 2 a storm of drones and rings.
