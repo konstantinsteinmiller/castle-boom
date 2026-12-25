@@ -5,12 +5,14 @@
     div.lane
       span.done(:style="{ width: at }")
       img.flux(:src="FLUX_HEAD" alt="" draggable="false" :style="{ left: at }")
-    MasterPortrait.goal(:id="boss" :size="22")
-    //- The tutorial's spy cams (Event-Analysis 2.1.3): an eye each, lit red once caught.
+    //- The tutorial's spy cams (Event-Analysis 2.1.3): an eye each, lit red once
+    //- caught. ON the track, never under it: the locked machine's name has the
+    //- row below, and an eye before its number read as "Lv. -1".
     div.cams(v-if="hud.spyCams.length")
       svg.eye(v-for="(c, k) in hud.spyCams" :key="k" :class="{ caught: c }" viewBox="0 0 24 16")
         path(d="M1 8 C6 1 18 1 23 8 C18 15 6 15 1 8 Z")
         circle(cx="12" cy="8" r="3.6")
+    MasterPortrait.goal(:id="boss" :size="22")
 </template>
 
 <script setup lang="ts">
@@ -73,14 +75,11 @@ const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100)
 .goal
   flex: none
 .cams
-  position: absolute
-  top: calc(100% + 6px)
-  left: 50%
+  flex: none
   display: flex
-  gap: 5px
-  transform: translateX(-50%)
+  gap: 3px
 .eye
-  width: clamp(14px, 2.8vmin, 19px)
+  width: clamp(12px, 2.6vmin, 18px)
   height: auto
   filter: drop-shadow(0 1px 0 #141a33)
   path

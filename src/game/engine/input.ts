@@ -299,10 +299,10 @@ const VISIBILITY_API = import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.me
 
 /** A held key that has been auto-repeating and then goes silent this long (ms),
  *  with no other key event, is not down any more. */
-const REPEAT_SILENCE_MS = 1000
+const REPEAT_SILENCE_MS = 500
 const REPEAT_TICK_MS = 100
 /** How often held keys are checked against the page's focus (ms). */
-const FOCUS_CHECK_MS = 1000
+const FOCUS_CHECK_MS = 500
 
 let releaseHeld: (() => void) | null = null
 /** Let go of everything held (keys, buttons, the stick): play was interrupted
@@ -820,7 +820,7 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     // (A stalled page counts as one tick: its key events are still in the queue)
     repQuiet += Math.min(now - repTickAt, REPEAT_TICK_MS * 1.5)
     repTickAt = now
-    if (repCount < 3 || repQuiet < Math.max(REPEAT_SILENCE_MS, repGap * 3)) return
+    if (repCount < 3 || repQuiet < Math.max(REPEAT_SILENCE_MS, repGap * 4)) return
     const code = repCode
     stopRepeatWatch()
     letGo(code)
@@ -881,7 +881,7 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
   }
 
   // The backstop for a `blur` that never came: while something is held, the
-  // page is asked every second whether it still has the keyboard at all.
+  // page is asked twice a second whether it still has the keyboard at all.
   const focusTimer = setInterval(() => {
     if (keys.size > 0 && keyedInFocus && !document.hasFocus()) onBlur()
   }, FOCUS_CHECK_MS)

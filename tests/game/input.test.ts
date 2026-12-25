@@ -212,6 +212,15 @@ describe('no key stays held after its release got lost', () => {
     })
   }
 
+  it('two keys held: both are reset on the way back, with no key pressed', () => {
+    key('keydown', 'KeyW')
+    key('keydown', 'KeyD')
+    window.dispatchEvent(new Event('blur'))
+    key('keydown', 'KeyD', true)
+    window.dispatchEvent(new Event('focus'))
+    expect(still()).toEqual([0, 0, 0])
+  })
+
   it('a key really held on the way back walks on with its next repeat', () => {
     key('keydown', 'KeyW')
     window.dispatchEvent(new Event('blur'))
@@ -247,13 +256,13 @@ describe('no key stays held after its release got lost', () => {
     key('keydown', 'KeyA')
     vi.advanceTimersByTime(500)
     for (let i = 0; i < 10; i++) { key('keydown', 'KeyA', true); vi.advanceTimersByTime(33) }
-    vi.advanceTimersByTime(700)
+    vi.advanceTimersByTime(300)
     expect(input.moveX).toBe(-1)
-    vi.advanceTimersByTime(600)
+    vi.advanceTimersByTime(400)
     expect(still()).toEqual([0, 0, 0])
   })
 
-  it('every second a held key is checked against the focus, for a blur that never came', () => {
+  it('twice a second a held key is checked against the focus, for a blur that never came', () => {
     vi.useFakeTimers()
     detach()
     detach = attachInput(surface, input, { fireMode: () => false })
@@ -262,7 +271,7 @@ describe('no key stays held after its release got lost', () => {
     vi.advanceTimersByTime(5000)
     expect(input.moveX).toBe(-1)
     focus.mockReturnValue(false)
-    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(500)
     expect(still()).toEqual([0, 0, 0])
     focus.mockRestore()
   })

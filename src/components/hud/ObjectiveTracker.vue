@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.obj(v-if="hud.objectiveKey && hud.phase !== 'hub'" :class="{ done: hud.objectiveDone }" data-zone="objective")
+  div.obj(v-if="hud.objectiveKey && hud.phase !== 'hub'" :class="{ done: hud.objectiveDone, 'under-track': underTrack }" data-zone="objective")
     //- A new objective: the card goes green, and back to its own colour.
     span.obj-flash(v-if="fresh" :key="fresh" aria-hidden="true")
     div.obj-head(:key="`h${fresh}`" :class="{ fresh }")
@@ -64,12 +64,16 @@ import { SECTOR_BY_ID } from '@/game/data/regions'
 import type { BossId } from '@/game/models/bosses'
 import { bossPortrait, cachedBossPortrait } from '@/game/models/portrait'
 import { celebrationMs, celebrationPending, celebrations } from '@/game/state/celebrate'
+import { levelTrackShown } from './levelTrack'
 
 /** The mission objective line (Blades' quest tracker), under the energy bars. */
 const { t } = useI18n()
 const INK = '#141a33'
 
 /** Atlas's checkmark act, while it plays; the slot's own badge waits for it. */
+/** Upright, the locked machine's bar steps down under the level track: the
+ *  card below it makes the room. */
+const underTrack = computed(levelTrackShown)
 const act = computed(() => (celebrations.current?.kind === 'objective' ? celebrations.current : null))
 const actMs = computed(() => (act.value ? celebrationMs(act.value) : 0))
 const checkPending = computed(() => celebrationPending('objective'))
@@ -442,4 +446,6 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
     left: calc(env(safe-area-inset-left, 0px) + clamp(8px, 2.2vmin, 18px))
     top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(110px, 28vmin, 200px) + 24px)
     max-width: min(70vw, 320px)
+    &.under-track
+      top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(110px, 28vmin, 200px) + 36px)
 </style>

@@ -628,7 +628,9 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 - [ ] #244
 - [ ] #245
 - [ ] #246
-- [ ] #247
+- [ ] #248
+- [ ] #249
+- [ ] #250 I would like to explore the possibility to turn this game into a multiplayer game as a separate game version, that allows CG friendlist invites to a battle Royale game and other game modes, bots fill in slots when no human players are found in the queuing phase, create cloudflare worker or other free server instance for testing. 
 - [x] #3d-1 sculpt a higher quality Blaze Master in Blender after the painted cover (max 25k triangles, vertex paint), same behaviour and animations, shown in /boss-lab with its triangle count and all attacks.
   Done: 19,586 triangles + 5,347 for the ink outline = 24,933 (the old one: 17,092), still 3 draw calls, vertex-painted, on the Masters' own 12 bones, so every pose and attack plays as before. Fist on one arm, flame cannon on the other. `#/boss-lab` runs the real boss code, old and new side by side. Not in the game yet. Source and rebuild steps: tools/blender/. Test: tests/game/sculptedBoss.test.ts.
 - [x] #3d-2 review the new Blaze Master in /boss-lab, note what to change on the sculpt (go / no go for the rest)

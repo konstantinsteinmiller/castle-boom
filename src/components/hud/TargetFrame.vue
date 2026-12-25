@@ -136,6 +136,10 @@ const nearlyDown = computed(() => hp01.value > 0 && hp01.value <= NEARLY_DOWN)
 @media (max-aspect-ratio: 1/1)
   .target
     top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 40px)
+  // The level track is up: under it, or its line runs into the level's number
+  // like a minus sign.
+  .target.under-track
+    top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 8px + clamp(16px, 3.4vmin, 22px) + 39px)
 // No blink: the last cell burns white-hot instead.
 @media (prefers-reduced-motion: reduce)
   .cell.last
