@@ -1,7 +1,7 @@
 import { Group, Mesh, type BufferGeometry, type Object3D } from 'three'
 import { buildBossRig, poseBoss } from '../../models/bosses'
 import { BOSSES } from '../../data/bosses'
-import { merge, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
+import { dropGeometry, merge, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
 import { buildCrate, type PropMesh } from '../../models/props'
 import { glowVC, outlineMat, toonVC } from '../../models/toon'
 import { makeBlobShadow } from '../../fx/markers'
@@ -526,7 +526,7 @@ export class MasterCameo implements StageFeature {
     this.actor.removeFromParent()
     this.shade.removeFromParent()
     this.shade.geometry.dispose()
-    this.rig.root.traverse(o => { (o as Mesh).geometry?.dispose() })
+    dropGeometry(this.rig.root)
     this.rig.material.dispose()
     this.rig.glowMaterial.dispose()
     for (const c of this.crates) {

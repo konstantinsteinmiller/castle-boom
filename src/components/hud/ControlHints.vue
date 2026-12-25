@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.coach(v-if="hud.phase === 'play' || hud.introCine" aria-live="polite" :class="{ hushed: coachHushed(stage) }")
+  div.coach(v-if="hud.phase === 'play' || hud.introCine" aria-live="polite" :class="{ hushed: coachHushed(stage), cued: hud.slideCue }")
     //- Desktop, mouse not captured yet: one click on the scene takes it.
     Transition(name="hint")
       div.capture(v-if="hud.pointerFree" role="img" :aria-label="t('tips.capture')")
@@ -174,6 +174,9 @@ watch(() => hud.hints, (hints) => {
 </script>
 
 <style scoped lang="sass">
+// The slide's lightbox shows the one input that matters: nothing else there.
+.cued .capture, .cued .row
+  visibility: hidden
 // The keys card: W over A S D, big, in the middle of the view, breathing.
 .keys-alarm
   position: absolute

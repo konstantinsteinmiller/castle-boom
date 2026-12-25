@@ -112,7 +112,7 @@ const arena = (e: Enemy, dist: number) => {
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: vi.fn() }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: vi.fn(), lane: vi.fn() }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { chargeTimeMul: 1 },
     hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
     fireEnemyShot: noop, fireOrb: noop, lobShell: noop, spawnWave: noop, spawnRing: noop,
@@ -170,7 +170,7 @@ describe('the charged blast', () => {
     expect(e.hp).toBeLessThan(hp)
   })
 
-  it('hurts only inside its radius, as a blast neither shield nor slide takes', () => {
+  it('hurts only inside its radius, as a blast no slide takes', () => {
     for (const id of ['blazeMaster', 'tideMaster', 'voltMaster'] as BossId[]) {
       const r = BOSSES[id].blast.r
       const inside = due(id, blastCommitR(BOSSES[id]) * 0.7, 'chargedBlast')
@@ -301,7 +301,7 @@ const flight = (reply: 'hit' | 'block' | 'parry' | 'miss', wallAt = 40) => {
     combat: { iframes: 0, charging: false, charge: 0, slideT: 0 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
     hitStop: 0, onEnemyKilled: noop, onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop, spawnWave: noop, spawnRing: noop,
     hitPlayer: (_e: Enemy | null, _d: number, o: { noChip?: boolean }) => { replies.push(reply); opts.push(o); return reply },
@@ -433,12 +433,12 @@ describe('the mission', () => {
     expect(m.combat.hp).toBe(hp)
   })
 
-  it('the charged blast goes through a held block and through a slide\'s i-frames', () => {
+  it('a quarter of the charged blast goes through a held block, all of it through a slide\'s i-frames', () => {
     const blocked = mission()
     blocked.block(1)
     const hp = blocked.m.combat.hp
-    expect(blocked.m.hitPlayer(blocked.src, 40, { blockable: false, kind: 'aoe', fromX: blocked.src.x, fromZ: blocked.src.z, blast: true })).toBe('hit')
-    expect(hp - blocked.m.combat.hp).toBeGreaterThan(0)
+    expect(blocked.m.hitPlayer(blocked.src, 40, { blockable: false, kind: 'aoe', fromX: blocked.src.x, fromZ: blocked.src.z, blast: true })).toBe('block')
+    expect(hp - blocked.m.combat.hp).toBe(10)
     const slid = mission()
     slid.m.combat.slideT = 0.2
     slid.m.combat.iframes = 0.2

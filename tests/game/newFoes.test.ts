@@ -49,7 +49,7 @@ const world = (answer: 'hit' | 'parry' = 'hit') => {
     player: { x: 20.5 * CELL, z: 20.5 * CELL, y: 0, yaw: 0, pitch: 0 },
     combat: { iframes: 1e9 } as World['combat'],
     enemies: [] as Enemy[],
-    fx: stubs(), markers: { spawn: noop }, shocks: stubs(),
+    fx: stubs(), markers: { spawn: noop, lane: noop }, shocks: stubs(),
     fireEnemyShot: (_e: Enemy, ..._a: number[]) => { shots.push(w.time) },
     lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop, pull: noop, slowPlayer: noop,
     spawnEnemy: noop, shake: noop, sfx: noop,
@@ -189,8 +189,8 @@ describe('the Shade', () => {
     expect(red).toBe(false)
     expect(hits.length).toBe(2)
     for (const h of hits) expect(h.o).toMatchObject({ blockable: true, kind: 'melee' })
-    // Blocked, a slash takes a fifth (the shield's cut for a blockable hit).
-    expect(1 - BLOCK_CUT).toBeCloseTo(0.2)
+    // Blocked, a slash takes a quarter.
+    expect(1 - BLOCK_CUT).toBeCloseTo(0.25)
   })
 
   it('a perfect block stuns it: the combo stops there', () => {

@@ -113,6 +113,7 @@ const firedShots = (id: WeaponId, host: Host, enemies: Enemy[], e: Enemy, struck
       return s
     },
     setShotStyle: noop,
+    plainShot: noop,
     damageEnemy: (t: Enemy) => { struck.add(t) }
   }
   const p = host.player as { x: number; z: number; yaw: number; y?: number }

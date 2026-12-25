@@ -6,6 +6,7 @@
 // doorways, which block sight (and so the lock-on and aim) as they block a
 // shot. A charged shot also looks the part: a comet tail and energy rings.
 
+import type { BufferGeometry, Mesh, ShaderMaterial } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The blob shadow, the telegraph ring and the shot glow draw canvas textures
@@ -62,7 +63,7 @@ const setup = (ez: number, pz: number, door = true): Rig => {
     combat: { iframes: 1e9, charging: false, charge: 0 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: vi.fn(), emit: noop, orbBurst: vi.fn(), flash: noop, riseRing: noop },
-    markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
     hitStop: 0,
     onEnemyKilled: vi.fn(), onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop,
@@ -116,12 +117,14 @@ describe('a shot ends on the wall', () => {
     expect(r.w.fx.sparks).toHaveBeenCalled()
   })
 
-  it('a charged shot bursts on the wall, a quick one only sparks', () => {
+  it('a charged shot bursts wide on the wall, a quick one small', () => {
     const r = setup(DOOR_Z + 5, 20)
     fly(r, fire(r, 'pellet', 24))
-    expect(r.w.fx.orbBurst).not.toHaveBeenCalled()
+    const wide = () => r.sys.bursts.root.children.filter(m => m.visible).map(m => (m as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms.uSize!.value as number)
+    const quick = wide()
+    expect(quick).toHaveLength(1)
     fly(r, fire(r, 'charge2', 24))
-    expect(r.w.fx.orbBurst).toHaveBeenCalledTimes(1)
+    expect(Math.max(...wide())).toBeGreaterThan(quick[0]! * 2)
   })
 })
 
@@ -164,25 +167,29 @@ describe('wall corners and doorways block sight', () => {
 })
 
 describe('a charged shot looks charged', () => {
-  it('a charge shot carries its tail and rings; a quick shot does not', () => {
+  it('every shot of the buster is plasma, a charge with ribbons round its wake', () => {
     const r = setup(50, 20, false)
     const p = fire(r, 'pellet', 24)
-    expect(p.aura ?? null).toBeNull()
+    expect(p.plasma!.look.ribbons).toBe(0)
+    expect(p.core!.visible || p.sprite.visible).toBe(false)
     const c = fire(r, 'charge3', 24)
-    expect(c.aura?.visible).toBe(true)
+    expect(c.plasma?.root.visible).toBe(true)
     r.sys.update(DT)
     r.sys.sync(1)
-    // Faces its flight (+z), and sheds all three rings at a full charge
-    expect(c.aura!.position.z).toBeCloseTo(c.z)
-    const rings = c.aura!.children.slice(2)
-    expect(rings.filter(m => m.visible)).toHaveLength(3)
+    // Its parts fly where it does, facing its flight (+z)
+    expect(c.plasma!.ball.position.z).toBeCloseTo(c.z)
+    expect(c.plasma!.wake.quaternion.w).toBeCloseTo(1)
+    expect(c.plasma!.look.ribbons).toBe(3)
   })
 
-  it('a level-1 shot sheds one ring, and the aura goes with the shot', () => {
+  it('the plasma goes with the shot, which ends in a burst, and flies again in the next', () => {
     const r = setup(DOOR_Z + 5, 20)
     const s = fire(r, 'charge1', 24)
-    expect(s.aura!.children.slice(2).filter(m => m.visible)).toHaveLength(1)
+    const plasma = s.plasma!
     fly(r, s)
-    expect(s.aura!.visible).toBe(false)
+    expect(plasma.root.visible).toBe(false)
+    expect(s.plasma).toBeNull()
+    expect(r.sys.bursts.live).toBe(1)
+    expect(fire(r, 'charge3', 24).plasma).toBe(plasma)
   })
 })

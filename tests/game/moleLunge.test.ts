@@ -48,7 +48,7 @@ const world = (enemies: Enemy[], hits: Hit[], map = openMap()): World => {
     combat: { iframes: 0 } as World['combat'],
     enemies,
     fx: { sparks: noop, emit: noop, orbBurst: noop } as unknown as World['fx'],
-    markers: { spawn: noop } as unknown as World['markers'],
+    markers: { spawn: noop, lane: noop } as unknown as World['markers'],
     shocks: { spawn: noop } as unknown as World['shocks'],
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
     hitPlayer: (_e: Enemy, dmg: number, o: Hit) => { hits.push({ ...o, dmg }); return 'hit' },
@@ -248,7 +248,7 @@ describe('Mole Driller lunge vs the shield (real mission)', () => {
     const e = surfaced(3)
     const w = m as unknown as World
     w.enemies = [e]
-    ;(w as unknown as { markers: unknown }).markers = { spawn: () => {} }
+    ;(w as unknown as { markers: unknown }).markers = { spawn: () => {}, lane: () => {} }
     ;(w as unknown as { shocks: unknown }).shocks = { spawn: () => {} }
     const step = (): void => {
       ;(m as unknown as { updatePlayer(dt: number, first: boolean): void }).updatePlayer(DT, true)

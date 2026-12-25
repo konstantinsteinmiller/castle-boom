@@ -20,7 +20,7 @@ const rig = () => {
     player: { x: (roof.x0 + 3.5) * CELL, y: 0, z: (roof.z0 + 5) * CELL, px: 0, pz: 0, py: 0, safeY: 0, yaw: 0, pitch: 0.5, vx: 0, vz: 0, vy: 0 },
     combat: { maxHp: 100 },
     rooms: map.rooms,
-    markers: { spawn: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn() },
     setBossRoom: vi.fn(),

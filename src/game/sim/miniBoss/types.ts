@@ -75,6 +75,9 @@ export interface MiniBossBehaviour<M = unknown> {
   /** A shot from (fromX, fromZ) skips off its guard (TINK; `combat.ts`): an
    *  ice shield up in front, say. A full charge breaks it like any guard. */
   guarded?(e: Enemy, m: M, fromX: number, fromZ: number): boolean
+  /** Nothing stuns it now (a full charge, a weapon, a perfect block): hits
+   *  hurt it, it goes on (`steady` in `sim/enemies.ts`). */
+  steady?(e: Enemy, m: M): boolean
   /** A player shot in flight near it, tested before its body each step:
    *  'catch' — a part of its own took the shot (a shield drone, a decoy; the
    *  module has dealt with the hit and the shot ends there); 'pass' — it is

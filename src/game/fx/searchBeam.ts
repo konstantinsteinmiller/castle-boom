@@ -1,7 +1,8 @@
 import {
-  AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry,
-  Vector3, type Camera
+  AdditiveBlending, BufferAttribute, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Vector3, type Camera
 } from 'three'
+import { arcTime } from './arcs'
+import { FloorTell } from './floorTell'
 
 /**
  * ─── A Searchlight Drone's beam (`sim/enemies.ts`, kind 'spotter') ──────────
@@ -25,6 +26,10 @@ import {
 
 export const BEAM_SEARCH = new Color('#fff1b0')
 export const BEAM_LOCK = new Color('#ff2d3f')
+const _rim = new Color()
+
+/** The rim's height over the floor (m). */
+const RIM_Y = 0.07
 
 export interface SearchBeam {
   root: Group
@@ -33,11 +38,11 @@ export interface SearchBeam {
   /** The pool of light, and its rim. */
   pool: Mesh
   rim: Mesh
+  mark: FloorTell
 }
 
 let coneGeo: CylinderGeometry | null = null
 let poolGeo: CircleGeometry | null = null
-let rimGeo: RingGeometry | null = null
 
 const glowMat = (opacity: number): MeshBasicMaterial => new MeshBasicMaterial({
   color: BEAM_SEARCH.clone(), transparent: true, opacity, blending: AdditiveBlending, depthWrite: false,
@@ -47,22 +52,28 @@ const glowMat = (opacity: number): MeshBasicMaterial => new MeshBasicMaterial({
 export const makeSearchBeam = (): SearchBeam => {
   if (!coneGeo) {
     // Radius 1 at the floor end, a lamp's width at the top; unit length.
-    coneGeo = new CylinderGeometry(0.1, 1, 1, 24, 1, true)
+    coneGeo = new CylinderGeometry(0.1, 1, 1, 48, 1, true)
     coneGeo.translate(0, -0.5, 0)
-    poolGeo = new CircleGeometry(1, 40)
+    // Brightest at the lamp, thinner as it widens
+    const p = coneGeo.getAttribute('position')
+    const c = new Float32Array(p.count * 3)
+    for (let k = 0; k < p.count; k++) c.fill(p.getY(k) > -0.5 ? 1.7 : 0.75, k * 3, k * 3 + 3)
+    coneGeo.setAttribute('color', new BufferAttribute(c, 3))
+    poolGeo = new CircleGeometry(1, 48)
     poolGeo.rotateX(-Math.PI / 2)
-    rimGeo = new RingGeometry(0.88, 1, 48)
-    rimGeo.rotateX(-Math.PI / 2)
   }
   const root = new Group()
   root.name = 'searchBeam'
   const cone = new Mesh(coneGeo, glowMat(0.12))
+  cone.material.vertexColors = true
+  cone.matrixAutoUpdate = false
   const pool = new Mesh(poolGeo!, glowMat(0.22))
-  const rim = new Mesh(rimGeo!, glowMat(0.7))
+  const mark = new FloorTell()
+  const rim = mark.mesh
   cone.renderOrder = pool.renderOrder = rim.renderOrder = 2
   cone.onBeforeRender = (_r, _s, camera) => fadeCone(cone, camera)
   root.add(cone, pool, rim)
-  return { root, cone, pool, rim }
+  return { root, cone, pool, rim, mark }
 }
 
 /** The cone is fully drawn with the eye this far (m) outside it, and gone
@@ -99,9 +110,6 @@ export const fadeCone = (cone: Mesh, camera: Camera): void => {
   ;(cone.material as MeshBasicMaterial).opacity = base * coneFade(_eye.x, _eye.y, _eye.z, _size.x, _size.y)
 }
 
-const _down = new Vector3(0, -1, 0)
-const _dir = new Vector3()
-
 /**
  * Lay the beam from the lamp (lx, ly, lz) to the pool's middle (sx, sy, sz),
  * both in the beam's parent frame; `r` the pool's radius (m). `lock` 0..1
@@ -114,24 +122,25 @@ export const aimSearchBeam = (
 ): void => {
   b.root.visible = on > 0.01
   if (!b.root.visible) return
-  _dir.set(sx - lx, sy - ly, sz - lz)
-  const len = Math.max(0.05, _dir.length())
-  _dir.divideScalar(len)
-  b.cone.position.set(lx, ly, lz)
-  b.cone.quaternion.setFromUnitVectors(_down, _dir)
-  b.cone.scale.set(r, len, r)
+  // Slanted, never tilted: its foot lies flat on the rim, all the way round
+  // (tilted it cut into the floor on one side and hung short on the other;
+  // owner, 2026-12-25)
+  const foot = sy + RIM_Y
+  b.cone.matrix.set(r, lx - sx, 0, lx, 0, Math.max(0.05, ly - foot), 0, ly, 0, lz - sz, r, lz, 0, 0, 0, 1)
+  b.cone.matrixWorldNeedsUpdate = true
   // The rim a little over the pool, the pool a few cm over the floor.
   b.pool.position.set(sx, sy + 0.05, sz)
-  b.rim.position.set(sx, sy + 0.07, sz)
+  b.rim.position.set(sx, sy + RIM_Y, sz)
   b.pool.scale.setScalar(r)
-  b.rim.scale.setScalar(r)
   const k = Math.max(0, Math.min(1, lock))
   const gl = 1 + 0.8 * Math.max(0, Math.min(1, glare))
-  for (const [m, base] of [[b.cone, 0.1], [b.pool, 0.2], [b.rim, 0.6]] as const) {
+  for (const [m, base] of [[b.cone, 0.1], [b.pool, 0.16]] as const) {
     const mat = m.material as MeshBasicMaterial
     mat.color.copy(BEAM_SEARCH).lerp(BEAM_LOCK, k)
     mat.opacity = Math.min(1, base * on * gl * (1 + 0.6 * k))
   }
+  // Its edge: a mark like any other, full as the lock closes
+  b.mark.disc(r).look('danger', _rim.copy(BEAM_SEARCH).lerp(BEAM_LOCK, k)).set(k, arcTime(), on)
   // The cone's own, faded by the eye's nearness as it is drawn (`fadeCone`).
   b.cone.userData.opacity = (b.cone.material as MeshBasicMaterial).opacity
 }

@@ -20,7 +20,7 @@ import { pose, poseAdd, nudge, torus, cap, sph, rcyl, paint, type Rig } from '..
 import { PAL } from '../models/palette'
 import { buildBarrier, type BarrierFx } from '../models/barrier'
 import { buildChargedShot, type ChargedShotFx } from '../fx/chargedShot'
-import { chargeGlowAt, newChargeGlow } from '../fx/chargeGlow'
+import { ChargePlasma, Plasma, foeLook } from '../fx/plasma'
 import { ENEMY_WEAK } from '../data/weakspots'
 import { baseStats, chargeInfo, type ChargeInfo } from '../sim/stats'
 import { glowTexture } from '../world/textures'
@@ -387,16 +387,10 @@ export class IntroMode implements GameMode {
   private drones: Rig[] = []
   private droneRoots: Group[] = []
   /** The charge at the muzzle and the charged shot: the game's own looks
-   *  (`fx/chargedShot.ts`; the charge steps green, then the full charge's
-   *  flickering cyan, as on the arm cannon in play). */
+   *  (`fx/plasma.ts`; the charge steps green, then the full charge's cyan,
+   *  as on the arm cannon in play). */
   private charge = new Group()
-  private chargeGlow!: SpriteMaterial
-  private chargeCore!: MeshBasicMaterial
-  private chargeHalo!: Sprite
-  private chargeBall!: Mesh
-  /** The muzzle's look this frame, the game's (`fx/chargeGlow.ts`). */
-  private readonly glow = newChargeGlow()
-  private readonly glowBase = new Color(PAL.heroPlasma)
+  private chargeFx!: ChargePlasma
   private shot!: ChargedShotFx
   /** The Overload preview (#137): the big Guardroid, its weak spot lit
    *  amber, and the game's violet Overload shot. */
@@ -422,7 +416,7 @@ export class IntroMode implements GameMode {
   private readonly shieldAt = new Vector3()
   /** The last frame's length (s): the barrier animates on its own clock. */
   private frameDt = 0
-  private orbs: Mesh[] = []
+  private orbs: Plasma[] = []
   private shockRing!: Mesh
   private shockMat!: MeshBasicMaterial
   private flask!: Mesh
@@ -526,12 +520,8 @@ export class IntroMode implements GameMode {
       this.droneRoots.push(r)
       this.streetSet.add(r)
     }
-    this.chargeGlow = new SpriteMaterial({ map: glowTexture(), color: new Color('#c8ff7a'), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
-    this.chargeCore = new MeshBasicMaterial({ color: new Color('#ffffff'), toneMapped: false })
-    this.chargeHalo = new Sprite(this.chargeGlow)
-    this.chargeHalo.renderOrder = 6
-    this.chargeBall = new Mesh(sph(0.09, 12, 8), this.chargeCore)
-    this.charge.add(this.chargeHalo, this.chargeBall)
+    this.chargeFx = new ChargePlasma()
+    this.charge.add(this.chargeFx.root)
     this.shot = buildChargedShot('charge2')
     // The Overload preview: the Guardroid, its weak spot (where the game
     // has it, `data/weakspots.ts`) lit, and the violet shot.
@@ -546,7 +536,7 @@ export class IntroMode implements GameMode {
     this.weakGlow.renderOrder = 6
     this.overShot = buildChargedShot(OVER_SHOT)
     this.streetSet.add(this.bigRoot, this.weakGlow, this.overShot.root)
-    this.flashMat = new SpriteMaterial({ map: this.chargeGlow.map, color: new Color('#e6fbff'), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
+    this.flashMat = new SpriteMaterial({ map: glowTexture(), color: new Color('#e6fbff'), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
     this.flash = new Sprite(this.flashMat)
     this.flash.renderOrder = 7
     this.flash.visible = false
@@ -558,8 +548,9 @@ export class IntroMode implements GameMode {
     // The showcase's props.
     this.shield = buildBarrier({ free: 0.62 })
     for (let k = 0; k < SHOW_VOLLEY.length; k++) {
-      const o = new Mesh(sph(0.11, 10, 8), additive('#ff4a3a', 1))
-      o.visible = false
+      const o = new Plasma()
+      o.dress(foeLook('enemy', '#ff5a3a'), 0.13)
+      o.root.visible = false
       this.orbs.push(o)
     }
     this.shockMat = additive('#ff2a36', 0.85)
@@ -569,7 +560,7 @@ export class IntroMode implements GameMode {
     this.runner.bones.elbowL!.add(this.flask)
     this.healMat = additive('#5dff8a', 0.8)
     this.healRing = new Mesh(torus(0.7, 0.05, 6, 36), this.healMat)
-    this.streetSet.add(this.shield.root, this.shockRing, this.healRing, ...this.orbs)
+    this.streetSet.add(this.shield.root, this.shockRing, this.healRing, ...this.orbs.map(o => o.root))
     this.shockRing.visible = this.flask.visible = this.healRing.visible = false
     // Atlas, flying at his shoulder: his first mission, logged.
     this.atlasStreet = buildAtlas()
@@ -858,9 +849,9 @@ export class IntroMode implements GameMode {
       const m = this.charge.position
       if (Math.random() < dt * 40) {
         const a = Math.random() * Math.PI * 2
-        this.fx.emit({ x: S.x + m.x + Math.cos(a) * 0.6, y: S.y + m.y + Math.sin(a) * 0.6, z: S.z + m.z, vx: -Math.cos(a) * 2, vy: -Math.sin(a) * 2, color: this.glow.halo, size: 0.08, sizeEnd: 0.02, life: 0.3 })
+        this.fx.emit({ x: S.x + m.x + Math.cos(a) * 0.6, y: S.y + m.y + Math.sin(a) * 0.6, z: S.z + m.z, vx: -Math.cos(a) * 2, vy: -Math.sin(a) * 2, color: this.chargeFx.color, size: 0.08, sizeEnd: 0.02, life: 0.3 })
       }
-      if (this.glow.over && Math.random() < 0.3) {
+      if (this.chargeFx.over && Math.random() < 0.3) {
         const a = Math.random() * Math.PI * 2
         this.fx.emit({ x: S.x + m.x, y: S.y + m.y, z: S.z + m.z, vx: Math.cos(a) * 3, vy: 1 + Math.random() * 2, vz: Math.sin(a) * 3, color: '#d38bff', size: 0.08, sizeEnd: 0.01, life: 0.25, drag: 2 })
       }
@@ -1004,7 +995,7 @@ export class IntroMode implements GameMode {
     const muzzle = _muzzle.copy(R.bones.elbowR!.localToWorld(_a.set(HERO_MUZZLE_X, HERO_MUZZLE_Y - 0.026, 0))).sub(this.streetSet.position)
     // As the arm cannon charges in play: green through the first level, then
     // the full charge's cyan, flickering (the game's clock: full at 2.25).
-    this.paintCharge(st > 1.9 && st < 2.62 ? chargeInfo(2.2 * clamp01((st - 1.9) / 0.65), FIRST_STATS) : null, t, muzzle)
+    this.paintCharge(st > 1.9 && st < 2.62 ? chargeInfo(2.2 * clamp01((st - 1.9) / 0.65), FIRST_STATS) : null, muzzle)
     const shield = _b.set(0.55, 0.75, -6.0)
     // From the release to the shield at one speed (its last metre used to crawl).
     const fly = st >= STREET_RELEASE && st < SHOW_HIT ? (st - STREET_RELEASE) / (SHOW_HIT - STREET_RELEASE) : -1
@@ -1077,6 +1068,12 @@ export class IntroMode implements GameMode {
     applyTrooperAct(this.trooper, a)
   }
 
+  /** A machine's shot, `u` of its way from `a` to `b`. */
+  private flyOrb(o: Plasma, a: Vector3, b: Vector3, u: number, size: number, clock: number): void {
+    const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z]
+    o.pose(a.x + dx * u, a.y + dy * u, a.z + dz * u, dx, dy, dz, size, clock)
+  }
+
   private renderShowcase(st: number, t: number, muzzle: Vector3): void {
     const R = this.runner
     const F = this.runnerRoot
@@ -1106,7 +1103,7 @@ export class IntroMode implements GameMode {
     // The Overload's charge at the muzzle, the game's green, cyan, violet;
     // then the violet shot into the weak spot.
     const over = overCharge(st)
-    if (over >= 0) this.paintCharge(chargeInfo(over, OVER_STATS), t, muzzle)
+    if (over >= 0) this.paintCharge(chargeInfo(over, OVER_STATS), muzzle)
     if (st >= SHOW_OVER_FIRE && st < SHOW_OVER_HIT) {
       const at = _a.copy(muzzle).lerp(this.weakAt, (st - SHOW_OVER_FIRE) / (SHOW_OVER_HIT - SHOW_OVER_FIRE))
       _b.copy(this.weakAt).sub(muzzle).normalize()
@@ -1175,8 +1172,8 @@ export class IntroMode implements GameMode {
     SHOW_VOLLEY.forEach((v, k) => {
       const o = this.orbs[k]!
       const u = (st - v) / SHOW_ORB_FLIGHT
-      o.visible = u >= 0 && u < 1
-      if (o.visible) o.position.copy(d1.position).lerp(_d.set(0.05, 1.05, fz - 0.62), u)
+      o.root.visible = u >= 0 && u < 1
+      if (o.root.visible) this.flyOrb(o, d1.position, _d.set(0.05, 1.05, fz - 0.62), u, 1, st)
     })
     // The Trooper's two shots: out to the barrier, then home, bigger (#127).
     SHOW_TROOP_SHOTS.forEach((v, k) => {
@@ -1186,16 +1183,13 @@ export class IntroMode implements GameMode {
       _c.set(T.position.x - 0.3, 1.15, T.position.z + 0.55)
       _d.set(0.05, 1.05, fz - 0.62)
       if (out >= 0 && out < 1) {
-        o.visible = true
-        o.position.copy(_c).lerp(_d, out)
-        o.scale.setScalar(1)
+        o.root.visible = true
+        this.flyOrb(o, _c, _d, out, 1, st)
       } else if (back >= 0 && back < 1) {
-        o.visible = true
-        o.position.copy(_d).lerp(_c, back)
-        o.scale.setScalar(1.7)
-      } else if (st >= v && st < v + SHOW_TROOP_FLIGHT + SHOW_TROOP_BACK + 0.01) o.visible = false
+        o.root.visible = true
+        this.flyOrb(o, _d, _c, back, 1.7, st)
+      } else if (st >= v && st < v + SHOW_TROOP_FLIGHT + SHOW_TROOP_BACK + 0.01) o.root.visible = false
     })
-    for (let k = 0; k < this.orbs.length; k++) if (st >= SHOW_VOLLEY[0]! - 0.1) this.orbs[k]!.scale.setScalar(1)
     // The shot, reused: the answer at drone 2, the point-blank finish.
     const shotAt = (from: number, to: number, target: Vector3, scale: number): boolean => {
       if (st < from || st >= to) return false
@@ -1241,19 +1235,12 @@ export class IntroMode implements GameMode {
   }
 
   /** The charge at the muzzle (none: `info` null), as the arm cannon's in
-   *  play: the game's own colours, sizes and flicker (`fx/chargeGlow.ts`). */
-  private paintCharge(info: ChargeInfo | null, t: number, muzzle: Vector3): void {
+   *  play (`fx/plasma.ts`). */
+  private paintCharge(info: ChargeInfo | null, muzzle: Vector3): void {
     this.charge.visible = !!info && (info.level > 0 || info.toL1 > 0.25)
     if (!info || !this.charge.visible) return
-    const g = chargeGlowAt(info, t, this.glowBase, this.glow)
     this.charge.position.copy(muzzle)
-    this.chargeGlow.color.copy(g.halo)
-    this.chargeGlow.opacity = g.haloOpacity
-    // Overloaded, the halo turns.
-    this.chargeGlow.rotation = g.over ? t * 5 : 0
-    this.chargeCore.color.copy(g.core)
-    this.chargeHalo.scale.setScalar(g.haloScale)
-    this.chargeBall.scale.setScalar(0.8 * g.coreScale)
+    this.chargeFx.pose(info, this.frameDt, 2)
   }
 
   /**

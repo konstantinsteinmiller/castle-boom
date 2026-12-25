@@ -72,7 +72,7 @@ const arena = (e: Enemy, dist: number, o: { pillars?: Pillar[]; crates?: Array<{
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: () => { c.markers++ } }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: () => { c.markers++ }, lane: () => { c.markers++ } }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { chargeTimeMul: 1 }, hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
     fireEnemyShot: (_e: Enemy, x: number, _y: number, z: number) => { c.shots.push({ x, z }) },
     fireOrb: noop, lobShell: () => { c.rings += 0 },

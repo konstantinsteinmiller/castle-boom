@@ -1,3 +1,4 @@
+import type { BossId } from '../models/bosses'
 import { sceneQuality } from '../engine/quality'
 import {
   Sprite, SpriteMaterial, AdditiveBlending, Color, Mesh, MeshBasicMaterial, SphereGeometry, Group, type Scene
@@ -6,13 +7,16 @@ import type { Enemy, Shot, ShotKind, World, Pickup, PickupKind } from './world'
 import type { PlayerStats } from './stats'
 import { glowTexture } from '../world/textures'
 import { Ricochets } from '../fx/ricochets'
-import { SHOT_LOOK, CHARGE_AURA, buildAura, tintAura, poseAura, type ChargeKind } from '../fx/chargedShot'
+import { SHOT_LOOK } from '../fx/chargedShot'
+import { Plasma, PlasmaBursts, foeLook, plasmaLook, type PlasmaLook } from '../fx/plasma'
 import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
 import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
 import { Rubble } from '../fx/rubble'
+import { hitBossShield } from '../fx/bossShield'
 import { elementWave } from '../fx/groundWave'
 import { vexGun } from './vexGuns'
+import { sentinelTube } from './sentinelTube'
 import { spray } from '../fx/tideWave'
 import { FIRE } from '../fx/fireGlow'
 import { planToss, planTossTo, tossStep } from './pickupToss'
@@ -198,44 +202,33 @@ const feetOf = (h: World): number => h.player.y ?? 0
  * homing orb, a thrown rock on its short arc) is blockable and a perfect
  * block sends it back: the block lesson promises exactly that. Only a lobbed
  * shell (a mortar round, a golem's boulder) comes down from above on a spot,
- * with a ring on the floor: no shield takes it, Flux steps out of the ring.
+ * with a ring on the floor: a shield softens it, it is never sent back.
  */
 export const shotBlockable = (kind: ShotKind): boolean => kind !== 'shell'
 
-/** A held block takes this share off a machine's bullet or blow (#136). */
-export const BLOCK_CUT = 0.8
 /**
- * …but only this share off a blast (#136): a stomp's shockwave, a ring, a
- * fire wave, a shell's landing, a red-ringed rush — the red ring means "get
- * out of the way"; the shield, raised toward the machine, still softens it.
- * Its own named exception, so no machine's attack slips past the shield by
- * accident (the Polarity Works' drones' second orb did, #136).
+ * A held shield takes this share off an attack: a quarter gets through (owner,
+ * 2026-12-25: "otherwise the shield is pretty useless and players will only
+ * ever dodge"). ONE number for all of them, a machine's or a Master's: a blow,
+ * a rush, a shot, a blade, a beam, a wave, a stomp, a charged blast, and
+ * whatever comes down on a marked spot. A red ring only says it is
+ * better to get out of the way.
  */
-export const AOE_BLOCK_CUT = 0.3
-/**
- * (Owner, 2026-12-15: "the Wall Cannons are not blockable") A machine's
- * lobbed shell — a Wall Cannon's mortar, a golem's boulder — comes down from
- * above, often from a gun behind or beside him: a raised shield takes this
- * share off it whichever way he faces. Not a Master's (its own rules).
- */
-export const SHELL_BLOCK_CUT = 0.75
-/** (Owner, 2026-12-23) A weak but sure blow (`light`: the Shade landing on
- *  him): the held shield takes more of it than of any other. */
+export const BLOCK_CUT = 0.75
+/** (Owner, 2026-12-23) The Shade landing on him (`light`), a weak blow: more of it. */
 export const LIGHT_BLOCK_CUT = 0.9
 
 /**
- * The share a held, facing block takes off a hit — the ONE rule, for every
- * attack: a blockable one (every machine bullet, `shotBlockable`, and every
- * blow) BLOCK_CUT; any other machine attack AOE_BLOCK_CUT; a level's own
- * hazard (a trap, a crusher, the cold: no machine behind it) nothing. No
- * attack pierces the shield: one that should must be named here, and stay
- * blockable (a perfect block still reflects it). The one named so far: a
- * Core Master's charged blast (`blast`, #188) — it charges for seconds in
- * its shield bubble with its whole reach filling on the floor, and only
- * running out of that ring is meant to save him.
+ * The share a held block takes off a hit — the ONE rule, for every attack.
+ * Only a level's own hazard (a flame jet, a crusher, the cold: no machine
+ * behind it, and nothing that flies) goes through whole. `lob`: indirect fire,
+ * a mortar's shell, a boulder, scrap flung onto a marked spot: from any side,
+ * whoever sent it. `proj`: a wave or a beam that is hit-tested as an area.
+ * (A Master's homing missile leaves nothing at all: `noChip`, `hitPlayer`.)
  */
-export const blockCut = (o: { blockable: boolean; blast?: boolean; lob?: boolean; light?: boolean }, fromMachine: boolean): number =>
-  o.blast ? 0 : o.blockable ? (o.light ? LIGHT_BLOCK_CUT : BLOCK_CUT) : o.lob && fromMachine ? SHELL_BLOCK_CUT : fromMachine ? AOE_BLOCK_CUT : 0
+export const blockCut = (o: { blockable: boolean; kind?: 'melee' | 'aoe' | 'shot'; lob?: boolean; light?: boolean; proj?: boolean }, fromMachine: boolean): number =>
+  o.light ? LIGHT_BLOCK_CUT
+    : fromMachine || o.blockable || o.lob || o.proj || o.kind === 'shot' ? BLOCK_CUT : 0
 
 const sphereGeo = new SphereGeometry(1, 12, 8)
 
@@ -250,6 +243,10 @@ const BLADE_TURN = 0.4
 /** A Master's homing missile's flight (s, #188): long enough to cross the
  *  arena and turn, then it burns out. */
 export const MISSILE_LIFE = 4
+/** A seeker (`fireSeeker`): how much faster than its pace it leaves the tube,
+ *  and its turn at its sharpest (rad/s): tighter than its reach on him. */
+const SEEKER_POP = 1.6
+export const SEEKER_TURN = 6.5
 
 /** A missile slid through (#188): its lock is gone, it flies straight on
  *  (into a wall, `update`) and can no longer touch him. */
@@ -280,6 +277,9 @@ interface Wave {
   hit: boolean
   color: string
   source: Enemy
+  /** Whose wave it is (the Grand Master throws each Master's), and how far it has run since its last bolt or burst (m). */
+  as?: BossId
+  beat?: number
 }
 
 /** An expanding shock ring on the floor (boss attack — slide through it). */
@@ -344,14 +344,31 @@ const ECHO_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
   blazeMaster: { volley: ['flame', 1.15] },
   galeMaster: { volley: ['feather', 1] }
 }
+/** …and an ordinary machine's, by the attack. */
+const KIND_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
+  warden: { cannon: ['coreSlug', 1.15] },
+  // What a machine that cannot reach him tears loose and lobs, and the Scrapper's own toss
+  hopper: { lobFallback: ['scrapLump', 1.1] },
+  roller: { lobFallback: ['scrapLump', 1.1] },
+  brute: { lobFallback: ['scrapLump', 1.3], scrapToss: ['junk', 1.25, 'scrapLump'] }
+}
+/** And for a challenge room's mini-boss, by the attack. */
+const MINI_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
+  burrowWyrm: { spit: ['moltenRock', 1.05] },
+  sentinelPrototype: { seekers: ['seeker', 1], mortar: ['podShell', 1.15] },
+  // (Its holograms fire whatever it is doing itself)
+  glitchStalker: Object.fromEntries(['', 'blink', 'decoys', 'grid', 'circle', 'ram'].map(a => [a, ['lightPink', 0.9, 'lightViolet'] as Throw]))
+}
 /** The halo round fire and ice: deep enough in colour that the light added
  *  over the shot never burns it out to white. */
-const HALO: Partial<Record<ShotStyle, string>> = { flame: '#c8300a', icicle: '#2f86cc', voltOrb: '#3a48e0', feather: '#0c8a70', windBlade: '#0c8a70', magnetRed: '#b8142c', magnetBlue: '#1450cc', scrapLump: '#2f4fb0', waterBall: '#0c55b4', waterDart: '#0c55b4', brokenCrate: '#8a4a12', junk: '#8a4a12', lightCross: '#a01288', lightPink: '#a01288', lightViolet: '#4a1cc0', swarmDrone: '#4c8a0c', boreBomb: '#a8560a', mineRock: '#6b4526', vexShell: '#8a1420', vexRocket: '#b8142c' }
+const HALO: Partial<Record<ShotStyle, string>> = { flame: '#c8300a', moltenRock: '#d0440c', icicle: '#2f86cc', voltOrb: '#3a48e0', feather: '#0c8a70', windBlade: '#0c8a70', magnetRed: '#b8142c', magnetBlue: '#1450cc', scrapLump: '#2f4fb0', waterBall: '#0c55b4', waterDart: '#0c55b4', brokenCrate: '#8a4a12', junk: '#8a4a12', lightCross: '#a01288', lightPink: '#a01288', lightViolet: '#4a1cc0', swarmDrone: '#4c8a0c', boreBomb: '#a8560a', mineRock: '#6b4526', vexShell: '#8a1420', vexRocket: '#b8142c', seeker: '#b0480c', podShell: '#8a1420', coreSlug: '#c02a14' }
 /** What flies without a halo: fire is its own glow (one over it burns it out to
  *  white), and two dozen bombs at once have their marks on the floor. */
 const bare = (style?: string): boolean => style === 'flame' || style === 'finBomb'
 /** What breaks into boards and iron where it ends (`fx/scrapWave.ts`), and into stones (`fx/drillWave.ts`). */
 const breaks = (s: Shot): boolean => s.prop?.style === 'brokenCrate' || s.prop?.style === 'junk' || s.prop?.style === 'mineRock'
+/** The slow orb that hunts Flux: hot pink, a hostile colour (it was all but white). */
+const ORB_GLOW = '#ff3f9a'
 /** How high a lobbed shell arches (m), and one let go of up in the air. */
 const LOB_RISE = 4.5
 const DROP_RISE = 0.7
@@ -370,6 +387,10 @@ export class CombatSystem {
   readonly rubble: Rubble
   /** Weak shots glancing off a guard (`fx/ricochets.ts`). */
   readonly ricochets: Ricochets
+  /** What a plasma shot leaves the buster with and ends in. */
+  readonly bursts = new PlasmaBursts()
+  /** Plasma nobody flies just now. */
+  private idlePlasma: Plasma[] = []
   private host: CombatHost
   /** Where the current shot just TINKed off something (a guard, a shield, a
    *  crate, a training drone's bubble): its middle, for the bounce's normal. */
@@ -380,7 +401,15 @@ export class CombatSystem {
     host.scene.add(this.root)
     this.rubble = new Rubble(this.root)
     this.ricochets = new Ricochets(host.fx)
-    this.root.add(this.ricochets.root)
+    this.root.add(this.ricochets.root, this.bursts.root)
+    // Some from the start: their shaders are built behind the loading screen,
+    // not by the first shot (more are made if a fight needs them).
+    for (let k = 0; k < 10; k++) {
+      const p = new Plasma()
+      p.root.visible = false
+      this.idlePlasma.push(p)
+      this.root.add(p.root)
+    }
     // A golem reads the shots in flight to see a charge coming (World.shots)
     host.shots = this.shots
   }
@@ -420,6 +449,7 @@ export class CombatSystem {
     s.homePlayer = false
     s.destructible = false
     s.missile = false
+    s.seeker = 0
     s.lost = false
     s.burn = 0
     s.freeze = 0
@@ -427,8 +457,36 @@ export class CombatSystem {
     this.dropProp(s)
     s.sprite.visible = true
     s.core!.visible = true
-    if (s.aura) s.aura.visible = false
+    this.dropPlasma(s)
     return s
+  }
+
+  private dropPlasma(s: Shot): void {
+    if (!s.plasma) return
+    s.plasma.root.visible = false
+    this.idlePlasma.push(s.plasma)
+    s.plasma = null
+  }
+
+  /** Draw it as plasma from here on, a ball of radius `r`. */
+  private wear(s: Shot, look: PlasmaLook, r: number): void {
+    if (!s.plasma) {
+      s.plasma = this.idlePlasma.pop() ?? null
+      if (!s.plasma) {
+        s.plasma = new Plasma()
+        this.root.add(s.plasma.root)
+      }
+    }
+    s.plasma.dress(look, r)
+    s.plasma.root.visible = true
+    s.sprite.visible = s.core!.visible = false
+    this.posePlasma(s, s.x, s.y, s.z)
+  }
+
+  /** The buster fires it, but it is another weapon's: the plain glow and core again. */
+  plainShot(s: Shot): void {
+    this.dropPlasma(s)
+    s.sprite.visible = s.core!.visible = true
   }
 
   private roofNav: Nav | null = null
@@ -453,7 +511,7 @@ export class CombatSystem {
    * round core: the glow stays (it is also the parry cue), the body is the
    * drill, magnet, crystal… `size`: against the part's own length.
    */
-  setShotStyle(s: Shot, style: string, size = 1): void {
+  setShotStyle(s: Shot, style: string, size = 1, halo = isShotStyle(style) ? HALO[style] : undefined): void {
     if (!isShotStyle(style)) return
     s.props ??= {}
     let p = s.props[style]
@@ -463,12 +521,12 @@ export class CombatSystem {
       this.root.add(p.root)
     }
     this.dropProp(s)
+    this.dropPlasma(s)
     s.prop = p
     s.propSize = size
     p.root.visible = true
     s.core!.visible = false
     s.sprite.visible = !bare(style)
-    const halo = HALO[style]
     if (halo) {
       s.color = halo
       ;(s.sprite.material as SpriteMaterial).color.set(halo)
@@ -482,7 +540,7 @@ export class CombatSystem {
 
   /** A Core Master's own attack throws that Master's weapon. */
   private themeBossShot(s: Shot, e: Enemy): void {
-    const t = e.echoOf ? ECHO_SHOT[e.echoOf]?.[e.attack] : !e.bossId ? undefined : e.attack === 'homingSalvo' ? SALVO_SHOT[e.bossId] : BOSS_SHOT[e.attack]
+    const t = e.challenge ? MINI_SHOT[e.challenge.spec.id]?.[e.attack] : e.echoOf ? ECHO_SHOT[e.echoOf]?.[e.attack] : !e.bossId ? KIND_SHOT[e.kind]?.[e.attack] : e.attack === 'homingSalvo' ? SALVO_SHOT[e.bossId] : BOSS_SHOT[e.attack]
     if (t) this.setShotStyle(s, t[2] && this.thrown++ % 2 ? t[2] : t[0], t[1])
   }
 
@@ -496,6 +554,7 @@ export class CombatSystem {
     s.core!.scale.setScalar(L.r)
     s.color = glowColor ?? L.glow
     s.radius = L.r
+    if (!s.prop && (kind === 'enemy' || kind === 'shell' || kind === 'reflect')) this.wear(s, foeLook(kind, s.color), L.r)
   }
 
   /**
@@ -525,15 +584,8 @@ export class CombatSystem {
     s.turn = kind === 'pellet' ? 4 : 2.5
     s.blockable = true
     this.look(s, kind, crit ? '#ffd84a' : undefined)
-    if (kind !== 'pellet') {
-      s.radius *= 1.8
-      if (!s.aura) {
-        s.aura = buildAura()
-        this.root.add(s.aura)
-      }
-      tintAura(s.aura, kind, s.color, crit ? '#fff6d0' : SHOT_LOOK[kind]!.core)
-      s.aura.visible = true
-    }
+    if (kind !== 'pellet') s.radius *= 1.8
+    this.wear(s, plasmaLook(kind, crit), SHOT_LOOK[kind]!.r)
     // Fired from a buster already through the wall (Flux pressed up to it,
     // the muzzle sits ahead of him): the shot ends on that wall, and nothing
     // beyond it is touched.
@@ -574,14 +626,14 @@ export class CombatSystem {
     return s
   }
 
-  spawnWave(e: Enemy, x: number, z: number, dx: number, dz: number, speed: number, hw: number, range: number, dmg: number, color: string): void {
+  spawnWave(e: Enemy, x: number, z: number, dx: number, dz: number, speed: number, hw: number, range: number, dmg: number, color: string, as?: BossId): void {
     const l = Math.hypot(dx, dz) || 1
     let w = this.waves.find(q => !q.active)
     if (!w) {
       w = { active: false, x: 0, z: 0, dx: 0, dz: 0, speed: 0, hw: 0, travel: 0, range: 0, dmg: 0, hit: false, color, source: e }
       this.waves.push(w)
     }
-    Object.assign(w, { active: true, x, z, dx: dx / l, dz: dz / l, speed, hw, travel: 0, range, dmg, hit: false, color, source: e })
+    Object.assign(w, { active: true, x, z, dx: dx / l, dz: dz / l, speed, hw, travel: 0, range, dmg, hit: false, color, source: e, as: as ?? e.bossId, beat: 0 })
   }
 
   spawnRing(e: Enemy, x: number, z: number, speed: number, maxR: number, dmg: number, color: string): void {
@@ -605,7 +657,8 @@ export class CombatSystem {
     s.destructible = true
     s.life = 5
     s.turn = 1.8
-    this.look(s, 'enemy', '#d3fbff')
+    this.look(s, 'enemy', ORB_GLOW)
+    if (s.plasma) this.wear(s, foeLook('orb', ORB_GLOW), 0.2)
     // A Master's weapon in flight keeps a smaller halo (it is also the parry cue).
     s.sprite.scale.setScalar(s.prop ? 0.9 : 1.3)
     s.core!.scale.setScalar(0.2)
@@ -626,9 +679,70 @@ export class CombatSystem {
     s.life = MISSILE_LIFE
     s.turn = turn
     this.look(s, 'enemy', color)
+    if (s.plasma) this.wear(s, foeLook('orb', color), 0.24)
     s.sprite.scale.setScalar(s.prop ? 1 : 1.5)
     s.core!.scale.setScalar(0.24)
     s.radius = 0.28
+  }
+
+  /**
+   * The Sentinel Prototype's seeker: a slow missile that pops out of its tube
+   * along (dx, dy, dz), tips over and comes after Flux. It turns tighter than
+   * he is wide, so no sidestep shakes it off and it never circles him; it
+   * can not be shot down. A slide through it breaks its lock, a held shield
+   * takes a shot's share, a perfect block all of it (and does not send it
+   * back). It ends on a wall, after `life` s, or with its machine.
+   */
+  fireSeeker(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, life: number, dmg: number): void {
+    const s = this.spawnEnemyShot(e, x, y, z, dx, dy, dz, speed * SEEKER_POP, dmg)
+    s.homePlayer = true
+    s.missile = true
+    s.seeker = speed
+    s.life = life
+    s.sprite.scale.setScalar(s.prop ? 1.05 : 1.5)
+    s.radius = 0.28
+  }
+
+  /** A seeker's flight, a tick on: slowing from its launch to its pace, its
+   *  nose brought round to him ever more sharply. */
+  private seek(s: Shot, dt: number): void {
+    const h = this.host
+    s.t += dt
+    const sp = s.seeker! * (1 + (SEEKER_POP - 1) * Math.exp(-3 * s.t))
+    const was = Math.hypot(s.vx, s.vy, s.vz) || 1
+    let [x, y, z] = [s.vx / was, s.vy / was, s.vz / was]
+    if (s.homePlayer) {
+      const ax = h.player.x - s.x
+      const ay = feetOf(h) + EYE_H - 0.45 - s.y
+      const az = h.player.z - s.z
+      const al = Math.hypot(ax, ay, az) || 1
+      const cos = Math.max(-1, Math.min(1, (x * ax + y * ay + z * az) / al))
+      const turn = Math.min(SEEKER_TURN, 2.2 + 6 * s.t) * dt
+      // Across its flight, towards him (dead astern: over its side)
+      let [qx, qy, qz] = [ax / al - x * cos, ay / al - y * cos, az / al - z * cos]
+      let ql = Math.hypot(qx, qy, qz)
+      if (ql < 1e-4) { [qx, qy, qz] = [z, 0, -x]; ql = Math.hypot(qx, qz) || 1 }
+      const a = Math.min(turn, Math.acos(cos))
+      const [c, n] = [Math.cos(a), Math.sin(a) / ql]
+      ;[x, y, z] = [x * c + qx * n, y * c + qy * n, z * c + qz * n]
+    }
+    s.vx = x * sp
+    s.vy = y * sp
+    s.vz = z * sp
+    // Close up its halo draws in: the white flash says 'now', it does not blind him
+    const near = Math.min(1, Math.hypot(h.player.x - s.x, h.player.z - s.z) / 3.2)
+    s.sprite.scale.setScalar(1.05 * Math.max(0.4, near))
+    if (near < 0.8) return
+    // Smoke behind it, and its burner
+    if (Math.random() < (LOW_FX ? 0.2 : 0.5)) h.fx.emit({ x: s.x - x * 0.45, y: s.y - y * 0.45, z: s.z - z * 0.45, vy: 0.35, color: '#6b6472', size: 0.2, sizeEnd: 0.5, life: 0.7 })
+    if (!s.lost && Math.random() < 0.6) h.fx.emit({ x: s.x - x * 0.4, y: s.y - y * 0.4, z: s.z - z * 0.4, vx: -x, vy: -y, vz: -z, color: '#ff8a3a', size: 0.26, sizeEnd: 0.04, life: 0.22 })
+  }
+
+  /** A seeker goes off, on him, his shield or by itself. */
+  private burstSeeker(s: Shot): void {
+    this.host.fx.orbBurst(s.x, s.y, s.z, '#ff8a3a', 0.45)
+    this.host.sfx('explode', s.x, s.z)
+    this.kill(s)
   }
 
   private updateHazards(dt: number): void {
@@ -642,23 +756,34 @@ export class CombatSystem {
       w.z += w.dz * step
       w.travel += step
       // The Gale Master's is a tornado (`fx/wind.ts`), with a little dust at its foot
-      const wind = w.source.bossId === 'galeMaster' ? h.wind : null
+      const wind = w.as === 'galeMaster' ? h.wind : null
       wind?.twister(w, w.x, w.z, w.hw)
       // The Tide Master's is a breaker (`fx/tideWave.ts`), spray off its lip
-      const tide = w.source.bossId === 'tideMaster' ? h.tide : null
+      const tide = w.as === 'tideMaster' ? h.tide : null
       tide?.surge(w, w.x, w.z, w.dx, w.dz, w.hw)
       for (let k = 0; tide && k < (LOW_FX ? 1 : 2); k++) {
         const o = (Math.random() * 2 - 1) * w.hw
         spray(h.fx, w.x - w.dz * o, w.z + w.dx * o, w.dx * 4, w.dz * 4, tide.waterline)
       }
       // The Neon Master's is a fence of light (`fx/neonWave.ts`)
-      const neon = w.source.bossId === 'neonMaster' ? h.neon : null
+      const neon = w.as === 'neonMaster' ? h.neon : null
       neon?.fence(w, w.x, w.z, w.dx, w.dz, w.hw)
       // The Rotor Master's is a roll of air (`fx/rotorWave.ts`)
-      const rotor = w.source.bossId === 'rotorMaster' ? h.rotor : null
+      const rotor = w.as === 'rotorMaster' ? h.rotor : null
       rotor?.roll(w, w.x, w.z, w.dx, w.dz, w.hw)
+      // The Grand Master's own: broken ground heaving along (the Drill Master's
+      // foot and core), a fence of bolts (the Volt Master's)
+      const drill = w.as === 'drillMaster' ? h.drill : null
+      drill?.mound(w, w.x, w.z, w.hw / 0.85)
+      const volt = w.as === 'voltMaster' ? h.volt : null
+      if ((drill || volt) && (w.beat = (w.beat ?? 0) + step) > (volt ? 0.9 : 1.3)) {
+        w.beat = 0
+        drill?.burst(w.x, 0.1, w.z, 0.7)
+        const up = 0.15 + Math.random() * 0.9
+        volt?.strike(w.x + w.dz * w.hw, up, w.z - w.dx * w.hw, w.x - w.dz * w.hw, 1.2 - up, w.z + w.dx * w.hw)
+      }
       // Flames / gusts along the wave front
-      for (let k = 0; k < (tide || neon || rotor ? 0 : wind ? 1 : 5); k++) {
+      for (let k = 0; k < (tide || neon || rotor || drill ? 0 : wind ? 1 : volt ? 2 : 5); k++) {
         const o = (Math.random() * 2 - 1) * w.hw
         h.fx.emit({
           x: w.x - w.dz * o, y: FIRE.y + Math.random() * FIRE.ySpread, z: w.z + w.dx * o,
@@ -669,7 +794,7 @@ export class CombatSystem {
       const lat = Math.abs((px - w.x) * -w.dz + (pz - w.z) * w.dx)
       if (!w.hit && Math.abs(along) < 0.7 && lat < w.hw + PLAYER_R * 0.5) {
         w.hit = true
-        h.hitPlayer(w.source, w.dmg, { blockable: false, fromX: w.x - w.dx, fromZ: w.z - w.dz, kind: 'aoe' })
+        h.hitPlayer(w.source, w.dmg, { blockable: false, fromX: w.x - w.dx, fromZ: w.z - w.dz, kind: 'aoe', proj: true })
       }
       if (w.travel > w.range || !hasLineOfSight(h.nav, w.x - w.dx * step, w.z - w.dz * step, w.x, w.z)) w.active = false
     }
@@ -688,7 +813,7 @@ export class CombatSystem {
   /** Build what this machine throws while the level loads (hidden): its first
    *  shot must not compile a shader in the middle of a fight. */
   readyShots(e: Enemy): void {
-    const own = e.echoOf ? Object.values(ECHO_SHOT[e.echoOf] ?? {}) : e.bossId === 'vexMk1' ? [BOSS_SHOT.flameBurst, BOSS_SHOT.orbStorm, BOSS_SHOT.iceVolley, BOSS_SHOT.lobBarrage, SALVO_SHOT.vexMk1] : [SALVO_SHOT[e.bossId ?? '']]
+    const own = e.challenge ? Object.values(MINI_SHOT[e.challenge.spec.id] ?? {}) : e.echoOf ? Object.values(ECHO_SHOT[e.echoOf] ?? {}) : e.bossId === 'vexMk1' ? [BOSS_SHOT.flameBurst, BOSS_SHOT.orbStorm, BOSS_SHOT.iceVolley, BOSS_SHOT.lobBarrage, SALVO_SHOT.vexMk1] : [SALVO_SHOT[e.bossId ?? '']]
     for (const t of own) if (t) for (const id of [t[0], t[2]]) if (id) this.root.add(buildShotProp(id).root)
   }
 
@@ -720,10 +845,13 @@ export class CombatSystem {
       s.core!.visible = false
       ;(s.sprite.material as SpriteMaterial).color.set('#8a8478')
       s.sprite.scale.setScalar(0.95)
+      this.dropPlasma(s)
+      s.sprite.visible = true
       s.rock = this.rubble.stone(true)
     } else this.themeBossShot(s, e)
     // Dr. Vex's shells leave the two tubes on his back, in turn
-    const tube = s.prop?.style === 'vexShell' ? vexGun(e, this.thrown++ % 2 ? 'lobL' : 'lobR') : null
+    // (the Sentinel Prototype's the four of its pod)
+    const tube = s.prop?.style === 'vexShell' ? vexGun(e, this.thrown++ % 2 ? 'lobL' : 'lobR') : s.prop?.style === 'podShell' ? sentinelTube(e, this.thrown++).from : null
     if (tube) {
       s.sx = s.x = s.px = tube.x
       s.sy = s.y = s.py = tube.y
@@ -752,6 +880,7 @@ export class CombatSystem {
       s.py = s.y
       s.pz = s.z
       s.life -= dt
+      if (s.seeker && s.owner === 'enemy' && (s.life <= 0 || s.source?.state === 'dead')) { this.burstSeeker(s); continue }
       if (s.life <= 0) { this.kill(s); continue }
 
       if (s.kind === 'shell') {
@@ -780,8 +909,9 @@ export class CombatSystem {
             h.fx.flash(s.x, ty + 0.4, s.z, '#8fdcff', 1.8, 0.16)
           } else {
             h.fx.orbBurst(s.x, ty + 0.4, s.z, '#ff7a3a', 0.7)
+            if (s.prop?.style === 'podShell') s.source?.spill?.(s.x, ty, s.z, 1.15)
             // Fire and bits of its casing
-            if (s.prop?.style === 'vexShell') {
+            if (s.prop?.style === 'vexShell' || s.prop?.style === 'podShell') {
               h.fx.sparks(s.x, ty + 0.3, s.z, '#e8dccb', 8, 7, 0.16)
               for (let q = 0; q < (LOW_FX ? 5 : 12); q++) h.fx.emit({ x: s.x + (Math.random() - 0.5) * 1.2, y: ty + 0.2, z: s.z + (Math.random() - 0.5) * 1.2, vy: FIRE.rise + Math.random() * 3, color: FIRE.color, size: 0.9, sizeEnd: FIRE.sizeEnd, life: 0.45 })
             }
@@ -792,7 +922,7 @@ export class CombatSystem {
           if (Math.hypot(h.player.x - s.x, h.player.z - s.z) < 1.9 + PLAYER_R) {
             // From the gun that lobbed it (the landing point is often Flux's
             // own feet, no direction). Not the shield's (`shotBlockable`).
-            h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.sx, fromZ: s.sz, kind: 'aoe', lob: !s.source?.boss })
+            h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.sx, fromZ: s.sz, kind: 'aoe', lob: true })
           }
           this.kill(s)
         }
@@ -801,7 +931,8 @@ export class CombatSystem {
 
       // A Master's missile (#188) turns toward him at most `turn` rad/s,
       // level with his chest; once its lock is lost it flies straight.
-      if (s.missile) {
+      if (s.seeker) this.seek(s, dt)
+      else if (s.missile) {
         if (s.homePlayer) {
           const want = Math.atan2(h.player.x - s.x, h.player.z - s.z)
           const sp = Math.hypot(s.vx, s.vz) || 1
@@ -829,6 +960,10 @@ export class CombatSystem {
         s.vy += ((ay / al) * sp - s.vy) * k
         s.vz += ((az / al) * sp - s.vz) * k
         if (Math.random() < 0.5) h.fx.emit({ x: s.x, y: s.y, z: s.z, color: '#d3fbff', size: 0.35, sizeEnd: 0.05, life: 0.25 })
+      }
+      // Embers off a molten rock
+      if (s.prop?.style === 'moltenRock' && Math.random() < (LOW_FX ? 0.25 : 0.55)) {
+        h.fx.emit({ x: s.x + (Math.random() - 0.5) * 0.25, y: s.y + (Math.random() - 0.5) * 0.25, z: s.z + (Math.random() - 0.5) * 0.25, vx: s.vx * 0.25, vz: s.vz * 0.25, color: Math.random() < 0.5 ? '#ff7a1c' : '#ffb02e', size: 0.3, sizeEnd: 0.04, life: 0.35, gravity: 1.5 })
       }
       // Homing (gentle — a tap should hit what it was aimed at, strafing or not)
       if (s.homing && s.homing.state !== 'dead') {
@@ -876,21 +1011,19 @@ export class CombatSystem {
       // A copied weapon's own trail: what it IS reads in flight.
       if (s.kind === 'special') this.specialTrail(s)
       // Trails for charged shots
-      if (s.kind === 'charge2' || s.kind === 'charge3' || s.kind === 'reflect') {
-        h.fx.emit({ x: s.x, y: s.y, z: s.z, color: s.color, size: s.kind === 'charge3' ? 0.9 : 0.6, sizeEnd: 0.05, life: 0.22 })
-      }
-      // A full charge crackles: sparks jump off it, white and in its colour
-      const A = CHARGE_AURA[s.kind as ChargeKind]
-      if (A && Math.random() < A.crackle) {
+      if (s.kind === 'reflect') h.fx.emit({ x: s.x, y: s.y, z: s.z, color: s.color, size: 0.6, sizeEnd: 0.05, life: 0.22 })
+      // A charge sheds embers that hang in the air behind it, the more the fuller
+      const lvl = s.plasma ? chargeLevel(s) : 0
+      if (lvl && Math.random() < (s.crit ? 0.4 : 0.1) + lvl * 0.3 - (LOW_FX ? 0.3 : 0)) {
         const a = Math.random() * Math.PI * 2
-        const b = (Math.random() - 0.5) * Math.PI
-        const r = s.radius * 1.1
-        const ox = Math.cos(a) * Math.cos(b)
-        const oy = Math.sin(b)
-        const oz = Math.sin(a) * Math.cos(b)
+        const ox = Math.cos(a)
+        const oy = Math.sin(a)
+        const oz = Math.random() - 0.5
+        const r = s.radius * 0.7
+        const L = s.plasma!.look
         h.fx.emit({
-          x: s.x + ox * r, y: s.y + oy * r, z: s.z + oz * r, vx: ox * 3, vy: oy * 3, vz: oz * 3,
-          color: Math.random() < 0.5 ? '#ffffff' : s.color, size: 0.2, sizeEnd: 0.02, life: 0.14
+          x: s.x + ox * r, y: s.y + oy * r, z: s.z + oz * r, vx: ox * 1.6 + s.vx * 0.1, vy: oy * 1.6 + s.vy * 0.1, vz: oz * 2 + s.vz * 0.1,
+          color: Math.random() < 0.4 ? L.hot : Math.random() < 0.5 ? L.accent : L.glow, size: 0.1 + lvl * 0.03, sizeEnd: 0.02, life: 0.25 + Math.random() * 0.25, gravity: 1.5, drag: 2
         })
       }
 
@@ -1000,7 +1133,14 @@ export class CombatSystem {
           // A shot that only TINKs off a sleeping golem stops there, piercing or not
           const bounced = golemShielded(e)
           this.tinkAt = null
+          const plasma = s.plasma?.look
           this.hitEnemyWithShot(e, s)
+          // What only TINKed did not go off
+          if (plasma) this.bursts.spawn(plasma, s.x, s.y, s.z, this.tinkAt ? 0.4 : 1, 0.6)
+          if (plasma && !this.tinkAt && chargeLevel(s) >= 2) {
+            h.fx.sparks(s.x, s.y, s.z, plasma.accent, LOW_FX ? 6 : 14, 9, 0.2)
+            if (s.crit || s.kind === 'charge3') h.shake(0.3)
+          }
           this.bounce(s)
           if (bounced || s.pierce <= 0) { this.kill(s); break }
           s.pierce--
@@ -1020,10 +1160,13 @@ export class CombatSystem {
         incomingShot(h.player, s.x, s.z, s.px, s.pz, s.vx, s.vz) // an off-screen shot whizzes from its side
         if (s.blockable && eta < (h.parryWindow?.() ?? parryWindow('mouse', h.stats.parryBonus))) {
           ;(s.sprite.material as SpriteMaterial).color.set('#ffffff')
+          s.plasma?.tell()
         }
         if (dx * dx + dy * dy + dz * dz < rr * rr) {
-          const r = h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.px, fromZ: s.pz, kind: 'shot', noChip: s.missile })
-          if (r === 'parry') {
+          const r = h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.px, fromZ: s.pz, kind: 'shot', noChip: s.missile && !s.seeker })
+          // (A seeker that meets him just after another hit goes off for nothing: it does not hang in his face)
+          if (s.seeker && !(r === 'miss' && h.combat.slideT > 0)) this.burstSeeker(s)
+          else if (r === 'parry') {
             s.missile = false
             this.reflect(s)
           } else if (r !== 'miss') this.kill(s)
@@ -1035,6 +1178,7 @@ export class CombatSystem {
     this.updatePickups(dt)
     this.rubble.update(dt, h.nav)
     this.ricochets.update(dt)
+    this.bursts.update(dt)
   }
 
   /**
@@ -1087,10 +1231,8 @@ export class CombatSystem {
         const d = Math.hypot(x - h.player.x, z - h.player.z)
         const k = Math.min(1, Math.max(0.15, (d - 0.4) / 2.5))
         s.sprite.scale.setScalar(L.g * k * (s.prop ? 0.6 : 1))
-        const A = CHARGE_AURA[s.kind as ChargeKind]
-        if (s.aura) s.aura.visible = !!A
-        if (A) this.syncAura(s, x, y, z, k)
       }
+      if (s.plasma) this.posePlasma(s, x, y, z)
     }
     for (const p of this.pickups) {
       if (!p.active) continue
@@ -1098,11 +1240,15 @@ export class CombatSystem {
     }
   }
 
-  /** A charged shot's tail and rings, at its drawn position, facing along its
-   *  flight; `grow` is its sprite's start-small factor. The core throbs. */
-  private syncAura(s: Shot, x: number, y: number, z: number, grow: number): void {
-    // Its remaining life is a free, steady clock (it only counts down)
-    s.core!.scale.setScalar(poseAura(s.aura!, s.kind as ChargeKind, x, y, z, s.vx, s.vy, s.vz, grow, -s.life))
+  /** A plasma shot where it is drawn, small as it leaves the buster (`sync`), and its light on the floor. */
+  private posePlasma(s: Shot, x: number, y: number, z: number): void {
+    const h = this.host
+    const d = Math.hypot(x - h.player.x, z - h.player.z)
+    // (One that comes at him draws in a little at the last, not to blind him)
+    const grow = s.owner === 'enemy' ? Math.min(1, 0.55 + d / 3) : s.kind === 'reflect' ? 1 : Math.min(1, Math.max(0.15, (d - 0.4) / 2.5))
+    // Its life runs down: turned round, it is a clock
+    s.plasma!.pose(x, y, z, s.vx, s.vy, s.vz, grow, 6 - s.life)
+    s.plasma!.lightFloor(x, y, z, floorAt(h.nav, x, z), grow)
   }
 
   /** A shot ends on a wall (or the floor) where it last was: sparks, and a
@@ -1113,11 +1259,13 @@ export class CombatSystem {
     if (s.rock) {
       h.fx.sparks(s.px, y, s.pz, '#b3a386', 8, 4, 0.2)
       h.sfx('punch', s.px, s.pz)
-    } else if (s.kind === 'charge2' || s.kind === 'charge3') {
-      h.fx.orbBurst(s.px, y, s.pz, s.color, s.kind === 'charge3' ? 0.7 : 0.5)
+    } else if (s.plasma) {
+      const lvl = chargeLevel(s)
+      this.bursts.spawn(s.plasma.look, s.px, y, s.pz, 0.8, 0.35, s.owner === 'enemy')
+      h.fx.sparks(s.px, y, s.pz, s.color, [5, 9, 14, 22][lvl]!, 4 + lvl, 0.18)
     } else {
-      h.fx.sparks(s.px, y, s.pz, s.color, s.kind === 'pellet' ? 5 : 12, 4)
-      if (s.kind !== 'pellet') h.fx.flash(s.px, y, s.pz, s.color, 1.2, 0.14)
+      h.fx.sparks(s.px, y, s.pz, s.color, 12, 4)
+      h.fx.flash(s.px, y, s.pz, s.color, 1.2, 0.14)
     }
   }
 
@@ -1133,10 +1281,13 @@ export class CombatSystem {
     s.active = false
     s.sprite.visible = false
     if (s.core) s.core.visible = false
-    if (s.aura) s.aura.visible = false
+    this.dropPlasma(s)
     if (breaks(s)) {
       const floor = Math.max(-60, floorAt(this.host.nav, s.x, s.z))
       ;(s.prop?.style === 'mineRock' ? this.host.drill : this.host.scrap)?.burst(s.x, Math.max(floor + 0.2, s.y), s.z, s.kind === 'shell' ? 1.15 : 0.7, floor)
+    } else if (s.prop?.style === 'moltenRock') {
+      const floor = Math.max(-60, floorAt(this.host.nav, s.x, s.z))
+      s.source?.spill?.(s.x, Math.max(floor + 0.15, s.y), s.z, 0.75)
     } else if (s.prop?.style === 'boreBomb' && s.kind === 'shell') this.host.drill?.burst(s.x, Math.max(-60, floorAt(this.host.nav, s.x, s.z)) + 0.15, s.z, 1.1, Math.max(-60, floorAt(this.host.nav, s.x, s.z)))
     this.dropProp(s)
     if (s.rock) {
@@ -1184,7 +1335,7 @@ export class CombatSystem {
     const back = this.spawnEnemyShot(e, x, ey, z, h.player.x - x, feetOf(h) + EYE_H - 0.45 - ey, h.player.z - z, BULWARK_RETURN_SPEED, Math.max(1, Math.round(e.dmg * (charged ? BULWARK_RETURN_CHARGED : 1) * (e.returnMul ?? 1))))
     back.life = 2
     this.look(back, 'enemy', '#ff8a4a')
-    if (charged) back.sprite.scale.setScalar(1.6)
+    if (charged) this.wear(back, foeLook('shell', '#ff8a4a'), 0.2)
     e.flash = Math.max(e.flash, 0.5)
     // The shove (`bulwarkShove`): its shield punched out at the shot.
     e.parryAnim = BULWARK_PARRY_ANIM
@@ -1210,7 +1361,11 @@ export class CombatSystem {
     s.hitIds.length = 0
     this.look(s, 'reflect')
     // A parried rock goes back as a rock, lit cyan
-    if (s.rock) s.core!.visible = false
+    if (s.rock) {
+      this.dropPlasma(s)
+      s.core!.visible = false
+      s.sprite.visible = true
+    }
   }
 
   // ─── Damage to enemies ─────────────────────────────────────────────────────
@@ -1405,7 +1560,7 @@ export class CombatSystem {
       (e.challenge && (e.state === 'idle' || e.state === 'alert')) || h.lessonShield?.(e)) {
       h.fx.sparks(o.x, o.y, o.z, '#ffffff', 6, 4, 0.14)
       // The bubble lights where it was struck (#188)
-      if ((e.bossShield ?? 0) > 0) h.fx.flash(o.x, o.y, o.z, (e.def as BossDef).color, 1.6, 0.14)
+      if ((e.bossShield ?? 0) > 0 && e.shieldMesh) hitBossShield(e.shieldMesh, o.x, o.y, o.z)
       // A boss's shield phase (its roar, a charged blast's bubble), not its
       // entrance: a shimmer round it, and once a phase the words (playtest
       // 2026-12-14: two of the tablet's three boss downs came in one).
@@ -1571,6 +1726,8 @@ export class CombatSystem {
       if (e.shieldMesh) e.shieldMesh.visible = false
       this.clearHostile(e)
     }
+    // The Warden's crawlers run on its core: they drop with it.
+    for (const o of e.brood ?? []) if (o.state !== 'dead') this.killEnemy(o)
     const cy = e.y + (e.floor ?? 0) + e.def.aimY
     const col = e.boss ? (e.def as BossDef).color : e.elite ? '#ffd84a' : e.golem ? e.golem.wood : BASE_COLORS[e.kind].main
     h.fx.orbBurst(e.x, cy, e.z, col, e.boss ? 2 : e.elite ? 1.4 : e.def.radius > 0.8 ? 1.2 : 1)

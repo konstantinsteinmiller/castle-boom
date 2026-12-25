@@ -108,6 +108,7 @@ export default {
     'bulwark': 'Bulwark Droid',
     'scrapling': 'Mini Scrapper',
     'ember': 'Ember Sprite',
+    'mite': 'Crawler Drone',
     'spotter': 'Searchlight Drone',
     'puffer': 'Puffer Mine',
     'mole': 'Mole Driller',
@@ -140,6 +141,7 @@ export default {
     'bulwark': 'Bulwark Droid | Bulwark Droids',
     'scrapling': 'Mini Scrapper | Mini Scrappers',
     'ember': 'Ember Sprite | Ember Sprites',
+    'mite': 'Crawler Drone | Crawler Drones',
     'spotter': 'Searchlight Drone | Searchlight Drones',
     'puffer': 'Puffer Mine | Puffer Mines',
     'mole': 'Mole Driller | Mole Drillers',
@@ -341,8 +343,8 @@ export default {
     'charge': 'Shields block pellets. A FULL charge shot breaks right through.',
     'blockTouch': 'Orange ring: hold the shield to block — press it as the ring closes to PARRY!',
     'blockKeys': 'Orange ring: hold the right mouse button to block — press it as the ring closes to PARRY!',
-    'red': 'Red ring means unblockable — slide out of the way!',
-    'dodgeKeys': 'Red ring means unblockable — press {slide} to slide out of the way!',
+    'red': 'Red ring: your shield only softens the hit — slide out of the way!',
+    'dodgeKeys': 'Red ring: your shield only softens the hit — press {slide} to slide out of the way!',
     // The slide key as the sentence above speaks it (inflected where the
     // language needs it); a rebound key is spoken by its letter instead.
     'spaceKey': 'Space',

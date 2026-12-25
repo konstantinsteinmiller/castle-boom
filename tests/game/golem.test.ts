@@ -77,7 +77,7 @@ const setup = (dist = 9, map = field(), x = 60): Rig => {
     combat: { iframes: 1e9, charging: false, charge: 0 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
     hitStop: 0,
     onEnemyKilled: vi.fn(), onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop,
@@ -645,18 +645,18 @@ describe('crate golem: the ram', () => {
   it('within GOLEM_RAM_R it marks its lane in red, then charges down it and lands a blockable melee blow', () => {
     const r = setup(3.5)
     awake(r)
-    const spawn = vi.fn()
-    ;(r.w as unknown as { markers: { spawn: typeof spawn } }).markers.spawn = spawn
+    const lane = vi.fn()
+    ;(r.w as unknown as { markers: { lane: typeof lane } }).markers.lane = lane
     const hits: Array<{ blockable: boolean; kind: string }> = []
     ;(r.w as unknown as { hitPlayer: (e: Enemy, d: number, o: { blockable: boolean; kind: string }) => string }).hitPlayer = (_e, _d, o) => { hits.push(o); return 'hit' }
     r.e.cd = 0
     tick(r.w, r.e, 1)
     expect(r.e.attack).toBe('ram')
     expect(r.e.teleRed).toBe(true)
-    // A dotted red lane along the floor, toward where Flux stood.
-    expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(4)
-    const last = spawn.mock.calls.at(-1)!
-    expect(last[1]).toBeGreaterThan(r.e.z + 2)
+    // A red lane along the floor, toward where Flux stood.
+    expect(lane).toHaveBeenCalledTimes(1)
+    const last = lane.mock.calls[0]!
+    expect(last[3]).toBeGreaterThan(r.e.z + 2)
     tick(r.w, r.e, Math.ceil((GOLEM_RAM_TELE + GOLEM_RAM_TIME) / DT))
     expect(hits).toEqual([expect.objectContaining({ blockable: true, kind: 'melee' })])
   })

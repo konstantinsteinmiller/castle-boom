@@ -53,28 +53,27 @@ watch(() => props.hint?.flash, (f) => {
   inset: -12%
   border-radius: 50%
   border: 4px solid #ffd84a
-  box-shadow: 0 0 14px rgba(255, 216, 74, 0.8)
+  box-shadow: 0 0 0 2px #141a33, inset 0 0 0 2px #141a33
   animation: coach-pulse 1.1s ease-out infinite
 .closing
   position: absolute
   inset: -40%
   border-radius: 50%
   border: 4px solid #ffffff
+  box-shadow: 0 0 0 2px #141a33, inset 0 0 0 2px #141a33
   animation: coach-close 1.1s ease-in infinite
 .urgent .pulse
   inset: -22%
   border-width: 6px
-  box-shadow: 0 0 22px rgba(255, 216, 74, 0.95)
   animation-duration: 0.8s
 .ok .pulse
   border-color: #8dff7a
-  box-shadow: 0 0 18px rgba(141, 255, 122, 0.95)
 .approve
   position: absolute
   inset: -10%
   border-radius: 50%
   border: 5px solid #8dff7a
-  box-shadow: 0 0 20px rgba(141, 255, 122, 0.9)
+  box-shadow: 0 0 0 2px #141a33, inset 0 0 0 2px #141a33
   animation: coach-approve 0.55s ease-out forwards
 .pips
   position: absolute
@@ -91,7 +90,6 @@ watch(() => props.hint?.flash, (f) => {
   background: rgba(255, 255, 255, 0.45)
   &.on
     background: #8dff7a
-    box-shadow: 0 0 8px rgba(141, 255, 122, 0.9)
 .check
   position: absolute
   left: 50%

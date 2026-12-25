@@ -1,6 +1,8 @@
 import { NG_FOLLOW_CD } from './ngPlus'
 import { bossCanStart } from './attackReach'
-import { AdditiveBlending, Color, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three'
+import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
+import { TELE_RED } from '../fx/teleRing'
+import { makeBossShield, setBossShield } from '../fx/bossShield'
 import type { Enemy, World } from './world'
 import { BOSSES, type BossDef } from '../data/bosses'
 import { buildBossRig, poseBoss, type BossId } from '../models/bosses'
@@ -47,7 +49,7 @@ export const createBoss = (id: BossId, level: number, x: number, z: number, room
   rig.root.scale.setScalar(def.scale)
   const hp = scaleHp(def.hp, level)
   const eid = nextBossId++
-  return {
+  const e: Enemy = {
     id: eid, kind: 'brute', def, level, elite: false, boss: true, element: def.element,
     // Animation channels: advanced after every tick (`updateBoss`), read by
     // `poseBoss` (the humanoid bosses' idle, gait and eased acts)
@@ -63,6 +65,9 @@ export const createBoss = (id: BossId, level: number, x: number, z: number, room
     // it stood on the floor, then snapped up and dropped in.
     offstage: true
   }
+  // (From the start: its shader is built behind the loading screen)
+  addShield(e)
+  return e
 }
 
 const bdef = (e: Enemy): BossDef => e.def as BossDef
@@ -154,7 +159,8 @@ const PATTERN: Record<string, { tele: number; red: boolean }> = {
  * #188 The charged blast: the Master stops in a shield bubble (untouchable,
  * shots TINK off it) for BLAST_CHARGE s while the ring on the floor fills —
  * then it bursts, BLAST_DMG × its damage on anyone inside its `blast.r`.
- * Neither the shield nor a slide takes it: only running clear does. The
+ * A slide takes none of it, a raised shield three quarters: running clear is
+ * the way out. The
  * tutorial's Master charges BLAST_ONBOARD × longer.
  */
 export const BLAST_CHARGE = 3
@@ -807,6 +813,13 @@ const bladeCircle = (w: World, e: Enemy, mul: number, blockable: boolean): boole
 
 /** Scratch for the blast ring's colour (no allocation per blast). */
 const _blastCol = new Color()
+const _hsl = { h: 0, s: 0, l: 0 }
+/** A Master's colour for his charged blast's mark and shield: his own, a pale
+ *  one (ice, volt) deepened, or it is lost on a pale floor. */
+const blastColor = (color: string): Color => {
+  _blastCol.set(color).getHSL(_hsl, SRGBColorSpace)
+  return _hsl.l > 0.66 ? _blastCol.setHSL(_hsl.h, Math.max(0.9, _hsl.s), 0.6, SRGBColorSpace) : _blastCol
+}
 
 const _hand = new Vector3()
 /** The ball of lightning his right hand is, under the elbow (rig units). */
@@ -1667,7 +1680,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         w.sfx('gust', e.x, e.z)
         w.shake(0.4)
         pushHud({ t: 'flash', color: '#5fd2ff', strength: 0.2 })
-        for (const c of w.map.pillars) if (!c.gone) w.markers.spawn(c.x, c.z, FLOOD_DRY, FLOOD_WAIT + FLOOD_S, null, _dry)
+        for (const c of w.map.pillars) if (!c.gone) w.markers.spawn(c.x, c.z, FLOOD_DRY, FLOOD_WAIT + FLOOD_S, null, _dry, { kind: 'safe' })
       }
       // The water comes up while he calls it, and stands over the whole room
       if (w.tide && e.st < FLOOD_WAIT + FLOOD_S) {
@@ -1785,7 +1798,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       }
       if (live && !e.hitPlayer && d < SWEEP_LEN && Math.abs(angDiff(Math.atan2(p.x - e.x, p.z - e.z), ang)) < sweepHalf(d)) {
         e.hitPlayer = true
-        w.hitPlayer(e, Math.round(e.dmg * 1.1), { blockable: false, fromX: e.x, fromZ: e.z, kind: 'aoe' })
+        w.hitPlayer(e, Math.round(e.dmg * 1.1), { blockable: false, fromX: e.x, fromZ: e.z, kind: 'aoe', proj: true })
       }
       return e.st > 0.6 + SWEEP_T + 0.3
     }
@@ -1797,7 +1810,8 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       if (e.step === 0) {
         e.step = 1
         e.bossShield = charge
-        w.markers.spawn(e.x, e.z, r, charge, e, _blastCol.set(def.color))
+        // (The Tide Master's blue is lost on his own water)
+        w.markers.spawn(e.x, e.z, r, charge, e, e.bossId === 'tideMaster' ? TELE_RED : blastColor(def.color), { blast: true })
         pushHud({ t: 'text', x: e.x, y: e.y + topOf(e) + 0.9, z: e.z, key: 'combat.getClear', color: def.color })
         w.sfx('alert', e.x, e.z)
       }
@@ -1943,28 +1957,25 @@ export const syncBossVisual = (e: Enemy, alpha: number): void => {
   if (e.ring.visible) e.ring.position.set(x, y + Math.max(0.2, topOf(e, 0.5) - Math.max(0, a?.sink ?? 0)) + 0.6, z)
 }
 
-/** The charged blast's shield bubble (#188): one per Master, made on its
- *  first charge, round its body; it throbs, brightening toward the burst. */
-const bubbleGeo = new SphereGeometry(1, 24, 16)
+/** The charged blast's shield (#188, `fx/bossShield.ts`), round his body. */
+const addShield = (e: Enemy): void => {
+  const def = bdef(e)
+  const sm = makeBossShield(`#${blastColor(def.color).getHexString()}`)
+  const h = e.rig.height * def.scale
+  sm.scale.setScalar(Math.max(h * 0.62, def.radius * 1.5))
+  // (A hoverer's root is his middle, not his feet)
+  sm.position.y = def.fly ? 0.1 : h * 0.5
+  sm.visible = false
+  e.root.add(sm)
+  e.shieldMesh = sm
+}
 const syncShield = (e: Enemy): void => {
-  const on = (e.bossShield ?? 0) > 0
-  if (!on && !e.shieldMesh) return
-  if (!e.shieldMesh) {
-    const def = bdef(e)
-    const mat = new MeshBasicMaterial({ color: new Color(def.color), transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
-    const sm = new Mesh(bubbleGeo, mat)
-    const h = e.rig.height * def.scale
-    sm.scale.setScalar(Math.max(h * 0.62, def.radius * 1.5))
-    // (A hoverer's root is his middle, not his feet)
-    sm.position.y = def.fly ? 0.1 : h * 0.5
-    sm.renderOrder = 5
-    e.root.add(sm)
-    e.shieldMesh = sm
-  }
+  const left = e.bossShield ?? 0
+  if (left > 0 && !e.shieldMesh) addShield(e)
   const sm = e.shieldMesh
-  sm.visible = on
-  if (!on) return
-  ;(sm.material as MeshBasicMaterial).opacity = 0.22 + 0.12 * Math.sin(e.anim * 9) + 0.2 * Math.max(0, 1 - (e.bossShield ?? 0))
+  if (!sm) return
+  sm.visible = left > 0
+  if (left > 0) setBossShield(sm, 1 - left / (BLAST_CHARGE * (e.onboard ? BLAST_ONBOARD : 1)), e.anim)
 }
 
 /**

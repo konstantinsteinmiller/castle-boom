@@ -11,11 +11,13 @@
 // `?outlines=off|on` forces it.
 //
 // The bare walls' ink lines (`world/wallInk.ts`) go by the same measurement,
-// but need more: they stay only above 20 fps (owner, 2026-12-23).
+// but need more: they stay only above 20 fps (owner, 2026-12-23); the wall trim
+// stays above 25 (`trimWatch.ts`).
 
 import { deviceClass } from '@/use/deviceProfile'
 import { setLevelInkVisible, setOutlinesVisible } from '../models/toon'
 import { capPixelRatio } from './renderer'
+import { noteTrimStart } from './trimWatch'
 
 export const OUTLINE_MIN_FPS = 15
 /** The walls' ink stays above this median frame rate. */
@@ -61,6 +63,7 @@ export const sampleOutlineFrame = (ms: number): void => {
   if (sampled < SAMPLE_MS) return
   armed = false
   setLevelInkVisible(levelInkFits(samples))
+  noteTrimStart(medianFps(samples))
   if (!outlinesTooSlow(samples)) { decided = true; return }
   // First step: cap the pixel ratio at 2 and measure again. Only if that
   // changed nothing, or did not lift it over 15 fps, drop the outlines.

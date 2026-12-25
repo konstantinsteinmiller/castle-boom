@@ -19,7 +19,7 @@
     Transition(name="card" mode="out-in")
       div.card.weapon(v-if="debriefUi.stage === 'weapon' && weapon" key="weapon")
         span.w-icon
-          GameIcon(:name="WEAPON_ICON[weapon]")
+          WeaponIcon(:id="weapon")
         span.c-title {{ t('results.newWeapon', { weapon: t(`weapon.${weapon}.name`) }) }}
       div.card.next(v-else-if="debriefUi.stage === 'next' && next" key="next")
         MasterPortrait(:id="next.boss" state="next" :size="64")
@@ -33,7 +33,7 @@ import SplashBackdrop from '@/components/atoms/SplashBackdrop.vue'
 import { loaderUi } from '@/game/story/debriefLoader'
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import GameIcon from '@/components/icons/GameIcon.vue'
+import WeaponIcon from '@/components/icons/WeaponIcon.vue'
 import MasterPortrait from '@/components/atoms/MasterPortrait.vue'
 import HubHologram from './HubHologram.vue'
 import { debriefUi } from '@/game/story/debriefUi'
@@ -42,13 +42,13 @@ import GameMuteButton from '@/components/atoms/GameMuteButton.vue'
 import { hubSceneUi } from '@/game/story/hubSceneUi'
 import { debriefLive } from '@/game/flow'
 import { SECTOR_BY_ID } from '@/game/data/regions'
-import { WEAPON_ICON, type WeaponId } from '@/game/data/weapons'
+import { WEAPONS, type WeaponId } from '@/game/data/weapons'
 import type { BossId } from '@/game/models/bosses'
 import type { SectorId } from '@/game/world/themes'
 
 const { t } = useI18n()
 
-const weapon = computed(() => (debriefUi.weapon in WEAPON_ICON ? debriefUi.weapon as WeaponId : null))
+const weapon = computed(() => (debriefUi.weapon in WEAPONS ? debriefUi.weapon as WeaponId : null))
 const next = computed(() => {
   const s = SECTOR_BY_ID[debriefUi.to as SectorId]
   return s ? { id: s.id, boss: s.boss as BossId, levels: s.levels } : null
@@ -142,9 +142,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   width: 2.5em
   aspect-ratio: 8 / 7
   height: auto
-  padding: 0.4em 0.5em
-  color: var(--ui-ink)
-  +tech-hex(var(--ui-gold), linear-gradient(180deg, var(--ui-gold-hi), var(--ui-gold)), var(--ui-edge))
+  padding: 0.3em 0.45em
+  +tech-hex(var(--ui-gold), rgba(7, 13, 28, 0.85), var(--ui-edge))
 .c-text
   display: flex
   flex-direction: column

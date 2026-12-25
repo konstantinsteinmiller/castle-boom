@@ -67,6 +67,14 @@ export abstract class GroundWave {
     }
   }
 
+  /** Every wave gone, at once. */
+  halt(): void {
+    for (const s of this.slots) {
+      s.r = -1
+      s.root.visible = false
+    }
+  }
+
   /** How far out the latest front is now (m); below zero: no wave. */
   get front(): number {
     return this.slots.reduce((a, b) => (a.n > b.n ? a : b)).r
@@ -89,6 +97,6 @@ export abstract class GroundWave {
   }
 }
 
-/** The wave `e`'s outward attacks are made of: ice, fire, lightning, wind, a magnet's field, water, a scrapyard's scrap, tubes of neon, a rotor's wash, broken ground, Dr. Vex's core (his volt ring is lightning), or none of its own. */
-export const elementWave = (w: { frost?: GroundWave | null; fire?: GroundWave | null; volt?: GroundWave | null; wind?: GroundWave | null; magnet?: GroundWave | null; tide?: GroundWave | null; scrap?: GroundWave | null; neon?: GroundWave | null; rotor?: GroundWave | null; drill?: GroundWave | null; vexWave?: GroundWave | null }, e: { bossId?: string | null; attack?: string }): GroundWave | null =>
-  (e.bossId === 'frostMaster' ? w.frost : e.bossId === 'blazeMaster' ? w.fire : e.bossId === 'voltMaster' ? w.volt : e.bossId === 'galeMaster' ? w.wind : e.bossId === 'magnetMaster' ? w.magnet : e.bossId === 'tideMaster' ? w.tide : e.bossId === 'scrapper' ? w.scrap : e.bossId === 'neonMaster' ? w.neon : e.bossId === 'rotorMaster' ? w.rotor : e.bossId === 'drillMaster' ? w.drill : e.bossId === 'vexMk1' ? (e.attack === 'voltRing' ? w.volt : w.vexWave) : null) ?? null
+/** The wave `e`'s outward attacks are made of: one it has of its own (a mini-boss's), or its Master's: ice, fire, lightning, wind, a magnet's field, water, a scrapyard's scrap, tubes of neon, a rotor's wash, broken ground, Dr. Vex's core (his volt ring is lightning), or none of its own. */
+export const elementWave = (w: { frost?: GroundWave | null; fire?: GroundWave | null; volt?: GroundWave | null; wind?: GroundWave | null; magnet?: GroundWave | null; tide?: GroundWave | null; scrap?: GroundWave | null; neon?: GroundWave | null; rotor?: GroundWave | null; drill?: GroundWave | null; vexWave?: GroundWave | null }, e: { bossId?: string | null; attack?: string; wave?: GroundWave | null }): GroundWave | null =>
+  e.wave ?? (e.bossId === 'frostMaster' ? w.frost : e.bossId === 'blazeMaster' ? w.fire : e.bossId === 'voltMaster' ? w.volt : e.bossId === 'galeMaster' ? w.wind : e.bossId === 'magnetMaster' ? w.magnet : e.bossId === 'tideMaster' ? w.tide : e.bossId === 'scrapper' ? w.scrap : e.bossId === 'neonMaster' ? w.neon : e.bossId === 'rotorMaster' ? w.rotor : e.bossId === 'drillMaster' ? w.drill : e.bossId === 'vexMk1' ? (e.attack === 'voltRing' ? w.volt : w.vexWave) : null) ?? null

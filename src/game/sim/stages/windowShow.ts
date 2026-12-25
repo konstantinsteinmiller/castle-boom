@@ -179,6 +179,7 @@ export class WindowShow implements StageFeature {
     for (const l of [this.lift, this.sideLift]) {
       l.root.traverse(o => { if (o instanceof Mesh) this.keep(o.geometry) })
       this.keep(l.lampMat)
+      this.keep(l.mark.mesh.material)
     }
 
     // Bolts and plates thrown out when the hound bursts.
@@ -477,6 +478,7 @@ export class WindowShow implements StageFeature {
     for (const l of [this.lift, this.sideLift]) {
       if (l.column) l.column.scale.y = Math.max(0.05, l.root.position.y - 0.5)
       l.lampMat.color.set(Math.floor(t * 5) & 1 ? '#ffb02a' : '#8dff7a')
+      l.mark.way(0, 0, 1).set(0, t)
     }
     this.shade(this.rivalShade, r.x, r.y, r.z, f.lift, 0.55)
     this.shade(this.houndShade, h.x, h.y, h.z, f.lift, 1.35 * h.scale)

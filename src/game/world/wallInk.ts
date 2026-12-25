@@ -34,17 +34,56 @@ export interface InkWall {
   across?: number[]
 }
 
+/** A wall end's key: walls that meet share it. */
+export const cornerKey = (x: number, z: number): string => `${Math.round(x * 10)},${Math.round(z * 10)}`
+/** Which ways the walls run that meet at each end: 1 along x, 2 along z, 3 a true corner. */
+export const cornerAxes = (walls: readonly InkWall[]): Map<string, number> => {
+  const axes = new Map<string, number>()
+  for (const w of walls) {
+    const bit = Math.abs(w.nx) > 0.5 ? 2 : 1
+    for (const key of [cornerKey(w.ax, w.az), cornerKey(w.bx, w.bz)]) axes.set(key, (axes.get(key) ?? 0) | bit)
+  }
+  return axes
+}
+
+/** Pieces of the same wall line, room and heights joined: each run starts at
+ *  `w`'s own start and goes `len` metres along it. */
+export const joinRuns = (items: ReadonlyArray<{ w: InkWall; y0: number; y1: number }>): Array<{ w: InkWall; len: number; y0: number; y1: number }> => {
+  const runs = new Map<string, Array<{ w: InkWall; u0: number; u1: number; y0: number; y1: number }>>()
+  for (const { w, y0, y1 } of items) {
+    const len = Math.hypot(w.bx - w.ax, w.bz - w.az)
+    // Along its own direction from the origin, so neighbours line up
+    const u0 = (w.ax * (w.bx - w.ax) + w.az * (w.bz - w.az)) / len
+    const line = w.ax * w.nx + w.az * w.nz
+    const key = `${w.owner}|${w.nx},${w.nz}|${line.toFixed(2)}|${y0.toFixed(3)}|${y1.toFixed(3)}`
+    let r = runs.get(key)
+    if (!r) runs.set(key, (r = []))
+    r.push({ w, u0, u1: u0 + len, y0, y1 })
+  }
+  const out: Array<{ w: InkWall; len: number; y0: number; y1: number }> = []
+  for (const r of runs.values()) {
+    r.sort((a, b) => a.u0 - b.u0)
+    let head = r[0]!
+    let end = head.u1
+    const close = (): void => { out.push({ w: head.w, len: end - head.u0, y0: head.y0, y1: head.y1 }) }
+    for (const s of r.slice(1)) {
+      if (s.u0 <= end + 1e-3) { end = Math.max(end, s.u1); continue }
+      close()
+      head = s
+      end = s.u1
+    }
+    close()
+  }
+  return out
+}
+
 /** The ink of every room `keep` asks for, by room. Corners are found over ALL
  *  the walls, so a room built later gets the same lines. */
 export const wallInk = (walls: readonly InkWall[], keep: (owner: number) => boolean): Map<number, BufferGeometry> => {
   const out = new Map<number, BufferGeometry>()
   if (INK_LEGACY) return out
-  const at = (x: number, z: number): string => `${Math.round(x * 10)},${Math.round(z * 10)}`
-  const axes = new Map<string, number>()
-  for (const w of walls) {
-    const bit = Math.abs(w.nx) > 0.5 ? 2 : 1
-    for (const key of [at(w.ax, w.az), at(w.bx, w.bz)]) axes.set(key, (axes.get(key) ?? 0) | bit)
-  }
+  const axes = cornerAxes(walls)
+  const at = cornerKey
   const pos = new Map<number, number[]>()
   /** A strip on `w`'s plane from u0 to u1 along a→b (m from a), y0 to y1. */
   const strip = (w: InkWall, u0: number, u1: number, y0: number, y1: number): void => {
@@ -58,17 +97,8 @@ export const wallInk = (walls: readonly InkWall[], keep: (owner: number) => bool
     const [px, pz, qx, qz] = [ox + dx * u0, oz + dz * u0, ox + dx * u1, oz + dz * u1]
     p.push(qx, y0, qz, qx, y1, qz, px, y1, pz, px, y0, pz)
   }
-  const runs = new Map<string, Array<{ w: InkWall; u0: number; u1: number; y0: number; y1: number }>>()
-  const level = (w: InkWall, y0: number, y1: number): void => {
-    const len = Math.hypot(w.bx - w.ax, w.bz - w.az)
-    // Along its own direction from the origin, so neighbours line up
-    const u0 = (w.ax * (w.bx - w.ax) + w.az * (w.bz - w.az)) / len
-    const line = w.ax * w.nx + w.az * w.nz
-    const key = `${w.owner}|${w.nx},${w.nz}|${line.toFixed(2)}|${y0.toFixed(3)}|${y1.toFixed(3)}`
-    let r = runs.get(key)
-    if (!r) runs.set(key, (r = []))
-    r.push({ w, u0, u1: u0 + len, y0, y1 })
-  }
+  const lines: Array<{ w: InkWall; y0: number; y1: number }> = []
+  const level = (w: InkWall, y0: number, y1: number): void => { lines.push({ w, y0, y1 }) }
   for (const w of walls) {
     if (!keep(w.owner) || w.top - w.low < INK_TOP * 2) continue
     const len = Math.hypot(w.bx - w.ax, w.bz - w.az)
@@ -78,19 +108,7 @@ export const wallInk = (walls: readonly InkWall[], keep: (owner: number) => bool
     if (w.foot !== null) level(w, w.foot, w.foot + INK_LINE)
     for (const y of w.across ?? []) level(w, y, y + INK_LINE)
   }
-  for (const r of runs.values()) {
-    r.sort((a, b) => a.u0 - b.u0)
-    let head = r[0]!
-    let end = head.u1
-    const close = (): void => strip(head.w, 0, end - head.u0, head.y0, head.y1)
-    for (const s of r.slice(1)) {
-      if (s.u0 <= end + 1e-3) { end = Math.max(end, s.u1); continue }
-      close()
-      head = s
-      end = s.u1
-    }
-    close()
-  }
+  for (const { w, len, y0, y1 } of joinRuns(lines)) strip(w, 0, len, y0, y1)
   for (const [owner, p] of pos) {
     const n = p.length / 3
     const idx: number[] = []

@@ -1,4 +1,6 @@
-import { AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three'
+import { Group, Mesh } from 'three'
+import { TELE_RED } from '../../fx/teleRing'
+import { FloorTell } from '../../fx/floorTell'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { PLAYER_R } from '../constants'
@@ -91,22 +93,17 @@ export interface QueenMem {
   /** She is down: her drones are falling with her. */
   downed: boolean
   cone: Mesh | null
+  mark: FloorTell | null
   layer: Group | null
 }
 
 const fy = (e: Enemy): number => e.floor ?? 0
 
 const makeCone = (m: QueenMem, e: Enemy): Mesh => {
-  const g = new CircleGeometry(GUST_RANGE, 24, -Math.PI / 2 - GUST_HALF, GUST_HALF * 2)
-  g.rotateX(-Math.PI / 2)
-  const c = new Mesh(g, new MeshBasicMaterial({
-    color: '#dff4ff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-  }))
-  c.renderOrder = 1
-  c.visible = false
+  m.mark = new FloorTell().cone(GUST_RANGE, GUST_HALF, 0.5).look('danger', TELE_RED)
   m.layer = floorLayer(e, m.layer)
-  m.layer.add(c)
-  return c
+  m.layer.add(m.mark.mesh)
+  return m.mark.mesh
 }
 
 const alive = (m: QueenMem): number => m.drones.filter(d => d.state !== 'dead' && d.hp > 0).length
@@ -234,7 +231,7 @@ const dropDrones = (w: World, e: Enemy, m: QueenMem): void => {
 export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
   init: () => ({
     pose: newQueenPose(), vel: {}, attack: '', tx: 0, tz: 0, sx: 0, sy: 0, sz: 0, spots: [], drones: [], struck: false, stuck: false,
-    sinceSummon: 2, side: 1, phase2: false, downed: false, cone: null, layer: null
+    sinceSummon: 2, side: 1, phase2: false, downed: false, cone: null, mark: null, layer: null
   }),
 
   intro(w, e, m, _room, dt) {
@@ -307,10 +304,9 @@ export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
           fan = Math.min(1, k * 1.6)
           if (e.teleDur - e.st > GUST_LOCK) faceTo(e, w.player.x, w.player.z, 2.4, dt)
           const c = m.cone!
-          c.visible = true
           c.position.set(e.x, fy(e) + 0.05, e.z)
           c.rotation.y = e.yaw
-          ;(c.material as MeshBasicMaterial).opacity = 0.1 + 0.28 * k + (k > 0.8 ? 0.1 * Math.sin(e.st * 40) : 0)
+          m.mark!.set(k, w.time)
           if (Math.random() < 0.6) streaks(w, e, 1, 7)
         } else {
           aim = Math.min(1, k * 1.6)
@@ -341,7 +337,7 @@ export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
           heat = 1.8
           const c = m.cone!
           c.position.set(e.x, fy(e) + 0.05, e.z)
-          ;(c.material as MeshBasicMaterial).opacity = 0.35 + 0.1 * Math.sin(e.st * 30)
+          m.mark!.set(1, w.time, 0.8)
           streaks(w, e, 4, 14)
           if (inCone(w, e.x, e.z, e.yaw, GUST_RANGE, GUST_HALF)) {
             // Shoved back down the cone; a nudge of damage, once.

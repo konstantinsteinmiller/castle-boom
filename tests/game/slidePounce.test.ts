@@ -71,6 +71,25 @@ describe('the slide lesson\'s pounce, in the Wake-Up Call', () => {
     expect(m.lessonShield(e)).toBe(false)
   })
 
+  // Owner, 2026-12-25: a slide in time ended the lesson, and the beats that
+  // took the lightbox down never ran again: it stayed up for good.
+  it('the lightbox goes: with the slide that ends the lesson, with the leap, with its Stomper', () => {
+    const at = (state: string, done: boolean) => {
+      const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, {
+        training: { id: 'slide', done: new Set(done ? ['slide'] : []) }, slideCue: { state, kind: 'hopper' }, slideCueDone: false,
+        stepTrainingBeats: () => {}, stepExitRoom: () => {}, stepHolograms: () => {}, stepBlockRoom: () => {}, stepLessonScreens: () => {}
+      }) as unknown as { stepTraining(playing: boolean, dt: number): void, slideCueDone: boolean }
+      hud.slideCue = true
+      m.stepTraining(true, 1 / 60)
+      return [hud.slideCue, m.slideCueDone]
+    }
+    expect(at('act', false)).toEqual([true, false])
+    expect(at('act', true)).toEqual([false, true])
+    expect(at('recover', false)).toEqual([false, true])
+    expect(at('stun', false)).toEqual([false, true])
+    expect(at('dead', false)).toEqual([false, true])
+  })
+
   it('the way in is the doorway and the corridor cell before it, not the room before', () => {
     const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, { map }) as unknown as Fake
     const at = (n: number) => m.onWayInto(room, cellCenter(door.i - ox * n), cellCenter(door.j - oz * n))

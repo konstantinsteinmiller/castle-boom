@@ -66,10 +66,10 @@ const slab = (rnd: () => number): Chunk => {
 }
 
 /** Where a ring's slabs lie: evenly over the whole floor it crosses. */
-export const drillFeet = (per: number): Array<{ x: number; z: number; d: number }> => {
-  const n = Math.round(Math.PI * DRILL_REACH * DRILL_REACH * per)
+export const drillFeet = (per: number, reach = DRILL_REACH): Array<{ x: number; z: number; d: number }> => {
+  const n = Math.round(Math.PI * reach * reach * per)
   return Array.from({ length: n }, (_, k) => {
-    const d = DRILL_REACH * Math.sqrt((k + 0.5) / n)
+    const d = reach * Math.sqrt((k + 0.5) / n)
     const a = k * 2.39996
     return { x: Math.sin(a) * d, z: Math.cos(a) * d, d }
   })
@@ -225,19 +225,20 @@ export class DrillWave extends GroundWave {
   private readonly thread: { mesh: Mesh; grow: IUniform<number>; seen: number }
   private dug = 0
 
-  constructor() {
+  /** `reach`: as far as its rings ever run (m), `dense`: so many times the slabs; `bore`: someone flies drill first. */
+  constructor({ reach = DRILL_REACH, dense = 1, bore = true }: { reach?: number; dense?: number; bore?: boolean } = {}) {
     const low = sceneQuality() === 'low'
     const rnd = noise(83)
     // Slabs all over the floor, a stone thrown up by every second one
-    const feet = drillFeet(low ? 0.5 : 0.95)
+    const feet = drillFeet((low ? 0.5 : 0.95) * dense, reach)
     const geo = pieces(feet.map((f, k) => k % 3 === 2
       ? { foot: [f.x, f.z, f.d, rnd()] as const, size: 0.24 + rnd() * 0.26 }
       : { foot: [f.x, f.z, f.d, rnd()] as const, size: 0.6 + rnd() * 0.45, axis: [f.z / f.d, 0, -f.x / f.d] as const, rate: 0 }), 19, (k, r) => (k % 3 === 2 ? stone(k, r) : slab(r)))
     const dust = dustRoll(low)
-    const uniforms = (): Record<string, IUniform> => ({ uFront: { value: 0 }, uReach: { value: DRILL_REACH }, uWake: { value: 1 } })
+    const uniforms = (): Record<string, IUniform> => ({ uFront: { value: 0 }, uReach: { value: reach }, uWake: { value: 1 } })
     super(geo, () => [
       debrisMaterial(WAVE_VERT, uniforms(), 0), ...(low ? [] : [debrisMaterial(WAVE_VERT, uniforms(), INK)]), dust.material(uniforms())
-    ], DRILL_REACH, 5, (g, m) => (m.name === 'dust' ? dust.mesh(m) : new Mesh(g, m)))
+    ], reach, 5, (g, m) => (m.name === 'dust' ? dust.mesh(m) : new Mesh(g, m)))
 
     const n = low ? 16 : 34
     const ridge = pieces([
@@ -288,12 +289,12 @@ export class DrillWave extends GroundWave {
     const mesh = ticking(new Mesh(strands, mat), mat)
     mesh.frustumCulled = false
     mesh.visible = false
-    this.root.add(mesh)
+    if (bore) this.root.add(mesh)
     this.thread = { mesh, grow, seen: 0 }
   }
 
-  /** `of` digs along under (x, z): said every tick. */
-  mound(of: object, x: number, z: number): void {
+  /** `of` digs along under (x, z): said every tick. `size`: so many times his own. */
+  mound(of: object, x: number, z: number, size = 1): void {
     let m = this.mounds.find(q => q.of === of)
     if (!m) {
       m = this.mounds.find(q => !q.of) ?? this.mounds.reduce((a, b) => (b.seen < a.seen ? b : a))
@@ -315,6 +316,7 @@ export class DrillWave extends GroundWave {
     m.z = z
     m.seen = 0.05
     m.root.position.set(x, 0, z)
+    m.root.scale.setScalar(size)
     m.root.visible = true
   }
 

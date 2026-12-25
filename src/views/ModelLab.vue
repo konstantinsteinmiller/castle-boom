@@ -993,7 +993,7 @@ const loop = () => {
 
 onMounted(async () => {
   // The sculpted bosses stand here too, as in the game
-  await Promise.all([bossModelsReady(SCULPTED), figuresReady(['flux', 'fluxArm', 'shade'])])
+  await Promise.all([bossModelsReady(SCULPTED), figuresReady(['flux', 'fluxArm', 'shade', 'warden', 'bulwark', 'stalker'])])
   if (current.value === 'pup') pupSculpts = await Promise.all([loadSculpt(pupFull), loadSculpt(pupLite)])
   // `review=1`: those still waiting for the owner's yes as well (their covers)
   if (hashQuery.get('review') === '1') {

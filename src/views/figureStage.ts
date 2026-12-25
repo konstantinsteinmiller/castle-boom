@@ -4,8 +4,10 @@
  * code: the Crimson the window show's fight (`WindowShow`, a stretch of its
  * loop at a time), Flux his walk, run, hop and salute, a mini-boss its AI.
  */
-import { Group, type Scene, type Vector3 } from 'three'
+import { Group, Mesh, type Scene, type Vector3 } from 'three'
 import type { Rig } from '@/game/models/kit'
+import { BASE_COLORS, buildStalker, buildWarden, type EnemyKind } from '@/game/models/enemies'
+import { buildBulwark } from '@/game/models/newFoes'
 import type { Particles } from '@/game/fx/particles'
 import { buildRival, easeRival, newRivalPose, poseRival, type RivalPose } from '@/game/models/rival'
 import { buildHero, easeHero, animateHeroHop, animateHeroIdle, animateHeroVictory, animateHeroWalk } from '@/game/models/hero'
@@ -17,14 +19,29 @@ import { SHOW_LEN } from '@/game/world/showFight'
 import { buildSteelHound } from '@/game/models/miniBoss/steelHound'
 import { buildIcebreakerBrute } from '@/game/models/miniBoss/icebreakerBrute'
 import { buildArcSpider } from '@/game/models/miniBoss/arcSpider'
+import { buildLodestoneGolem } from '@/game/models/miniBoss/lodestoneGolem'
+import { buildBurrowWyrm } from '@/game/models/miniBoss/burrowWyrm'
+import { buildPufferMatriarch } from '@/game/models/miniBoss/pufferMatriarch'
+import { buildGlitchStalker } from '@/game/models/miniBoss/glitchStalker'
+import { buildSawGyro } from '@/game/models/miniBoss/sawGyro'
+import { buildSentinelPrototype } from '@/game/models/miniBoss/sentinelPrototype'
 import { STEEL_HOUND, beginHound, type HoundMem } from '@/game/sim/miniBoss/steelHound'
 import { ICEBREAKER_BRUTE, beginBrute, type BruteMem } from '@/game/sim/miniBoss/icebreakerBrute'
 import { ARC_SPIDER, beginSpider, type SpiderMem } from '@/game/sim/miniBoss/arcSpider'
+import { LODESTONE_GOLEM, beginGolem, type LodeMem } from '@/game/sim/miniBoss/lodestoneGolem'
+import { BURROW_WYRM, beginWyrm, type WyrmMem } from '@/game/sim/miniBoss/burrowWyrm'
+import { HOVER, PUFFER_MATRIARCH, beginPuffer, type PufferMem } from '@/game/sim/miniBoss/pufferMatriarch'
+import { GLITCH_STALKER, beginStalker, type StalkerMem } from '@/game/sim/miniBoss/glitchStalker'
+import { SAW_GYRO, beginGyro, type GyroMem } from '@/game/sim/miniBoss/sawGyro'
+import { SENTINEL_PROTOTYPE, beginSentinel, type SentinelMem } from '@/game/sim/miniBoss/sentinelPrototype'
 import type { MiniBossSpec } from '@/game/sim/miniBoss/types'
 import type { Enemy, World } from '@/game/sim/world'
 import type { Room } from '@/game/world/levelGen'
+import type { CombatHost, CombatSystem } from '@/game/sim/combat'
+import { rigGlow, rigToon } from '@/game/models/toon'
+import { GIANT_MOVES, GIANT_PLAYS, giant } from './giantStage'
 
-export type FigureId = 'crimson' | 'flux' | 'steelHound' | 'icebreakerBrute' | 'arcSpider'
+export type FigureId = 'crimson' | 'flux' | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'lodestoneGolem' | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype' | 'warden' | 'bulwark' | 'stalker' | 'grandMaster'
 
 export interface FigurePlay {
   rig: Rig
@@ -34,6 +51,11 @@ export interface FigurePlay {
   at(out: Vector3): Vector3
   /** The clip has played out: the next loop starts. */
   over(): boolean
+  /** It fires at Flux, this far off (m): the lab runs its shots and waves. */
+  sim?: boolean
+  flux?: number
+  /** A figure of more than its rig: what all of it comes to. */
+  count?(): { body: number; hull: number; verts: number; calls: number }
 }
 
 export interface FigureSpec {
@@ -50,10 +72,20 @@ export interface FigureSpec {
    *  record leaves to the next (`old` → `mem`; the world's things put away). */
   mini?: {
     spec: MiniBossSpec<never>
+    /** How high it hangs (m): every move but the entrance starts there. */
+    hover?: number
     begin: (w: World, e: Enemy, what: string, room: Room) => void
-    again: (w: World, old: unknown, mem: unknown) => void
+    again: (w: World, old: unknown, mem: unknown, what: string) => void
+    /** What it sent out is still at it: the lab waits with the next loop. */
+    busy?: (mem: unknown) => boolean
+    /** A move that goes on for as long as Flux lets it: shown this long (s). */
+    until?: Partial<Record<string, number>>
   }
-  play?: (scene: Scene, rigOf: () => Rig, x: number, z: number, foeOf?: () => Rig) => FigurePlay
+  /** An ordinary machine: its kind, run by the enemies' own AI. */
+  unit?: EnemyKind
+  play?: (scene: Scene, rigOf: () => Rig, x: number, z: number, foeOf: (() => Rig) | undefined, h: CombatHost, sys: () => CombatSystem) => FigurePlay
+  /** So many times as large as the others: the cameras stand back. */
+  zoom?: number
 }
 
 const bell = (u: number): number => Math.sin(Math.PI * Math.max(0, Math.min(1, u))) ** 2
@@ -246,6 +278,124 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
         Object.assign(mem as SpiderMem, { layer: m.layer, volt: m.volt, drawn: m.drawn })
       }
     }
+  },
+  lodestoneGolem: {
+    budget: 20000, light: 9000, theme: 'magnet', drawn: () => buildLodestoneGolem(),
+    plays: [['pull', 'red: run or slide out, then the slam'], ['slam', 'red: out of the ring'], ['fling', 'red: leave the rings']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: LODESTONE_GOLEM as unknown as MiniBossSpec<never>,
+      begin: (w, e, what, room) => beginGolem(w, e, e.challenge!.mem as LodeMem, what as 'pull', room),
+      again: (_w, old, mem) => {
+        const m = old as LodeMem
+        m.field?.clear()
+        Object.assign(mem as LodeMem, { layer: m.layer, field: m.field, drawn: m.drawn })
+      }
+    }
+  },
+  burrowWyrm: {
+    budget: 20000, light: 9000, theme: 'drill', drawn: () => buildBurrowWyrm(),
+    plays: [['dive', 'red: out of the ring it comes up in'], ['spit', 'block it']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: BURROW_WYRM as unknown as MiniBossSpec<never>,
+      begin: (w, e, what) => beginWyrm(w, e, e.challenge!.mem as WyrmMem, what as 'dive'),
+      again: (_w, old, mem, what) => {
+        const m = mem as WyrmMem
+        const o = old as WyrmMem
+        o.earth?.clear()
+        Object.assign(m, { fan: o.fan, layer: o.layer, earth: o.earth, drawn: o.drawn })
+        if (m.fan) m.fan.visible = false
+        if (what === 'entrance') return
+        // Up on the floor, its body in a bend behind it
+        const [x, z] = [m.path[0]!, m.path[2]!]
+        Object.assign(m, { depth: 0, rear: 1, pitch: 0.1, path: [] })
+        for (let k = 0; k < 60; k++) m.path.push(x - 1.5 * Math.sin(k * 0.09), 0, z - k * 0.09)
+      }
+    }
+  },
+  pufferMatriarch: {
+    budget: 20000, light: 9000, theme: 'tide', drawn: () => buildPufferMatriarch(),
+    plays: [['bounce', 'red: off its path'], ['mines', 'red: pop them or leave the rings'], ['jet', 'block it']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: PUFFER_MATRIARCH as unknown as MiniBossSpec<never>, hover: HOVER,
+      begin: (w, e, what, room) => beginPuffer(w, e, e.challenge!.mem as PufferMem, what as 'bounce', room),
+      again: (_w, old, mem) => {
+        const m = old as PufferMem
+        const spare = [...m.spare, ...m.mines.map(q => q.rig)]
+        for (const r of spare) r.root.visible = false
+        if (m.arc) m.arc.visible = false
+        m.water?.clear()
+        Object.assign(mem as PufferMem, { spare, arc: m.arc, layer: m.layer, water: m.water, drawn: m.drawn })
+      }
+    }
+  },
+  glitchStalker: {
+    budget: 20000, light: 9000, theme: 'neon', drawn: () => buildGlitchStalker(),
+    plays: [['blink', 'red: out of the ring'], ['decoys', 'the one with a shadow is real'], ['grid', 'red: between the lines'], ['circle', 'block its cuts; a dash gets out'], ['ram', 'block or sidestep']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: GLITCH_STALKER as unknown as MiniBossSpec<never>,
+      until: { circle: 9 },
+      busy: mem => (mem as StalkerMem).decoys.some(d => d.alive && d.t < 5.5),
+      begin: (w, e, what, room) => {
+        // (chosen while it was gone in a blink)
+        e.rig.root.visible = true
+        beginStalker(w, e, e.challenge!.mem as StalkerMem, what as 'blink', room)
+      },
+      again: (_w, old, mem) => {
+        const m = old as StalkerMem
+        for (const d of m.decoys) { d.alive = false; d.popT = 9; d.rig.root.visible = false }
+        m.neon?.clear()
+        Object.assign(mem as StalkerMem, { decoys: m.decoys, layer: m.layer, floor: m.floor, neon: m.neon, drawn: m.drawn })
+      }
+    }
+  },
+  sawGyro: {
+    budget: 20000, light: 9000, theme: 'rotor', drawn: () => buildSawGyro(),
+    plays: [['ricochet', 'red: off its path; then it is dizzy'], ['blades', 'red: between the lanes'], ['whirl', 'orange: block, or out of its loops; nothing stuns it']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: SAW_GYRO as unknown as MiniBossSpec<never>,
+      begin: (w, e, what, room) => beginGyro(w, e, e.challenge!.mem as GyroMem, what as 'ricochet', room),
+      again: (_w, old, mem) => {
+        const m = old as GyroMem
+        for (const q of m.blades) { q.live = false; q.rig.root.visible = false }
+        m.hot?.clear()
+        Object.assign(mem as GyroMem, { layer: m.layer, blades: m.blades, floor: m.floor, hot: m.hot, drawn: m.drawn })
+      }
+    }
+  },
+  sentinelPrototype: {
+    budget: 20000, light: 9000, theme: 'fortress', drawn: () => buildSentinelPrototype(),
+    plays: [['mortar', 'red: out of the rings'], ['beam', 'red: slide under it, or behind cover'], ['seekers', 'orange: block, or slide through them']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    mini: {
+      spec: SENTINEL_PROTOTYPE as unknown as MiniBossSpec<never>,
+      begin: (w, e, what, room) => beginSentinel(w, e, e.challenge!.mem as SentinelMem, what as 'beam', room),
+      again: (_w, old, mem) => {
+        const m = old as SentinelMem
+        m.fire?.clear()
+        Object.assign(mem as SentinelMem, { floor: m.floor, fire: m.fire, drawn: m.drawn })
+      }
+    }
+  },
+  warden: {
+    budget: 5000, light: 2500, theme: 'fortress', drawn: () => buildWarden(),
+    plays: [['cannon', 'three rounds swept across him: block, or slide'], ['slam', 'red, up close: out of the ring'], ['brood', 'its core is bare while the crawlers climb out']], moves: ['idle', 'walk', 'hit', 'stun', 'defeat'],
+    unit: 'warden'
+  },
+  bulwark: {
+    budget: 5000, light: 2500, theme: 'volt', drawn: () => buildBulwark(BASE_COLORS.bulwark),
+    plays: [['shot', 'one shot: block, or slide'], ['parry', 'its shield throws his shot back: get close, or a copied weapon']], moves: ['idle', 'walk', 'hit', 'stun', 'defeat'],
+    unit: 'bulwark'
+  },
+  stalker: {
+    budget: 5000, light: 2500, theme: 'neon', drawn: () => buildStalker(),
+    plays: [['lunge', 'it whines, then darts at him: a parry stops it cold']], moves: ['idle', 'walk', 'hit', 'stun', 'defeat'],
+    unit: 'stalker'
+  },
+  grandMaster: {
+    budget: 40000, light: 15000, theme: 'fortress', zoom: 3.6,
+    // (The drawn one builds itself: only a sculpt has a rig to give it)
+    drawn: () => ({ root: new Group(), mesh: new Mesh(), outline: null, bones: {}, rest: {}, material: rigToon(), glowMaterial: rigGlow(), height: 9 }) as unknown as Rig,
+    plays: GIANT_PLAYS, moves: GIANT_MOVES,
+    play: (scene, rigOf, x, z, _foe, h, sys) => giant(scene, rigOf, x, z, h, sys, 14)
   }
 }
 export const isFigure = (id: string): id is FigureId => id in FIGURES

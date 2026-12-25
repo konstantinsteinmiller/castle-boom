@@ -181,7 +181,7 @@ export interface ClimbHost {
   /** Atlas says a line: a stage's `hint.<id>` (a tip on the danger ahead)
    *  or `secret.<id>` (a nudge toward a secret), once a mission each. */
   say(line: AtlasLine): void
-  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string }): 'hit' | 'block' | 'parry' | 'miss'
+  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; lob?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
   /** A hazard also catches machines (not a Core Master): each one the test
    *  says is in it loses `cost01` of ITS max health, halved (`hurtMachines`). */
   hurtMachines?(cost01: number, fromX: number, fromZ: number, hits: (x: number, y: number, z: number) => boolean): void
@@ -244,6 +244,8 @@ interface LiftRt {
   /** Time stood on (at home) / left alone (up). */
   ride: number
   moving: boolean
+  /** How far along its way it was last step (0 at A .. 1 at B): its mark's arrows. */
+  at?: number
   bottom: number
   /** Its index here and its platform's in `nav.plats`. */
   idx: number
@@ -697,9 +699,19 @@ export class ClimbRun {
       k = lf.state === 0 ? 0 : lf.state === 2 ? 1 : lf.state === 1 ? ease(f) : 1 - ease(f)
       lf.moving = lf.state === 1 || lf.state === 3
     }
+    const back = lf.at !== undefined && k < lf.at
+    lf.at = k
     this.placeLift(lf, d.ax + (d.bx - d.ax) * k, d.ay + (d.by - d.ay) * k, d.az + (d.bz - d.az) * k)
     const blink = lf.moving && Math.floor(time * 6 + lf.idx) % 2 === 0
     lf.mesh.lampMat.color.copy(lf.moving ? (blink ? LAMP.move : LAMP.moveDim) : LAMP.rest)
+    // Its deck says the way: where it is going, or (waiting) where it goes next.
+    const mark = lf.mesh.mark
+    const s = (lf.moving ? back : k > 0.5) ? -1 : 1
+    const run = Math.hypot(d.bx - d.ax, d.bz - d.az)
+    if (run > 0.5) mark.way((d.bx - d.ax) / run * s, (d.bz - d.az) / run * s, lf.moving ? 1 : 0)
+    else mark.way(0, 0, lf.moving ? Math.sign(d.by - d.ay) * s : 0)
+    mark.color.copy(lf.moving ? LAMP.move : LAMP.rest)
+    mark.set(0, time)
   }
 
   /** A lever (#219) stops every crusher of `room` until the mission clock reads `until`. */

@@ -7,7 +7,7 @@ import { Drops, type DropHost, type DropSpec } from '@/game/sim/drops'
 
 const host = () => {
   const h = {
-    markers: { spawn: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn() },
     sfx: vi.fn(),

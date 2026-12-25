@@ -69,7 +69,7 @@ try {
   }
   // Those who are no Core Master, next to their own models: the hound by its head.
   if (HD) {
-    for (const id of ['crimson', 'steelHound', 'icebreakerBrute', 'arcSpider'].filter(wanted)) {
+    for (const id of ['crimson', 'steelHound', 'icebreakerBrute', 'arcSpider', 'lodestoneGolem', 'burrowWyrm', 'pufferMatriarch', 'glitchStalker', 'sawGyro', 'sentinelPrototype'].filter(wanted)) {
       const dataUrl = await page.evaluate(async (id) => {
         const { loadFigures } = await import('/src/game/models/hdBosses.ts')
         const { figureRig } = await import('/src/game/models/figureRigs.ts')
@@ -91,7 +91,53 @@ try {
           // Its skull, fangs and all, between its first knees
           const m = await import('/src/game/models/miniBoss/arcSpider.ts')
           m.poseArcSpider(rig, { ...m.newSpiderPose(), time: 0.6, heat: 1.15 })
-          return renderPortrait(id, 256, { rig, min: { x: -0.62, y: 0.52, z: 0.5 }, max: { x: 0.62, y: 1.62, z: 1.2 }, crop: [1, 1] })
+          // (Its colours are lifted against the Volt rooms' purple: not here)
+          rig.mesh.material[0].color.setRGB(1.2, 1.2, 1.2)
+          return renderPortrait(id, 256, { rig, min: { x: -0.5, y: 0.68, z: 0.5 }, max: { x: 0.5, y: 1.6, z: 1.2 }, crop: [1, 1] })
+        }
+        if (id === 'lodestoneGolem') {
+          // Its scowl under the ore; its scrap out of the picture
+          const m = await import('/src/game/models/miniBoss/lodestoneGolem.ts')
+          const p = { ...m.newLodePose(), time: 0.6, heat: 1.15 }
+          for (const s of p.scrap) s.s = 0
+          m.poseLodestoneGolem(rig, p)
+          return renderPortrait(id, 256, { rig, min: { x: -0.85, y: 1.75, z: 0 }, max: { x: 0.85, y: 3.3, z: 0.8 }, crop: [1, 1] })
+        }
+        if (id === 'burrowWyrm') {
+          // Its head behind the drill, jaw open; its body out of the picture
+          const m = await import('/src/game/models/miniBoss/burrowWyrm.ts')
+          const p = { ...m.newWyrmPose(), time: 0.6, heat: 1.15, jaw: 0.35 }
+          Object.assign(p.head, { x: 0, y: 1.5, z: 0, rx: 0, ry: 0 })
+          m.poseBurrowWyrm(rig, p)
+          return renderPortrait(id, 256, { rig, min: { x: -0.8, y: 0.75, z: 0 }, max: { x: 0.8, y: 2.35, z: 1.4 }, crop: [1, 1] })
+        }
+        if (id === 'pufferMatriarch') {
+          // Her scowl under the crown; her little ones out of the picture
+          const m = await import('/src/game/models/miniBoss/pufferMatriarch.ts')
+          const p = { ...m.newPufferPose(), time: 0.6, heat: 1.15 }
+          for (const s of p.escorts) s.s = 0
+          m.posePufferMatriarch(rig, p)
+          return renderPortrait(id, 256, { rig, min: { x: -1.4, y: -1.15, z: 0 }, max: { x: 1.4, y: 1.8, z: 1.3 }, crop: [1, 1] })
+        }
+        if (id === 'glitchStalker') {
+          // Its visor in the dark of its hood, fins and all; blades and pixels out of the picture
+          const m = await import('/src/game/models/miniBoss/glitchStalker.ts')
+          m.poseGlitchStalker(rig, { ...m.newStalkerPose(), time: 0.6, heat: 1.15 })
+          rig.bones.bits.scale.setScalar(0.001)
+          return renderPortrait(id, 256, { rig, min: { x: -0.4, y: 1.66, z: 0 }, max: { x: 0.4, y: 2.46, z: 0.8 }, crop: [1, 1] })
+        }
+        if (id === 'sawGyro') {
+          // Its one eye under the brow, petals and gimbal over it
+          const m = await import('/src/game/models/miniBoss/sawGyro.ts')
+          m.poseSawGyro(rig, { ...m.newGyroPose(), time: 0.6, heat: 1.15 })
+          return renderPortrait(id, 256, { rig, min: { x: -1, y: 0.45, z: 0 }, max: { x: 1, y: 2.1, z: 1 }, crop: [1, 1] })
+        }
+        if (id === 'sentinelPrototype') {
+          // Its red eye under the frown, the pod's tubes over it; its drones out of the picture
+          const m = await import('/src/game/models/miniBoss/sentinelPrototype.ts')
+          m.poseSentinel(rig, { ...m.newSentinelPose(), time: 0.6, heat: 1.15, drones: [0, 0, 0] })
+          rig.bones.ring.scale.setScalar(0.001)
+          return renderPortrait(id, 256, { rig, min: { x: -0.85, y: 1.35, z: 0 }, max: { x: 0.85, y: 2.95, z: 0.9 }, crop: [1, 1] })
         }
         const m = await import('/src/game/models/miniBoss/steelHound.ts')
         m.poseSteelHound(rig, { ...m.newHoundPose(), time: 0.6, heat: 1.15, howl: 0.12 })

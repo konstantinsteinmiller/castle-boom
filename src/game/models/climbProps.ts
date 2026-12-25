@@ -2,6 +2,7 @@ import { Group, Mesh, MeshBasicMaterial, Color, type BufferGeometry } from 'thre
 import { rcyl, rcone, rbox, sph, torus, xform, paint, paintBy, merge } from './kit'
 import { toonVC, glowVC, outlineMat } from './toon'
 import type { Theme } from '../world/themes'
+import { PlateMark, skirt } from './stageProps/plate'
 
 /**
  * The climb's moving props (`sim/climb.ts` drives them): lifts, crusher
@@ -10,7 +11,6 @@ import type { Theme } from '../world/themes'
  * sets every frame — the lamps are the telegraphs, so each owns its material.
  */
 
-const DANGER_YELLOW = '#ffc21a'
 const DANGER_BLACK = '#1b1d24'
 
 const assemble = (toonParts: BufferGeometry[], glowParts: BufferGeometry[], outline = 0.03): Group => {
@@ -29,8 +29,7 @@ const assemble = (toonParts: BufferGeometry[], glowParts: BufferGeometry[], outl
 const lampMaterial = (hex: string): MeshBasicMaterial =>
   new MeshBasicMaterial({ color: new Color(hex), toneMapped: false })
 
-const stripes = (per: number) => (x: number, y: number, z: number) =>
-  (Math.floor((x + z + y * 0.6) * per) & 1 ? DANGER_YELLOW : DANGER_BLACK)
+const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const
 
 export interface LiftMesh {
   root: Group
@@ -39,30 +38,37 @@ export interface LiftMesh {
   /** A vertical lift's piston, drawn from the platform down (unit length,
    *  scaled in y by the sim to reach the shaft floor); null for a shuttle. */
   column: Mesh | null
+  /** Its deck's mark: brackets and arrows in the lamps' colour (`set` copies it). */
+  mark: PlateMark
 }
 
 /**
  * A lift platform, its top at the group's origin: a steel deck with a
- * hazard-striped rim and a lamp at each corner. A vertical lift stands on a
+ * hazard-striped skirt, a lamp stud at each corner and its way in arrows on top. A vertical lift stands on a
  * piston; a shuttle has glowing thrusters underneath.
  */
 export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolean): LiftMesh => {
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
   toon.push(xform(paint(rbox(hw * 2, 0.34, hd * 2, 0.22), theme.pilaster), [0, -0.17, 0]))
-  toon.push(paintBy(xform(rbox(hw * 2 + 0.08, 0.2, hd * 2 + 0.08, 0.3), [0, -0.42, 0]), stripes(2.4)))
+  toon.push(xform(paint(rbox(hw * 1.8, 0.26, hd * 1.8, 0.2, 12, 6), DANGER_BLACK), [0, -0.42, 0]))
+  toon.push(skirt(hw + 0.012, hd + 0.012, -0.3, -0.12))
   toon.push(xform(paint(rbox(hw * 1.4, 0.05, hd * 1.4, 0.2), theme.crateTrim), [0, 0.005, 0]))
+  for (const [sx, sz] of CORNERS) toon.push(xform(paint(rcyl(0.14, 0.05, 0.015, 12, 1), DANGER_BLACK), [sx * (hw - 0.19), 0.012, sz * (hd - 0.19)]))
   if (!vertical) {
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    for (const [sx, sz] of CORNERS) {
       toon.push(xform(paint(rcone(0.32, 0.22, 0.4), theme.pipe), [sx * hw * 0.55, -0.7, sz * hd * 0.55]))
       glowG.push(xform(paint(sph(0.2, 10, 6), theme.accent), [sx * hw * 0.55, -0.95, sz * hd * 0.55]))
     }
   }
   const root = assemble(toon, glowG)
   const lampMat = lampMaterial('#8dff7a')
-  const lampG = merge([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) =>
-    xform(sph(0.13, 10, 6), [sx! * (hw - 0.22), 0.1, sz! * (hd - 0.22)])))
+  // Lamp studs, low and flat, each in its collar
+  const lampG = merge(CORNERS.map(([sx, sz]) => xform(rcyl(0.085, 0.09, 0.03, 12, 2), [sx * (hw - 0.19), 0.05, sz * (hd - 0.19)])))
   root.add(new Mesh(lampG, lampMat))
+  const mark = new PlateMark('move', hw * 1.4, hd * 1.4, '#8dff7a')
+  mark.mesh.position.y = 0.035
+  root.add(mark.mesh)
   let column: Mesh | null = null
   if (vertical) {
     // Unit length from y = 0 down to y = −1 under the deck.
@@ -71,7 +77,7 @@ export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolea
     column.position.y = -0.5
     root.add(column)
   }
-  return { root, lampMat, column }
+  return { root, lampMat, column, mark }
 }
 
 export interface CrusherMesh {
@@ -93,7 +99,8 @@ export interface CrusherMesh {
  */
 export const buildCrusher = (theme: Theme, size: number, beamY: number): CrusherMesh => {
   const toon: BufferGeometry[] = []
-  toon.push(paintBy(xform(rbox(size, 1.0, size, 0.25), [0, 0.62, 0]), stripes(1.8)))
+  toon.push(xform(paint(rbox(size, 1.0, size, 0.2), '#3a3f4e'), [0, 0.62, 0]))
+  toon.push(skirt(size / 2 + 0.012, size / 2 + 0.012, 0.4, 0.84, 0.42))
   toon.push(xform(paint(rbox(size * 0.8, 0.3, size * 0.8, 0.3), theme.crateTrim), [0, 1.25, 0]))
   // Teeth: a row of blunt studs under the head, so it reads as a crusher.
   for (let a = -1; a <= 1; a++) {
@@ -101,7 +108,7 @@ export const buildCrusher = (theme: Theme, size: number, beamY: number): Crusher
       toon.push(xform(paint(rcone(0.26, 0.1, 0.16), '#3a3f4e'), [a * size * 0.3, 0.05, b * size * 0.3], [Math.PI, 0, 0]))
     }
   }
-  const head = assemble(toon, [xform(paint(sph(0.18, 10, 6), '#ff3a2a'), [0, 0.62, size / 2 + 0.02])])
+  const head = assemble(toon, [xform(paint(rcyl(0.15, 0.08, 0.03, 14, 2), '#ff3a2a'), [0, 0.62, size / 2 + 0.05], [Math.PI / 2, 0, 0])])
   const root = new Group()
   root.add(head)
   const rod = new Mesh(paintBy(xform(rcyl(0.24, 1, 0.02, 12), [0, 0.5, 0]), (_x, y) => (Math.floor(y * 5) & 1 ? theme.pipe : theme.pilaster)), toonVC())

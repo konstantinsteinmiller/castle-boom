@@ -9,6 +9,8 @@ import type { MapData } from '../world/levelGen'
 import type { Particles } from '../fx/particles'
 import type { FloorMarkers, ShockRings } from '../fx/markers'
 import type { FrostWave } from '../fx/frostWave'
+import type { BossShield } from '../fx/bossShield'
+import type { GroundWave } from '../fx/groundWave'
 import type { FireWave } from '../fx/fireWave'
 import type { VoltWave } from '../fx/voltWave'
 import type { WindWave } from '../fx/wind'
@@ -20,6 +22,7 @@ import type { RotorWave } from '../fx/rotorWave'
 import type { DrillWave } from '../fx/drillWave'
 import type { VexWave } from '../fx/vexWave'
 import type { ShadowCopies } from './shadowCopies'
+import type { Plasma } from '../fx/plasma'
 import type { ShotProp, ShotStyle } from '../fx/weaponShots'
 
 /**
@@ -69,6 +72,12 @@ export interface Enemy {
   /** The slide lesson's Stomper (`enemies.pounce`): it stands its ground, no
    *  hops and no attacks of its own, until the lesson sends it at Flux. */
   pounce?: boolean
+  /** What its shock rings are drawn as, when it has a wave of its own
+   *  (`fx/groundWave.ts` `elementWave`: the Lodestone Golem's coil). */
+  wave?: GroundWave | null
+  /** Where one of its rocks breaks (world place, size): drawn by what it has
+   *  of its own (the Burrow Wyrm's `fx/wyrmEarth.ts`). */
+  spill?: ((x: number, y: number, z: number, size: number) => void) | null
   /** A leap's arc top (m) in place of its own, until it lands. */
   leapApex?: number
   /** A boss before its entrance: not in the arena yet, so it is not drawn,
@@ -84,8 +93,13 @@ export interface Enemy {
   returnMul?: number
   /** A Bulwark's parry shove, the time left in it (s, `BULWARK_PARRY_ANIM`). */
   parryAnim?: number
-  /** A Scrapling's hop out of the Scrapper: the height it starts from (m). */
+  /** The Warden's crawlers out of its shell (`WARDEN_BROOD` at once, `WARDEN_MITES` in all)… */
+  brood?: Enemy[]
+  hatched?: number
+  /** A Scrapling's (a crawler's) hop out of the Scrapper: the height it starts from (m). */
   hopY?: number
+  /** Knocked out of the air by a stun: how fast it is falling (m/s, `fallStunned`). */
+  fallV?: number
   /** Under the floor (a Mole Driller between surfacings, the Drill Master's
    *  burrow): not drawn, hit or aimed at; it still moves and acts. */
   buried?: boolean
@@ -166,7 +180,8 @@ export interface Enemy {
   rig: Rig
   root: Group
   shadow: Mesh
-  ring: Sprite
+  /** Its tell (`fx/teleRing.ts`). */
+  ring: Object3D
   deathT: number
   /** Guard broken by a full charge: defence is down until this counts out. */
   guardBreakT: number
@@ -188,7 +203,7 @@ export interface Enemy {
   /** Boss-only (#211): a heading a pattern keeps for itself (the Core sweep's start). */
   c0?: number
   bossShield?: number
-  shieldMesh?: Mesh | null
+  shieldMesh?: BossShield | null
   /** The tutorial's boss (#188): its charged attacks wait for phase 2, and
    *  its blast charges longer. */
   onboard?: boolean
@@ -338,15 +353,18 @@ export interface Shot {
    *  flies straight on into a wall. */
   missile?: boolean
   lost?: boolean
+  /** The Sentinel Prototype's seeker (`fireSeeker`): its cruising speed (m/s).
+   *  A missile that never tires of him: slid through it loses him, a held
+   *  shield takes a shot's share of it, a perfect block all, and it is gone. */
+  seeker?: number
   destructible: boolean
   /** Special-weapon payloads: burn (dps, s) / freeze (s) applied on hit. */
   burn: number
   freeze: number
   /** A crate golem's rock (a tumbling stone mesh, fx/rubble.ts) in place of the glow core. */
   rock?: Object3D | null
-  /** A charged shot's comet tail and the energy rings it sheds (combat.ts),
-   *  built the first time its pool slot fires one. */
-  aura?: Group | null
+  /** What a shot of the buster is drawn as (`fx/plasma.ts`), while it flies. */
+  plasma?: Plasma | null
   /** The themed part this shot flies as (`fx/weaponShots.ts`) in place of the
    *  round core, and the ones its pool slot has built so far. */
   prop?: ShotProp | null
@@ -440,6 +458,9 @@ export interface World {
   fireOrb(e: Enemy, x: number, y: number, z: number, speed: number, dmg: number): void
   /** A Master's homing missile (#188), launched along (dx, dz). */
   fireMissile?(e: Enemy, x: number, y: number, z: number, dx: number, dz: number, speed: number, turn: number, dmg: number, color: string): void
+  /** The Sentinel Prototype's slow seeker, out of its tube along (dx, dy, dz);
+   *  `life` s until it burns out. */
+  fireSeeker?(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, life: number, dmg: number): void
   /** Drag the player toward (x, z) at `speed` m/s for `dur` s (a boss's pull). */
   pull?(x: number, z: number, speed: number, dur: number): void
   /** Flux walks at `mul` of his speed for `dur` s (an Arc Spider's web). */
@@ -475,13 +496,15 @@ export interface World {
   takeArenaCrates?(): Array<{ x: number; y: number; z: number }>
   /** A machine joins the fight mid-mission (a Hornet Queen's drones). */
   addEnemy?(e: Enemy): void
+  /** What a perfect block sent back (a saw blade) strikes the machine it came from, like a reflected shot. */
+  strikeBack?(e: Enemy, dmg: number, x: number, y: number, z: number): void
   /** Melee / AoE / contact damage from an enemy to the player. `parryable`:
    *  an unblockable dash/charge contact a perfect block still parries — the
    *  attacker is stunned (a plain block only softens it, as before).
    *  `noChip`: a block takes all of it (a Master's homing missile, #188).
-   *  `blast`: neither the shield nor a slide's i-frames take any of it —
-   *  only being out of its reach does (a Master's charged blast, #188). */
-  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
+   *  `blast`: a slide's i-frames take none of it (a Master's charged blast,
+   *  #188): only a raised shield, or being out of its reach. */
+  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
   shake(amount: number): void
   sfx(name: string, x?: number, z?: number): void
 }

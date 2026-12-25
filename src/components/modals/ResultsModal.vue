@@ -34,7 +34,7 @@
           | {{ t('results.levelUp', { n: r.levelAfter }) }}
         div.unlock(v-if="r.weapon")
           span.w-badge(:style="{ '--wc': WEAPONS[r.weapon].color }")
-            GameIcon.w-icon(:name="WEAPON_ICON[r.weapon]")
+            WeaponIcon.w-icon(:id="r.weapon")
           | {{ t('results.newWeapon', { weapon: t(`weapon.${r.weapon}.name`) }) }}
         div.unlock(v-if="r.unlocked")
           | {{ t('results.newSector', { sector: t(`sector.${r.unlocked}`) }) }}
@@ -79,9 +79,10 @@ import { useI18n } from 'vue-i18n'
 import FModal from '@/components/molecules/FModal.vue'
 import FButton from '@/components/atoms/FButton.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import WeaponIcon from '@/components/icons/WeaponIcon.vue'
 import { flow, leaveResults } from '@/game/flow'
 import { profile, saveProfile, lifetimeXp } from '@/game/state/profile'
-import { WEAPONS, WEAPON_ICON } from '@/game/data/weapons'
+import { WEAPONS } from '@/game/data/weapons'
 import { claimReward, canOfferReward, adInFlight } from '@/use/useAdGate'
 import { formatCount } from '@/utils/localeNumber'
 import RankBadge from '@/components/molecules/RankBadge.vue'
@@ -240,9 +241,8 @@ const done = () => {
   +tech-hex(var(--wc), tech-fill(var(--wc), 34%), var(--ui-edge))
   animation: w-pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s both, w-glow 1.6s ease-in-out 0.8s infinite
 .w-badge .w-icon
-  width: 62%
-  height: 62%
-  color: #fff
+  width: 74%
+  height: auto
 @keyframes w-pop
   0%
     transform: scale(0) rotate(-40deg)

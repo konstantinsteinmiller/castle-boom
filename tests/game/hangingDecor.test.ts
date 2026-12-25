@@ -22,7 +22,7 @@ const hostFor = (m: MapData, groups: Group[], scene: Scene): ClimbHost => {
   const noop = () => {}
   return {
     nav: createNav(m), map: m, theme: THEMES[m.theme as keyof typeof THEMES] ?? THEMES.drill,
-    combat: { maxHp: 100 }, fx: { sparks: noop }, markers: { spawn: noop }, shocks: { spawn: noop },
+    combat: { maxHp: 100 }, fx: { sparks: noop }, markers: { spawn: noop, lane: noop }, shocks: { spawn: noop },
     hitPlayer: () => 'hit', sfx: noop, shake: noop, onPickup: noop,
     propParent: (x: number, z: number) => {
       const o = owner[Math.floor(z / CELL) * m.w + Math.floor(x / CELL)] ?? -1

@@ -1,4 +1,6 @@
-import { AdditiveBlending, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three'
+import { Group } from 'three'
+import { TELE_ORANGE } from '../../fx/teleRing'
+import { FloorTell } from '../../fx/floorTell'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { PLAYER_R, EYE_H } from '../constants'
@@ -7,7 +9,9 @@ import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import {
   buildBurrowWyrm, poseBurrowWyrm, newWyrmPose, wyrmSegR, WYRM_COLORS, WYRM_SEGS, WYRM_NECK, WYRM_GAP, type WyrmPose
 } from '../../models/miniBoss/burrowWyrm'
-import { TAU, angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
+import { figureRig } from '../../models/figureRigs'
+import { WyrmEarth } from '../../fx/wyrmEarth'
+import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -20,7 +24,7 @@ import { pushHud } from '../../state/hud'
  *  - DIVE (no hit of its own). It rears up, then plunges its drill into the
  *    floor (DIVE_TELE) and its body pours in after it. Underground it is
  *    out of reach (`Enemy.buried`) and travels at Flux for TRAVEL_T: a
- *    track of dust and cracking floor races across the room.
+ *    mound races across the room, the floor split open behind it.
  *  - ERUPTION (red: get out of the ring). The track stops; a red ring opens
  *    on the floor where it is, the ground fountains dust, the tele ring
  *    closes over the spot (ERUPT_TELE). Then it bursts straight up out of
@@ -30,12 +34,12 @@ import { pushHud } from '../../state/hud'
  *    drill bit pushed out on its shaft and the mandibles flung wide on its
  *    glowing maw (SPIT_TELE), while the lanes of the fan it will spit are
  *    drawn on the floor in front of it, its aim on Flux until the last beat;
- *    then a fan of SPIT_N rocks (two fans under half health).
+ *    then a fan of SPIT_N molten rocks (two fans under half health).
  *
  * Its body follows the head along the path the head has taken (`pose`):
  * every curve, every dive into the floor, every climb out of a hole.
- * Its entrance: a track of dust circles the room, then it bursts out of the
- * middle of it.
+ * Its entrance: a furrow circles the room, then it bursts out of the middle
+ * of it. The holes, the furrow and the heaving floor are `fx/wyrmEarth.ts`.
  */
 
 export const INTRO_T = 2.8
@@ -68,6 +72,10 @@ const REAR_H = 1.0
 const REAR_LEN = 3.4
 /** The head's radius over the floor (m). */
 const HEAD_R = 0.5
+/** How far before the head's middle the drill's tip is; how far before and
+ *  under it the chin (m). */
+const DRILL_TIP = 1.44
+const CHIN = [0.85, 0.67] as const
 /** Its segments' armour reaches this far past their bodies for Flux's shots (m). */
 const SEG_ARMOUR = 0.12
 
@@ -89,14 +97,19 @@ export interface WyrmMem {
   /** The eruption's spot. */
   ex: number
   ez: number
-  /** The trail's crack pulses (s to the next). */
-  crack: number
+  /** What it is drawn with, in the scene beside it, and when last. */
+  layer: Group | null
+  earth: WyrmEarth | null
+  drawn: number
+  /** This dive's hole: its key, and where it goes in. */
+  pit: { x: number; z: number } | null
   /** Fans spat so far in this spit. */
   volleys: number
   phase2: boolean
   side: number
   /** The spit's lanes on the floor (a child of its root, built on first use). */
   fan: Group | null
+  ways: FloorTell[]
   /** The fan drawn on the floor right now (the tests read it). */
   fanOn: boolean
   burst: boolean
@@ -104,6 +117,21 @@ export interface WyrmMem {
 
 const fy = (e: Enemy): number => e.floor ?? 0
 const PATH_MAX = 64 * 3
+
+/** What it is drawn with; none without a scene round it (the tests). */
+const makeEarth = (w: World, e: Enemy, m: WyrmMem): WyrmEarth | null => {
+  if (!e.root.parent) return null
+  m.layer = floorLayer(e, m.layer)
+  const f = new WyrmEarth(w.fx, fy(e))
+  m.layer.add(f.root)
+  return f
+}
+/** …and its rocks (the lab hands its ground on to the next one). */
+const ready = (w: World, e: Enemy, m: WyrmMem): void => {
+  m.earth ??= makeEarth(w, e, m)
+  const f = m.earth
+  e.spill ??= f && ((x, y, z, size) => f.spill(x, y, z, size))
+}
 
 /** Note the head's place on its path (every few centimetres it moves). */
 const record = (e: Enemy, m: WyrmMem): void => {
@@ -143,19 +171,15 @@ const along = (m: WyrmMem, hx: number, hd: number, hz: number, s: number, o: num
   o[2] = pz
 }
 
-const LANE_W = 0.07
-
-const makeFan = (e: Enemy): Group => {
+const makeFan = (m: WyrmMem, e: Enemy): Group => {
   const g = new Group()
   for (let k = 0; k < SPIT_N; k++) {
+    const t = new FloorTell().lane(SPIT_LANE - 1, 0.12, 0.4).look('block', TELE_ORANGE)
     const o = -SPIT_HALF + (2 * SPIT_HALF * k) / (SPIT_N - 1)
-    const geo = new CircleGeometry(SPIT_LANE, 6, o - Math.PI / 2 - LANE_W / 2, LANE_W)
-    geo.rotateX(-Math.PI / 2)
-    const lane = new Mesh(geo, new MeshBasicMaterial({
-      color: new Color('#ff8a2a'), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-    }))
-    lane.renderOrder = 1
-    g.add(lane)
+    t.mesh.position.set(Math.sin(o), k * 0.002, Math.cos(o))
+    t.mesh.rotation.y = o
+    m.ways.push(t)
+    g.add(t.mesh)
   }
   g.position.y = 0.05
   g.visible = false
@@ -163,11 +187,11 @@ const makeFan = (e: Enemy): Group => {
   return g
 }
 
-const fanOpacity = (m: WyrmMem, a: number): void => {
+/** The lanes, `k` 0..1 of the wind-up gone, this clearly (0: not there). */
+const showFan = (m: WyrmMem, k: number, time: number, show: number): void => {
   if (!m.fan) return
-  m.fan.visible = a > 0
-  m.fanOn = a > 0
-  for (const c of m.fan.children) ((c as Mesh).material as MeshBasicMaterial).opacity = a
+  m.fan.visible = m.fanOn = show > 0
+  for (const t of m.ways) t.set(k, time, show)
 }
 
 /** How far each move reaches when it starts (m; `sim/attackReach.ts`, #180). */
@@ -185,7 +209,7 @@ const pick = (e: Enemy, m: WyrmMem, d: number): Attack | null => {
   return firstInReach(WYRM_REACH, d, a, a === 'dive' ? 'spit' : 'dive')
 }
 
-const begin = (w: World, e: Enemy, m: WyrmMem, a: Attack): void => {
+export const beginWyrm = (w: World, e: Enemy, m: WyrmMem, a: Attack): void => {
   // An eruption is the second half of a dive: it does not count as a new attack.
   if (a !== 'erupt') e.step = a === m.attack ? e.step + 1 : 0
   if (a !== 'erupt') m.attack = a
@@ -196,6 +220,7 @@ const begin = (w: World, e: Enemy, m: WyrmMem, a: Attack): void => {
   if (a === 'dive') {
     e.teleDur = DIVE_TELE
     e.teleRed = true
+    m.pit = null
     w.sfx('charge1', e.x, e.z)
   } else if (a === 'erupt') {
     e.teleDur = ERUPT_TELE * (m.phase2 ? 0.9 : 1)
@@ -208,25 +233,37 @@ const begin = (w: World, e: Enemy, m: WyrmMem, a: Attack): void => {
     e.teleDur = SPIT_TELE
     e.teleRed = false
     m.volleys = 0
-    m.fan ??= makeFan(e)
+    m.fan ??= makeFan(m, e)
     w.sfx('charge2', e.x, e.z)
   }
 }
 
-/** Dust and cracking floor over it as it tunnels. */
-const tunnel = (w: World, e: Enemy, m: WyrmMem, dt: number): void => {
+/** The mound and the furrow over it as it tunnels, and a little dust. */
+const tunnel = (w: World, e: Enemy, m: WyrmMem): void => {
   const y0 = fy(e)
-  if (Math.random() < 0.85) {
+  m.earth?.run(e, e.x, e.z)
+  if (Math.random() < 0.35) {
     w.fx.emit({
       x: e.x + (Math.random() - 0.5) * 1.2, y: y0 + 0.1, z: e.z + (Math.random() - 0.5) * 1.2,
       vy: 1.6 + Math.random() * 1.8, color: Math.random() < 0.5 ? '#8a6a52' : '#c9b08a', size: 0.55, sizeEnd: 0.1, life: 0.6, gravity: 3
     })
   }
-  m.crack -= dt
-  if (m.crack <= 0) {
-    m.crack = 0.16
-    w.shocks.spawn(e.x, y0 + 0.05, e.z, 1.1, '#c9a46a', 0.5)
-  }
+}
+
+/** Buried it is not drawn, so its pose does not run: its ground goes on by itself. */
+const under = (e: Enemy, m: WyrmMem, dt: number): void => {
+  if (!e.buried) return
+  m.earth?.update(dt)
+  m.drawn = -1
+}
+
+/** How far before it as it plunges its drill meets the floor (m). */
+const PIT_AT = 0.85
+
+/** Out of the floor at (x, z). */
+const breach = (w: World, e: Enemy, m: WyrmMem, x: number, z: number): void => {
+  m.earth?.erupt(x, z, ERUPT_R)
+  w.fx.sparks(x, fy(e) + 0.5, z, '#ffd35a', 14, 9, 0.24)
 }
 
 /** Where the head's tip is in the world (for the spit's rocks). */
@@ -249,7 +286,8 @@ const spit = (w: World, e: Enemy, m: WyrmMem): void => {
     const a = e.yaw - SPIT_HALF + (2 * SPIT_HALF * k) / (SPIT_N - 1) + off
     w.fireEnemyShot(e, x, y, z, Math.sin(a), dy, Math.cos(a), SPIT_SPEED, Math.round(e.dmg * 0.6), true)
   }
-  w.fx.sparks(x, y, z, '#c9b08a', 10, 5, 0.2)
+  w.fx.flash(x, y, z, '#ff7a1c', 1.6, 0.14)
+  w.fx.sparks(x, y, z, '#ffb02e', 10, 5, 0.2)
   w.sfx('enemyShot', e.x, e.z)
   m.volleys++
 }
@@ -287,6 +325,8 @@ const spine = (m: WyrmMem, hx: number, hz: number, out: SegAt[]): void => {
       y = prevY - (dy / l) * gap
       z = prevZ - (dz / l) * gap
     }
+    // (Collapsed, it lies on the floor, not in it)
+    if (dying > 0 && q[1]! > -0.02) y = Math.max(y, wyrmSegR(i) * 0.94)
     const o = out[i]!
     o.x = x
     o.y = y
@@ -303,12 +343,13 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
     const path: number[] = []
     for (let k = 0; k < 60; k++) path.push(e.x ?? 0, -DIVE_DEPTH, (e.z ?? 0) - k * 0.15)
     return {
-      pose: newWyrmPose(), vel: {}, attack: '', depth: -DIVE_DEPTH, rear: 0, pitch: 0, path, ex: e.x ?? 0, ez: e.z ?? 0, crack: 0, volleys: 0,
-      phase2: false, side: 1, fan: null, fanOn: false, burst: false
+      pose: newWyrmPose(), vel: {}, attack: '', depth: -DIVE_DEPTH, rear: 0, pitch: 0, path, ex: e.x ?? 0, ez: e.z ?? 0, layer: null, earth: null, drawn: -1, pit: null, volleys: 0,
+      phase2: false, side: 1, fan: null, ways: [], fanOn: false, burst: false
     }
   },
 
   intro(w, e, m, room, dt) {
+    ready(w, e, m)
     // A track of dust loops out round its spot and back, and it bursts up there.
     if (e.st < 2.0) e.buried = true
     if (e.st < 1.4) {
@@ -318,19 +359,18 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
       if (Math.hypot(tx - e.x, tz - e.z) > 1e-4) e.yaw = Math.atan2(tx - e.x, tz - e.z)
       e.x = tx
       e.z = tz
-      tunnel(w, e, m, dt)
+      tunnel(w, e, m)
     } else if (e.st < 2.0) {
       if (e.st - dt < 1.4) {
         w.markers.spawn(e.x, e.z, ERUPT_R, 0.7)
         w.sfx('alert', e.x, e.z)
       }
-      tunnel(w, e, m, dt)
+      tunnel(w, e, m)
     } else {
       if (!m.burst) {
         m.burst = true
         e.buried = false
-        w.shocks.spawn(e.x, fy(e) + 0.06, e.z, 3.2, WYRM_COLORS.hazard, 0.55)
-        w.fx.sparks(e.x, fy(e) + 0.4, e.z, '#c9b08a', 26, 8, 0.3)
+        breach(w, e, m, e.x, e.z)
         w.shake(0.45)
         w.sfx('stomp', e.x, e.z)
       }
@@ -341,6 +381,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
       m.pose.heat = ease(m.pose.heat, 2, 6, dt)
     }
     record(e, m)
+    under(e, m, dt)
     m.pose.spin += dt * 14
     if (e.st >= INTRO_T) {
       e.buried = false
@@ -351,6 +392,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
   },
 
   fight(w, e, m, room, dt) {
+    ready(w, e, m)
     const p = m.pose
     const d = distToPlayer(w, e)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
@@ -380,7 +422,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
         rear = 0.9 + 0.1 * Math.sin(e.anim * 2.4)
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a)
+        if (a) beginWyrm(w, e, m, a)
         break
       }
       case 'tele': {
@@ -400,16 +442,19 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
             depth = -DIVE_DEPTH * f * f
             spin = 40
             moveBody(w, e, Math.sin(e.yaw) * 3.2 * dt, Math.cos(e.yaw) * 3.2 * dt)
-            if (Math.random() < 0.6) w.fx.emit({ x: e.x + Math.sin(e.yaw) * 0.6, y: fy(e) + 0.1, z: e.z + Math.cos(e.yaw) * 0.6, vy: 3, vx: (Math.random() - 0.5) * 3, vz: (Math.random() - 0.5) * 3, color: '#8a6a52', size: 0.5, sizeEnd: 0.1, life: 0.6, gravity: 5 })
+            m.pit ??= { x: e.x + Math.sin(e.yaw) * PIT_AT, z: e.z + Math.cos(e.yaw) * PIT_AT }
+            m.earth?.dive(m.pit, m.pit.x, m.pit.z, f)
+            if (Math.random() < 0.6) w.fx.emit({ x: m.pit.x, y: fy(e) + 0.1, z: m.pit.z, vy: 3, vx: (Math.random() - 0.5) * 3, vz: (Math.random() - 0.5) * 3, color: '#8a6a52', size: 0.5, sizeEnd: 0.1, life: 0.6, gravity: 5 })
           }
           faceTo(e, w.player.x, w.player.z, 1.5, dt)
           if (e.st >= e.teleDur) {
             e.buried = true
-            w.shocks.spawn(e.x, fy(e) + 0.05, e.z, 1.8, '#c9a46a', 0.4)
+            if (m.pit) m.earth?.wave.burst(m.pit.x, 0.1, m.pit.z, 0.9)
             w.sfx('stomp', e.x, e.z)
           }
         } else if (e.attack === 'erupt') {
           // Underground under the ring, the ground heaving over it.
+          m.earth?.heave(e, m.ex, m.ez)
           depth = -DIVE_DEPTH
           rear = 0
           pitch = -1.3
@@ -427,7 +472,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
           jaw = Math.min(1, k * 1.8)
           spin = 12 * (1 - k)
           if (e.teleDur - e.st > SPIT_LOCK) faceTo(e, w.player.x, w.player.z, SPIT_TURN, dt)
-          fanOpacity(m, 0.1 + 0.3 * k + (k > 0.8 ? 0.12 * Math.sin(e.st * 40) : 0))
+          showFan(m, k, w.time, Math.min(1, 0.4 + k * 3))
         }
         if (e.st >= e.teleDur) {
           e.state = 'act'
@@ -435,8 +480,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
           e.ring.visible = false
           if (e.attack === 'erupt') {
             e.buried = false
-            w.shocks.spawn(m.ex, fy(e) + 0.06, m.ez, ERUPT_R + 0.5, WYRM_COLORS.hazard, 0.45)
-            w.fx.sparks(m.ex, fy(e) + 0.5, m.ez, '#ffd35a', 28, 9, 0.3)
+            breach(w, e, m, m.ex, m.ez)
             w.shake(0.55)
             w.sfx('stomp', m.ex, m.ez)
             w.sfx('explode', m.ex, m.ez)
@@ -467,8 +511,8 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
           const sp = TRAVEL_SPEED * (m.phase2 ? 1.15 : 1)
           moveBody(w, e, Math.sin(e.yaw) * sp * dt, Math.cos(e.yaw) * sp * dt)
           keepInRoom(e, room)
-          tunnel(w, e, m, dt)
-          if (e.st >= T) begin(w, e, m, 'erupt')
+          tunnel(w, e, m)
+          if (e.st >= T) beginWyrm(w, e, m, 'erupt')
         } else if (e.attack === 'erupt') {
           // Up out of the hole, head to the sky, then settling.
           e.x = m.ex
@@ -485,7 +529,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
           jaw = 0.6
           heat = 2
           spin = 0
-          fanOpacity(m, Math.max(0, 0.35 - e.st))
+          showFan(m, 1, w.time, Math.max(0, 1 - e.st / 0.35))
           if (m.phase2 && m.volleys < 2 && e.st >= 0.35) spit(w, e, m)
           if (e.st >= (m.phase2 ? 0.85 : 0.5)) { e.state = 'recover'; e.st = 0 }
         }
@@ -507,7 +551,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
         break
       }
     }
-    if (!(e.state === 'tele' && e.attack === 'spit') && !(e.state === 'act' && e.attack === 'spit')) fanOpacity(m, 0)
+    if (!(e.state === 'tele' && e.attack === 'spit') && !(e.state === 'act' && e.attack === 'spit')) showFan(m, 0, 0, 0)
     keepInRoom(e, room)
     // Diving and surfacing are quick; the rest eases.
     m.depth = ease(m.depth, depth, depth < m.depth ? 30 : 16, dt)
@@ -517,17 +561,21 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
     p.heat = ease(p.heat, heat, 8, dt)
     p.spin += spin * dt
     record(e, m)
+    under(e, m, dt)
   },
 
   dying(w, e, m, dt) {
     const p = m.pose
-    fanOpacity(m, 0)
+    showFan(m, 0, 0, 0)
     e.buried = false
     p.dying = Math.min(1, e.deathT / 1.1)
     // It thrashes and collapses along the floor, the seams blowing out.
     m.depth = ease(m.depth, 0, 10, dt)
     m.rear = ease(m.rear, 0, 4, dt)
     m.pitch = ease(m.pitch, 0.3 + Math.sin(e.deathT * 14) * 0.4, 10, dt)
+    // (…its drill and its jaw ON the floor, not through it)
+    const nose = Math.max(DRILL_TIP * Math.sin(m.pitch), CHIN[1] * Math.cos(m.pitch) + CHIN[0] * Math.sin(m.pitch))
+    m.rear = Math.max(m.rear, (nose - HEAD_R) / REAR_H)
     p.heat = ease(p.heat, 0.5 + Math.random() * 2, 12, dt)
     p.spin += dt * 20 * (1 - p.dying)
     if (Math.random() < dt * 16) {
@@ -580,12 +628,17 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
       prevZ = sg.z
     }
     poseBurrowWyrm(e.rig, p)
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.25, time - m.drawn))
+    m.drawn = time
+    m.earth?.update(dt)
   },
 
   clear(_w, e, m) {
-    fanOpacity(m, 0)
+    showFan(m, 0, 0, 0)
     // A stun or its death never leaves it unreachable underground.
-    if (e.state === 'dead') e.buried = false
+    if (e.state !== 'dead') return
+    e.buried = false
+    m.earth?.clear()
   },
 
   // Its armoured segments catch Flux's shots (TINK, no harm): only the head
@@ -621,6 +674,6 @@ export const BURROW_WYRM: MiniBossSpec<WyrmMem> = {
     weak: { part: 'head', up: HEAD_R + REAR_H, fwd: 0.45, side: 0, r: 0.42 },
     color: WYRM_COLORS.seam
   },
-  build: () => buildBurrowWyrm(),
+  build: () => figureRig('burrowWyrm') ?? buildBurrowWyrm(),
   behaviour: BURROW_WYRM_AI
 }

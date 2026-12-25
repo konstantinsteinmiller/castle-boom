@@ -30,7 +30,7 @@
         InputGlyph(kind="finger" :mode="hud.holoDown || hud.chargeShow === 'hold' ? 'hold' : 'tap'")
       //- The charge show: the game holds this button for the player (`hud.chargeShow`).
       span.cue-arrows(v-if="chargeCue" aria-hidden="true")
-        span.cue-arrow(v-for="i in 3" :key="i" :class="`a${i}`")
+        CueArrow.cue-arrow(v-for="i in 3" :key="i" :class="`a${i}`")
     button.act.block(
       type="button"
       data-spot="block"
@@ -56,7 +56,7 @@
       ref="slideBtn"
       type="button"
       data-spot="slide"
-      :class="[{ cooling: slideCooling, low: hud.slidePowerLow, ready: slideFlash, cue: hud.slideCue || hud.slidePulse }, demoClass('slide')]"
+      :class="[{ cooling: slideCooling, low: hud.slidePowerLow, ready: slideFlash, cue: hud.slidePulse && !hud.slideCue }, demoClass('slide')]"
       :aria-label="labels.slide"
       @pointerdown.prevent.stop="slide"
     )
@@ -69,10 +69,8 @@
       CoachRing(:hint="touchHint('slide')")
       span.demo-finger(v-if="demoOn('slide')" aria-hidden="true")
         InputGlyph(kind="finger" mode="tap")
-      //- The slide lesson holds the Stomper's leap: three yellow arrows point
-      //- here until the slide is pressed.
-      span.cue-arrows(v-if="hud.slideCue" aria-hidden="true")
-        span.cue-arrow(v-for="i in 3" :key="i" :class="`a${i}`")
+      //- (Under the Stomper's leap the lightbox rings it and points at it:
+      //- `FreezeSpotlight`, so the button itself holds still.)
     //- The Repair Gel: always on screen, as the resource it is. The gel in
     //- the flask and a pip per gel carried (hollow pips: room for more);
     //- dimmed while there is nothing to repair, glowing once there is.
@@ -108,7 +106,7 @@
         @pointerdown.prevent.stop="fire(i)"
       )
         span.w-orb
-          GameIcon.w-mark(v-if="w.id" :name="weaponIcon(w.id)")
+          WeaponIcon(:id="w.id")
         span.w-cost {{ w.cost }}
         KeyCap.kc(v-if="desk" :code="`Digit${i + 1}`")
         CoachRing(v-if="i === 0" :hint="touchHint('weapon')")
@@ -118,7 +116,7 @@
         //- The weapon lesson on a phone or tablet (#130): three yellow arrows
         //- at the button to press, as the slide lesson's held leap does.
         span.cue-arrows(v-if="!desk && weaponCue(i)" aria-hidden="true")
-          span.cue-arrow(v-for="k in 3" :key="k" :class="`a${k}`")
+          CueArrow.cue-arrow(v-for="k in 3" :key="k" :class="`a${k}`")
     //- The borrowed weapon (a capsule's, this mission only): its colour, a
     //- horseshoe of pips for the charges left, no energy cost. It pops in on
     //- the grant and pops out when its last charge is spent.
@@ -133,7 +131,7 @@
         @pointerdown.prevent.stop="fire(2)"
       )
         span.w-orb
-          GameIcon.w-mark(v-if="hud.borrowed.id" :name="weaponIcon(hud.borrowed.id)")
+          WeaponIcon(v-if="hud.borrowed.id" :id="hud.borrowed.id")
         span.b-pips(aria-hidden="true")
           span.b-arm(v-for="i in hud.borrowed.max" :key="i" :style="{ transform: pipTurn(i) }")
             span.b-pip(:class="{ on: i <= hud.borrowed.shots }")
@@ -155,13 +153,14 @@ import { profile } from '@/game/state/profile'
 import { currentMission, input } from '@/game/boot'
 import { chargeInfo } from '@/game/sim/stats'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import WeaponIcon from '@/components/icons/WeaponIcon.vue'
 import FireGlyph from './FireGlyph.vue'
 import CoachRing from './CoachRing.vue'
+import CueArrow from './CueArrow.vue'
 import KeyCap from './KeyCap.vue'
 import InputGlyph from './InputGlyph.vue'
 import PressCue from './PressCue.vue'
 import type { HintId, HintView } from '@/game/sim/coach'
-import { WEAPON_ICON, type WeaponId } from '@/game/data/weapons'
 import { TEACH_TIP } from '@/game/sim/borrowed'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
@@ -205,8 +204,6 @@ const weaponCue = (i: number): boolean => hud.lesson?.id === 'weapon' && !hud.le
 // shield button then (a hologram's held finger read as "hold it").
 const demoOn = (act: string): boolean => !(act === 'block' && hud.blockCue) && (demoNow(act) || (tryNow(act) && !desk.value))
 const demoClass = (act: string) => (demoNow(act) ? { demo: true, 'demo-down': true } : tryNow(act) ? { demo: true, 'demo-try': true } : {})
-/** A weapon's mark inside its orb (the same glyph as the results screen). */
-const weaponIcon = (id: string) => WEAPON_ICON[id as WeaponId] ?? 'buster'
 const { t, locale } = useI18n()
 /** The coach glyph for a button, when it is teaching a touch player. */
 const touchHint = (id: HintId) => hud.hints.find(h => h.id === id && h.family === 'touch')
@@ -723,7 +720,9 @@ watch(() => hud.borrowed.teach, (on, was) => {
 .weapon
   width: clamp(46px, 10.5vmin, 62px)
   height: clamp(46px, 10.5vmin, 62px)
-  background: radial-gradient(circle at 40% 30%, #ffffff, var(--wc) 50%, color-mix(in srgb, var(--wc) 55%, #141a33))
+  // A dark plate in the weapon's own ring: the emblem brings the colours
+  --act-tone: var(--wc)
+  --act-hi: #ffffff
   &.w0
     right: clamp(64px, 15vmin, 96px)
     bottom: clamp(70px, 16vmin, 100px)
@@ -737,16 +736,8 @@ watch(() => hud.borrowed.teach, (on, was) => {
   .w-orb
     display: grid
     place-items: center
-    width: 44%
-    height: 44%
-    border-radius: 50%
-    background: radial-gradient(circle, #ffffff 0%, var(--wc) 70%)
-    box-shadow: 0 0 10px var(--wc)
-  .w-mark
-    width: 78%
-    height: 78%
-    color: #141a33
-    opacity: 0.85
+    width: 80%
+    height: 80%
   .w-cost
     position: absolute
     left: -4px
@@ -782,7 +773,7 @@ watch(() => hud.borrowed.teach, (on, was) => {
 .weapon.w2
   right: clamp(120px, 27vmin, 170px)
   bottom: clamp(88px, 20vmin, 126px)
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 14px var(--wc), inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.35)
+  box-shadow: inset 0 0 0.9em color-mix(in srgb, var(--wc) 40%, transparent), 0 0 14px var(--wc)
   &.lesson
     box-shadow: 0 0 0 4px #ffffff, 0 0 22px var(--wc)
   &.got
@@ -953,16 +944,11 @@ watch(() => hud.borrowed.teach, (on, was) => {
   position: absolute
   left: 50%
   top: 50%
-  width: 0
-  height: 0
-  border-left: 17px solid transparent
-  border-right: 17px solid transparent
-  border-top: 30px solid #ffd84a
-  filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.95)) drop-shadow(0 2px 0 rgba(20, 26, 51, 0.7))
+  width: 32px
   // Each arrow stands off the button on its own side, tip toward it.
   --r: rotate(0deg)
   transform: translate(-50%, -50%) var(--r) translateY(-70px)
-  animation: cue-point 0.6s ease-in-out infinite
+  animation: cue-point 1s ease-in-out infinite
   &.a1
     --r: rotate(-50deg)
   &.a2

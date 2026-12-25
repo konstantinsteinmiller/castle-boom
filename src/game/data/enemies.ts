@@ -55,6 +55,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'warden', hp: 110, dmg: 18, speed: 0.8, radius: 0.7, hitR: 0.8, aimY: 0.95, fly: 0,
     aggro: 18, range: [4, 14], xp: 30, bolts: [8, 13], cooldown: 2.6, tele: 1.0, unblockable: false, armor: 1
   },
+  // The Warden's crawler (owner, 2026-12-24): small, quick, down with a shot or
+  // two; it pays nothing (its mother makes more: no farm).
+  mite: {
+    kind: 'mite', hp: 11, dmg: 8, speed: 3.4, radius: 0.28, hitR: 0.42, aimY: 0.22, fly: 0,
+    aggro: 22, range: [0, 2], xp: 0, bolts: [0, 0], cooldown: 1.3, tele: 0.5, unblockable: false, armor: 1
+  },
   gatekeeper: {
     kind: 'gatekeeper', hp: 900, dmg: 24, speed: 1.1, radius: 1.4, hitR: 1.5, aimY: 1.4, fly: 0,
     aggro: 22, range: [5, 11], xp: 160, bolts: [60, 90], cooldown: 1.6, tele: 0.9, unblockable: false, armor: 1
@@ -80,7 +86,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // saber. From range it LEAPS at him (a squashy crouch, an arc, a squash on
   // landing with a weak, sure blow: `SHADE_LAND_DMG`), then slashes, twice in
   // a row: orange rings, so a block takes a
-  // fifth (`BLOCK_CUT`) and a perfect block parries and stuns it.
+  // quarter (`BLOCK_CUT`) and a perfect block parries and stuns it.
   shade: {
     kind: 'shade', hp: 85, dmg: 16, speed: 3.3, radius: 0.45, hitR: 0.6, aimY: 0.85, fly: 0,
     aggro: 18, range: [1, 2.2], xp: 28, bolts: [7, 12], cooldown: 1.5, tele: 0.45, unblockable: false, armor: 1

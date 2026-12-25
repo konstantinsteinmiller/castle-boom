@@ -7,6 +7,7 @@
 // shield drones), and their models' faces (no z-fighting).
 
 import { describe, expect, it, vi } from 'vitest'
+import { WALK_SPEED } from '@/game/sim/constants'
 
 // The blob shadow and the telegraph ring draw canvas textures (no 2D canvas
 // under jsdom); plain textures stand in.
@@ -15,15 +16,17 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 import { generateMap, cellCenter, CELL } from '@/game/world/levelGen'
+import { steady, tryStun } from '@/game/sim/enemies'
+import { wayAt } from '@/game/fx/gyroHeat'
 import { createNav } from '@/game/world/nav'
 import { createMiniBoss, startMiniBoss, updateMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
 import type { MiniBossSpec } from '@/game/sim/miniBoss/types'
 import { MINI_BOSSES } from '@/game/sim/miniBoss/registry'
 import {
-  GLITCH_STALKER, INTRO_T as STALKER_INTRO, BLINK_TELE, DECOY_TELE, GRID_TELE, DECOY_AIM, DECOYS, type StalkerMem
+  GLITCH_STALKER, INTRO_T as STALKER_INTRO, BLINK_TELE, DECOY_TELE, GRID_TELE, DECOY_AIM, DECOYS, CUT_TELE, CUT_R, RING_LIFE, RAM_TELE, RING_R as CIRCLE_R, RING_FOLLOW, beginStalker, type StalkerMem
 } from '@/game/sim/miniBoss/glitchStalker'
 import {
-  SAW_GYRO, INTRO_T as GYRO_INTRO, RICO_TELE, BLADE_TELE, DIZZY_T, type GyroMem
+  SAW_GYRO, INTRO_T as GYRO_INTRO, RICO_TELE, RICO_SPEED, BLADE_TELE, WHIRL_TELE, WHIRL_ARCS, WHIRL_SPEED, DIZZY_T, beginGyro, planArc, type GyroMem
 } from '@/game/sim/miniBoss/sawGyro'
 import {
   SENTINEL_PROTOTYPE, INTRO_T as SENTINEL_INTRO, MORTAR_TELE, BEAM_TELE, DRONE_HP, DRONE_BACK, DRONE_ARC, type SentinelMem
@@ -40,10 +43,9 @@ interface Hit { t: number; state: string; attack: string; blockable: boolean }
 /** Its floor drawings beyond the shared markers: lines, lanes, a path, an arc. */
 const floorDrawn = (e: Enemy): boolean => {
   const m = e.challenge!.mem as Partial<StalkerMem & GyroMem & SentinelMem>
-  if (m.strips?.some(s => s.mesh.visible)) return true
-  if (m.path?.some(s => s.mesh.visible)) return true
-  if (m.blades?.some(b => b.lane.mesh.visible)) return true
-  return !!m.arc?.mesh.visible
+  if (m.grid?.length || m.ram) return true
+  if (m.ways?.some(q => q)) return true
+  return !!m.lie
 }
 
 /**
@@ -86,12 +88,18 @@ const fight = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orbit?: num
   const acts: string[] = []
   let teleFor = 0
   let drawn = false
+  let loop: unknown = null
   const dt = 1 / 60
   const orbit = o.orbit ?? 3
+  // The Glitch Stalker's circle ends when he dashes out of it: he does after four seconds
+  let ringed = 0
+  let ox = 0
   for (let k = 0; k < secs / dt; k++) {
     t = k * dt
     w.time = t
-    w.player.x = cx + Math.cos(t * 0.6) * orbit
+    ringed = e.attack === 'circle' && e.state !== 'recover' ? ringed + dt : 0
+    ox = ringed > 4 && ringed < 4.28 ? ox - 15 * dt : Math.min(0, ox + 1.5 * dt)
+    w.player.x = cx + Math.cos(t * 0.6) * orbit + ox
     w.player.z = cz + Math.sin(t * 0.6) * orbit
     const was = e.state
     updateMiniBoss(w, e, dt)
@@ -105,7 +113,10 @@ const fight = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orbit?: num
     }
     if (e.state !== 'tele') teleFor = 0
     const on = floorDrawn(e)
-    if (on && !drawn) floor.push(t)
+    // (The Saw Gyro's whirl: each of its loops is a new one)
+    const lies = (e.challenge!.mem as Partial<GyroMem>).next ?? null
+    if (on && (!drawn || (lies && lies !== loop))) floor.push(t)
+    loop = lies
     drawn = on
   }
   return { e, w, room, hits, teles, acts, floor, markers, shots, shells }
@@ -138,7 +149,7 @@ describe('the registry', () => {
       expect(e.offstage).toBe(true)
       expect(weakSpotOf(e)).toBe(spec.def.weak)
     }
-    for (const x of [BLINK_TELE, DECOY_TELE, GRID_TELE, DECOY_AIM, RICO_TELE, BLADE_TELE, MORTAR_TELE, BEAM_TELE]) {
+    for (const x of [BLINK_TELE, DECOY_TELE, GRID_TELE, DECOY_AIM, CUT_TELE, RAM_TELE, RICO_TELE, BLADE_TELE, WHIRL_TELE, MORTAR_TELE, BEAM_TELE]) {
       expect(x).toBeGreaterThanOrEqual(0.6)
     }
   })
@@ -218,6 +229,186 @@ describe('the Glitch Stalker', () => {
   })
 })
 
+describe('the Glitch Stalker on its wheel', () => {
+  /** It alone with Flux in its room, `at` moving him each tick (s since the start). */
+  const ride = (attack: 'circle' | 'ram', secs: number, at: (t: number, p: { x: number; z: number }, m: StalkerMem) => void, o: { answer?: string; corner?: boolean } = {}) => {
+    const r = fight(GLITCH_STALKER as MiniBossSpec, 0.02)
+    const { e, w, room } = r
+    const [cx, cz] = [(room.x0 + room.w / 2) * CELL, (room.z0 + room.h / 2) * CELL]
+    const m = e.challenge!.mem as StalkerMem
+    const p = w.player as { x: number; z: number }
+    Object.assign(p, o.corner ? { x: room.x0 * CELL + 0.8, z: room.z0 * CELL + 0.8 } : { x: cx, z: cz })
+    const hits: Array<{ t: number; dmg: number; blockable: boolean; parryable?: boolean }> = []
+    let t = 0
+    w.hitPlayer = ((_e: Enemy, dmg: number, h: { blockable: boolean; parryable?: boolean }) => { hits.push({ t, dmg, ...h }); return o.answer ?? 'hit' }) as World['hitPlayer']
+    Object.assign(e, { state: 'engage', x: cx + 4, z: cz + 1, px: cx + 4, pz: cz + 1, st: 0 })
+    if (o.answer === 'parry') w.hitPlayer = ((_e: Enemy, dmg: number, h: { blockable: boolean }) => { hits.push({ t, dmg, ...h }); Object.assign(e, { state: 'stun', st: 0, stunT: 1.6 }); return 'parry' }) as World['hitPlayer']
+    beginStalker(w, e, m, attack, room)
+    const log: Array<{ t: number; state: string; attack: string; d: number; step: number; a: number }> = []
+    for (let k = 0; k < secs * 60; k++) {
+      t = k / 60
+      w.time = t
+      at(t, p, m)
+      updateMiniBoss(w, e, 1 / 60)
+      syncMiniBoss(e, 1, t)
+      log.push({ t, state: e.state, attack: e.attack, d: Math.hypot(e.x - p.x, e.z - p.z), step: Math.hypot(e.x - e.px, e.z - e.pz), a: Math.atan2(e.x - p.x, e.z - p.z) })
+    }
+    return { e, m, hits, log, room }
+  }
+  const circling = (l: { state: string; attack: string }): boolean => l.attack === 'circle' && l.state !== 'recover'
+
+  it('rides round and round a Flux who stands, cutting in time and again, never still, never through him', () => {
+    const { hits, log } = ride('circle', RING_LIFE - 0.05, () => {})
+    expect(log.every(circling)).toBe(true)
+    let turned = 0
+    for (let k = 90; k < log.length; k++) turned += Math.abs(Math.atan2(Math.sin(log[k]!.a - log[k - 1]!.a), Math.cos(log[k]!.a - log[k - 1]!.a)))
+    expect(turned / (Math.PI * 2)).toBeGreaterThan(1.5)
+    expect(hits.length).toBeGreaterThanOrEqual(3)
+    expect(hits.length).toBeLessThanOrEqual(5)
+    for (const h of hits) {
+      expect(h.blockable && h.parryable).toBe(true)
+      expect(h.dmg).toBeLessThanOrEqual(Math.round(GLITCH_STALKER.def.dmg * 2))
+    }
+    const riding = log.slice(90)
+    expect(Math.min(...riding.map(l => l.d))).toBeGreaterThan(1.2)
+    expect(Math.max(...riding.map(l => l.d))).toBeLessThan(CIRCLE_R + 1)
+    // Moving nearly all the time, and never a jump
+    expect(riding.filter(l => l.step * 60 > 3).length / riding.length).toBeGreaterThan(0.85)
+    expect(Math.max(...riding.map(l => l.step * 60))).toBeLessThan(12)
+  })
+
+  it('comes along when he walks; a dash gets him out, it stands open, and does something else', () => {
+    expect(RING_FOLLOW).toBeGreaterThan(WALK_SPEED)
+    // (until its first cut is over: walking may dodge that one)
+    const walked = ride('circle', 1.6, (t, p) => { p.x += Math.cos(t * 1.4) * WALK_SPEED / 60; p.z += Math.sin(t * 1.4) * WALK_SPEED / 60 })
+    expect(walked.log.every(circling)).toBe(true)
+    const dashed = ride('circle', 9, (t, p) => { if (t > 3 && t < 3.28) p.x -= 15 / 60 })
+    const free = dashed.log.find(l => !circling(l))!
+    expect(free.t).toBeGreaterThan(3)
+    expect(free.t).toBeLessThan(4.2)
+    expect(free.state).toBe('recover')
+    const next = dashed.log.find(l => l.t > free.t && l.state === 'tele')!
+    expect(next.attack).not.toBe('circle')
+  })
+
+  it('rides for eight seconds at the most, its last cut over by then, and stands open', () => {
+    const { hits, log } = ride('circle', 12, () => {})
+    const free = log.find(l => !circling(l))!
+    expect(RING_LIFE).toBe(8)
+    expect(free.t).toBeGreaterThan(RING_LIFE - 0.1)
+    expect(free.t).toBeLessThan(RING_LIFE + 0.1)
+    expect(free.state).toBe('recover')
+    expect(Math.max(...hits.filter(h => h.t <= free.t).map(h => h.t))).toBeLessThan(RING_LIFE - 0.25)
+    expect(log.find(l => l.t > free.t && l.state === 'tele')!.attack).not.toBe('circle')
+  })
+
+  it.each([
+    ['stepped out of', 'hit', true], ['slid through', 'miss', false]
+  ] as const)('a cut that is %s ends the ride', (_, answer, step) => {
+    const first = ride('circle', 4, () => {}).hits[0]!.t
+    const { hits, log } = ride('circle', 5, (t, p, m) => {
+      // Straight away from the mark, at a walk
+      if (!step || !m.marked || t > first) return
+      const l = Math.hypot(p.x - m.bx, p.z - m.bz)
+      p.x += ((p.x - m.bx) / l) * WALK_SPEED / 60
+      p.z += ((p.z - m.bz) / l) * WALK_SPEED / 60
+    }, { answer })
+    const free = log.find(l => !circling(l))!
+    expect(hits.filter(h => h.t < free.t)).toHaveLength(step ? 0 : 1)
+    expect(free.t).toBeGreaterThan(first)
+    expect(free.t).toBeLessThan(first + 0.5)
+    expect(free.state).toBe('recover')
+  })
+
+  it('a perfect block ends the ride: after the stun it does something else', () => {
+    const { log } = ride('circle', 9, () => {}, { answer: 'parry' })
+    const stun = log.find(l => l.state === 'stun')!
+    expect(stun.t).toBeLessThan(3)
+    const next = log.find(l => l.t > stun.t && l.state === 'tele')!
+    expect(next.attack).not.toBe('circle')
+  })
+
+  it('stays in front of him in a corner, out of the walls', () => {
+    const { log, e, room } = ride('circle', RING_LIFE - 0.05, () => {}, { corner: true })
+    expect(log.every(circling)).toBe(true)
+    expect(Math.min(...log.slice(90).map(l => l.d))).toBeGreaterThan(1.2)
+    expect(e.x).toBeGreaterThan(room.x0 * CELL + 0.5)
+  })
+
+  it('marks a cut before it lands, and a step out of the mark is enough', () => {
+    const { hits } = ride('circle', 10, (t, p) => { p.x += Math.sin(t * 2) * 0.001 })
+    expect(hits.length).toBeGreaterThan(0)
+    // He sees the mark go down and walks straight away from it
+    let was = false
+    let away: [number, number] = [0, 0]
+    const r = fight(GLITCH_STALKER as MiniBossSpec, 0.02)
+    const { e, w, room } = r
+    const m = e.challenge!.mem as StalkerMem
+    const p = w.player as { x: number; z: number }
+    Object.assign(p, { x: (room.x0 + room.w / 2) * CELL, z: (room.z0 + room.h / 2) * CELL })
+    let hit = 0
+    w.hitPlayer = (() => { hit++; return 'hit' }) as unknown as World['hitPlayer']
+    Object.assign(e, { state: 'engage', x: p.x + 3, z: p.z, px: p.x + 3, pz: p.z })
+    beginStalker(w, e, m, 'circle', room)
+    for (let k = 0; k < 95; k++) {
+      if (m.marked && !was) away = [(p.x - m.bx) / Math.hypot(p.x - m.bx, p.z - m.bz), (p.z - m.bz) / Math.hypot(p.x - m.bx, p.z - m.bz)]
+      was = m.marked
+      if (m.marked && e.state === 'tele') { p.x += away[0] * WALK_SPEED / 60; p.z += away[1] * WALK_SPEED / 60 }
+      updateMiniBoss(w, e, 1 / 60)
+    }
+    expect(was).toBe(true)
+    expect(CUT_R).toBeLessThan(2.2)
+    expect(hit).toBe(0)
+  })
+
+  it('a perfect block of its cut or its ram stuns it', () => {
+    for (const a of ['circle', 'ram'] as const) {
+      const { hits, log } = ride(a, 3, () => {}, { answer: 'parry' })
+      expect(hits.length, a).toBeGreaterThan(0)
+      expect(log.some(l => l.state === 'stun'), a).toBe(true)
+    }
+  })
+
+  it('rams: back a little first, then down its line, one light blow; a sidestep is enough', () => {
+    const { hits, log } = ride('ram', 2.2, () => {})
+    const tele = log.filter(l => l.state === 'tele')
+    expect(tele[tele.length - 1]!.d - tele[0]!.d).toBeGreaterThan(1)
+    expect(log.filter(l => l.attack === 'ram' && l.state === 'act').every(l => l.step * 60 < 15.5)).toBe(true)
+    expect(hits.length).toBe(1)
+    expect(hits[0]!.t).toBeGreaterThanOrEqual(RAM_TELE - 0.02)
+    expect(hits[0]!.dmg).toBeLessThan(ride('circle', 3, () => {}).hits[0]!.dmg + 1)
+    const aside = ride('ram', 2.2, (t, p) => { if (t > 0.5 && t < 1.05) p.z += WALK_SPEED / 60 })
+    expect(aside.hits.length).toBe(0)
+  })
+
+  it('goes round all it can: every move comes, none of its own twice running but the ram', () => {
+    for (let n = 0; n < 4; n++) {
+      const { teles } = fight(GLITCH_STALKER as MiniBossSpec, 75)
+      const seq = teles.map(x => x.attack).filter((a, k, l) => a !== 'circle' || l[k - 1] !== 'circle')
+      expect(new Set(seq)).toEqual(new Set(['blink', 'grid', 'decoys', 'ram', 'circle']))
+      // (It shows its holograms before it rides its first ring)
+      expect(seq.indexOf('decoys')).toBeLessThan(seq.indexOf('circle'))
+    }
+  })
+
+  it('does not stand about while its holograms are out: it drives at him, more than once', () => {
+    let rams = 0
+    let live = 0
+    let was = ''
+    fight(GLITCH_STALKER as MiniBossSpec, 60, {
+      each: (e) => {
+        const m = e.challenge!.mem as StalkerMem
+        if (m.decoys.some(d => d.alive)) live++
+        const now = `${e.attack} ${e.state}`
+        if (now !== was && now === 'ram act') rams++
+        was = now
+      }
+    })
+    expect(live).toBeGreaterThan(0)
+    expect(rams).toBeGreaterThanOrEqual(2)
+  })
+})
+
 describe('the Saw Gyro', () => {
   it('lands nothing during its entrance, every blow after a wind-up with its path on the floor', () => {
     fair(fight(SAW_GYRO as MiniBossSpec, 50), GYRO_INTRO)
@@ -240,6 +431,196 @@ describe('the Saw Gyro', () => {
     }
     expect(lanes(1)).toBe(2)
     expect(lanes(0.4)).toBe(3)
+  })
+
+  it('a blade is a shot: it breaks on a held shield, and a perfect block rolls it home into the Gyro', () => {
+    for (const answer of ['block', 'parry'] as const) {
+      const said: Array<{ kind: string; blockable: boolean }> = []
+      const struck: number[] = []
+      let live = 0
+      fight(SAW_GYRO as MiniBossSpec, 60, {
+        each: (e, w) => {
+          const m = e.challenge!.mem as GyroMem
+          const at = e.attack
+          w.hitPlayer = ((_e: Enemy | null, _d: number, h: { blockable: boolean; kind: string }) => {
+            if (at !== 'blades') return 'hit'
+            said.push(h)
+            return answer
+          }) as World['hitPlayer']
+          w.strikeBack = (of, dmg) => { expect(of).toBe(e); struck.push(dmg) }
+          live = m.blades.filter(b => b.live && b.hit && !b.back).length
+          expect(live).toBe(0)
+        }
+      })
+      expect(said.length).toBeGreaterThan(0)
+      for (const h of said) expect(h).toMatchObject({ kind: 'shot', blockable: true })
+      if (answer === 'parry') expect(struck.length).toBeGreaterThan(0)
+      else expect(struck).toEqual([])
+    }
+  })
+
+  it('ricochets a third faster than it did, and still shows both legs first', () => {
+    expect(RICO_SPEED).toBeCloseTo(12.5 * 1.3, 5)
+    let fastest = 0
+    fight(SAW_GYRO as MiniBossSpec, 60, {
+      each: (e) => {
+        const m = e.challenge!.mem as GyroMem
+        if (e.attack !== 'ricochet') return
+        if (e.state === 'tele') { expect(m.way).toBeTruthy(); expect(m.next).toBeTruthy() }
+        if (e.state === 'act') fastest = Math.max(fastest, Math.hypot(e.x - e.px, e.z - e.pz) * 60)
+      }
+    })
+    expect(fastest).toBeGreaterThan(15.5)
+    expect(fastest).toBeLessThan(17)
+  })
+
+  /** One whirl at a Flux who stands, or walks by `walk`. */
+  const whirl = (o: { hurt?: boolean; walk?: (t: number, e: Enemy, w: World) => void; seed?: number; answer?: 'hit' | 'parry' } = {}) => {
+    const f = fight(SAW_GYRO as MiniBossSpec, 0.05, { seed: o.seed })
+    const { e, w, room } = f
+    const m = e.challenge!.mem as GyroMem
+    const hits: Array<{ blockable: boolean; parryable?: boolean }> = []
+    w.hitPlayer = ((_e: Enemy, _d: number, h: { blockable: boolean }) => { hits.push(h); return o.answer ?? 'hit' }) as World['hitPlayer']
+    e.y = 0
+    e.state = 'engage'
+    m.phase2 = !!o.hurt
+    if (o.hurt) e.hp = e.maxHp * 0.4
+    beginGyro(w, e, m, 'whirl', room)
+    const at: Array<{ x: number; z: number; d: number; run: number; arcs: number; next: boolean }> = []
+    let tele = 0
+    for (let k = 0; k < 60 * 14 && (e.state === 'tele' || e.state === 'act'); k++) {
+      w.time += 1 / 60
+      o.walk?.(k / 60, e, w)
+      if (e.state === 'tele') tele += 1 / 60
+      updateMiniBoss(w, e, 1 / 60)
+      syncMiniBoss(e, 1, k / 60)
+      if (e.state === 'act') at.push({ x: e.x, z: e.z, d: Math.hypot(e.x - w.player.x, e.z - w.player.z), run: m.run, arcs: m.arcs, next: !!m.next })
+    }
+    return { e, w, m, room, hits, at, tele }
+  }
+
+  it('whirls at him in loops: half ellipses over where he stands, each on the floor before it is on it', () => {
+    for (const hurt of [false, true]) {
+      const r = whirl({ hurt })
+      expect(r.tele).toBeGreaterThanOrEqual(0.6)
+      expect(r.e.state).toBe('recover')
+      expect(new Set(r.at.map(p => p.arcs)).size).toBe(WHIRL_ARCS + (hurt ? 2 : 0))
+      // The second half of each has the next one on the floor
+      for (const p of r.at) if (p.arcs > 0 && p.run > 0.55 && p.run < 1) expect(p.next).toBe(true)
+      // At a steady speed, never a jump
+      for (let k = 1; k < r.at.length; k++) expect(Math.hypot(r.at[k]!.x - r.at[k - 1]!.x, r.at[k]!.z - r.at[k - 1]!.z) * 60).toBeLessThan(WHIRL_SPEED * (hurt ? 1.12 : 1) * 1.55)
+      // It can be blocked
+      for (const h of r.hits) expect(h.blockable).toBe(true)
+    }
+  })
+
+  it('is never cut short, wherever the two stand: always bent, never twice in one pass', () => {
+    let seed = 0x9a7
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
+    let hit = 0
+    for (let n = 0; n < 45; n++) {
+      const { e, w, room } = fight(SAW_GYRO as MiniBossSpec, 0.05, { seed: [4242, 77, 910][n % 3] })
+      const m = e.challenge!.mem as GyroMem
+      const [x0, z0, x1, z1] = [room.x0 * CELL, room.z0 * CELL, (room.x0 + room.w) * CELL, (room.z0 + room.h) * CELL]
+      const p = w.player as { x: number; z: number }
+      p.x = x0 + 0.6 + rnd() * (x1 - x0 - 1.2)
+      p.z = z0 + 0.6 + rnd() * (z1 - z0 - 1.2)
+      e.x = e.px = x0 + 1.6 + rnd() * (x1 - x0 - 3.2)
+      e.z = e.pz = z0 + 1.6 + rnd() * (z1 - z0 - 3.2)
+      let t = 0
+      let last = -9
+      w.hitPlayer = (() => {
+        expect(t - last, `case ${n}`).toBeGreaterThan(0.6)
+        last = t
+        hit++
+        return 'hit'
+      }) as World['hitPlayer']
+      e.y = 0
+      e.state = 'engage'
+      beginGyro(w, e, m, 'whirl', room)
+      while ((e.state as string) !== 'recover' && t < 20) {
+        expect(Math.hypot(m.way!.vx, m.way!.vz), `case ${n}`).toBeGreaterThan(0.4)
+        updateMiniBoss(w, e, 1 / 60)
+        t += 1 / 60
+      }
+      expect(t, `case ${n}`).toBeGreaterThan(3)
+      expect(t, `case ${n}`).toBeLessThan(9)
+    }
+    // One who just stands there is caught most of the loops
+    expect(hit / 45).toBeGreaterThan(2)
+  })
+
+  it('bends its way: well off the straight line, on one side then the other of it, and inside its room', () => {
+    for (const seed of [4242, 77, 910]) {
+      const r = fight(SAW_GYRO as MiniBossSpec, 0.05, { seed })
+      const m = r.e.challenge!.mem as GyroMem
+      const way = planArc(r.w, r.e, m, r.room, r.e.x, r.e.z)
+      expect(Math.hypot(way.vx, way.vz), `seed ${seed}`).toBeGreaterThan(0.5)
+      expect(Math.abs(way.ux * way.vx + way.uz * way.vz)).toBeLessThan(1e-6)
+      // He is on it, wherever he stands (near a wall as well, as near as it gets)
+      let least = 9
+      for (let s = 0; s <= 1; s += 0.01) { const [x, z] = wayAt(way, s); least = Math.min(least, Math.hypot(x - r.w.player.x, z - r.w.player.z)) }
+      expect(least).toBeLessThan(0.15)
+      const run = whirl({ seed })
+      for (const p of run.at) {
+        expect(p.x).toBeGreaterThan(r.room.x0 * CELL)
+        expect(p.x).toBeLessThan((r.room.x0 + r.room.w) * CELL)
+        expect(p.z).toBeGreaterThan(r.room.z0 * CELL)
+        expect(p.z).toBeLessThan((r.room.z0 + r.room.h) * CELL)
+      }
+    }
+  })
+
+  it('cannot be stunned while it whirls, by nothing; before and after it can', () => {
+    const { e, w, m, room } = whirl()
+    expect(steady(e)).toBe(false)
+    expect(tryStun(e, 1).dur).toBeGreaterThan(0)
+    e.stunN = 0
+    e.state = 'engage'
+    beginGyro(w, e, m, 'whirl', room)
+    let tried = 0
+    for (let k = 0; k < 60 * 12 && (e.state === 'tele' || e.state === 'act'); k++) {
+      const was = e.state
+      expect(steady(e)).toBe(true)
+      expect(tryStun(e, 1)).toEqual({ dur: 0, resisted: true })
+      expect(e.state).toBe(was)
+      // It takes hits all the same
+      expect(SAW_GYRO.behaviour.guarded!(e, m, 0, 0)).toBe(false)
+      tried++
+      updateMiniBoss(w, e, 1 / 60)
+    }
+    expect(tried).toBeGreaterThan(120)
+    expect(e.state).toBe('recover')
+    beginGyro(w, e, m, 'ricochet', room)
+    expect(steady(e)).toBe(false)
+  })
+
+  it('misses one who steps out of its loops', () => {
+    // At a walk's pace, away from the way that lies there
+    let least = 99
+    for (const seed of [4242, 77, 910]) {
+      const f = whirl({
+        seed,
+        walk: (_t, e, w) => {
+          const m = e.challenge!.mem as GyroMem
+          const p = w.player as { x: number; z: number }
+          const way = m.run > 0.5 && m.next ? m.next : m.way
+          if (!way) return
+          // Off its line, to the side it does not bulge to
+          const l = Math.hypot(way.vx, way.vz) || 1
+          p.x -= (way.vx / l) * 5 / 60
+          p.z -= (way.vz / l) * 5 / 60
+        }
+      })
+      least = Math.min(least, f.hits.length)
+    }
+    expect(least).toBe(0)
+  })
+
+  it('does all three, never one twice running', () => {
+    const r = fight(SAW_GYRO as MiniBossSpec, 90)
+    for (const a of ['ricochet', 'blades', 'whirl']) expect(r.acts).toContain(a)
+    for (let k = 1; k < r.acts.length; k++) expect(r.acts[k]).not.toBe(r.acts[k - 1])
   })
 
   it('turns shots while it spins up and runs; a big ricochet leaves it dizzy, its core bare', () => {
@@ -269,8 +650,9 @@ describe('the Saw Gyro', () => {
 
 describe('the Sentinel Prototype', () => {
   it('lands nothing during its entrance; its beam only after a wind-up with its arc on the floor', () => {
-    fair(fight(SENTINEL_PROTOTYPE as MiniBossSpec, 60, { orbit: 4 }), SENTINEL_INTRO)
-    fair(fight(SENTINEL_PROTOTYPE as MiniBossSpec, 60, { orbit: 4, hurt: 0.4, seed: 777 }), SENTINEL_INTRO)
+    // (long: a Flux who circles is hit about three times a minute, in some minutes never)
+    fair(fight(SENTINEL_PROTOTYPE as MiniBossSpec, 150, { orbit: 4 }), SENTINEL_INTRO)
+    fair(fight(SENTINEL_PROTOTYPE as MiniBossSpec, 150, { orbit: 4, hurt: 0.4, seed: 777 }), SENTINEL_INTRO)
   })
 
   it('sweeps its beam and fires a creeping barrage, every shell into a ring marked a wind-up before', () => {

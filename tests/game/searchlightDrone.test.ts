@@ -19,7 +19,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
+import { MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import {
   createEnemy, updateEnemy, syncEnemyVisual, smashLamp, spotlit, spotWarning,
   SPOT_LOCK, SPOT_FUSE, SPOT_SWEEP, SPOT_DARK, SPOT_TRACK, SPOT_BLIND, SPOT_RUSH, SPOT_STRIKE_R, SPOT_SLIP
@@ -333,6 +333,24 @@ describe('the Searchlight Drone\'s cone near the eye', () => {
     cam.updateMatrixWorld(true)
     fadeCone(b.cone, cam)
     expect(cone.opacity).toBeCloseTo(lit, 5)
+  })
+
+  it('the cone\'s foot is the rim\'s own circle, however slanted it hangs', () => {
+    const b = makeSearchBeam()
+    for (const [lx, ly, lz, sx, sy, sz, r] of [[0, 5, 0, 0, 0, 0, 1.5], [0, 3, 0.4, 5, 0, 2, 1.6], [1, 6, 0, -4, 1.2, 7, 2]] as const) {
+      aimSearchBeam(b, lx, ly, lz, sx, sy, sz, r, 0, 1, 0)
+      b.root.updateMatrixWorld(true)
+      const p = b.cone.geometry.getAttribute('position')
+      let feet = 0
+      for (let k = 0; k < p.count; k++) {
+        if (p.getY(k) > -0.9) continue
+        const v = new Vector3().fromBufferAttribute(p, k).applyMatrix4(b.cone.matrixWorld)
+        expect(Math.hypot(v.x - sx, v.z - sz)).toBeCloseTo(r, 5)
+        expect(v.y).toBeCloseTo(b.rim.position.y, 5)
+        feet++
+      }
+      expect(feet).toBeGreaterThan(40)
+    }
   })
 
   it('the HUD warning: 0 in the dark, 0.5 in its light, 1 while it locks on', () => {

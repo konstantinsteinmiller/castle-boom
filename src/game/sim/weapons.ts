@@ -315,6 +315,7 @@ export class WeaponSystem {
     ;(s.sprite.material as import('three').SpriteMaterial).color.set(color)
     ;(s.core!.material as MeshBasicMaterial).color.set('#ffffff')
     s.color = color
+    this.host.system.plainShot(s)
     this.host.system.setShotStyle(s, id, size)
   }
 

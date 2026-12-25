@@ -24,7 +24,7 @@ import {
 } from '@/game/story/introScript'
 import { Color } from 'three'
 import { chargeInfo } from '@/game/sim/stats'
-import { chargeGlowAt, newChargeGlow } from '@/game/fx/chargeGlow'
+import { ChargePlasma, plasmaLook } from '@/game/fx/plasma'
 import { ringState } from '@/components/hud/chargeRing'
 
 const h = vi.hoisted(() => ({ modes: [] as unknown[] }))
@@ -173,17 +173,17 @@ describe('the intro script', () => {
     // halo; the crosshair ring l1, both rings full, the inner refilling
     // violet (with the Overload fitted, from the full charge on), then over.
     const at = (st: number) => chargeInfo(overCharge(st), OVER_STATS)
-    const glow = (st: number) => chargeGlowAt(at(st), 0, new Color('#ffffff'), newChargeGlow())
-    expect(glow(SHOW_OVER_L1 + 0.05).core.getHexString()).toBe('c8ff7a')
-    const full = glow(SHOW_OVER_L2 + 0.01).core
-    expect(full.r).toBeCloseTo(new Color('#7ff4ff').r, 2)
-    expect(full.g).toBeCloseTo(new Color('#7ff4ff').g, 2)
+    const glow = (st: number) => { const c = new ChargePlasma(); c.pose(at(st), 0); return c }
+    const [green, cyan, violet] = (['charge1', 'charge2', 'charge3'] as const).map(k => new Color(plasmaLook(k).glow))
+    const near = (c: Color, to: Color) => Math.hypot(c.r - to.r, c.g - to.g, c.b - to.b)
+    expect(near(glow(SHOW_OVER_L1 + 0.05).color, green!)).toBeLessThan(0.05)
+    expect(near(glow(SHOW_OVER_L2 + 0.01).color, cyan!)).toBeLessThan(0.05)
     const mid = glow((SHOW_OVER_L2 + SHOW_OVER_L3) / 2)
-    expect(mid.core.r).toBeGreaterThan(new Color('#7ff4ff').r)
+    expect(near(mid.color, violet!)).toBeLessThan(near(cyan!, violet!))
     expect(mid.over).toBe(false)
     const over = glow(SHOW_OVER_L3 + 0.1)
     expect(over.over).toBe(true)
-    expect(['b46cff', 'd38bff']).toContain(over.halo.getHexString())
+    expect(near(over.color, violet!)).toBeLessThan(0.05)
     expect(ringState(at(SHOW_OVER_L1 + 0.05), 0)).toBe('l1')
     expect(at(SHOW_OVER_L2 + 0.01).toL2).toBe(1)
     expect(ringState(at(SHOW_OVER_L2 + 0.01), 0)).toBe('build')

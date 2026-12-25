@@ -2,7 +2,8 @@ import {
   AdditiveBlending, BoxGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, NormalBlending,
   PlaneGeometry, ShaderMaterial, UniformsLib, Vector2, type BufferGeometry, type Side
 } from 'three'
-import { rbox, rcyl, torus, xform, paint, merge } from '../kit'
+import { rbox, rcyl, xform, paint, merge } from '../kit'
+import { buildWallTarget, type WallTarget } from './wallTarget'
 import { toonVC, outlineMat } from '../toon'
 
 /**
@@ -256,29 +257,7 @@ export const buildBridge = (len: number, wid: number, color: string, ends: [bool
   return { root, u, lens: lensMat }
 }
 
-export interface SwitchMesh {
-  root: Group
-  ring: MeshBasicMaterial
-}
+export type SwitchMesh = WallTarget
 
-let plateGeo: BufferGeometry | null = null
-
-/** A light switch facing +Z. */
-export const buildSwitch = (): SwitchMesh => {
-  if (!plateGeo) {
-    plateGeo = merge([
-      xform(paint(rcyl(0.4, 0.1, 0.03, 24), '#20202e'), [0, 0, 0.05], [Math.PI / 2, 0, 0]),
-      xform(paint(rbox(0.16, 0.32, 0.08, 0.3), '#d8dde8'), [0, 0.06, 0.12], [0.35, 0, 0])
-    ])
-  }
-  const root = new Group()
-  root.add(new Mesh(plateGeo, toonVC()))
-  const o = new Mesh(plateGeo, outlineMat(0.02))
-  o.renderOrder = -1
-  root.add(o)
-  const ring = new MeshBasicMaterial({ color: new Color(NEON_A), toneMapped: false })
-  const r = new Mesh(torus(0.42, 0.045, 6, 28), ring)
-  r.position.z = 0.12
-  root.add(r)
-  return { root, ring }
-}
+/** A light switch facing +Z (`wallTarget.ts`). */
+export const buildSwitch = (): SwitchMesh => buildWallTarget('power', NEON_A)

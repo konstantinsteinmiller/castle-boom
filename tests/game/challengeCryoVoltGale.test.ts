@@ -14,7 +14,8 @@ vi.mock('@/game/world/textures', async (orig) => {
   const { Texture } = await import('three')
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
-import type { Mesh } from 'three'
+import { Group, type Mesh } from 'three'
+import { WEBS } from '@/game/fx/spiderVolt'
 import { generateMap, cellCenter, CELL } from '@/game/world/levelGen'
 import { createNav } from '@/game/world/nav'
 import { createMiniBoss, startMiniBoss, updateMiniBoss } from '@/game/sim/miniBosses'
@@ -83,7 +84,7 @@ const fightUnseeded = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orb
     player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
     combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: () => floor.push(t), release: () => {} },
+    markers: { spawn: () => floor.push(t), lane: () => floor.push(t), release: () => {} },
     shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: (_s: Enemy | null, _d: number, h: { blockable: boolean }) => {
       hits.push({ t, state: e.state, attack: e.attack, blockable: h.blockable })
@@ -290,6 +291,72 @@ describe('the Arc Spider', () => {
     expect(r.acts).toContain('web')
     expect(r.slows.length).toBeGreaterThan(0)
     for (const s of r.slows) expect(s).toBe(WEB_SLOW)
+  })
+
+  it('shows what hurts while it hurts: pylons stand and lines burn in that attack only, every web where it slows', () => {
+    const scene = new Group()
+    let fell = 0
+    let live = 0
+    let sank = 0
+    let webs = 0
+    // (Not its first draw, out of sight)
+    const lit = (m: SpiderMem): number => m.volt!.root.children.filter((o) => {
+      const u = ((o as Mesh).material as { uniforms?: Record<string, { value: unknown }> } | undefined)?.uniforms
+      return o.visible && u?.uLive?.value === 1 && u.uFloor!.value !== -50
+    }).length
+    const r = fight(ARC_SPIDER as MiniBossSpec, 60, {
+      hurt: 0.45, speed: 0.15,
+      each: (e, w, t) => {
+        if (!e.root.parent) return void scene.add(e.root)
+        const m = e.challenge!.mem as SpiderMem
+        if (!m.volt) return
+        ARC_SPIDER.behaviour.pose(e as Enemy, m, t)
+        const up = m.volt.pylons.filter(p => p.visible)
+        if (e.state === 'act' && e.attack === 'pylons') {
+          // (One Flux walks into is not drawn)
+          m.volt.pylons.forEach((p, k) => {
+            const at = m.pylons[k]
+            if (!at || eyeAt(w, at[0], at[1], 0.34, 0, 1.29)) return
+            expect(p.visible).toBe(true)
+            expect(p.position.x).toBeCloseTo(at[0], 5)
+            expect(p.position.y).toBeCloseTo(0, 5)
+          })
+          expect(lit(m)).toBe(e.st >= ARC_WARN ? m.lines.length : 0)
+          if (e.st >= ARC_WARN) live++
+        } else {
+          expect(lit(m)).toBe(0)
+          if (up.length && e.state === 'tele') {
+            expect(e.attack).toBe('pylons')
+            for (const p of up) expect(p.position.y).toBeGreaterThanOrEqual(0)
+            fell++
+          } else if (up.length) {
+            for (const p of up) expect(p.position.y).toBeLessThanOrEqual(0)
+            sank++
+          }
+        }
+        const slots = m.webs.map(q => q.slot)
+        expect(new Set(slots).size).toBe(slots.length)
+        expect(slots.length).toBeLessThanOrEqual(WEBS)
+        m.volt.webs.forEach((q, k) => {
+          const web = m.webs.find(o => o.slot === k)
+          expect(q.mesh.visible && q.mesh.position.y > -40).toBe(!!web && web.t > 0)
+          if (web && web.t > 0) expect(Math.hypot(q.mesh.position.x - web.x, q.mesh.position.z - web.z)).toBeLessThan(1e-6)
+        })
+        webs = Math.max(webs, slots.length)
+      }
+    })
+    for (const n of [fell, live, sank, webs]) expect(n).toBeGreaterThan(0)
+    // It falls: its webs go with it, its pylons sink, nothing is left hanging
+    const m = r.e.challenge!.mem as SpiderMem
+    r.e.state = 'dead'
+    const w = { player: { x: 99, z: 99 }, fx: { orbBurst: () => {}, emit: () => {}, sparks: () => {} }, shake: () => {}, sfx: () => {} } as unknown as World
+    ARC_SPIDER.behaviour.clear!(w, r.e, m)
+    for (let k = 0; k < 150; k++) {
+      r.e.deathT = k / 60
+      if (r.e.deathT < 1.6) ARC_SPIDER.behaviour.dying(w, r.e, m, 1 / 60)
+      ARC_SPIDER.behaviour.pose(r.e, m, 100 + k / 60)
+    }
+    expect(m.volt!.root.children.filter(o => o.visible)).toHaveLength(0)
   })
 
   it('dashes along the room\'s edge, its legs on the wall side', () => {

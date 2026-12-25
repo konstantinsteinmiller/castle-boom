@@ -57,7 +57,7 @@ float round_(vec2 p, float per) {
 `
 const INK = { uDeep: '#0b4f9e', uMid: '#1f9be4', uLight: '#7be8fb', uFoam: '#f4feff' } as const
 
-const waterMaterial = (vertex: string, fragment: string, uniforms: Record<string, IUniform>, solid = false): ShaderMaterial => new ShaderMaterial({
+export const waterMaterial = (vertex: string, fragment: string, uniforms: Record<string, IUniform>, solid = false): ShaderMaterial => new ShaderMaterial({
   uniforms: { uTime: { value: 0 }, ...Object.fromEntries(Object.entries(INK).map(([k, c]) => [k, { value: new Color(c) }])), ...uniforms },
   vertexShader: vertex,
   fragmentShader: `uniform float uTime;\nuniform vec3 uDeep;\nuniform vec3 uMid;\nuniform vec3 uLight;\nuniform vec3 uFoam;\n${NOISE}${fragment}`,
@@ -299,32 +299,40 @@ export interface FloodRoom { x0: number; z0: number; w: number; h: number }
 
 export class TideWave extends GroundWave {
   private readonly surges: Array<{ mesh: Mesh; mat: ShaderMaterial; of: object | null; seen: number; grow: number }> = []
-  private readonly pool: { disc: Mesh; streams: Mesh; mats: ShaderMaterial[]; seen: number; grow: number }
-  private readonly sea: { mesh: Mesh; mat: ShaderMaterial; seen: number; level: number }
+  private readonly pool: { all: Mesh[]; mats: ShaderMaterial[]; seen: number; grow: number }
+  private readonly sea: { mesh: Mesh; mat: ShaderMaterial; seen: number; level: number } | null = null
 
   /** How high the room's own water stands (m): all of his rides on it. */
   waterline = 0
 
-  constructor() {
-    super(breakerGeometry(sceneQuality() === 'low' ? 44 : 88), () => [breakerMaterial(0)], TIDE_REACH, 2.6, (geo, m) => ticking(new Mesh(geo, m), m, 5))
-    const wall = breakerGeometry(this.low ? 10 : 18)
-    for (let k = 0; k < SURGES; k++) {
+  /** `own`: a mini-boss's (the Puffer Matriarch's): only the rings, so many cuts
+   *  round, and the whirlpool's disc at this share of its width. */
+  constructor(own?: { round: number; pool: number }) {
+    super(breakerGeometry(own?.round ?? (sceneQuality() === 'low' ? 44 : 88)), () => [breakerMaterial(0)], TIDE_REACH, 2.6, (geo, m) => ticking(new Mesh(geo, m), m, 5))
+    const wall = own ? null : breakerGeometry(this.low ? 10 : 18)
+    for (let k = 0; wall && k < SURGES; k++) {
       const mat = breakerMaterial(1)
       this.surges.push({ mesh: ticking(new Mesh(wall, mat), mat, 5), mat, of: null, seen: 0, grow: 0 })
     }
     const disc = waterMaterial(SWIRL_VERT, SWIRL_FRAG, { uGrow: { value: 0 } })
+    const pool = ticking(new Mesh(swirlGeometry(own ? 32 : this.low ? 40 : 64, own ? 6 : this.low ? 8 : 12), disc), disc, 4)
+    this.pool = { all: [pool], mats: [disc], seen: 0, grow: 0 }
+    pool.visible = false
+    this.root.add(pool)
+    if (own) {
+      pool.scale.set(own.pool, 1, own.pool)
+      return
+    }
     const stream = waterMaterial(STREAM_VERT, STREAM_FRAG, { uGrow: { value: 0 } })
     const n = this.low ? 7 : 12
     const streams = arcGeometry(Array.from({ length: n }, (_, k) => [[(k / n) * Math.PI * 2, 4.2 + (k % 3) * 1.1, 0.3 + (k % 4) * 0.13, -3.4 - (k % 2)], [0, 0, 0, 0]] as const), this.low ? 20 : 34)
-    this.pool = {
-      disc: ticking(new Mesh(swirlGeometry(this.low ? 40 : 64, this.low ? 8 : 12), disc), disc, 4),
-      streams: ticking(new Mesh(streams, stream), stream, 6), mats: [disc, stream], seen: 0, grow: 0
-    }
+    this.pool.all.push(ticking(new Mesh(streams, stream), stream, 6))
+    this.pool.mats.push(stream)
     const sea = waterMaterial(FLOOD_VERT, FLOOD_FRAG, { uGrow: { value: 0 }, uDry: { value: Array.from({ length: DRY_MAX }, () => new Vector3()) } })
     const plane = new PlaneGeometry(1, 1)
     plane.rotateX(-Math.PI / 2)
     this.sea = { mesh: ticking(new Mesh(plane, sea), sea, 3.5), mat: sea, seen: 0, level: 0 }
-    for (const o of [...this.surges.map(s => s.mesh), this.pool.disc, this.pool.streams, this.sea.mesh]) {
+    for (const o of [...this.surges.map(s => s.mesh), ...this.pool.all, this.sea.mesh]) {
       o.visible = false
       this.root.add(o)
     }
@@ -355,7 +363,7 @@ export class TideWave extends GroundWave {
   swirl(x: number, z: number): void {
     const p = this.pool
     p.seen = 0.05
-    for (const m of [p.disc, p.streams]) {
+    for (const m of p.all) {
       m.position.set(x, 0, z)
       m.visible = true
     }
@@ -370,6 +378,7 @@ export class TideWave extends GroundWave {
    *  `dry`: said every tick; once that falls silent it drains. */
   flood(room: FloodRoom, level: number, dry: ReadonlyArray<{ x: number; z: number; gone?: boolean }>, r: number): void {
     const s = this.sea
+    if (!s) return
     s.seen = 0.05
     s.level = level
     s.mesh.position.set(room.x0 + room.w / 2, 0, room.z0 + room.h / 2)
@@ -383,7 +392,7 @@ export class TideWave extends GroundWave {
 
   /** How high the flood stands (0..1). */
   get flooding(): number {
-    return this.sea.mesh.visible ? this.sea.level : 0
+    return this.sea?.mesh.visible ? this.sea.level : 0
   }
 
   override update(dt: number, fx: Pick<Particles, 'emit'>): void {
@@ -400,14 +409,14 @@ export class TideWave extends GroundWave {
       }
     }
     const p = this.pool
-    if (p.disc.visible) {
+    if (p.all[0]!.visible) {
       p.seen -= dt
       p.grow = Math.min(1, Math.max(0, p.grow + (p.seen > 0 ? dt : -dt) / SWIRL_S))
       for (const m of p.mats) m.uniforms.uGrow!.value = p.grow
-      if (p.grow <= 0) p.disc.visible = p.streams.visible = false
+      if (p.grow <= 0) for (const m of p.all) m.visible = false
     }
     const s = this.sea
-    if (s.mesh.visible) {
+    if (s?.mesh.visible) {
       s.seen -= dt
       if (s.seen <= 0) s.level -= dt / 0.5
       s.mesh.position.y = 0.04 + FLOOD_DEEP * Math.max(0, s.level) + 0.012 * Math.sin(arcTime() * 2.1)
@@ -431,7 +440,7 @@ export const spray = (fx: Pick<Particles, 'emit'>, x: number, z: number, vx: num
   color: Math.random() < 0.5 ? '#8fdcf8' : '#2f9fe0', size: 0.16 + Math.random() * 0.1, sizeEnd: 0.04, life: 0.5, gravity: 11
 })
 
-function ticking(mesh: Mesh, m: ShaderMaterial, order: number): Mesh {
+export function ticking(mesh: Mesh, m: ShaderMaterial, order: number): Mesh {
   mesh.frustumCulled = false
   mesh.renderOrder = order
   mesh.onBeforeRender = () => {

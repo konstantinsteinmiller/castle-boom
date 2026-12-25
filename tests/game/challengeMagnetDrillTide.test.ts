@@ -15,6 +15,8 @@ vi.mock('@/game/world/textures', async (orig) => {
   const { Texture } = await import('three')
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
+import { Group, Vector3 } from 'three'
+import { elementWave } from '@/game/fx/groundWave'
 import { generateMap, cellCenter, CELL } from '@/game/world/levelGen'
 import { createNav } from '@/game/world/nav'
 import { createMiniBoss, startMiniBoss, updateMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
@@ -29,7 +31,7 @@ import {
 import {
   PUFFER_MATRIARCH, PUFFER_MATRIARCH_AI, INTRO_T as PUFFER_INTRO, BOUNCE_TELE, MINE_TELE, MINE_CAP, MINE_ARM, MINE_R, JET_TELE, type PufferMem
 } from '@/game/sim/miniBoss/pufferMatriarch'
-import { lodestoneGolemParts, LODE_SCRAP } from '@/game/models/miniBoss/lodestoneGolem'
+import { lodestoneGolemParts, LODE_SCALE, LODE_SCRAP } from '@/game/models/miniBoss/lodestoneGolem'
 import { burrowWyrmParts, WYRM_SEGS, WYRM_GAP, WYRM_NECK } from '@/game/models/miniBoss/burrowWyrm'
 import { pufferMatriarchParts } from '@/game/models/miniBoss/pufferMatriarch'
 import { weakSpotOf } from '@/game/data/weakspots'
@@ -181,6 +183,62 @@ describe('the Lodestone Golem (Magnet)', () => {
     const m = r.e.challenge!.mem as LodeMem
     expect(m.chunks.length).toBe(LODE_SCRAP)
   })
+
+  it('shows what it does while it does it: the field up as it pulls and gone soon after, lines on every piece it gathers or throws, its slam a coil of its own', () => {
+    const scene = new Group()
+    let full = 0
+    let since = 9
+    let thrown = 0
+    let burst = 0
+    fight(LODESTONE_GOLEM, 60, {
+      hurt: 0.45,
+      each: (e, m, t) => {
+        if (!e.root.parent) return void scene.add(e.root)
+        if (!m.field) return
+        LODESTONE_GOLEM.behaviour.pose(e, m, t)
+        const { wave, bits } = m.field
+        if (e.state === 'alert') return
+        expect(elementWave({}, e)).toBe(wave)
+        // The pull: weaker in its warning than when it drags, and never without it
+        const pulls = (e.state === 'tele' || e.state === 'act') && e.attack === 'pull'
+        since = pulls ? 0 : since + 1 / 60
+        if (since > 0.4) expect(wave.pulling).toBe(0)
+        if (pulls && e.state === 'tele') expect(wave.pulling).toBeLessThan(0.75)
+        if (pulls && e.state === 'act' && e.st > 0.3) { expect(wave.pulling).toBe(1); full++ }
+        const flying = m.chunks.filter(c => c.st === 'fly' || c.st === 'gather').length
+        expect(wave.holding).toBeGreaterThanOrEqual(flying)
+        if (!flying && e.state === 'engage' && e.st > 0.1) expect(wave.holding).toBe(0)
+        thrown = Math.max(thrown, flying)
+        burst = Math.max(burst, bits.active)
+      }
+    })
+    expect(full).toBeGreaterThan(30)
+    expect(thrown).toBe(5)
+    expect(burst).toBeGreaterThan(1)
+  })
+
+  it.each([0, 5])('its thrown scrap comes down on its room\'s floor, %d m up', (floor) => {
+    let landed = 0
+    fight(LODESTONE_GOLEM, 60, {
+      each: (e, m, t) => {
+        const had = e.floor
+        e.floor = floor
+        for (const c of m.chunks) {
+          if (c.st !== 'fly' || c.t < FLING_FLIGHT * 0.93) continue
+          c.fy = floor + 3
+          e.root.position.set(e.x, e.y, e.z)
+          LODESTONE_GOLEM.behaviour.pose(e, m, t)
+          // (The mission lifts its root onto the floor after the pose)
+          const y = e.root.position.y + floor + m.pose.scrap[c.n]!.y * LODE_SCALE
+          expect(y - floor).toBeGreaterThan(0)
+          expect(y - floor).toBeLessThan(1.6)
+          landed++
+        }
+        e.floor = had
+      }
+    })
+    expect(landed).toBeGreaterThan(3)
+  })
 })
 
 describe('the Burrow Wyrm (Drill)', () => {
@@ -259,6 +317,37 @@ describe('the Burrow Wyrm (Drill)', () => {
     expect(underAtTravelEnd).toBe(true)
     expect(sawUp).toBe(true)
     expect(surfaced).toBeGreaterThan(60)
+  })
+
+  it('breaks the floor as it goes: a hole where it dives, a mound and a furrow while it is buried (and so not drawn), the ground heaved up as far as it hits', () => {
+    const scene = new Group()
+    const seen = { bored: 0, run: 0, wrong: 0, heaved: 0 }
+    let still = 0
+    fight(BURROW_WYRM, 45, {
+      each: (e, m, t) => {
+        if (!e.root.parent) return void scene.add(e.root)
+        if (!m.earth) return
+        // (As the mission does: what is buried is not posed)
+        if (!e.buried) BURROW_WYRM.behaviour.pose(e, m, t)
+        expect(e.spill).toBeTruthy()
+        const { wave } = m.earth
+        if (e.state === 'tele' && e.attack === 'dive' && e.st > DIVE_TELE * 0.6) { expect(wave.holed).toBeGreaterThan(0); seen.bored++ }
+        const runs = e.state === 'act' && e.attack === 'dive' && e.st > 0.4
+        if (runs) {
+          expect(wave.digging).toBe(1)
+          if (m.earth.furrowed > 3) seen.run++
+          else seen.wrong++
+        }
+        if (e.state === 'act' && e.attack === 'erupt' && e.st > 0.1 && e.st < 0.2) { expect(wave.front).toBeGreaterThan(0); seen.heaved++ }
+        // Up on the floor it leaves no new furrow, and the old one settles
+        still = e.state === 'alert' || e.attack === 'dive' || e.attack === 'erupt' ? 0 : still + 1 / 60
+        if (still > 3) expect(m.earth.furrowed).toBe(0)
+      }
+    })
+    expect(seen.bored).toBeGreaterThan(5)
+    expect(seen.run).toBeGreaterThan(30)
+    expect(seen.wrong).toBeLessThan(seen.run * 0.1)
+    expect(seen.heaved).toBeGreaterThan(3)
   })
 
   it('takes damage only in its head: its armoured segments catch shots with a TINK', () => {
@@ -361,6 +450,67 @@ describe('the Puffer Matriarch (Tide)', () => {
     expect(back).toBe(true)
     // Her mines are hers, never machines of their own: nothing to farm.
     expect(machines).toBe(1)
+  })
+
+  it('has water for all of it: a pool and a breaker as she surfaces, one under every landing and burst, the jet down to the floor, which stays wet a while', () => {
+    const scene = new Group()
+    const seen = { pool: 0, landed: 0, jet: 0, wet: 0, burst: 0 }
+    // (The harness has drawn this tick already: a new ring is one step out)
+    const fresh = (front: number, what: string): void => { expect(front, what).toBeGreaterThan(0); expect(front, what).toBeLessThan(0.2) }
+    let run = 0
+    let mines = 0
+    let idle = 0
+    fight(PUFFER_MATRIARCH, 120, {
+      drawn,
+      each: (e, m, t) => {
+        if (!e.root.parent) return void scene.add(e.root)
+        if (!m.water) return
+        const { wave } = m.water
+        const front = wave.front
+        if (e.state === 'alert' && wave.swirling > 0.9) seen.pool++
+        if (e.state === 'act' && e.attack === 'bounce') {
+          if (Math.floor(m.run / 3.2) > Math.floor(run / 3.2)) { fresh(front, 'landed'); seen.landed++ }
+          run = m.run
+        } else run = 0
+        // (No ring anywhere but where one lands or bursts: no wave she has not made)
+        if (m.mines.length < mines && e.state !== 'act') { fresh(front, 'burst'); seen.burst++ }
+        mines = m.mines.length
+        if (e.state === 'act' && e.attack === 'jet' && e.st > 0.5) { expect(m.water.jetting).toBeGreaterThan(2); seen.jet++ }
+        if (e.state === 'recover' && e.attack === 'jet' && e.st > 0.3) { expect(m.water.jetting).toBe(0); expect(m.water.wetted).toBe(true); seen.wet++ }
+        idle = e.attack === 'jet' && e.state !== 'recover' ? 0 : idle + 1 / 60
+        if (idle > 4) expect(m.water.wetted).toBe(false)
+      }
+    })
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(what === 'burst' || what === 'landed' ? 1 : 10)
+  })
+
+  it.each([0, 5])('her mines float over her room\'s floor and the jet\'s arc lies on it, %d m up', (floor) => {
+    let mine = 0
+    let arc = 0
+    const at = new Vector3()
+    fight(PUFFER_MATRIARCH, 40, {
+      drawn,
+      each: (e, m, t) => {
+        // (As the mission draws her: posed, then lifted)
+        const had = e.floor
+        e.floor = floor
+        e.root.position.set(e.x, e.y, e.z)
+        PUFFER_MATRIARCH.behaviour.pose(e, m, t)
+        e.root.position.y += floor
+        e.root.updateMatrixWorld(true)
+        for (const b of m.mines) {
+          b.rig.root.getWorldPosition(at)
+          if (b.t < 0.5) continue
+          expect(Math.abs(at.y - floor - 1.1)).toBeLessThan(0.15)
+          expect(Math.hypot(at.x - b.x, at.z - b.z)).toBeLessThan(0.05)
+          mine++
+        }
+        if (m.arcOn) { expect(m.arc!.getWorldPosition(at).y).toBeCloseTo(floor + 0.05, 3); arc++ }
+        e.floor = had
+      }
+    })
+    expect(mine).toBeGreaterThan(60)
+    expect(arc).toBeGreaterThan(30)
   })
 
   it('stays inside her room as she bounces, and is solid to Flux', () => {

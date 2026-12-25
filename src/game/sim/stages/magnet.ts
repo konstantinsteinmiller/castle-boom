@@ -101,7 +101,7 @@ export class MagnetFeature implements StageFeature {
         host.propParent(px, pz).add(panel.root)
       }
       const rt: RailRt = { def, y, sign: 1, clock: 1, mesh, panel, px, py, pz, nx, nz, flash: 0 }
-      this.paint(rt, 1)
+      this.paint(rt)
       return rt
     })
   }
@@ -123,10 +123,9 @@ export class MagnetFeature implements StageFeature {
       r.flash = Math.max(0, r.flash - dt)
       const soon = flipSoon(r.def, time)
       // The flicker of a coming flip; the hum when Flux is on it.
-      const alpha = soon ? 0.35 + 0.65 * (Math.sin(time * 40) > 0 ? 1 : 0) : 1
+      const hot = soon ? 0.5 + 0.5 * Math.sin(time * 26) : 0
       if (soon && this.on(r, p) && Math.sin(time * 40) > 0.95) this.host.sfx('uiClick', p.x, p.z)
-      this.paint(r, alpha)
-      r.mesh.mat.uniforms.uTime!.value = time
+      this.paint(r, hot)
     }
   }
 
@@ -149,7 +148,7 @@ export class MagnetFeature implements StageFeature {
       r.flash = PANEL_FLASH
       this.host.sfx('uiClick', r.px, r.pz)
       this.host.sfx('energy', r.px, r.pz)
-      this.paint(r, 1)
+      this.paint(r)
       return true
     }
     return false
@@ -164,7 +163,7 @@ export class MagnetFeature implements StageFeature {
     this.rails.forEach((r, i) => {
       r.sign = s[i] === -1 ? -1 : 1
       r.clock = clockSign(r.def, this.t)
-      this.paint(r, 1)
+      this.paint(r)
     })
   }
 
@@ -178,11 +177,10 @@ export class MagnetFeature implements StageFeature {
     return !t.pit[k] && Math.abs(p.y - t.floor[k]!) < RAIL_DY
   }
 
-  private paint(r: RailRt, alpha: number): void {
+  private paint(r: RailRt, hot = 0): void {
     const s = r.sign * r.clock
     const color = s > 0 ? NORTH : SOUTH
-    setRailPull(r.mesh, r.def.dx * s, r.def.dz * s, color)
-    r.mesh.mat.uniforms.uAlpha!.value = alpha
+    setRailPull(r.mesh, r.def.dx * s, r.def.dz * s, color, this.t, hot)
     if (r.panel) setPanelColor(r.panel, color, 1 + r.flash * 4)
   }
 }

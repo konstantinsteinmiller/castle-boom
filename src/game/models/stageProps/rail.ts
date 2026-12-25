@@ -2,6 +2,7 @@ import { Group, Mesh, MeshBasicMaterial, Color, type BufferGeometry } from 'thre
 import { rcyl, rbox, sph, torus, xform, paint, paintBy, merge } from '../kit'
 import { toonVC, glowVC, outlineMat } from '../toon'
 import type { Theme } from '../../world/themes'
+import { PlateMark, skirt } from './plate'
 
 /**
  * The volt stage's props (`sim/stages/rail.ts`, `sim/stages/shock.ts` drive
@@ -14,9 +15,6 @@ import type { Theme } from '../../world/themes'
 
 const DANGER_YELLOW = '#ffc21a'
 const DANGER_BLACK = '#1b1d24'
-
-const stripes = (per: number) => (x: number, y: number, z: number) =>
-  (Math.floor((x + z + y * 0.6) * per) & 1 ? DANGER_YELLOW : DANGER_BLACK)
 
 const assemble = (toonParts: BufferGeometry[], glowParts: BufferGeometry[], outline = 0.03): Group => {
   const root = new Group()
@@ -87,7 +85,7 @@ export const buildRail = (theme: Theme, points: ReadonlyArray<{ x: number; y: nu
       if (top - foot > 1) {
         const hgt = top - foot
         toon.push(paintBy(xform(rcyl(0.26, hgt, 0.05, 10), [c.x, foot + hgt / 2, c.z]), (_x, y) => (Math.floor(y * 0.8) & 1 ? theme.pipe : theme.pilaster)))
-        toon.push(paintBy(xform(rbox(0.9, 0.3, 0.9, 0.4, 8, 6), [c.x, top, c.z]), stripes(2.2)))
+        toon.push(xform(paint(rbox(0.9, 0.3, 0.9, 0.2, 8, 6), DANGER_BLACK), [c.x, top, c.z]), xform(skirt(0.456, 0.456, -0.09, 0.09, 0.3), [c.x, top, c.z]))
       }
     }
   }
@@ -157,7 +155,8 @@ export const buildQuadcopter = (theme: Theme): CartMesh => {
 export const quadcopterParts = (theme: Theme): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
-  toon.push(paintBy(xform(rbox(2.5, 0.2, 2.6, 0.2), [0, -0.12, 0]), stripes(1.6)))
+  toon.push(xform(paint(rbox(2.5, 0.2, 2.6, 0.2), DANGER_BLACK), [0, -0.12, 0]))
+  toon.push(skirt(1.262, 1.312, -0.18, -0.06))
   toon.push(xform(paint(rbox(2.2, 0.05, 2.3, 0.2), '#2a2d3e'), [0, 0.0, 0]))
   for (const sx of [-1, 1]) toon.push(xform(paint(rbox(0.12, 0.5, 2.5, 0.3), theme.pilaster), [sx * 1.2, 0.25, 0]))
   // The cargo pod between the skids, clear of the floor.
@@ -185,7 +184,8 @@ export const quadcopterParts = (theme: Theme): { toon: BufferGeometry[]; glow: B
 export const buildCart = (theme: Theme): CartMesh => {
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
-  toon.push(paintBy(xform(rbox(2.5, 0.36, 2.6, 0.25), [0, -0.2, 0]), stripes(1.6)))
+  toon.push(xform(paint(rbox(2.5, 0.36, 2.6, 0.25), DANGER_BLACK), [0, -0.2, 0]))
+  toon.push(skirt(1.262, 1.312, -0.31, -0.09))
   toon.push(xform(paint(rbox(2.2, 0.05, 2.3, 0.2), '#2a2d3e'), [0, 0.0, 0]))
   for (const sx of [-1, 1]) {
     toon.push(xform(paint(rbox(0.2, 0.62, 2.5, 0.3), DANGER_YELLOW), [sx * 1.18, 0.25, 0]))
@@ -237,30 +237,26 @@ export const buildMineCart = (theme: Theme): CartMesh => {
 export interface ShockPanelMesh {
   root: Group
   /** The grid's colour: dark at rest, amber in the warning, white-hot live. */
-  mat: MeshBasicMaterial
+  mat: { color: Color }
+  mark: PlateMark
 }
 
 /**
  * An electrified floor panel filling a cell (`size` m square), its top a
- * few centimetres over the floor at the group's origin: a dark plate in a
- * hazard-striped frame, a glowing grid on it.
+ * few centimetres over the floor at the group's origin: a dark plate, its mark
+ * on it (`plate.ts`): a striped rim with teeth, a bolt, the fill that closes in
+ * before it goes live.
  */
 export const buildShockPanel = (size: number): ShockPanelMesh => {
-  const toon: BufferGeometry[] = []
-  // Its striped rim (0.16 wide on its edge) stays inside its cell: two
-  // panels side by side had their rims in one another, in one plane.
-  const s = size - 0.2
-  toon.push(xform(paint(rbox(s, 0.06, s, 0.2, 8, 4), '#1d2038'), [0, 0.01, 0]))
-  for (const [x, z, w, d] of [[0, -s / 2, s, 0.16], [0, s / 2, s, 0.16], [-s / 2, 0, 0.16, s], [s / 2, 0, 0.16, s]] as const) {
-    toon.push(paintBy(xform(rbox(w, 0.08, d, 0.3, 8, 4), [x, 0.02, z]), stripes(2.4)))
-  }
-  const root = assemble(toon, [], 0.015)
-  const grid: BufferGeometry[] = []
-  for (let n = -1; n <= 1; n++) {
-    grid.push(xform(rbox(s * 0.9, 0.03, 0.07, 0.6, 6, 4), [0, 0.05, n * s * 0.28]))
-    grid.push(xform(rbox(0.07, 0.03, s * 0.9, 0.6, 6, 4), [n * s * 0.28, 0.05, 0]))
-  }
-  const mat = new MeshBasicMaterial({ color: new Color('#2a3a7a'), toneMapped: false })
-  root.add(new Mesh(merge(grid), mat))
-  return { root, mat }
+  // (Inside its cell: two panels side by side never share a plane.)
+  const s = size - 0.14
+  const root = assemble([
+    xform(paint(rbox(s, 0.1, s, 0.14, 12, 6), '#1d2038'), [0, 0, 0]),
+    ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, z]) =>
+      xform(paint(rcyl(0.07, 0.05, 0.02, 8, 1), '#8d95a6'), [x * (s / 2 - 0.15), 0.06, z * (s / 2 - 0.15)]))
+  ], [], 0.015)
+  const mark = new PlateMark('shock', s - 0.06, s - 0.06, '#5a7bff')
+  mark.mesh.position.y = 0.062
+  root.add(mark.mesh)
+  return { root, mat: mark, mark }
 }

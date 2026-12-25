@@ -13,7 +13,7 @@ import type { BossId } from './bosses'
  *                Master's two little clones)
  *   figures/*.bin, figures/lite/*.bin, figures/*.webp
  *                the same for those who are no Core Master: the Crimson, the
- *                Steel Hound, the Icebreaker Brute, the Arc Spider, Flux, the cannon he sees before him (fluxArm), and
+ *                Steel Hound, the Icebreaker Brute, the Arc Spider, the Lodestone Golem, the Burrow Wyrm, the Puffer Matriarch, the Glitch Stalker, the Saw Gyro, the Sentinel Prototype, the Warden, the Bulwark, the Glow Stalker, the Grand Master Bot, Flux, the cannon he sees before him (fluxArm), and
  *                lite/shade.bin, a weak device's Shade (`figureRigs.ts`)
  *   review/*.bin not in the game yet: a sculpt waiting for the owner's yes,
  *                shown by the boss lab only

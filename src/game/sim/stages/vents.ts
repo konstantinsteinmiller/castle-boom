@@ -36,6 +36,8 @@ export const VENT_WARN = 0.8
  *  a little of Flux's body. */
 const JET_HALF = 1.0
 const COLUMN_R = 1.2
+/** A floor column's mark: a little wider, its teeth clear of the grate. */
+const GRATE_MARK = 1.35
 /** Flux's height for a jet at chest height (m). */
 const BODY_H = 1.75
 /** Vents farther than this (m) or this many metres off Flux's floor keep
@@ -152,7 +154,12 @@ export class VentFeature implements StageFeature {
         rt.warned = cyc
         if (near) {
           this.host.sfx(this.style.warnSfx, rt.cx, rt.cz)
-          this.host.markers.spawn(rt.cx, rt.cz, 1.35, VENT_WARN + v.on)
+          // What it will burn: the column's round, or the strip before the wall.
+          if (!v.dx && !v.dz) this.host.markers.spawn(rt.cx, rt.cz, GRATE_MARK, VENT_WARN + v.on, null, undefined, { hold: v.on })
+          else {
+            const mo = ventMouth(v)
+            this.host.markers.lane(mo.x, mo.z, mo.x + v.dx * JET_LEN, mo.z + v.dz * JET_LEN, JET_HALF, VENT_WARN + v.on, null, undefined, { hold: v.on })
+          }
         }
       }
       m.jet.visible = false

@@ -1,13 +1,15 @@
-import { AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three'
+import { Vector3, type Group } from 'three'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { PLAYER_R } from '../constants'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import {
-  buildLodestoneGolem, poseLodestoneGolem, newLodePose, LODE_COLORS, LODE_SCALE, LODE_SCRAP, LODE_HAND_UP, type LodePose
+  buildLodestoneGolem, poseLodestoneGolem, newLodePose, lodePace, LODE_STRIDE, LODE_COLORS, LODE_SCALE, LODE_SCRAP, LODE_HAND_UP, type LodePose
 } from '../../models/miniBoss/lodestoneGolem'
-import { TAU, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
+import { figureRig } from '../../models/figureRigs'
+import { GolemField } from '../../fx/golemField'
+import { TAU, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -19,7 +21,7 @@ import { pushHud } from '../../state/hud'
  * FIELD — it hauls Flux in, knocks him away, and hurls its own scrap.
  *
  *  - PULL then SLAM (red: get out or slide). Both magnets swing up at Flux
- *    and red and blue field rings race inward across the floor round it
+ *    and red and blue field lines run into it across the floor from him
  *    (PULL_TELE); then the field drags him toward it for PULL_T at PULL_S —
  *    under his walk, so running away holds him and a slide breaks free. It
  *    heaves both magnets overhead at once (SLAM_TELE) while a red disc shows
@@ -81,53 +83,37 @@ export interface LodeMem {
   spots: Array<{ x: number; z: number }>
   /** Pieces launched so far in this fling. */
   thrown: number
+  /** This slam's magnets are in the floor. */
+  struck: boolean
   phase2: boolean
-  /** The floor field of the pull (a child of its root, built on first use). */
-  field: Group | null
-  /** The field drawn on the floor right now (the tests read it). */
+  /** What it is drawn with, in the scene beside it, and when last. */
+  layer: Group | null
+  field: GolemField | null
+  drawn: number
+  /** The pull's field over the floor right now (the tests read it). */
   fieldOn: boolean
   stamped: boolean
   side: number
+  /** Its bearing the frame before (how fast it turns). */
+  yaw: number
 }
 
 const fy = (e: Enemy): number => e.floor ?? 0
 
-const FIELD_RINGS = 4
-
-const makeField = (e: Enemy): Group => {
-  const g = new Group()
-  for (let k = 0; k < FIELD_RINGS; k++) {
-    const m = new Mesh(new RingGeometry(0.93, 1, 56), new MeshBasicMaterial({
-      color: new Color(k % 2 ? LODE_COLORS.glowS : LODE_COLORS.glowN), transparent: true, opacity: 0,
-      blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-    }))
-    m.rotation.x = -Math.PI / 2
-    m.renderOrder = 1
-    g.add(m)
-  }
-  g.position.y = 0.05
-  g.visible = false
-  e.root.add(g)
-  return g
+/** What it is drawn with; none without a scene round it (the tests). */
+const makeField = (w: World, e: Enemy, m: LodeMem): GolemField | null => {
+  if (!e.root.parent) return null
+  m.layer = floorLayer(e, m.layer)
+  const f = new GolemField(w.fx, fy(e))
+  m.layer.add(f.root)
+  e.wave = f.wave
+  return f
 }
 
-/** The field rings: racing inward from the field's edge, brighter as `k` grows. */
-const drawField = (m: LodeMem, k: number, time: number, speed: number): void => {
-  const g = m.field
-  if (!g) return
-  g.visible = true
+/** The field runs into it from where Flux stands: `k` 0..1, how strong. */
+const drawField = (w: World, e: Enemy, m: LodeMem, k: number): void => {
+  m.field?.wave.pull(e.x, e.z, w.player.x, w.player.z, k)
   m.fieldOn = true
-  for (let i = 0; i < FIELD_RINGS; i++) {
-    const ring = g.children[i] as Mesh
-    const f = 1 - ((time * speed + i / FIELD_RINGS) % 1)
-    ring.scale.setScalar(1.2 + f * (PULL_FIELD - 1.2))
-    ;(ring.material as MeshBasicMaterial).opacity = (0.15 + 0.55 * k) * Math.min(1, (1 - f) * 4) * Math.min(1, f * 6)
-  }
-}
-
-const hideField = (m: LodeMem): void => {
-  if (m.field) m.field.visible = false
-  m.fieldOn = false
 }
 
 const ready = (m: LodeMem): number => m.chunks.filter(c => c.st === 'orbit').length
@@ -152,7 +138,7 @@ const pick = (e: Enemy, m: LodeMem, d: number): Attack | null => {
   return ready(m) > 0 ? firstInReach(LODE_REACH, d, a, 'fling') : firstInReach(LODE_REACH, d, a)
 }
 
-const begin = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room): void => {
+export const beginGolem = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room): void => {
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
@@ -162,10 +148,10 @@ const begin = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room): void => {
   e.teleRed = true
   if (a === 'pull') {
     e.teleDur = PULL_TELE
-    m.field ??= makeField(e)
     w.sfx('alert', e.x, e.z)
   } else if (a === 'slam') {
     e.teleDur = SLAM_TELE
+    m.struck = false
     // The reach of the shockwave, on the floor for the heave and the wave.
     w.markers.spawn(e.x, e.z, SLAM_R, SLAM_TELE + SLAM_R / SLAM_SPEED, e)
     w.sfx('charge2', e.x, e.z)
@@ -194,6 +180,23 @@ const begin = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room): void => {
   }
 }
 
+/** Its feet's phase at most (rad/s). */
+const STEP_MAX = 20
+
+/** Which way it goes, as it sees it, and how fast it turns: what its feet do. */
+const stride = (e: Enemy, m: LodeMem, dt: number): void => {
+  const p = m.pose
+  const turned = Math.atan2(Math.sin(e.yaw - m.yaw), Math.cos(e.yaw - m.yaw))
+  m.yaw = e.yaw
+  if (dt <= 0) return
+  const vx = (e.x - e.px) / dt
+  const vz = (e.z - e.pz) / dt
+  p.vx = ease(p.vx, vx * Math.cos(e.yaw) - vz * Math.sin(e.yaw), 12, dt)
+  p.vz = ease(p.vz, vx * Math.sin(e.yaw) + vz * Math.cos(e.yaw), 12, dt)
+  p.turn = ease(p.turn, turned / dt, 12, dt)
+  p.step += Math.min(STEP_MAX, LODE_STRIDE * lodePace(p)) * dt
+}
+
 /** The scrap's own clock: flights landing, thrown pieces growing back. */
 const tickScrap = (w: World, e: Enemy, m: LodeMem, dt: number): void => {
   const y0 = fy(e)
@@ -205,9 +208,10 @@ const tickScrap = (w: World, e: Enemy, m: LodeMem, dt: number): void => {
     c.t = 0
     w.shocks.spawn(c.tx, y0 + 0.06, c.tz, SCRAP_R, LODE_COLORS.glowN, 0.35)
     w.fx.sparks(c.tx, y0 + 0.3, c.tz, '#ffe07a', 12, 6, 0.2)
+    m.field?.burst(c.tx, y0 + 0.35, c.tz, 1.15)
     w.sfx('bonk', c.tx, c.tz)
     if (e.state !== 'dead' && near(w, c.tx, c.tz, SCRAP_R)) {
-      w.hitPlayer(e, Math.round(e.dmg * 0.8), { blockable: false, fromX: c.tx, fromZ: c.tz, kind: 'aoe' })
+      w.hitPlayer(e, Math.round(e.dmg * 0.8), { blockable: false, fromX: c.tx, fromZ: c.tz, kind: 'aoe', lob: true })
     }
   }
 }
@@ -232,14 +236,57 @@ const launch = (w: World, e: Enemy, m: LodeMem): void => {
   w.sfx('lob', e.x, e.z)
 }
 
+const _v = new Vector3()
+
+/** Both magnets go into the floor, this long after it lets them fall (s): it splinters. */
+const STRIKE_AT = 0.1
+const strike = (e: Enemy, m: LodeMem): void => {
+  m.struck = true
+  for (const s of [-1, 1]) {
+    const a = e.yaw + s * 0.62
+    m.field?.burst(e.x + Math.sin(a) * 1.8, fy(e) + 0.15, e.z + Math.cos(a) * 1.8, 0.8)
+  }
+}
+
+/** How far behind a thrown piece its lines reach, of its flight. */
+const TRAIL = 0.24
+
+/** The lines its scrap hangs on: to its core as the field wakes, to its hand
+ *  as it gathers, along its way as it flies. */
+const lines = (e: Enemy, m: LodeMem, wake: number): void => {
+  const f = m.field!
+  const s = LODE_SCALE
+  const [cy, sy] = [Math.cos(e.yaw), Math.sin(e.yaw)]
+  const { x: rx, y: ry, z: rz } = e.root.position
+  for (const c of m.chunks) {
+    if (c.st === 'fly') {
+      const k = Math.min(1, c.t / FLING_FLIGHT)
+      const from = Math.max(0, k - TRAIL)
+      const at = (q: number): [number, number, number] => [c.fx + (c.tx - c.fx) * q, c.fy + (fy(e) + 0.25 - c.fy) * q + SCRAP_ARC * 4 * q * (1 - q), c.fz + (c.tz - c.fz) * q]
+      f.tether(c.n, ...at(from), ...at(k), 1, SCRAP_ARC * (k - from) ** 2)
+      continue
+    }
+    const waking = e.state === 'alert' && wake > 0 && wake < 1
+    if (c.st !== 'gather' && !waking) continue
+    const p = m.pose.scrap[c.n]!
+    const [x, y, z] = [rx + (p.x * cy + p.z * sy) * s, ry + p.y * s, rz + (-p.x * sy + p.z * cy) * s]
+    if (waking) f.tether(c.n, rx, ry + 1.2 * s, rz, x, y, z, Math.min(1, wake * 6, (1 - wake) * 3), 0.6)
+    else {
+      e.rig.bones.handR!.getWorldPosition(_v)
+      f.tether(c.n, _v.x, _v.y, _v.z, x, y, z, Math.min(1, c.t / 0.25), 0.12)
+    }
+  }
+}
+
 export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
   init: () => ({
-    pose: newLodePose(), vel: {}, attack: '', spots: [], thrown: 0, phase2: false, field: null, fieldOn: false, stamped: false, side: 1,
+    pose: newLodePose(), vel: {}, attack: '', spots: [], thrown: 0, struck: false, phase2: false, layer: null, field: null, drawn: -1, fieldOn: false, stamped: false, side: 1, yaw: 0,
     chunks: Array.from({ length: LODE_SCRAP }, (_, n) => ({ st: 'orbit' as const, t: 0, fx: 0, fy: 0, fz: 0, tx: 0, tz: 0, n }))
   }),
 
   intro(w, e, m, _room, dt) {
     const p = m.pose
+    m.field ??= makeField(w, e, m)
     faceTo(e, w.player.x, w.player.z, 2, dt)
     // Crouched dark; it switches on at 0.8 s (the scrap spirals in, `pose`), stamps at 1.9 s.
     const on = e.st > 0.8 ? 1 : 0
@@ -252,10 +299,12 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
     if (e.st > 1.9 && !m.stamped) {
       m.stamped = true
       w.shocks.spawn(e.x, fy(e) + 0.06, e.z, 3.5, LODE_COLORS.glowS, 0.5)
+      m.field?.burst(e.x + Math.sin(e.yaw) * 0.9, fy(e) + 0.15, e.z + Math.cos(e.yaw) * 0.9, 0.9)
       w.shake(0.35)
       w.sfx('stomp', e.x, e.z)
     }
     p.slam = sprung(p.slam, m.vel, 'slam', e.st > 1.75 && e.st < 2.2 ? 1 : 0, 10, dt)
+    m.yaw = e.yaw
     if (e.st >= INTRO_T) {
       p.sleep = 0
       return true
@@ -265,6 +314,8 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
 
   fight(w, e, m, room, dt) {
     const p = m.pose
+    m.field ??= makeField(w, e, m)
+    e.wave = m.field?.wave // (the lab hands a field on to its next one)
     const d = distToPlayer(w, e)
     tickScrap(w, e, m, dt)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
@@ -295,7 +346,7 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
         walk = 1
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        if (a) beginGolem(w, e, m, a, room)
         break
       }
       case 'tele': {
@@ -305,16 +356,7 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
         if (m.attack === 'pull') {
           pull = Math.min(1, k * 2)
           faceTo(e, w.player.x, w.player.z, 3, dt)
-          drawField(m, k, e.st, 0.9)
-          // Sparks of both poles drawn in off the floor.
-          if (Math.random() < 0.5) {
-            const a = Math.random() * TAU
-            const r = 3 + Math.random() * 5
-            w.fx.emit({
-              x: e.x + Math.sin(a) * r, y: fy(e) + 0.2, z: e.z + Math.cos(a) * r, vx: -Math.sin(a) * 4, vz: -Math.cos(a) * 4,
-              color: Math.random() < 0.5 ? LODE_COLORS.glowN : LODE_COLORS.glowS, size: 0.3, sizeEnd: 0.05, life: 0.5
-            })
-          }
+          drawField(w, e, m, 0.3 + 0.4 * k)
         } else if (m.attack === 'slam') {
           heave = Math.min(1, k * 1.8)
           // The pull's lean lets go as the arms go up.
@@ -332,7 +374,6 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
             w.sfx('energy', e.x, e.z)
           } else if (m.attack === 'slam') {
             w.spawnRing(e, e.x, e.z, SLAM_SPEED, SLAM_R, Math.round(e.dmg * 1.1), LODE_COLORS.glowS)
-            w.shocks.spawn(e.x, fy(e) + 0.06, e.z, 2.2, LODE_COLORS.glowN, 0.3)
             w.fx.sparks(e.x, fy(e) + 0.3, e.z, '#ffe07a', 22, 8, 0.25)
             w.shake(0.5)
             w.sfx('stomp', e.x, e.z)
@@ -346,24 +387,16 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
           drag = 1
           heat = 2.2
           faceTo(e, w.player.x, w.player.z, 2, dt)
-          drawField(m, 1, e.st, 1.6)
-          // The field's sparks streaming from him to it.
-          if (Math.random() < 0.6) {
-            const k = Math.random()
-            w.fx.emit({
-              x: w.player.x + (e.x - w.player.x) * k, y: fy(e) + 0.4 + Math.random() * 1.4, z: w.player.z + (e.z - w.player.z) * k,
-              vx: (e.x - w.player.x) * 0.7, vz: (e.z - w.player.z) * 0.7,
-              color: Math.random() < 0.5 ? LODE_COLORS.glowN : LODE_COLORS.glowS, size: 0.25, sizeEnd: 0.04, life: 0.35
-            })
-          }
+          drawField(w, e, m, 1)
           // The drag ends in the slam's heave, no pause between.
           if (e.st >= PULL_T) {
-            hideField(m)
-            begin(w, e, m, 'slam', room)
+            m.fieldOn = false
+            beginGolem(w, e, m, 'slam', room)
           }
         } else if (m.attack === 'slam') {
           slam = 1
           heat = 2
+          if (!m.struck && e.st >= STRIKE_AT) strike(e, m)
           if (e.st >= SLAM_R / SLAM_SPEED + 0.1) { e.state = 'recover'; e.st = 0 }
         } else {
           // One piece after another, each to its ring; over when the last has landed.
@@ -390,11 +423,12 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
         break
       }
     }
-    if (!(e.state === 'tele' && m.attack === 'pull') && !(e.state === 'act' && m.attack === 'pull')) hideField(m)
+    if (!(e.state === 'tele' && m.attack === 'pull') && !(e.state === 'act' && m.attack === 'pull')) m.fieldOn = false
     keepInRoom(e, room)
     const moved = Math.hypot(e.x - e.px, e.z - e.pz)
     p.walk = ease(p.walk, walk * Math.min(1, moved / Math.max(1e-4, dt) / 1.5), 8, dt)
     p.phase += moved * 2.6
+    stride(e, m, dt)
     p.pull = sprung(p.pull, m.vel, 'pull', pull, 10, dt)
     p.drag = sprung(p.drag, m.vel, 'drag', drag, 10, dt)
     p.heave = sprung(p.heave, m.vel, 'heave', heave, 10, dt)
@@ -407,10 +441,10 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
   dying(w, e, m, dt) {
     const p = m.pose
     tickScrap(w, e, m, dt)
-    hideField(m)
     p.dying = Math.min(1, e.deathT / 1.1)
     for (const k of ['pull', 'drag', 'heave', 'slam', 'wind', 'throw'] as const) p[k] = sprung(p[k], m.vel, k, 0, 8, dt)
     p.walk = ease(p.walk, 0, 8, dt)
+    for (const k of ['vx', 'vz', 'turn'] as const) p[k] = ease(p[k], 0, 12, dt)
     p.heat = ease(p.heat, 0.4 + Math.random() * 2, 12, dt)
     // The field fails: the scrap drops (pose), the plates spit sparks.
     if (Math.random() < dt * 14) {
@@ -429,7 +463,8 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
     // dropping as it dies.
     const s = LODE_SCALE
     const rx = e.root.position.x
-    const ry = e.root.position.y
+    // (Its root is lifted onto its room's floor after this)
+    const ry = e.root.position.y + fy(e)
     const rz = e.root.position.z
     const cy = Math.cos(e.yaw)
     const sy = Math.sin(e.yaw)
@@ -473,10 +508,16 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
       sp.spin = time * (1.3 + (c.n % 3) * 0.6) + c.n
     }
     poseLodestoneGolem(e.rig, p)
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.25, time - m.drawn))
+    m.drawn = time
+    if (!m.field) return
+    if (e.state !== 'dead') lines(e, m, wake)
+    m.field.update(dt)
   },
 
-  clear(_w, _e, m) {
-    hideField(m)
+  clear(_w, e, m) {
+    m.fieldOn = false
+    if (e.state === 'dead') m.field?.clear()
     // A stun or its death mid-fling: the field drops. The pieces in its hand
     // fall back into orbit, the ones in the air fizzle out harmlessly.
     for (const c of m.chunks) {
@@ -498,6 +539,6 @@ export const LODESTONE_GOLEM: MiniBossSpec<LodeMem> = {
     weak: { part: 'back', up: 1.21 * LODE_SCALE, fwd: -0.55 * LODE_SCALE, side: 0, r: 0.3 },
     color: LODE_COLORS.south
   },
-  build: () => buildLodestoneGolem(),
+  build: () => figureRig('lodestoneGolem') ?? buildLodestoneGolem(),
   behaviour: LODESTONE_GOLEM_AI
 }

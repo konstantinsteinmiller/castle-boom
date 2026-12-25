@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/game/fx/markers', async () => {
   const { Mesh, Group } = await import('three')
-  return { makeBlobShadow: () => new Mesh(), makeTeleRing: () => new Group(), setTeleRing: () => {} }
+  return { TELE_ORANGE: '#ffa21f', makeBlobShadow: () => new Mesh(), makeTeleRing: () => new Group(), setTeleRing: () => {} }
 })
 
 import { createEnemy, updateEnemy } from '@/game/sim/enemies'

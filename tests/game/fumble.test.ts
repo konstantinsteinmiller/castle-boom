@@ -77,6 +77,7 @@ const rig = (o: { tutorial?: boolean } = {}) => {
   const shots: Spawn[] = []
   m.system = {
     shots: [],
+    bursts: { spawn: () => {} },
     spawnPlayerShot: (...a: Spawn) => { shots.push(a) }
   } as unknown as Mission['system']
   hud.phase = 'play'

@@ -1,6 +1,7 @@
 import {
-  Mesh, MeshBasicMaterial, RingGeometry, AdditiveBlending, DoubleSide, Color, type Scene, type Object3D
+  Color, type Mesh, type Scene, type Object3D
 } from 'three'
+import { FloorTell } from '../fx/floorTell'
 import type { Enemy, Shot } from './world'
 import type { MapData, Room } from '../world/levelGen'
 import { CELL, cellCenter } from '../world/levelGen'
@@ -268,21 +269,15 @@ export class LessonDirector {
   private doneId: LessonId | null = null
   private donePos: [number, number, number] = [0, 0, 0]
   private ring: Mesh
-  private ringMat: MeshBasicMaterial
+  private mark: FloorTell
 
   constructor(host: LessonHost, opts: { guided?: boolean } = {}) {
     this.host = host
     this.guided = !!opts.guided
-    // The glow under a lesson's crate. Same material parameters as the
-    // mission's walk marker, so it shares that (precompiled) program.
-    this.ringMat = new MeshBasicMaterial({
-      color: new Color(PAL.glowCyan), transparent: true, opacity: 0, blending: AdditiveBlending,
-      depthWrite: false, side: DoubleSide, toneMapped: false
-    })
-    this.ring = new Mesh(new RingGeometry(0.95, 1.2, 40), this.ringMat)
-    this.ring.rotation.x = -Math.PI / 2
+    // The ring under a lesson's crate: a friendly mark.
+    this.mark = new FloorTell().disc(1.2).look('safe', new Color(PAL.glowCyan))
+    this.ring = this.mark.mesh
     this.ring.position.y = 0.04
-    this.ring.visible = false
     host.scene.add(this.ring)
   }
 
@@ -901,8 +896,7 @@ export class LessonDirector {
     for (const t of [this.target, this.demoTarget]) this.animateTarget(t, dt)
     if (this.ring.visible) {
       const k = (h.time * 0.9) % 1
-      this.ring.scale.setScalar(0.85 + k * 0.4)
-      this.ringMat.opacity = 0.7 * (1 - k)
+      this.mark.disc(1.05 + 0.15 * Math.sin(k * Math.PI)).set(0, h.time)
     }
   }
 

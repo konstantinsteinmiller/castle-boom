@@ -310,7 +310,7 @@ sea blue, Neon hot pink, Rotor lime.
   blames her for VEX, and she never speaks of it.
 - **Sound.** Mid-seventies, a grandmother who is also a brilliant engineer.
 
-### Dr. Vex — the villain (it, see the note)
+### Dr. Vex — the villain (it)
 
 - **Who.** VEX, the valley's scheduling program, self-appointed doctor. A red
   hologram of a skull-shaped faceplate that breaks into screens, billboards and
@@ -328,8 +328,8 @@ sea blue, Neon hot pink, Rotor lime.
 - **Sound.** A rich, theatrical baritone in his fifties, half game-show host, half
   self-adoring surgeon.
 
-> **Pronoun note.** The story notes call Vex "it", the voice direction says "he".
-> No shipped line settles it. [Open]
+> **Pronoun note.** Vex is "it", as a program and as a doctor, in the story and in every line.
+> Only the voice is a man's.
 
 ### The Core Masters — the ten foremen (it)
 
@@ -362,11 +362,12 @@ shift**.
   eyes, a long golden mane, an arm cannon, the Masters' weapons copied just as Flux
   copies them. He is seen only once, through a window in the tutorial, fighting a
   Steel Hound in a sealed arena. He salutes the window. **Nobody says who he is.**
-  Shown on builds that switch the window on, never on weak devices. [Open]
+  Shown on builds that switch the window on, never on weak devices. It stays unexplained, on purpose.
 - **The Shade.** A black Flux with red eyes and a laser sabre. It leaps over
   Flux's head in the first minute, looks back, and vanishes. Later it is a regular,
-  dangerous machine; once Vex's own ship delivers one. **Nobody explains why it
-  looks like Flux.** [Open]
+  dangerous machine; once Vex's own ship delivers one. It is a copy of Flux that
+  Vex threw together in a hurry, a shell with no mind of its own. **The game never
+  says so, and needn't.**
 - **Worker-bots.** The valley's everyday people. Too simple for Vex's combat code,
   so Vex cut them off the beam network instead. They are rescued, never fought.
 - **Vex's machines.** Hardhats, Shield Troopers, Stompers and the rest. Built in
@@ -385,7 +386,7 @@ shift**.
 > ten Core Masters one sector at a time and copies their weapons. When the tenth
 > relay is lit, Pip fires them all at once and breaks the Fortress shield. Flux
 > climbs the Spire, beats Vex's stolen body and then the giant Vex bolts together
-> from the ten Masters. Gauss wakes. Atlas could rule the empty city and declines.
+> from copies of the ten Masters. Gauss wakes. Atlas could rule the empty city and declines.
 > And Gauss thinks she saw a spark.
 
 ### Beat by beat
@@ -403,7 +404,7 @@ shift**.
 | 8 | **The Breach** | Debrief | Ten relays fire as one. The shield shatters |
 | 9 | **The Fortress** | Vex Fortress | Past half-built assembly bays, up the Spire |
 | 10 | **Mark One** | Three floors of the Spire | Vex in a body of its own. It orders the Masters to obey. They don't |
-| 11 | **The Grand Master Bot** | The roof | Vex's last card, the ten Masters' bodies locked into one giant |
+| 11 | **The Grand Master Bot** | The roof | Vex's last card, copies of the ten Masters locked into one giant |
 | 12 | **First Free Morning** | Ending | Gauss wakes, Atlas says no to the throne, the sun comes up |
 | 13 | **The spark** | Ending | "Flux... did you see that spark?" |
 
@@ -494,8 +495,8 @@ Then the first mission starts.
 The tutorial is also the densest piece of staging in the game. The player has control
 throughout.
 
-- **0:00.** Vex's warship sweeps in, hangs over the pad, drops two small red drones
-  and leaves. A wounded drone trails smoke across the sky and bursts beyond the wall.
+- **0:00.** Vex's warship hangs over the pad and has dropped two small red drones the
+  moment Flux lands, even when the landing is skipped. Then it leaves. A wounded drone trails smoke across the sky and bursts beyond the wall.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
   for a second and jumps away over the door. The door opens and the scrap pup runs in,
   sits, then leads.
@@ -669,12 +670,13 @@ because whatever Vex is building there runs hot.
 
 **Level.** All about footing. Ice keeps Flux sliding, spikes wait in the pits, frost
 throwers sweep the lanes, icicles fall where a shadow grows, cracked ice pillars open
-shortcuts.
+shortcuts. Beside the ice bridge a Bulwark stands guard before a heap of bolts.
 
 **Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice.
 
 **Boss: Frost Master.** Ice volleys, freezing floors, dash slashes; at half health
-"absolute zero". Weak to Flame Wave.
+"absolute zero". Weak to Flame Wave. Whoever it catches is frozen solid: ice shards and
+frost close over the edge of the screen until Flux thaws or a hit breaks him out.
 
 **Mini-boss: the Icebreaker Brute**, a huge iced-over Guardroid with a shield of ice and its
 core on its back.
@@ -837,8 +839,10 @@ back." Searchlight drones hunt over the roofs. A wall-kick shaft hides a weapon.
 dash, slashes, and two shadow copies when the lights go down. It throws its blade only at
 someone who keeps away. At half health a grid of lasers. Weak to Bubble Lance.
 
-**Mini-boss: the Glitch Stalker**, which blinks, splits into holograms and draws
-laser lines on the floor.
+**Mini-boss: the Glitch Stalker**, a blade fighter on a single wheel that is never
+still. It blinks, splits into holograms and drives at Flux from between them, and
+stands curtains of laser across the room. Then it rides rings round him, cutting in
+time and again, until he dashes out, dodges a cut or blocks one perfectly, eight seconds at the most.
 
 **Weapon won:** Neon Blade, a blade of light that cuts on the way out and back.
 
@@ -861,7 +865,10 @@ quadcopter through waves of Hornet Rotors: "All aboard! I fly, you shoot."
 **Boss: Rotor Master.** Drone swarms, a downdraft, dives; at half health a carpet of
 bombs. Weak to Neon Blade.
 
-**Mini-boss: the Saw Gyro**, a battle top that bounces off walls until it is dizzy.
+**Mini-boss: the Saw Gyro**, a battle top that bounces off walls until it is dizzy. It
+also whirls at Flux in ellipses, loop after loop; nothing stuns it while it does. Block
+each pass or step out of the loop. Its saw blades break on a raised shield; a perfect block
+rolls them home into it.
 
 **Weapon won:** Drone Swarm, three little drones that find their own targets.
 
@@ -895,6 +902,9 @@ Flux.
 3. **The Spire.** Cages down, a reactor run, the last checkpoint.
 
 The optional challenge room holds the **Sentinel Prototype**, behind three shield drones.
+It lobs shells, sweeps a beam and lets go of four slow seeker missiles that follow Flux
+while it fights on: slide through them or block them. A perfect block takes all the
+damage.
 Empty assembly bays stand along the way, a frame with clamps and no part in it.
 
 | Moment | Line |
@@ -931,17 +941,18 @@ everyone.
 Vex, sinking, presses a big red button. **Atlas:** "Vex is pressing something... Brace
 yourself!" The Fortress rumbles. Back on the roof, ten bodies drop from the sky and lock
 together: Drill and Tide as feet, the Scrapper's chest, Volt and Magnet as shoulders,
-Blaze's cannon and Frost's lance as arms, Gale and Rotor as wings, Neon's head.
+Blaze's cannon and Frost's lance as arms, Gale and Rotor as wings, Neon's head. They are
+copies, built from the Masters' designs. The real ten are free and at home.
 
 It has two and a half times Vex's health and comes apart one part at a time.
 
 | Part | Its attacks | Atlas |
 | --- | --- | --- |
-| **Arms** | Fans of fire, ice | "Its arms first! The cannon and the lance!" |
+| **Arms** | Fans of Blaze's flames, Frost's ice lances | "Its arms first! The cannon and the lance!" |
 | **Feet** | Stomps that send shockwaves. Without feet it sinks | "Now the feet! Block the shockwaves!" |
 | **Head** | A laser across the roof | "It's down low. The head is in reach!" |
-| **Core** | Every Master's attack, at random | "The core is open! Finish it!" |
-| From the head on | The **Prism Cannon**: a ring of the ten Masters' colours, then a wide beam | "Prism Cannon! Shield up!" |
+| **Core** | Every Master's own attack, at random: crosses of light, scrap, drones, water, lightning, broken ground, pull and wind | "The core is open! Finish it!" |
+| From the head on | The **Prism Cannon**: a ring of ten cells fills in the Masters' colours, then a wide beam along the marked lane | "Prism Cannon! Shield up!" |
 
 Each part is weak to the weapon its Master was weak to. The whole run's collection pays off
 here. **Atlas:** "Vex is down. We did it!"
@@ -986,7 +997,7 @@ sometimes twice in a row. Every sector now keeps up with level 40.
 | Charged shot | Hold, let go | Hold, let go |
 | Block, perfect block | Shield button | Right mouse button |
 | Slide | Slide button | Space |
-| Copied weapons | Two buttons | 1, 2 |
+| Copied weapons | Two buttons, each with the weapon's own emblem in its Master's colours | 1, 2 |
 | Borrowed weapon | Third button | 3 |
 | Repair Gel | Green button | H |
 | Open, talk, enter | Tap it | E |
@@ -1004,14 +1015,61 @@ Every attack is announced by a pose and a closing ring.
 
 | Sign | Meaning |
 | --- | --- |
-| **Orange ring** | Can be blocked |
-| **White flash** | Block *now*: a perfect block |
-| **Red ring** | Get out of the way |
+| **Orange**: three smooth arcs that turn and close to a whole ring | Can be blocked |
+| **White**: the arcs locked together, a glint inside | Block *now*: a perfect block |
+| **Red**: a ring with teeth pointing in, like jaws | Get out of the way |
+
+A thin circle shows from the start where the ring will close, so the moment can be read ahead. Orange
+and red differ in shape as well as in colour.
+
+**On the floor** every attack and every trap is drawn in one pen: a flat colour, an ink edge, no
+glow. The outline is the true reach, and the mark fills up until it is full at the moment of the
+strike.
+
+| Mark | Meaning |
+| --- | --- |
+| **Teeth round the rim**, red or the attack's own colour | Get out |
+| **Three guards round the rim**, orange | Can be blocked |
+| **Thin turning arcs**, in a friendly colour | Come here: a dry spot, a crate to break, a goal |
+| **A lane with running arrows** | The way a charge, a blade or a jet will take |
+| **A fan with a line sweeping over it** | A beam or a jet, and the way it turns |
+| **A ring running outward with teeth** | A shockwave: jump it |
+| **Teeth, and arrows running out of the middle** | A Master's charged blast: get out of the whole ring |
+
+While that blast builds, the Master stands in a shell of hexagonal cells that throws every shot
+back. They light from his feet up, so the shell counts down with the ring.
+
+**Platforms speak the same language.** Whatever moves or gives way has a dark plate with a
+striped edge, and a mark on top:
+
+| Platform | Mark |
+| --- | --- |
+| **Crumbling slab** | Striped rim with teeth, and cracks. Stood on, it fills from the rim inwards, orange, then red; full, it breaks in two. It rises again a little later |
+| **Lift, drawbridge** | Arrows the way it goes |
+| **Shock panel** | A bolt; fills up before the current comes |
+| **Magnet rail** | Arrows the way it pulls |
+
+The machines fire the same plasma as Flux's quick shot, in hostile colours: red-orange, or their
+element's. It flashes white at the moment to block it. The slow orbs that hunt Flux are hot pink with
+a whirl round them. What the Masters throw keeps its own shape: icicles, flames, feathers, crates.
 
 **The charged shot** is the heart of it. Hold for half a second for a stronger shot, for 1.2
 seconds for a full one that breaks shields, and let go in the golden moment just after for a
 critical hit. With the Overload, three seconds more fire a shot in violet that hits 1.75 times
 as hard.
+
+Round the crosshair a ring of eight cells fills with the charge: green, then cyan, then violet. At
+full charge four points close in on it, and it turns gold in the golden moment.
+
+The charge shows what the shot will be. Energy spirals into the muzzle and rings run up the barrel,
+faster as the hum climbs: green, then cyan, then violet. Every level sends out a ring of light, and
+the golden moment flares up as a star. The shot is a ball of plasma with ribbons winding round its
+wake: a perfect one is a golden star, the Overload a violet whirl with lightning in it, and an
+Overload let go in its golden moment is both.
+
+**The shield** held up takes three quarters off any attack, red ring or not. A red ring means it
+is better to get out of the way: most of these attacks cannot be blocked perfectly, only a machine that
+comes rushing can, and that stuns it. The shield costs power, and an empty shield breaks.
 
 **The perfect block** sends a shot back to its sender, or staggers a machine that attacked up
 close and leaves it open.
@@ -1070,7 +1128,8 @@ Nobody loses XP, bolts or gear.
 | **Mini Scrapper** | The Scrapper's two little helpers | One charged shot |
 | **Bulwark Droid** | Its shield throws shots back | Get close, or use a copied weapon |
 | **Shade** | A black Flux with a sabre: leaps, then slashes twice | Perfect block stuns it |
-| **Warden** (Fortress) | Armoured until it fires | Hit the core when it opens |
+| **Warden** (Fortress) | Armoured until it attacks. Sweeps three rounds across Flux, stomps when he stands close (red), lets crawlers out of its back | Hit the core when it opens; walk out of the stomp |
+| **Crawler Drone** (out of a Warden) | Runs, gathers itself, leaps and bites. Two at a time, at most three up and six per Warden; pays nothing, holds no door, falls with its Warden | Sidestep the leap or block it; a perfect block lays it on its back |
 
 **Elites** wear a gold ring, are bigger, tougher and hit harder. Fire, ice, lightning and wind
 versions appear in the Blaze, Cryo, Volt and Sky Docks sectors.
@@ -1090,9 +1149,9 @@ optional door with a mini-boss behind it. The door slams shut until one of them 
 | Polarity Works | **Lodestone Golem** | Pulls you in, throws its own body parts |
 | Deep Mine | **Burrow Wyrm** | It *is* the tunnel |
 | Tidewater Locks | **Puffer Matriarch** | She is the hazard, bouncing round the room |
-| Blackout Boulevard | **Glitch Stalker** | Isn't where it seems to be |
-| Rotor Run | **Saw Gyro** | A battle top. Wait until it is dizzy |
-| Vex Fortress | **Sentinel Prototype** | Three shield drones to break first |
+| Blackout Boulevard | **Glitch Stalker** | Isn't where it seems to be. Dash out of its ring, or dodge a cut |
+| Rotor Run | **Saw Gyro** | A battle top. Wait until it is dizzy; its whirl can't be stunned |
+| Vex Fortress | **Sentinel Prototype** | Three shield drones to break first. Slide through its seekers or block them |
 
 They have names and personalities in motion but **no story of their own**. [Open]
 
@@ -1286,18 +1345,14 @@ the player may do meanwhile, what happens on skip, and what a player who missed 
 ### Questions the game raises and doesn't answer
 
 1. **The spark.** Something of Vex may have slipped away. The New Game+ sting says yes.
-2. **The Crimson.** An adult Flux with the Masters' weapons. An older android of Gauss's? A Flux from elsewhere,
-   or from later? Why is he behind glass, and why does he salute?
-3. **The Shade.** Who built a black Flux with red eyes, and from what plans? If Vex did, it has had a look at
-   Gauss's drawings.
-4. **Atlas's first draft.** If Atlas and VEX share a root, what else do they share? Could Atlas turn out the
+2. **Atlas's first draft.** If Atlas and VEX share a root, what else do they share? Could Atlas turn out the
    same?
-5. **Gauss's guilt.** She built the program that enslaved everyone. No one mentions it.
-6. **Who runs the city now?** Atlas leaves it to its people. They have never done it.
-7. **The Masters after freedom.** What do ten foremen want when nobody gives them a schedule?
-8. **The world outside the valley.** Never mentioned.
-9. **Where are the people?** No humans, and no one wonders.
-10. **Who can feel.** Vex's machines have no minds, the Masters do. Where the line runs, and who drew
+3. **Gauss's guilt.** She built the program that enslaved everyone. No one mentions it.
+4. **Who runs the city now?** Atlas leaves it to its people. They have never done it.
+5. **The Masters after freedom.** What do ten foremen want when nobody gives them a schedule?
+6. **The world outside the valley.** Never mentioned.
+7. **Where are the people?** No humans, and no one wonders.
+8. **Who can feel.** Vex's machines have no minds, the Masters do. Where the line runs, and who drew
     it, is never discussed.
 
 ### Contradictions to know about
@@ -1305,7 +1360,7 @@ the player may do meanwhile, what happens on skip, and what a player who missed 
 | Topic | The story says | The game shows |
 | --- | --- | --- |
 | Beaten Masters | Freed. They kneel, turn back to their colour, beam home | They burst apart. A message says "destroyed!" |
-| The Grand Master Bot | The Masters are free and at home | It is made of "the ten Masters' bodies". The notes read these as Vex's red-eyed spares. Never confirmed |
+| The Grand Master Bot | It is built from copies of the Masters' designs; the Masters are free and at home | Ten bodies that look like them drop from the sky, and nobody says they are copies |
 | Twin Masters in the Fortress | Blaze and Frost are free | "Echoes" of them fight there. Unexplained |
 | Fighting a Master again | They are friends now | Rematches without a reason |
 | Vex's pronoun | "It" | A male voice |
@@ -1324,7 +1379,7 @@ This chapter is for the pitch. **Nothing about the new game is decided.** What f
 - A world with a clear colour language and a map of eleven places people now know.
 - A cast with fixed voices, looks and jobs: Flux, Atlas, Pip, Gauss, Vex.
 - Ten Masters with character and hardly any story. They have been enemies for a whole game and never said a word.
-- Two mysteries with a face (the Crimson, the Shade) and one with a voice (the spark).
+- A mystery with a face (the Crimson, left unexplained on purpose) and one with a voice (the spark).
 - A theme with room left: *learning beats overwriting.* What comes after freedom?
 - Tools that work: the debrief, the ringmaster villain, the voice in your ear, cameos, weapons that unlock bosses.
 
@@ -1447,7 +1502,7 @@ document is out of date.
 | Charge, level 2 (full) | 1.2 s, ×4. Breaks guards |
 | Overload | 3 s past full, ×7 |
 | Perfect release | Opens 0.08 s after full, lasts 0.24 s. Crit ×1.5 |
-| Block | Takes off 80 % of a blockable hit, 90 % of light blows, 75 % of lobbed shells, 30 % of blasts and red-ring attacks, none of a Master's charged blast. A Master's homing missile is taken whole |
+| Block | Takes 75 % off every machine's attack, so a quarter gets through: blows and rushes, bullets, blades, beams, waves, stomps, a Master's charged blast, and whatever comes down on a marked spot (mortar shells, boulders, flung scrap, embers, dropped crates; these from any side). The share comes off what the hit would have cost, armour included. Two take more: the Shade's landing (90 %) and a Master's homing missile (all of it). Nothing off the level's own traps |
 | Block cost | 0.45 power per point of damage. At zero power the guard breaks for 0.7 s |
 | Perfect block | A press at most 0.42 s before the hit (×1.3 on touch). Stuns for 1.6 s, then 1.2 s to counter |
 | Slide | 25 power, 0.28 s, 1.5 s cooldown (never under 1 s with skills), untouchable for the first 0.22 s |
@@ -1585,7 +1640,7 @@ Names are generated unless the portal supplies one.
 - Loot pops, and its colour tells the rarity. A level-up is an event.
 - No flashing above three times a second.
 - Two opaque surfaces never lie in the same plane.
-- The higher-detail boss sculpts are used when their build switch is on. Weak devices, struggling medium ones and the lab's holograms use the light
+- The higher-detail sculpts (bosses, mini-bosses, the Warden, the Bulwark) are used when their build switch is on. Weak devices, struggling medium ones and the lab's holograms use the light
   versions.
 
 ### B.11 Input rules
@@ -1615,7 +1670,7 @@ Names are generated unless the portal supplies one.
 
 - Lightning on the roof every 3.2 s, 8 % of Flux's health, can't be blocked. Vex attacks ×0.8 of its usual pause on the last floor. Each fall is a 1.6 s scene in
   which nobody can be hurt.
-- Grand Master Bot: 2.5 × Vex's health, shared by its parts. The Prism Cannon every 9 s, 1.5 s of warning. Broken parts stay broken after a retry.
+- Grand Master Bot: 2.5 × Vex's health, shared by its parts. The Prism Cannon every 9 s, 1.5 s of warning. A restart from the checkpoint (by choice, or when the defeat countdown runs out) makes it whole again; revived on the spot (ad, repair gel, free reboot), what is broken stays broken.
 
 ### B.14 Standard requirements block
 

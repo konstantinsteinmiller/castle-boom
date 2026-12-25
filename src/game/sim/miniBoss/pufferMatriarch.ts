@@ -1,15 +1,18 @@
-import { AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three'
+import { Group } from 'three'
+import { TELE_ORANGE } from '../../fx/teleRing'
+import { FloorTell } from '../../fx/floorTell'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import type { Rig } from '../../models/kit'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import {
-  buildPufferMatriarch, posePufferMatriarch, newPufferPose, buildMatriarchMine, MATRIARCH_COLORS, MATRIARCH_ESCORTS,
+  buildPufferMatriarch, posePufferMatriarch, newPufferPose, buildMatriarchMine, poseMatriarchMine, MINE_SMALL, MATRIARCH_COLORS, MATRIARCH_ESCORTS,
   MATRIARCH_R, MATRIARCH_SCALE, MATRIARCH_SPINE_TIP, type PufferPose
 } from '../../models/miniBoss/pufferMatriarch'
-import { posePuffer } from '../../models/enemies'
-import { TAU, angDiff, faceTo, moveBody, distToPlayer, keepInRoom, roomBox, teleRing, inCone, near, ease, sprung, type PoseVel } from './kit'
+import { figureRig } from '../../models/figureRigs'
+import { PufferWater } from '../../fx/pufferWater'
+import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, roomBox, teleRing, inCone, near, ease, sprung, type PoseVel } from './kit'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -39,12 +42,13 @@ import { pushHud } from '../../state/hud'
  *
  * Under half health her route has a leg more and her mines drift faster.
  * Her entrance: she surfaces through the floor in a fountain of spray,
- * puffs up to full size and lets the air out with a whistle.
+ * puffs up to full size and lets the air out with a whistle. Her water (the
+ * jet, the splashes, the pool) is `fx/pufferWater.ts`.
  */
 
 export const INTRO_T = 2.6
 /** Her hover (her middle over the floor, m). */
-const HOVER = 1.55
+export const HOVER = 1.55
 /** The bounce: wind-up (s), speed (m/s), legs off the walls, hop height and length (m). */
 export const BOUNCE_TELE = 1.2
 export const BOUNCE_SPEED = 8
@@ -77,6 +81,8 @@ const MINE_POP_R = 1.0
 /** Its floating height over the floor (m). */
 const MINE_Y = 1.1
 const MINE_GAP = 1.1
+/** From her lips to where it floats (s; only how it is drawn). */
+const MINE_OUT = 0.3
 const ESCORT_REGROW = 5
 /** The jet: wind-up (s; its start edge locks then), the sweep (s), the arc
  *  (rad), reach (m) and the jet's half-width (rad). */
@@ -85,6 +91,14 @@ export const JET_T = 1.3
 export const JET_ARC = 1.9
 export const JET_RANGE = 8
 const JET_HALF = 0.1
+
+/** Where the jet leaves her (m before her middle). */
+const LIPS_AT = 1.15
+/** From (x, z) along the world yaw `a` to the edge of `box` (m). */
+const toWall = (x: number, z: number, a: number, box: readonly [number, number, number, number]): number => {
+  const [s, c] = [Math.sin(a), Math.cos(a)]
+  return Math.min(s > 1e-6 ? (box[2] - x) / s : s < -1e-6 ? (box[0] - x) / s : Infinity, c > 1e-6 ? (box[3] - z) / c : c < -1e-6 ? (box[1] - z) / c : Infinity)
+}
 
 type Attack = 'bounce' | 'mines' | 'jet'
 
@@ -111,8 +125,13 @@ export interface PufferMem {
   dir: number
   /** The jet's arc on the floor (a child of her root, built on first use). */
   arc: Group | null
+  mark: FloorTell | null
   /** The arc drawn on the floor right now (the tests read it). */
   arcOn: boolean
+  /** What her water is drawn with, in the scene beside her, and when last. */
+  layer: Group | null
+  water: PufferWater | null
+  drawn: number
   phase2: boolean
   side: number
   surfaced: boolean
@@ -122,33 +141,35 @@ export interface PufferMem {
 
 const fy = (e: Enemy): number => e.floor ?? 0
 
-const ARC_COLOR = new Color('#ff8a2a')
+/** Her water, and her mines' bodies made ready; none without a scene round her (the tests). */
+const ready = (w: World, e: Enemy, m: PufferMem): void => {
+  if (m.water || !e.root.parent) return
+  m.layer = floorLayer(e, m.layer)
+  m.water = new PufferWater(w.fx, fy(e))
+  m.layer.add(m.water.root)
+  while (m.spare.length + m.mines.length < MINE_CAP) m.spare.push(mineBody(e))
+}
+const mineBody = (e: Enemy): Rig => {
+  const rig = buildMatriarchMine(e.rig)
+  rig.root.visible = false
+  e.root.add(rig.root)
+  return rig
+}
 
-const makeArc = (e: Enemy): Group => {
+const makeArc = (m: PufferMem, e: Enemy): Group => {
   const g = new Group()
-  const mk = (r0: number, len: number, op: number): Mesh => {
-    const geo = new RingGeometry(r0, JET_RANGE, 32, 1, -Math.PI / 2, len)
-    geo.rotateX(-Math.PI / 2)
-    const m = new Mesh(geo, new MeshBasicMaterial({
-      color: ARC_COLOR.clone(), transparent: true, opacity: op, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-    }))
-    m.renderOrder = 1
-    return m
-  }
-  // The arc it will hose, and the bright edge the jet starts on.
-  g.add(mk(1.4, JET_ARC, 0), mk(1.4, 0.07, 0))
+  m.mark = new FloorTell()
+  g.add(m.mark.mesh)
   g.visible = false
   e.root.add(g)
   return g
 }
 
-const showArc = (m: PufferMem, fill: number, edge: number): void => {
-  const g = m.arc
-  if (!g) return
-  g.visible = fill > 0 || edge > 0
-  m.arcOn = g.visible
-  ;((g.children[0] as Mesh).material as MeshBasicMaterial).opacity = fill
-  ;((g.children[1] as Mesh).material as MeshBasicMaterial).opacity = edge
+/** The arc she will hose, `k` 0..1 of the wind-up gone, this clearly (0: not there). */
+const showArc = (m: PufferMem, k: number, time: number, show: number): void => {
+  if (!m.arc) return
+  m.arc.visible = m.arcOn = show > 0
+  if (m.arcOn) m.mark!.cone(JET_RANGE, JET_ARC / 2, 1.4, m.dir > 0 ? 1 : -1).look('block', TELE_ORANGE).set(k, time, show)
 }
 
 /** Escorts she can let go now (free ones, under the cap of live mines). */
@@ -237,7 +258,8 @@ const pick = (e: Enemy, m: PufferMem, d: number): Attack => {
   return a
 }
 
-const begin = (w: World, e: Enemy, m: PufferMem, a: Attack, room: Room): void => {
+/** The fight picks; the boss lab calls it by name. */
+export const beginPuffer = (w: World, e: Enemy, m: PufferMem, a: Attack, room: Room): void => {
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
@@ -264,7 +286,7 @@ const begin = (w: World, e: Enemy, m: PufferMem, a: Attack, room: Room): void =>
   } else {
     e.teleDur = JET_TELE
     e.teleRed = false
-    m.arc ??= makeArc(e)
+    m.arc ??= makeArc(m, e)
     m.dir = Math.random() < 0.5 ? 1 : -1
     m.a0 = Math.atan2(w.player.x - e.x, w.player.z - e.z) - (m.dir * JET_ARC) / 2
     w.sfx('trapHiss', e.x, e.z)
@@ -319,7 +341,7 @@ const tickMines = (w: World, e: Enemy, m: PufferMem, dt: number): void => {
     b.armed += dt
     if (b.armed < MINE_ARM) continue
     retire(m, k)
-    w.shocks.spawn(b.x, y0 + 0.06, b.z, MINE_R, MATRIARCH_COLORS.gem, 0.4)
+    m.water?.splash(b.x, b.z, MINE_R, 1.25, 9)
     w.fx.sparks(b.x, y0 + 1, b.z, '#bff0ff', 16, 6, 0.25)
     w.sfx('explode', b.x, b.z)
     if (near(w, b.x, b.z, MINE_R)) {
@@ -344,15 +366,12 @@ const release = (w: World, e: Enemy, m: PufferMem): void => {
   m.queued.forEach((slot, i) => {
     if (m.mines.length >= MINE_CAP) return
     const [x, z] = minePoint(e, i, m.queued.length)
-    let rig = m.spare.pop()
-    if (!rig) {
-      rig = buildMatriarchMine()
-      e.root.add(rig.root)
-    }
+    const rig = m.spare.pop() ?? mineBody(e)
     rig.root.visible = true
     m.escorts[slot]!.st = 'mine'
     m.mines.push({ x, z, yaw: e.yaw, t: 0, armed: -1, slot, rig })
   })
+  m.water?.pop(e.x + Math.sin(e.yaw) * 1.5, fy(e) + e.y - 0.1, e.z + Math.cos(e.yaw) * 1.5, 0.8)
   m.queued = []
   w.sfx('lob', e.x, e.z)
 }
@@ -361,22 +380,24 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
   init: () => ({
     pose: newPufferPose(), vel: {}, attack: '', route: [], run: 0, routeLen: 0,
     escorts: Array.from({ length: MATRIARCH_ESCORTS }, () => ({ st: 'swim' as const, t: 0 })),
-    mines: [], spare: [], queued: [], a0: 0, dir: 1, arc: null, arcOn: false, phase2: false, side: 1, surfaced: false,
+    mines: [], spare: [], queued: [], a0: 0, dir: 1, arc: null, mark: null, arcOn: false, layer: null, water: null, drawn: -1, phase2: false, side: 1, surfaced: false,
     since: { bounce: 0, mines: 0, jet: 0 }
   }),
 
   intro(w, e, m, _room, dt) {
     const p = m.pose
+    ready(w, e, m)
     const y0 = fy(e)
     // Up through the floor in a fountain of spray…
     const k = Math.min(1, e.st / 1.1)
     e.y = -1.6 + (HOVER + 1.6) * (1 - (1 - k) * (1 - k))
     if (!m.surfaced) {
       m.surfaced = true
-      w.shocks.spawn(e.x, y0 + 0.06, e.z, 3, MATRIARCH_COLORS.gem, 0.6)
+      m.water?.splash(e.x, e.z, 3, 1.6)
       w.sfx('explode', e.x, e.z)
     }
-    if (k < 1 && Math.random() < 0.8) {
+    if (k < 0.85) m.water?.well(e.x, e.z)
+    if (k < 1 && Math.random() < (m.water ? 0.35 : 0.8)) {
       w.fx.emit({ x: e.x + (Math.random() - 0.5) * 2.4, y: y0 + 0.1, z: e.z + (Math.random() - 0.5) * 2.4, vy: 5 + Math.random() * 4, color: Math.random() < 0.5 ? '#bff0ff' : '#5fd2ff', size: 0.45, sizeEnd: 0.05, life: 0.7, gravity: 8 })
     }
     faceTo(e, w.player.x, w.player.z, 3, dt)
@@ -395,6 +416,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
 
   fight(w, e, m, room, dt) {
     const p = m.pose
+    ready(w, e, m)
     const d = distToPlayer(w, e)
     tickMines(w, e, m, dt)
     if (!m.phase2 && e.hp < e.maxHp * 0.5) {
@@ -422,7 +444,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
         if (Math.random() < dt * 0.2) m.side = -m.side
         e.cd -= dt
         const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        if (a) beginPuffer(w, e, m, a, room)
         break
       }
       case 'tele': {
@@ -445,7 +467,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
           pucker = Math.min(1, k * 1.4)
           // Round to the edge the jet starts from.
           faceTo(e, e.x + Math.sin(m.a0), e.z + Math.cos(m.a0), 3, dt)
-          showArc(m, 0.1 + 0.25 * k + (k > 0.8 ? 0.1 * Math.sin(e.st * 40) : 0), 0.4 + 0.5 * k)
+          showArc(m, k, w.time, Math.min(1, 0.4 + k * 3))
         }
         if (e.st >= e.teleDur) {
           e.state = 'act'
@@ -473,7 +495,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
           p.roll += ((m.run - was) / SWOLLEN_R)
           // Every landing: a splash ring and a thud.
           if (Math.floor(m.run / HOP_LEN) > Math.floor(was / HOP_LEN)) {
-            w.shocks.spawn(x, fy(e) + 0.06, z, SWOLLEN_R + 0.4, MATRIARCH_COLORS.gem, 0.35)
+            m.water?.splash(x, z, SWOLLEN_R + 0.4, 1.2, 9)
             w.shake(0.15)
             w.sfx('bonk', x, z)
           }
@@ -492,10 +514,18 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
           const k = Math.min(1, e.st / JET_T)
           const a = m.a0 + m.dir * JET_ARC * k
           e.yaw = a
-          showArc(m, 0.3 * (1 - k), 0)
+          showArc(m, 1, w.time, 1 - k * k)
           // The water: a stream along the jet.
           const y0 = fy(e)
-          for (let n = 0; n < 3; n++) {
+          if (m.water) {
+            const box = roomBox(room, 0.1)
+            m.water.hose({
+              mid: [e.x, e.z],
+              x: e.x + Math.sin(a) * LIPS_AT, y: y0 + e.y - 0.24, z: e.z + Math.cos(a) * LIPS_AT, yaw: a, reach: JET_RANGE - LIPS_AT,
+              stop: toWall(e.x, e.z, a, box) - LIPS_AT, a0: m.a0, dir: m.dir, arc: JET_ARC, k, time: JET_T, box
+            })
+          }
+          for (let n = 0; n < (m.water ? 0 : 3); n++) {
             const sp = 12 + Math.random() * 4
             const aa = a + (Math.random() - 0.5) * JET_HALF * 1.5
             w.fx.emit({
@@ -526,7 +556,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
         break
       }
     }
-    if (!(m.attack === 'jet' && (e.state === 'tele' || e.state === 'act'))) showArc(m, 0, 0)
+    if (!(m.attack === 'jet' && (e.state === 'tele' || e.state === 'act'))) showArc(m, 0, 0, 0)
     keepInRoom(e, room)
     e.y = e.state === 'act' && m.attack === 'bounce' ? y : ease(e.y, y, 8, dt)
     if (!(e.state === 'act' && m.attack === 'bounce')) p.roll = ease(p.roll, Math.round(p.roll / TAU) * TAU, 4, dt)
@@ -540,10 +570,10 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
   dying(w, e, m, dt) {
     const p = m.pose
     tickMines(w, e, m, dt)
-    showArc(m, 0, 0)
+    showArc(m, 0, 0, 0)
     p.dying = Math.min(1, e.deathT / 1.1)
-    // She deflates with a sputter and sinks to the floor.
-    e.y = ease(e.y, MATRIARCH_R * MATRIARCH_SCALE * 0.8, 3, dt)
+    // She deflates with a sputter and sinks to the floor (she lies on it, not in it).
+    e.y = ease(e.y, MATRIARCH_R * MATRIARCH_SCALE, 3, dt)
     p.swell = ease(p.swell, 0.6 * Math.abs(Math.sin(e.deathT * 9)) * (1 - p.dying), 14, dt)
     p.heat = ease(p.heat, 0.5 + Math.random() * 2, 12, dt)
     if (Math.random() < dt * 14) {
@@ -556,6 +586,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
   pose(e, m, time) {
     const p = m.pose
     p.time = time
+    p.up = e.y
     // Escorts: round her, lined up at her lips for the cough, hatching again.
     const lined = e.state === 'tele' && m.attack === 'mines'
     let q = 0
@@ -590,7 +621,8 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
     posePufferMatriarch(e.rig, p)
     // The mines out in the room (world → her frame; they never take her turn).
     const rx = e.root.position.x
-    const ry = e.root.position.y
+    // (Her root is lifted onto her room's floor after this)
+    const ry = e.root.position.y + fy(e)
     const rz = e.root.position.z
     const cy = Math.cos(e.yaw)
     const sy = Math.sin(e.yaw)
@@ -598,27 +630,35 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
       const dx = b.x - rx
       const dz = b.z - rz
       const swell = b.armed < 0 ? 0 : Math.min(1, b.armed / MINE_ARM)
-      b.rig.root.position.set(dx * cy - dz * sy, fy(e) + MINE_Y + 0.12 * Math.sin(time * 2 + b.slot) - ry, dx * sy + dz * cy)
+      // Off from her lips, puffing itself up as it goes
+      const out = Math.min(1, b.t / MINE_OUT)
+      const o = out * out * (3 - 2 * out)
+      const [tx, ty, tz] = [dx * cy - dz * sy, fy(e) + MINE_Y + 0.12 * Math.sin(time * 2 + b.slot) - ry, dx * sy + dz * cy]
+      b.rig.root.position.set(tx * (0.75 + 0.25 * o), -0.19 + (ty + 0.19) * o, 1.69 + (tz - 1.69) * o)
       b.rig.root.rotation.y = b.yaw - e.yaw
-      b.rig.root.scale.setScalar(1.15)
-      posePuffer(b.rig, swell, time + b.slot)
+      b.rig.root.scale.setScalar(1.15 * ((b.rig.root.userData.grown as number | undefined) ?? 1) * (MINE_SMALL + (1 - MINE_SMALL) * o))
+      poseMatriarchMine(b.rig, swell, time + b.slot)
     }
     // The jet's arc stays put on the floor as she turns.
     if (m.arc) {
       m.arc.position.y = fy(e) + 0.05 - ry
-      m.arc.rotation.y = m.a0 - e.yaw
-      m.arc.scale.x = m.dir
+      m.arc.rotation.y = m.a0 + (m.dir * JET_ARC) / 2 - e.yaw
     }
+    const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.25, time - m.drawn))
+    m.drawn = time
+    m.water?.update(dt)
   },
 
   clear(_w, e, m) {
-    showArc(m, 0, 0)
+    m.water?.clear()
+    showArc(m, 0, 0, 0)
     m.queued = []
     // Her death: the mines left in the room fizzle out.
     if (e.state === 'dead') {
       for (const b of m.mines) {
         b.rig.root.visible = false
         m.spare.push(b.rig)
+        m.water?.pop(b.x, fy(e) + MINE_Y, b.z, 0.9)
       }
       m.mines.length = 0
     }
@@ -633,7 +673,8 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
       const r = MINE_HIT_R * (1 + 0.5 * Math.min(1, Math.max(0, b.armed) / MINE_ARM)) + s.radius
       if ((s.x - b.x) ** 2 + (s.y - y0 - MINE_Y) ** 2 + (s.z - b.z) ** 2 > r * r) continue
       retire(m, k)
-      w.shocks.spawn(b.x, y0 + 0.06, b.z, MINE_POP_R, MATRIARCH_COLORS.gem, 0.3)
+      if (m.water) m.water.pop(b.x, y0 + MINE_Y, b.z, 0.9)
+      else w.shocks.spawn(b.x, y0 + 0.06, b.z, MINE_POP_R, MATRIARCH_COLORS.gem, 0.3)
       w.fx.sparks(b.x, y0 + MINE_Y, b.z, '#bff0ff', 12, 5, 0.2)
       w.sfx('hit', b.x, b.z)
       return 'catch'
@@ -655,6 +696,6 @@ export const PUFFER_MATRIARCH: MiniBossSpec<PufferMem> = {
     weak: { part: 'core', up: -0.55 * MATRIARCH_SCALE, fwd: 0.62 * MATRIARCH_SCALE, side: 0, r: 0.4 },
     color: MATRIARCH_COLORS.gem
   },
-  build: () => buildPufferMatriarch(),
+  build: () => figureRig('pufferMatriarch') ?? buildPufferMatriarch(),
   behaviour: PUFFER_MATRIARCH_AI
 }

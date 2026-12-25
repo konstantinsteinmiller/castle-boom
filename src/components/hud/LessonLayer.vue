@@ -7,8 +7,14 @@
     //- Weapon lesson: guide lines fan out from the buster to each drone.
     svg.guides(v-show="lesson.id === 'weapon' && !lesson.done" aria-hidden="true")
       g(v-for="i in 3" :key="i" :ref="(el) => setGuide(i - 1, el)")
+        line.guide.ink(x1="0" y1="0" x2="0" y2="0")
         line.guide(x1="0" y1="0" x2="0" y2="0" :style="{ stroke: lesson.color }")
-        circle.aim(cx="0" cy="0" r="26" :style="{ stroke: lesson.color }")
+        g
+          g.aim
+            circle.ink(r="26" pathLength="90")
+            circle(r="26" pathLength="90" :style="{ stroke: lesson.color }")
+          path.tick.ink(:d="AIM_TICKS")
+          path.tick(:d="AIM_TICKS" :style="{ stroke: lesson.color }")
     //- The glyph, pinned to the lesson's subject (moved every frame).
     div.card(
       ref="cardEl"
@@ -140,6 +146,8 @@ watch(() => hud.lesson?.nudge ?? 0, (n, prev) => {
 // ── Per-frame placement ──
 const cardEl = ref<HTMLElement | null>(null)
 const edgeEl = ref<HTMLElement | null>(null)
+/** The reticle's four ticks, pointing in. */
+const AIM_TICKS = 'M0 -19V-11M19 0H11M0 19V11M-19 0H-11'
 const guides: Array<SVGGElement | null> = [null, null, null]
 // (Typed here, not in the template: a pug template is compiled apart from
 // the script and is never stripped of TypeScript — a cast there is a syntax
@@ -288,14 +296,20 @@ const place = (): void => {
       if (i >= n) { g.style.opacity = '0'; continue }
       m.project(anchors[i * 3]!, anchors[i * 3 + 1]!, anchors[i * 3 + 2]!, pt)
       if (!pt.visible) { g.style.opacity = '0'; continue }
-      const line = g.firstElementChild as SVGLineElement
-      const ring = g.lastElementChild as SVGCircleElement
-      line.setAttribute('x1', String(mx))
-      line.setAttribute('y1', String(my))
-      line.setAttribute('x2', String(pt.x))
-      line.setAttribute('y2', String(pt.y))
-      ring.setAttribute('cx', String(pt.x))
-      ring.setAttribute('cy', String(pt.y))
+      // From clear of the arm to the reticle's edge
+      const from = h * 0.19
+      const long = Math.max(1, Math.hypot(pt.x - mx, pt.y - my))
+      const kx = (pt.x - mx) / long
+      const ky = (pt.y - my) / long
+      const to = Math.max(0, long - 38)
+      for (let q = 0; q < 2; q++) {
+        const line = g.children[q]!
+        line.setAttribute('x1', (mx + kx * Math.min(from, to)).toFixed(1))
+        line.setAttribute('y1', (my + ky * Math.min(from, to)).toFixed(1))
+        line.setAttribute('x2', (mx + kx * to).toFixed(1))
+        line.setAttribute('y2', (my + ky * to).toFixed(1))
+      }
+      g.children[2]!.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`)
       g.style.opacity = '1'
     }
   }
@@ -331,21 +345,40 @@ onUnmounted(() => {
   width: 100%
   height: 100%
   overflow: visible
-.guides g
+.guides > g
   opacity: 0
   transition: opacity 0.2s
+// Dashes running to each target, and a reticle on it: flat colour with an ink
+// edge, as the marks on the floor (`fx/floorTell.ts`).
 .guide
-  stroke-width: 5
-  stroke-linecap: round
-  stroke-dasharray: 2 16
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.8))
+  stroke-width: 4
+  stroke-dasharray: 13 13
   animation: guide-flow 0.7s linear infinite
+  &.ink
+    stroke: #141a33
+    stroke-width: 8
+    stroke-dasharray: 17 9
+    stroke-dashoffset: 2
+    animation-name: guide-flow-ink
 .aim
+  animation: aim-turn 6s linear infinite
+  circle
+    fill: none
+    stroke-width: 4.5
+    stroke-dasharray: 23 7
+    &.ink
+      stroke: #141a33
+      stroke-width: 9
+      stroke-dasharray: 25 5
+      stroke-dashoffset: 1
+.tick
   fill: none
   stroke-width: 4
-  transform-box: fill-box
-  transform-origin: center
   animation: aim-pulse 1.1s ease-in-out infinite
+  &.ink
+    stroke: #141a33
+    stroke-width: 8
+    stroke-linecap: square
 .card
   position: absolute
   left: 0
@@ -507,11 +540,16 @@ onUnmounted(() => {
     transform: scale(0)
 @keyframes guide-flow
   to
-    stroke-dashoffset: -18
+    stroke-dashoffset: -26
+@keyframes guide-flow-ink
+  to
+    stroke-dashoffset: -24
+@keyframes aim-turn
+  to
+    transform: rotate(360deg)
 @keyframes aim-pulse
   50%
-    transform: scale(1.25)
-    opacity: 0.6
+    transform: scale(0.8)
 @keyframes edge-breathe
   50%
     transform: scale(1.08)
@@ -529,6 +567,6 @@ onUnmounted(() => {
   75%, 100%
     clip-path: inset(0 0 0 0)
 @media (prefers-reduced-motion: reduce)
-  .glyph-box, .guide, .aim, .check, .edge :deep(.glyph), .gh-gel, .gh-flow, .gh-full
+  .glyph-box, .guide, .aim, .tick, .check, .edge :deep(.glyph), .gh-gel, .gh-flow, .gh-full
     animation: none
 </style>

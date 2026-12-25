@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, Euler, Quaternion, Vector3 } from 'three'
 import { RigBuilder, sph, ell, cap, torus, rcone, rbox, stone, pose, nudge, scaleBone, type Rig } from '../kit'
 
 /**
@@ -19,6 +19,10 @@ import { RigBuilder, sph, ell, cap, torus, rcone, rbox, stone, pose, nudge, scal
  * flight. Every tell is BIG: the pull throws both magnets forward at Flux
  * and leans it back; the slam heaves both overhead; the fling winds the
  * right arm back over its shoulder with the scrap bunched above the hand.
+ *
+ * The sculpted one (tools/blender/lodestone_golem.py) stands on the same bones,
+ * with a head, shoulder blocks and ankles more: its feet are held to the floor
+ * (`plantFeet`), and at rest it carries its magnets before it.
  *
  * Proportions in metres at build size: top of the crate ~1.7 m, the ore
  * ~1.95 m; drawn LODE_SCALE over that.
@@ -71,11 +75,18 @@ export interface LodePose {
   heat: number
   dying: number
   time: number
+  /** What planted feet go by (the sculpted one's): their own phase, how it
+   *  moves, as it sees it, to its side (+x) and forward (m/s), and how fast it
+   *  turns (rad/s). */
+  step: number
+  vx: number
+  vz: number
+  turn: number
   scrap: ScrapPose[]
 }
 
 export const newLodePose = (): LodePose => ({
-  walk: 0, phase: 0, pull: 0, drag: 0, heave: 0, slam: 0, wind: 0, throw: 0, sleep: 0, heat: 1, dying: 0, time: 0,
+  walk: 0, phase: 0, pull: 0, drag: 0, heave: 0, slam: 0, wind: 0, throw: 0, sleep: 0, heat: 1, dying: 0, time: 0, step: 0, vx: 0, vz: 0, turn: 0,
   scrap: Array.from({ length: LODE_SCRAP }, () => ({ x: 0, y: 1.7, z: 0, s: 1, spin: 0 }))
 })
 
@@ -178,6 +189,121 @@ export const lodestoneGolemParts = (c = LODE_COLORS): RigBuilder => {
   return b
 }
 
+/** How fast its feet go (m/s): its way, and what a turn takes them. */
+export const lodePace = (p: Pick<LodePose, 'vx' | 'vz' | 'turn'>): number => Math.hypot(p.vx, p.vz) + 0.55 * Math.abs(p.turn)
+/** The steps' phase per metre: a foot goes back 0.6 m under it, then swings. */
+export const LODE_STRIDE = Math.PI / 0.6
+
+const THIGH = 0.32
+const SHIN = 0.24
+const HIP = { x: 0.3, y: -0.45, z: 0.02 }
+/** Its ankle over the sole; how far the toes and the heel are from it. */
+const ANKLE = 0.14
+const TOE = 0.36
+const HEEL = 0.21
+const _to = new Vector3()
+const _off = new Vector3()
+const _was = new Quaternion()
+const _leg = new Quaternion()
+const _tilt = new Quaternion()
+const _e = new Euler()
+
+/**
+ * The sculpted one's legs: each foot has its place on the floor, stands there
+ * while the body goes over it (which way it really goes, sideways round Flux
+ * most of all, and turning), and swings on. The body is where the pose put it,
+ * or lower where a leg would be too short.
+ */
+const plantFeet = (rig: Rig, p: LodePose, brace: number): void => {
+  const body = rig.bones.body!
+  const pace = lodePace(p)
+  const amp = Math.min(1, pace / 0.7) * (1 - p.dying)
+  const stand = pace > 1e-3 ? Math.PI / LODE_STRIDE / pace : 0
+  // (Setting off, a foot is not up in the air within a frame)
+  const high = Math.min(1, pace / 1.4) ** 2 * (1 - p.dying)
+  // Heel first and off the toes, as far as it goes forward
+  const along = pace > 1e-3 ? p.vz / pace : 0
+  const feet = ([['L', -1, 0], ['R', 1, 1]] as const).map(([t, s, tri]) => {
+    // 0..1 on the floor, going back; 1..2 through the air, forward again
+    const u = (((p.step / Math.PI + tri - 0.5) % 2) + 2) % 2
+    const k = u - 1
+    const go = stand * amp * (k < 0 ? 0.5 - u : -0.5 * Math.cos(k * Math.PI))
+    const lift = k < 0 ? 0 : Math.sin(k * Math.PI)
+    const tilt = 0.3 * amp * along * (k < 0 ? Math.max(0, u - 0.8) / 0.2 : Math.cos(Math.PI * Math.min(1, k * 1.25)) * (k < 0.8 ? 1 : (1 - k) / 0.2))
+    const x = s * (0.35 + 0.08 * brace + 0.05 * p.sleep)
+    const z = 0.03 + brace * -s * 0.09
+    const c = Math.cos(p.turn * go)
+    const n = Math.sin(p.turn * go)
+    const low = ANKLE * Math.cos(tilt) + (tilt > 0 ? TOE : HEEL) * Math.abs(Math.sin(tilt))
+    return { t, s, tilt, x: x * c + z * n + p.vx * go / LODE_SCALE, y: low + 0.13 * lift * high, z: z * c - x * n + p.vz * go / LODE_SCALE }
+  })
+  let y = body.position.y
+  for (const f of feet) {
+    _off.set(f.s * HIP.x, HIP.y, HIP.z).applyQuaternion(body.quaternion)
+    const flat = (f.x - body.position.x - _off.x) ** 2 + (f.z - body.position.z - _off.z) ** 2
+    y = Math.min(y, f.y - _off.y + Math.sqrt(Math.max(0.01, (THIGH + SHIN - 0.006) ** 2 - flat)))
+  }
+  body.position.y = y
+  _was.copy(body.quaternion).invert()
+  for (const f of feet) {
+    _to.set(f.x, f.y, f.z).sub(body.position).applyQuaternion(_was)
+    const dx = _to.x - f.s * HIP.x
+    const dy = _to.y - HIP.y
+    const dz = _to.z - HIP.z
+    const c = Math.max(-0.95, Math.min(1, (dx * dx + dy * dy + dz * dz - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))
+    const knee = Math.acos(c)
+    const u = THIGH + SHIN * c
+    const v = SHIN * Math.sin(knee)
+    const roll = Math.asin(Math.max(-1, Math.min(1, dx / u)))
+    pose(rig, `hip${f.t}`, Math.atan2(dz, dy) - Math.atan2(-v, -u * Math.cos(roll)), 0, roll)
+    pose(rig, `knee${f.t}`, knee, 0, 0)
+    // The foot keeps its own slant, whatever the leg does
+    _leg.copy(body.quaternion).multiply(rig.bones[`hip${f.t}`]!.quaternion).multiply(rig.bones[`knee${f.t}`]!.quaternion).invert()
+    rig.bones[`ankle${f.t}`]!.quaternion.copy(_leg.multiply(_tilt.setFromEuler(_e.set(f.tilt, 0, 0))))
+  }
+}
+
+/** The rest of what only the sculpted one does. */
+const poseSculpted = (rig: Rig, p: LodePose, brace: number): void => {
+  const T = p.time
+  const amp = Math.min(1, lodePace(p) / 0.7) * (1 - p.dying)
+  const stomp = Math.sin(p.step)
+  const slam = Math.max(0, Math.min(1.2, p.slam))
+  // Its weight goes over the foot that stands and drops onto the next
+  const pitch = -0.16 * p.pull + 0.4 * slam - 0.12 * p.heave + 0.2 * p.sleep + 0.25 * p.dying + Math.sin(T * 41) * 0.03 * p.drag
+  const yaw = 0.4 * p.wind - 0.35 * p.throw
+  nudge(rig, 'body', 0.05 * Math.cos(p.step) * amp,
+    0.012 * Math.sin(T * 2) * (1 - amp) - 0.02 - 0.035 * Math.abs(stomp) * amp - 0.38 * p.sleep - 0.12 * slam - 0.08 * p.heave - 0.3 * p.dying, 0.05 * slam)
+  pose(rig, 'body', pitch, yaw + 0.05 * stomp * amp, -0.05 * Math.cos(p.step) * amp + Math.sin(T * 27) * 0.06 * p.dying)
+  // At rest the magnets hang before it, their poles at Flux; every tell takes them over
+  const busy = Math.min(1, Math.max(p.pull, p.heave, slam, p.wind, p.throw))
+  const rest = 1 - busy
+  const swing = 0.22 * stomp * amp * rest
+  const up = -2.85 * p.heave
+  const rx = -1.5 * p.pull + up - 0.95 * slam
+  const breath = 0.03 * Math.sin(T * 2 + 0.6) * rest
+  const L = rx + swing - 1.25 * p.wind - 0.12 * rest + 0.3 * p.sleep
+  const R = rx - swing - 3.5 * p.wind - 1.3 * p.throw - 0.12 * rest + 0.3 * p.sleep
+  const wide = 0.28 * rest + 0.1 * p.pull + 0.36 * p.heave + 0.16 * slam
+  const shake = Math.sin(T * 41) * 0.035 * p.drag
+  pose(rig, 'shoulderL', L, 0, -wide + shake)
+  pose(rig, 'shoulderR', R, 0, wide + 0.45 * p.wind - shake)
+  const bend = -(0.85 + breath) * rest - 0.95 * p.sleep - 0.25 * p.pull - 0.42 * p.heave - 0.2 * slam - 0.25 * p.throw - 0.5 * p.dying
+  pose(rig, 'elbowL', bend - 0.25 * p.wind, 0, 0.18 * rest)
+  pose(rig, 'elbowR', bend - 1.3 * p.wind, 0, -0.18 * rest)
+  pose(rig, 'handL', 0, 0.6 * p.pull + 0.35 * rest, 0)
+  pose(rig, 'handR', 0, -0.6 * p.pull - 0.35 * rest, 0)
+  // The shoulder blocks tip up and in as an arm goes up through them
+  for (const [t, s, x] of [['L', -1, L], ['R', 1, R]] as const) {
+    const k = Math.max(0, Math.min(1, (-x - 0.6) / 2.2))
+    pose(rig, `pad${t}`, 0.08 * x * (1 - k), 0, s * (0.55 * k - 0.04 * stomp * amp))
+    nudge(rig, `pad${t}`, -s * 0.05 * k, 0.03 * k, -0.06 * k)
+  }
+  // The head stays on Flux while the body leans and turns under it
+  pose(rig, 'head', -0.65 * pitch + 0.45 * p.sleep + 0.3 * p.dying + 0.02 * Math.sin(T * 1.3), -0.75 * yaw - 0.04 * stomp * amp + 0.06 * Math.sin(T * 0.7) * rest * (1 - p.sleep), 0.04 * Math.cos(p.step) * amp)
+  plantFeet(rig, p, brace)
+}
+
 const _glow = new Color()
 
 /** Pose the golem for this frame (every channel arrives eased). */
@@ -217,6 +343,7 @@ export const poseLodestoneGolem = (rig: Rig, p: LodePose): void => {
   pose(rig, 'hipR', -0.45 * step * wk - 0.35 * brace - 0.5 * sleep, 0, 0.12 * brace)
   pose(rig, 'kneeL', Math.max(0, -step) * 0.6 * wk + 0.5 * brace + 0.9 * sleep, 0, 0)
   pose(rig, 'kneeR', Math.max(0, step) * 0.6 * wk + 0.5 * brace + 0.9 * sleep, 0, 0)
+  if (rig.bones.ankleL) poseSculpted(rig, p, Math.min(1, Math.max(0, brace)))
   // The scrap where the AI put it, tumbling.
   for (let k = 0; k < p.scrap.length; k++) {
     const s = p.scrap[k]!

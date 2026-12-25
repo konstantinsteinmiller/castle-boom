@@ -1070,3 +1070,286 @@ Triangles as built, outline included:
   its entrance, so nothing compiles in the fight.
 - The Blaze Master 24,734 (light 10,203). The fire in his cannon: one draw of 80
   puffs (40 on low quality), moved in the vertex shader.
+
+## 2026-12-24 — The Arc Spider sculpted, its lightning and webs (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one. The spider with
+  its outline: 20,304 -> 18,013 (weak device 9,772 -> 7,812).
+- The Volt challenge room on the desktop GPU, 12 s of all three attacks in turn, 1 run each:
+  | device | triangles a frame, before -> after | draws |
+  |---|---|---|
+  | strong, 1280x720 | 159,970 -> 166,497 | 63 -> 65 |
+  | weak setting, 844x390 | 40,925 -> 39,035 | 53 -> 55 |
+- No verdict on frame time before -> after: other jobs came on in between, and the
+  room was as slow with the new effects hidden. So the effects alone, shown and
+  hidden in turn every 0.6 s of one 24 s run, at their worst (three pylons, three live lines):
+  | device | median frame, hidden -> shown | draws |
+  |---|---|---|
+  | strong | 2.5 -> 2.7 ms | 49 -> 64 |
+  | weak setting | 1.7 -> 1.8 ms | 39 -> 54 |
+- First version: a pylon's foot and its coil drawn apart, 21 draws, +0.8-0.9 ms.
+  Merged (three draws a pylon): 15. The old fence took 30.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Lodestone Golem sculpted, its field (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new
+  effects). The golem with its outline: 18,980 -> 16,730 (weak device 7,926).
+- The Magnet challenge room on the desktop GPU, uncapped, 9 s of its attacks in turn, one run at a time:
+  | device | model | median frame, each run | triangles a frame | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | 2.2, 2.1, 2.0 ms | 127-129k | 37 |
+  | strong | sculpted | 2.8, 2.4, 2.0 ms | 128k | 37 |
+  | weak setting | drawn | 1.5, 2.2, 2.2 ms | 23-24k | 26-27 |
+  | weak setting | sculpted, light | 2.0, 2.8, 2.3, 2.3 ms | 23k | 26-27 |
+  The runs differ among themselves as much as the models do: no difference shown.
+- The effects alone, shown and hidden in turn every 0.6 s of one 14 s run (pull and fling):
+  strong 2.6 -> 2.6 ms, weak setting 2.0 -> 2.1 ms; at most 40 and 28 draws in a frame.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Burrow Wyrm sculpted, its broken ground (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new
+  effects). The wyrm with its outline: 23,100 -> 18,763 (weak device 8,973).
+- The Deep Mine challenge room on the desktop GPU, uncapped, 9 s of its attacks in turn, one run at a time:
+  | device | model | median frame, each run | triangles a frame | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | 2.0, 3.0, 4.2 ms | 155k | 51 |
+  | strong | sculpted | 2.0, 3.3, 3.2 ms | 143-152k | 46-51 |
+  | weak setting | drawn | 2.0, 2.3, 2.2 ms | 32k | 36 |
+  | weak setting | sculpted, light | 1.9, 2.1, 3.6 ms | 30-31k | 36-37 |
+  The runs differ among themselves more than the models do: no difference shown.
+- The effects alone (holes, mound, furrow, eruption), shown and hidden in turn every 0.6 s of one 14 s run:
+  strong 2.9 -> 3.3 ms, 47 -> 58 draws (70 at most in a frame); weak setting 3.4 -> 3.6 ms, 35 -> 42 draws (55 at most).
+- Buried, a machine is not drawn, so its pose does not run: the ground is moved on by the fight there.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Puffer Matriarch sculpted, her water (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new
+  water). The puffer with her outline: 23,100 -> 18,814 (weak device 8,722).
+- The Tidewater Locks challenge room on the desktop GPU, uncapped, 9 s of her attacks in turn, one run at a time:
+  | device | model | median frame, each run | triangles a frame | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | 2.8, 2.5, 1.9 ms | 169-170k | 52-53 |
+  | strong | sculpted | 1.8, 2.1, 1.3 ms | 143-166k | 53-55 |
+  | weak setting | drawn | 2.4, 1.6, 1.4 ms | 40-42k | 42-44 |
+  | weak setting | sculpted, light | 2.6, 2.1, 1.5 ms | 37-38k | 42-43 |
+  The runs differ among themselves as much as the models do: no difference shown.
+- Her water alone (jet, breakers, pool, wet floor), shown and hidden in turn every 0.6 s of one 14 s run:
+  strong 2.1 -> 2.1 ms, 51 -> 54 draws (84 at most in a frame); weak setting 2.7 -> 2.5 ms, 42 -> 46 draws (73 at most).
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The buster's plasma redrawn (kept)
+
+- New look for the shots, their bursts and the charge at the muzzle (`fx/plasma.ts`): everything in the shaders, no
+  buffer is written while a shot flies. Old and new measured with the same script, one after the other (the old code is gone, no flag).
+- Four Overload shots (two perfect) held 3-5 m in front of the eye, shown and hidden in turn every 0.4 s, dev server:
+  | | draws | triangles | cost |
+  |---|---|---|---|
+  | strong, 1280x720 | 28 -> 16 | 4,360 -> 5,144 | 0.58 -> 0.09 ms |
+  | weak setting, 800x360 | 28 -> 12 | 5,496 -> 6,088 | 0.41 -> 0.15 ms |
+- The Overload's charge held at the muzzle against an idle arm: +2 draws, +1,150 triangles, 0.10 ms (both settings).
+- Shaders linked by the first charge and the first three charged shots: 0 (four shots, five bursts and the charge
+  are in the scene from the start, hidden).
+- A weak device goes without the lightning, the light on the floor and a quick shot's streak.
+- Not measured on a real phone.
+
+## 2026-12-24 — The boss ready before his door opens (kept)
+
+- Seen by the owner: a hitch on entering a boss room since the sculpts. Two causes, `?perf=bosswarm-legacy` brings both back:
+  1. The loading screen uploaded the boss, then the objective card's portrait (and a cameo) freed the geometry its rig
+     shares with him: all of him went up again in the frame he appeared. Now a shared sculpt is never freed by a rig
+     that is done with (`dropGeometry`), and at 30 m from the boss door he and his effects are drawn once off screen,
+     one mesh a frame (`sim/bossWarm.ts`).
+  2. See-through double-sided things are drawn in one pass, set as each is first SEEN, so the loading screen compiled
+     the two-pass shaders of everything hidden, and the real ones linked mid-play. Set before the compile now, and a
+     room built during play gets its screen shaders as well (`engine/compileAhead.ts`).
+- Counted from the entrance on (exact, all runs alike):
+  | boss room | uploaded in the entrance frame | shaders linked after it | shader programs in all |
+  |---|---|---|---|
+  | Gale | 1,033 -> 0 KB | 3 -> 0 | 104 -> 82 |
+  | Blaze | 956 -> 5 KB | 0 -> 0 | - |
+  | Scrapper | 0.9 MB of him -> 0 | 1 -> 0 | 154 -> 131 |
+  Cryo, Volt, Magnet, Tide, Neon, Rotor, Drill, Fortress: nothing of the boss left to upload.
+- The Scrapper's two called-in Scraplings are still built when he calls them, 2 s into the fight (1.2 MB): not touched.
+- Frame times NOT shown to be better: at 4x CPU the entrance frame ran 78-315 ms before and 14-336 ms after, on a
+  machine other sessions were loading (medians 19-573 ms). To repeat on a quiet one, and on a phone.
+
+## 2026-12-24 — The Warden sculpted: the first ordinary machine (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one. A Warden with its outline:
+  7,396 -> 4,459 (weak device: light version, 1,895). All of a colour share one geometry.
+- Four Wardens in one fixed view of Vex Fortress on the desktop GPU, uncapped, shown and hidden in
+  turn every 0.5 s of a 16 s run, two runs each, one at a time (trimmed means):
+  | device | model | shown minus hidden, each run | triangles they add | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | +0.23, +0.21 ms | 27.5k | 12 |
+  | strong | sculpted | +0.08, +0.14 ms | 14.6-16.7k | 12 |
+  | weak setting, 800x360 | drawn | +0.25, +0.23 ms | 10.9k | 12 |
+  | weak setting | sculpted, light | +0.06, +0.13 ms | 7.6k | 12 |
+  Cheaper than the drawn one on both.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Sentinel Prototype sculpted, its fire, homing missiles (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new fire and
+  missiles). The Sentinel with its outline: 23,792 -> 19,822 (weak device: light version, 8,989).
+- Vex Fortress's challenge room on the desktop GPU, uncapped, its three attacks in turn; one fixed
+  view, the boss shown and hidden in turn every 0.5 s of a 20 s run (trimmed means):
+  | device | model | shown minus hidden, each run | draws it adds |
+  |---|---|---|---|
+  | strong, 1280x720 | drawn | +0.22, +0.11 ms | 3 |
+  | strong | sculpted, glass drawn twice | +0.64, +0.67 ms | 9 |
+  | strong | sculpted, glass drawn once (kept) | +0.32 ms (one run) | 6 |
+  | weak setting | drawn | +0.08 ms | 3 |
+  | weak setting | sculpted, light | +0.24 ms | 3 |
+  The panes in its drones' shields are see-through and two-sided: three.js drew each twice, back
+  then front. A flat pane needs one pass (`forceSinglePass`). Other programs were running (about
+  half the CPU busy), so read differences under 0.2 ms as none.
+- Its fire alone (arc, beam, burnt line, craters, splinters), shown and hidden the same way:
+  strong 4.68 -> 5.10 ms, 57 -> 59 draws; weak setting 3.43 -> 3.43 ms, 44 -> 46 draws.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Saw Gyro sculpted, its light, a new attack (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new light and
+  moves). The Gyro with its outline: 15,824 -> 18,675 (weak device: light version, 8,723).
+- Rotor Run's challenge room on the desktop GPU, uncapped, its three attacks in turn. Whole-frame
+  medians said nothing: the same setting gave 2.4-3.0 ms and the view 48-452k triangles, and the
+  room WITHOUT the boss swung from 2.9 to 7.3 ms from run to run. So: one fixed view, the boss shown
+  and hidden in turn every 0.5 s of a 20 s run; what it costs is the difference (trimmed means):
+  | device | model | shown minus hidden, each run | triangles a frame it adds |
+  |---|---|---|---|
+  | strong, 1280x720 | drawn | -0.12, +0.15 ms | 16k |
+  | strong | sculpted | -0.11, -0.19 ms | 19k |
+  | weak setting | drawn | +0.05, +0.13, -0.04 ms | 7-8k |
+  | weak setting | sculpted, light | +0.26, +0.24, +0.03 ms | 9-10k |
+  Nothing to see on a strong device; the light one costs about 0.1 ms more than the drawn one.
+- Its light alone (lanes, groove, rings, wind), shown and hidden in turn in one 16 s run:
+  strong 2.4 -> 2.6 ms, 77 -> 80 draws; weak setting 2.6 -> 2.7 ms, 127 -> 131 draws.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Glitch Stalker sculpted, its light, two new moves (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one (with the same new
+  light and moves). The stalker with its outline: 17,752 -> 15,618 (weak device 7,500 -> 8,860).
+- The Blackout Boulevard challenge room on the desktop GPU, uncapped, 12 s of its five attacks in turn, one run at a time:
+  | device | model | median frame, each run | triangles a frame | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | 1.4, 1.8, 1.5 ms | 125-140k | 36 |
+  | strong | sculpted | 1.7, 1.4, 2.0 ms | 161k | 36-38 |
+  | weak setting | drawn | 1.1, 1.2, 1.2 ms | 27k | 25-26 |
+  | weak setting | sculpted, light, holograms drawn twice | 1.3, 1.8, 1.3 ms | 23-44k | 26-44 |
+  | weak setting | sculpted, light, holograms drawn once (kept) | 1.2, 1.2 ms | 31k | 25 |
+  No difference shown on a strong device. On a weak one the holograms' depth pass (it keeps
+  their insides dark) cost 12k triangles: there they are drawn once, a little dimmer.
+- Its light alone (static, ring, laser curtains, track), shown and hidden in turn every 0.6 s of one 16 s run:
+  strong 1.4 -> 1.4 ms, 44 -> 52 draws; weak setting 1.2 -> 1.3 ms, 42 -> 44 draws. The whole grid is one draw.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The machines' shots as plasma, the new tell ring (kept)
+
+- Dev server, desktop GPU, uncapped; twelve red shots held in view as the old core and glow, as plasma,
+  and hidden, in turn every 0.12 s of one 20 s run (means):
+  | setting | old | plasma |
+  |---|---|---|
+  | strong, 1280x720 | 24 draws, 0.07 ms | 24 draws, 0.07 ms |
+  | weak, 800x360 | 24 draws, 0.08 ms | 24 draws, 0.06 ms |
+  They come head on, so they have no wake (it would be a third draw each).
+- Six tells at once: 6 draws (one each, as before), 0.00 ms strong, 0.02 ms weak.
+- Two earlier runs of this were thrown away: the shots stood out of view, and cost nothing.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — One pen for every mark on the floor (kept)
+
+- One quad and one shared shader for a disc, a cone, a lane or a sweep; before, a disc was a ring and a fill.
+  Dev server, desktop GPU, uncapped; eight marks held in view as new, as old and hidden, in turn every
+  0.12 s of one 18 s run (means):
+  | setting | old | new |
+  |---|---|---|
+  | strong, 1280x720 | 16 draws, 0.07 ms | 8 draws, 0.04 ms |
+  | weak, 800x360 | 16 draws, 0.06 ms | 8 draws, 0.05 ms |
+  The old ones are eight discs built again for the test; the new ones are six discs and two lanes.
+- The time is near what this can tell apart; the draws are exact.
+- Not measured on a real weak or medium device.
+
+## 2026-12-24 — The Bulwark sculpted (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one. A Bulwark with its outline:
+  12,312 -> 4,995 (weak device: light version, 2,273). All of a colour share one geometry.
+- Four Bulwarks in one fixed view of Rotor Run on the desktop GPU, uncapped, shown and hidden in
+  turn every 0.5 s of a 14 s run, two runs each, one at a time (trimmed means):
+  | device | model | shown minus hidden, each run | triangles they add | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | +0.11, +0.14 ms | 48-49k | 11-12 |
+  | strong | sculpted | +0.12, +0.10 ms | 15-20k | 11-13 |
+  | weak setting, 800x360 | drawn | +0.10, +0.13 ms | 18.4k | 12 |
+  | weak setting | sculpted, light | +0.06, +0.05 ms | 9.1k | 11-12 |
+  No difference in time shown on a strong device, cheaper on the weak setting.
+- A first set of runs was thrown away: the Bulwarks stood out of view, and cost nothing.
+- Not measured on a real weak or medium device.
+
+## The city model, rebuilt from flat faces (2026-12-25)
+
+- Asked for by the owner as a better-looking city that costs no more than half as much again. Triangles, counted from the
+  geometry (instances included):
+  | where | before | after |
+  |---|---|---|
+  | intro, debrief, ending | 183,410 | 52,727 |
+  | the same on a weak device | 117,782 | 29,655 |
+  | the lab's hologram | 75,308 | 24,969 |
+- Rounded boxes and spheres gave way to bevelled blocks, columns and domes with few sides; windows are drawn on the
+  walls, not modelled. `tests/game/cityModel.test.ts` holds the numbers.
+- Frame time not measured.
+
+## 2026-12-25 — A light build's share of the wall decoration (kept, owner's wish)
+
+- About 40 % of the wall decoration is back on a light build that runs above
+  25 fps with it, outline included (`world/wallTrim.ts`): every wall top's cap,
+  joined along the wall; posts on true corners only; two in five of the pipes,
+  light strips and wall props. No baseboards, storey bands or floor props.
+- Merged behind the room's other decoration, hidden by draw range: no draw call.
+- Median frame of an imitated weak device (800x360, `deviceMemory` 2), triangles:
+
+| | bare | with the share | full |
+|---|---|---|---|
+| Tutorial, room 0 | 97,128 | 107,042 | 142,824 |
+| Tutorial, room 2 | 122,477 | 137,865 | 193,073 |
+| Tutorial, room 6 | 64,275 | 75,167 | 119,063 |
+| Volt, room 0 | 53,225 | 57,777 | 75,211 |
+| Volt, room 6 | 98,481 | 103,057 | 123,717 |
+
+- Frame time bare and with it in turn, on the desktop GPU: no difference to be
+  told from noise (tutorial 5.2-9.6 ms). Not measured on a real weak phone.
+- Who keeps it (`engine/trimWatch.ts`): the first 3 s of play on a weak device,
+  then every 5 s window on any light build, two in a row at 25 fps or less.
+  Dropped: hidden at once, not built for a week.
+- Baseline arm: `?perf=trim-legacy`; `?perf=trim-keep` keeps it at any frame rate.
+
+## 2026-12-25 — The Glow Stalker and the Grand Master Bot sculpted (kept)
+
+- Behind VITE_APP_HD_BOSSES; `?perf=boss-drawn` is the drawn one. Desktop GPU, uncapped, each shown and
+  hidden in turn every 0.5 s of a 12-14 s run, two runs each, one at a time (trimmed means), other work
+  on the machine meanwhile. "Weak" is the weak setting on the same machine, 800x360.
+- Four Stalkers in one fixed view of the Blackout Boulevard (triangles with the outline: drawn 6,112,
+  sculpted 4,396, light 2,441):
+  | device | model | shown minus hidden, each run | triangles they add | draws |
+  |---|---|---|---|---|
+  | strong, 1280x720 | drawn | +0.60, +0.55 ms | 22-23k | 12 |
+  | strong | sculpted | +0.46, +0.66 ms | 18-19k | 12 |
+  | weak | drawn | +0.54, +0.56 ms | 8.4k | 12 |
+  | weak | sculpted, light | +0.78, +0.66 ms | 9.8k | 12 |
+  Strong: no difference to be told from noise. Weak: 1.4k triangles more for four of them (the drawn one is
+  built coarser there), perhaps 0.1-0.2 ms.
+- The Grand Master Bot whole, on the Fortress's roof, 11 m in front of Flux:
+  | device | model | shown minus hidden, each run | triangles it adds | draws |
+  |---|---|---|---|---|
+  | strong | drawn | +0.59, +0.53 ms | 63-65k | 25 |
+  | strong | sculpted | +0.44, +0.60 ms | 38k | 7 |
+  | weak | drawn | +0.56, +0.51 ms | 29k | 26 |
+  | weak | sculpted, light | +0.47, +0.51 ms | 15k | 7 |
+  Fewer triangles and draws on both; the time is the same within the noise.
+- Download: a Fortress mission no longer fetches the eight Masters the old giant wore pieces of. Its bosses:
+  4.9 MB -> 2.0 MB, on a weak device 2.1 MB -> 0.9 MB, the giant included (before compression).
+- Not measured on a real weak or medium device.

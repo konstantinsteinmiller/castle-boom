@@ -11,7 +11,16 @@ import { generateVexFortress } from '@/game/world/stages/fortress'
 import { hud } from '@/game/state/hud'
 import { banner } from '@/game/state/banner'
 import type { Enemy, Shot } from '@/game/sim/world'
+import { readFileSync } from 'node:fs'
+import { buildSculptedRig, parseSculpt } from '@/game/models/sculpted'
 import { coplanarOverlaps } from './coplanar'
+
+/** Set by `grandMasterSculpt.test.ts`, which runs every test here on the sculpted body: '' or 'lite/'. */
+const BODY = process.env.GM_SCULPT
+const sculpt = (sub: string) => {
+  const f = readFileSync(`src/assets/models/figures/${sub}grandMaster.bin`)
+  return parseSculpt(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer)
+}
 
 const rig = () => {
   const map = generateVexFortress(3)
@@ -22,7 +31,7 @@ const rig = () => {
     combat: { maxHp: 100 },
     vex: { maxHp: 1000, dmg: 20 } as unknown as Enemy,
     dmg: 20,
-    markers: { spawn: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn(), orbBurst: vi.fn(), flash: vi.fn(), emit: vi.fn(), riseRing: vi.fn() },
     propParent: () => new Group(),
@@ -39,7 +48,7 @@ const rig = () => {
     pressed: () => press,
     onDefeated: vi.fn()
   }
-  const gm = new GrandMaster(host as unknown as GmHost, roof)
+  const gm = new GrandMaster(host as unknown as GmHost, roof, BODY === undefined ? null : buildSculptedRig(sculpt(BODY)))
   const step = (s: number) => { for (let t = 0; t < s; t += 1 / 30) gm.update(1 / 30, 0, host.player as never, true) }
   return { gm, host, step, roof, setPress: (v: boolean) => { press = v } }
 }
@@ -306,7 +315,8 @@ describe('the Grand Master\'s wings (#145)', () => {
     expect(swing()).toBeGreaterThanOrEqual(2 * WING_BEAT_AMP * 0.95)
   })
 
-  it('never touch Gale\'s fan or Rotor\'s blades, low on the back, folded, unfolding or beating', () => {
+  // (These two look at the drawn body's own pieces; the sculpt is one mesh)
+  it.skipIf(BODY !== undefined)('never touch Gale\'s fan or Rotor\'s blades, low on the back, folded, unfolding or beating', () => {
     const r = toFeet()
     const meshes = (o: Object3D): Mesh[] => {
       const out: Mesh[] = []
@@ -354,7 +364,7 @@ describe('the Grand Master\'s wings (#145)', () => {
     expect(again.gm.root.position.y).toBeCloseTo(-1.6, 0)
   })
 
-  it('no two opaque faces of the giant, wings spread, lie in one plane', () => {
+  it.skipIf(BODY !== undefined)('no two opaque faces of the giant, wings spread, lie in one plane', () => {
     const geos = toonGeos(rig().gm)
     // The six parts, the mount and both wings.
     expect(geos.length).toBeGreaterThanOrEqual(9)
@@ -499,5 +509,98 @@ describe('the Grand Master\'s attacks', () => {
     expect(top).toBeGreaterThan(0.5)
     expect(r.gm.root.position.y).toBeLessThan(0.05)
     expect(r.host.shake).toHaveBeenCalled()
+  })
+
+  describe('its attacks, each as its Master has it (owner, 2026-12-25)', () => {
+    const ready = (gone: string[], set: Record<string, unknown>) => {
+      const r = rig()
+      r.gm.restore({ s: 'fight', hp: r.gm.parts.map(p => (gone.includes(p.id) ? 0 : p.max)) })
+      Object.assign(r.host.player, { x: r.gm.root.position.x + 1, z: r.gm.root.position.z + 14 })
+      Object.assign(r.gm, { armT: 1e6, stompT: 1e6, laserT: 1e6, prismT: 1e6, bodyT: 1e6 }, set)
+      return r
+    }
+    const LIMBS = ['armL', 'armR', 'footL', 'footR', 'head']
+    const tells = (r: ReturnType<typeof rig>) => r.gm.aids.children.slice(0, 3).map(o => o.visible)
+
+    it('the arms throw flames and a lance of ice, not plain plasma', () => {
+      const looks = [0, 1].map((armTurn) => {
+        const r = ready([], { armT: 0.8, armTurn })
+        r.step(0.95)
+        return r.host.fireEnemyShot.mock.calls.map(c => (c as unknown[])[9] as [string, number])
+      })
+      expect(looks[0]!.map(l => l[0])).toEqual(['flame', 'flame', 'flame'])
+      expect(looks[1]!.map(l => l[0])).toEqual(['iceLance'])
+    })
+
+    it('the feet send broken ground and a breaker, the core what its Master would', () => {
+      const feet = ready(['armL', 'armR'], { stompT: 0.5 })
+      feet.step(0.7)
+      expect(feet.host.spawnWave.mock.calls.map(c => (c as unknown[])[10])).toEqual(['drillMaster', 'tideMaster'])
+      for (const [pick, style] of [['blazeMaster', 'flame'], ['frostMaster', 'iceLance'], ['neonMaster', 'lightCross'], ['rotorMaster', 'swarmDrone']] as const) {
+        const r = ready(LIMBS, { bodyT: 0.3, bodyPick: pick })
+        r.step(0.45)
+        expect(r.host.fireEnemyShot.mock.calls.map(c => ((c as unknown[])[9] as [string])[0]).every(s => s === style), pick).toBe(true)
+        expect(r.host.fireEnemyShot, pick).toHaveBeenCalled()
+      }
+      for (const pick of ['voltMaster', 'drillMaster']) {
+        const r = ready(LIMBS, { bodyT: 0.3, bodyPick: pick })
+        r.step(0.45)
+        expect((r.host.spawnWave.mock.calls[0] as unknown[])[10]).toBe(pick)
+      }
+    })
+
+    it('scrap and water fly from the core and come down on their marks as they strike', () => {
+      for (const pick of ['scrapper', 'tideMaster']) {
+        const r = ready(LIMBS, { bodyT: 0.1, bodyPick: pick })
+        r.step(0.2)
+        const marks = r.host.markers.spawn.mock.calls as unknown as Array<[number, number, number, number]>
+        const flying = r.gm.aids.children.slice(3).filter(o => o.visible)
+        expect(flying).toHaveLength(3)
+        expect(marks).toHaveLength(3)
+        let n = 0
+        let last = flying.map(o => o.position.clone())
+        while (flying[0]!.visible && n++ < 60) { last = flying.map(o => o.position.clone()); r.step(1 / 60) }
+        for (const [x, z] of marks) expect(Math.min(...last.map(p => Math.hypot(p.x - x, p.z - z)))).toBeLessThan(1)
+        expect(flying.every(o => !o.visible)).toBe(true)
+      }
+    })
+
+    it('every one that hurts is told at least 0.6 s ahead, and no tell stays behind', () => {
+      const cases: Array<[string[], Record<string, unknown>, number]> = [
+        [[], { armT: 0.72 }, 0], [['armL', 'armR'], { stompT: 0.82 }, 0], [['armL', 'armR', 'footL', 'footR'], { laserT: 0.02 }, 2],
+        ...['blazeMaster', 'voltMaster', 'scrapper'].map((bodyPick): [string[], Record<string, unknown>, number] => [LIMBS, { bodyT: 0.7, bodyPick }, 0]),
+        [LIMBS, { prismT: 0.02 }, 1]
+      ]
+      for (const [gone, set, which] of cases) {
+        const r = ready(gone, set)
+        r.step(0.1)
+        expect(tells(r)[which], JSON.stringify(set)).toBe(true)
+        expect(r.host.fireEnemyShot).not.toHaveBeenCalled()
+        expect(r.host.spawnWave).not.toHaveBeenCalled()
+        Object.assign(r.gm, { bodyPick: null })
+        r.step(0.1)
+        Object.assign(r.gm, { bodyT: 1e6 })
+        for (let k = 0; k < 40; k++) {
+          r.step(0.1)
+          for (const id of ['armT', 'stompT', 'laserT', 'prismT', 'bodyT']) if (r.gm.beamKind === null && k > 20) Object.assign(r.gm, { [id]: 1e6, armNext: -1, bodyPick: null })
+        }
+        expect(tells(r), JSON.stringify(set)).toEqual([false, false, false])
+      }
+    })
+
+    it('hits only where the mark on the roof says the sweep goes', () => {
+      const r = ready(LIMBS, { prismT: 0.02 })
+      r.step(1.4)
+      const fan = r.gm.aids.children[2]!
+      const at = fan.rotation.y
+      const shape = (fan as unknown as { material: { uniforms: { uShape: { value: number[] } } } }).material.uniforms.uShape.value
+      expect(r.gm.beamKind).toBe(null)
+      let n = 0
+      while (r.gm.beamKind === null && n++ < 10) r.step(1 / 30)
+      while (r.gm.beamKind === 'prism' && n++ < 80) {
+        r.step(1 / 30)
+        if (r.gm.beam.shaft.visible) expect(Math.abs(r.gm.beam.shaft.rotation.y - at)).toBeLessThan(shape[1]! + 0.02)
+      }
+    })
   })
 })

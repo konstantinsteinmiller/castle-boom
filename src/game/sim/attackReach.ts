@@ -3,7 +3,7 @@ import type { World } from './world'
 import type { EnemyKind } from '../models/enemies'
 import {
   ROLLER_LUNGE_MAX, HOPPER_LEAP_R, BRUTE_RUSH_MAX, BRUTE_STOMP_MAX, STALKER_LUNGE_R, PUFFER_SWELL_R, MOLE_STRIKE, MOLE_LUNGE_R,
-  GOLEM_RAM_R, GATE_STOMP_R, SHADE_REACH, SHADE_LEAP_MAX, SCRAPLING_REACH
+  GOLEM_RAM_R, GATE_STOMP_R, WARDEN_SLAM_R, MITE_LEAP_R, SHADE_REACH, SHADE_LEAP_MAX, SCRAPLING_REACH
 } from './enemies'
 import { PLAYER_R } from './constants'
 
@@ -36,7 +36,8 @@ const KINDS: Partial<Record<EnemyKind, Record<string, number>>> = {
   brute: { combo: 3.4, slam: 3.4, stomp: BRUTE_STOMP_MAX, rush: BRUTE_RUSH_MAX, scrapToss: ANYWHERE, volley: ANYWHERE },
   turret: { lob: ANYWHERE },
   polar: { pulse: ANYWHERE },
-  warden: { cannon: ANYWHERE },
+  warden: { cannon: ANYWHERE, slam: WARDEN_SLAM_R + PLAYER_R, brood: ANYWHERE },
+  mite: { bite: MITE_LEAP_R },
   gatekeeper: { stomp: GATE_STOMP_R + PLAYER_R, barrage: ANYWHERE, cannon: ANYWHERE },
   echo: { volley: ANYWHERE, lob: ANYWHERE },
   hornet: { dive: 14 },

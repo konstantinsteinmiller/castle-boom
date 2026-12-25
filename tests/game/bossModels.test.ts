@@ -16,8 +16,11 @@ import { buildMasterHolo } from '@/game/models/hubHolo'
 import { figureRig, useFigureRig } from '@/game/models/figureRigs'
 import { STEEL_HOUND } from '@/game/sim/miniBoss/steelHound'
 import { buildEnemyRig } from '@/game/models/enemies'
+import { colorsFor } from '@/game/sim/enemies'
+import { SECTORS } from '@/game/data/regions'
 import type { Rig } from '@/game/models/kit'
 import { setDeviceTier } from '@/game/engine/sceneTier'
+import { generateStage, STAGE_LENGTH, type StageSector } from '@/game/world/stages'
 
 const bin = (path: string): ArrayBuffer => {
   const f = readFileSync(path)
@@ -32,10 +35,12 @@ afterEach(() => {
 })
 
 describe('the sculpts a scene waits for', () => {
-  it('are its own sector\'s Master, and all of them in the Fortress', () => {
+  it('are its own sector\'s Master, and in the Fortress the two of the echoes', () => {
     expect(mastersIn('blaze')).toEqual(['blazeMaster'])
     expect(mastersIn('scrapyard')).toEqual(['scrapper'])
-    expect(mastersIn('fortress')).toEqual(expect.arrayContaining(['blazeMaster', 'frostMaster', 'neonMaster']))
+    expect(mastersIn('fortress').sort()).toEqual(['blazeMaster', 'frostMaster', 'vexMk1'])
+    const echoes = [0, 7].flatMap(seed => generateStage('fortress', seed).terrain!.foes.flatMap(f => f.echo ?? []))
+    for (const id of echoes) expect(mastersIn('fortress')).toContain(id)
   })
 
   it('every sculpt has a light version for weak devices', () => {
@@ -82,21 +87,35 @@ describe('the Crimson, the Steel Hound and Flux', () => {
   it('are fetched where they are shown, and nowhere else', () => {
     // Flux, his cannon and the Shade in every mission; his hologram where a lesson may be held
     const flux = ['flux', 'fluxArm', 'shade']
-    expect(figuresIn('scrapyard', true, true)).toEqual([...flux, 'fluxHolo', 'crimson', 'steelHound'])
-    expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo']) // no window on a weak device
-    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound'])
-    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute'])
-    expect(figuresIn('volt', false, true)).toEqual([...flux, 'arcSpider'])
+    expect(figuresIn('scrapyard', true, true)).toEqual([...flux, 'fluxHolo', 'crimson', 'steelHound', 'bulwark'])
+    expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo', 'bulwark']) // no window on a weak device
+    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'bulwark'])
+    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'bulwark'])
+    expect(figuresIn('volt', false, true)).toEqual([...flux, 'arcSpider', 'bulwark'])
+    expect(figuresIn('magnet', false, true)).toEqual([...flux, 'lodestoneGolem', 'bulwark'])
+    expect(figuresIn('drill', false, true)).toEqual([...flux, 'burrowWyrm', 'bulwark'])
+    expect(figuresIn('tide', false, true)).toEqual([...flux, 'pufferMatriarch', 'bulwark'])
+    expect(figuresIn('neon', false, true)).toEqual([...flux, 'glitchStalker', 'bulwark', 'stalker'])
+    expect(figuresIn('rotor', false, true)).toEqual([...flux, 'sawGyro', 'bulwark', 'stalker'])
+    // (The Grand Master Bot at the end of its story only, not on a job there)
+    expect(figuresIn('fortress', false, true)).toEqual([...flux, 'sentinelPrototype', 'warden', 'stalker'])
+    expect(figuresIn('fortress', false, true, true)).toEqual([...flux, 'fluxHolo', 'sentinelPrototype', 'warden', 'stalker', 'grandMaster'])
     expect(figuresIn('gale', false, true)).toEqual(flux)
     expect(figuresIn('gale', false, true, true)).toEqual([...flux, 'fluxHolo'])
   })
 
   it('have a light version each, the Shade a light one only (else it is Flux\'s body), and nobody in review is in the game', () => {
-    expect(Object.keys(FIGURE_SCULPTS).sort()).toEqual(['arcSpider', 'crimson', 'flux', 'fluxArm', 'icebreakerBrute', 'steelHound'])
-    expect(Object.keys(LITE_FIGURES).sort()).toEqual(['arcSpider', 'crimson', 'flux', 'icebreakerBrute', 'shade', 'steelHound'])
+    expect(Object.keys(FIGURE_SCULPTS).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'fluxArm', 'glitchStalker', 'grandMaster', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'stalker', 'steelHound', 'warden'])
+    expect(Object.keys(LITE_FIGURES).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'glitchStalker', 'grandMaster', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'shade', 'stalker', 'steelHound', 'warden'])
     expect(FIGURE_FACES.steelHound).toBeTruthy()
     expect(FIGURE_FACES.icebreakerBrute).toBeTruthy()
     expect(FIGURE_FACES.arcSpider).toBeTruthy()
+    expect(FIGURE_FACES.lodestoneGolem).toBeTruthy()
+    expect(FIGURE_FACES.burrowWyrm).toBeTruthy()
+    expect(FIGURE_FACES.pufferMatriarch).toBeTruthy()
+    expect(FIGURE_FACES.glitchStalker).toBeTruthy()
+    expect(FIGURE_FACES.sawGyro).toBeTruthy()
+    expect(FIGURE_FACES.sentinelPrototype).toBeTruthy()
   })
 
   it('are drawn in code until their file is here; a weak device gets the light one, another the full one', async () => {
@@ -116,6 +135,161 @@ describe('the Crimson, the Steel Hound and Flux', () => {
     expect(full).toBeLessThan(drawn)
     await figuresReady(['steelHound'])
     expect(f.mock.calls.map(c => c[0])).toEqual([LITE_FIGURES.steelHound, FIGURE_SCULPTS.steelHound])
+  })
+})
+
+describe('the Bulwarks', () => {
+  afterEach(() => { useFigureRig('bulwark', null) })
+  const load = async (tier: 'weak' | 'strong') => {
+    setDeviceTier(tier)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => answer(`src/assets/models/figures/${url === LITE_FIGURES.bulwark ? 'lite/' : ''}bulwark.bin`)))
+    await figuresReady(['bulwark'])
+  }
+  const tris = (r: Rig): number => (r.mesh.geometry.index!.count + (r.outline as Mesh).geometry.index!.count) / 3
+  const colour = (r: Rig, name: RegExp): number[] => {
+    const g = r.mesh.geometry
+    const sum = [0, 0, 0]
+    let [at, n] = [0, 0]
+    for (const [part, t] of r.mesh.userData.parts as Array<[string, number]>) {
+      if (name.test(part)) for (let k = at; k < at + t * 3; k++, n++) for (let a = 0; a < 3; a++) sum[a]! += g.attributes.color!.getComponent(g.index!.getX(k), a)
+      at += t * 3
+    }
+    expect(n).toBeGreaterThan(0)
+    return sum.map(v => v / n)
+  }
+
+  it('are fetched for every stage one stands in, and for no other', () => {
+    for (const sector of Object.keys(STAGE_LENGTH) as StageSector[]) {
+      const has = [0, 7].some(seed => generateStage(sector, seed).terrain!.foes.some(f => f.kind === 'bulwark'))
+      expect(figuresIn(sector, false, true).includes('bulwark'), sector).toBe(has)
+    }
+  })
+
+  it('are sculpted once the file is here, a weak device\'s from the light one, all of a colour from one geometry', async () => {
+    const drawn = tris(buildEnemyRig('bulwark'))
+    await load('weak')
+    expect(tris(buildEnemyRig('bulwark'))).toBeLessThan(2500)
+    await load('strong')
+    const [a, b] = [0, 1].map(() => buildEnemyRig('bulwark', colorsFor('bulwark', 'none', false)))
+    expect(tris(a!)).toBeGreaterThan(4000)
+    expect(tris(a!)).toBeLessThan(drawn)
+    expect(a!.mesh.geometry).toBe(b!.mesh.geometry)
+  })
+
+  it.each(['weak', 'strong'] as const)('an elite\'s trim is gold, an elemental one wears its element, its shield too (%s device)', async (tier) => {
+    await load(tier)
+    const of = (element: 'none' | 'ice', elite = false) => buildEnemyRig('bulwark', colorsFor('bulwark', element, elite))
+    const [plain, elite, ice] = [of('none'), of('none', true), of('ice')]
+    expect(colour(elite, /^accent/)[1]).toBeGreaterThan(colour(plain, /^accent/)[1]! * 1.3)
+    for (const p of [/^main/, /^deep/, /^metal/, /^pane/, /^eye/]) expect(colour(elite, p)).toEqual(colour(plain, p))
+    for (const p of [/^main/, /^deep/, /^pane/]) {
+      const [from, to] = [colour(plain, p), colour(ice, p)] as [number[], number[]]
+      expect(from[0]).toBeGreaterThan(from[2]! * 2)
+      expect(to[2]).toBeGreaterThan(from[2]! * 2)
+      expect(to[2]).toBeGreaterThanOrEqual(to[0]! * 0.95)
+    }
+    expect(colour(ice, /^metal/)).toEqual(colour(plain, /^metal/))
+  })
+})
+
+describe('the Glow Stalkers and the Grand Master Bot', () => {
+  afterEach(() => { for (const id of ['stalker', 'grandMaster'] as const) useFigureRig(id, null) })
+  const load = async (tier: 'weak' | 'strong', id: 'stalker' | 'grandMaster') => {
+    setDeviceTier(tier)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => answer(`src/assets/models/figures/${url === LITE_FIGURES[id] ? 'lite/' : ''}${id}.bin`)))
+    await figuresReady([id])
+  }
+  const tris = (r: Rig): number => (r.mesh.geometry.index!.count + (r.outline as Mesh).geometry.index!.count) / 3
+  const of = (element: 'none' | 'ice', elite = false) => buildEnemyRig('stalker', colorsFor('stalker', element, elite))
+
+  it('the Stalkers are fetched for every sector one can stand in, and for no other', () => {
+    for (const s of SECTORS) {
+      const stage = s.id in STAGE_LENGTH && [0, 7].some(seed => generateStage(s.id as StageSector, seed).terrain!.foes.some(f => f.kind === 'stalker'))
+      const rolled = s.encounters.kinds.some(([k]) => k === 'stalker')
+      expect(figuresIn(s.id, false, true).includes('stalker'), s.id).toBe(stage || rolled)
+    }
+    expect(figuresIn('scrapyard', true, true)).not.toContain('stalker')
+  })
+
+  it('a Stalker is sculpted once the file is here, light on a weak device, all of a colour from one geometry', async () => {
+    const drawn = tris(of('none'))
+    await load('weak', 'stalker')
+    expect(tris(of('none'))).toBeLessThan(2600)
+    await load('strong', 'stalker')
+    expect(tris(of('none'))).toBeGreaterThan(4000)
+    expect(tris(of('none'))).toBeLessThan(drawn)
+    expect(of('none').mesh.geometry).toBe(of('none').mesh.geometry)
+    // (An elite's and an elemental one's are other colours of the same shape)
+    const col = (r: Rig) => [...r.mesh.geometry.attributes.color!.array.slice(0, 1e5)].join()
+    const plain = of('none')
+    for (const other of [of('none', true), of('ice')]) {
+      expect(tris(other)).toBe(tris(plain))
+      expect(col(other)).not.toBe(col(plain))
+    }
+  })
+
+  it('the giant\'s skeleton is a new one for every fight, a weak device\'s from the light file', async () => {
+    expect(figureRig('grandMaster')).toBeNull()
+    await load('weak', 'grandMaster')
+    expect(tris(figureRig('grandMaster')!)).toBeLessThan(15000)
+    await load('strong', 'grandMaster')
+    const [a, b] = [figureRig('grandMaster')!, figureRig('grandMaster')!]
+    expect(tris(a)).toBeGreaterThan(30000)
+    expect(tris(a)).toBeLessThan(40000)
+    expect(a.mesh.geometry).toBe(b.mesh.geometry)
+    expect(a.bones.giant).toBeTruthy()
+    expect(a.bones.giant).not.toBe(b.bones.giant)
+  })
+})
+
+describe('the Fortress\'s Wardens', () => {
+  afterEach(() => { useFigureRig('warden', null) })
+  const load = async (tier: 'weak' | 'strong') => {
+    setDeviceTier(tier)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => answer(`src/assets/models/figures/${url === LITE_FIGURES.warden ? 'lite/' : ''}warden.bin`)))
+    await figuresReady(['warden'])
+  }
+  const tris = (r: Rig): number => (r.mesh.geometry.index!.count + (r.outline as Mesh).geometry.index!.count) / 3
+  /** The mean colour of a piece. */
+  const colour = (r: Rig, name: RegExp): [number, number, number] => {
+    const g = r.mesh.geometry
+    const sum: [number, number, number] = [0, 0, 0]
+    let [at, n] = [0, 0]
+    for (const [part, t] of r.mesh.userData.parts as Array<[string, number]>) {
+      if (name.test(part)) for (let k = at; k < at + t * 3; k++, n++) for (let a = 0; a < 3; a++) sum[a]! += g.attributes.color!.getComponent(g.index!.getX(k), a)
+      at += t * 3
+    }
+    expect(n).toBeGreaterThan(0)
+    return sum.map(v => v / n) as [number, number, number]
+  }
+
+  it('are sculpted once the file is here, a weak device\'s from the light one, all of a colour from one geometry', async () => {
+    const drawn = tris(buildEnemyRig('warden'))
+    await load('weak')
+    expect(tris(buildEnemyRig('warden'))).toBeLessThan(2500)
+    await load('strong')
+    const [a, b] = [0, 1].map(() => buildEnemyRig('warden', colorsFor('warden', 'none', false)))
+    expect(tris(a!)).toBeGreaterThan(3500)
+    expect(tris(a!)).toBeLessThan(drawn)
+    expect(a!.mesh.geometry).toBe(b!.mesh.geometry)
+  })
+
+  it.each(['weak', 'strong'] as const)('an elite\'s core is gold, an elemental one wears its element (%s device)', async (tier) => {
+    await load(tier)
+    const of = (o: { elite?: boolean; element?: 'ice' }) => buildEnemyRig('warden', colorsFor('warden', o.element ?? 'none', !!o.elite))
+    const [plain, elite, ice] = [of({}), of({ elite: true }), of({ element: 'ice' })]
+    const [red, gold, white] = [plain, elite, ice].map(r => colour(r, /^core/)) as [[number, number, number], [number, number, number], [number, number, number]]
+    expect(red[0]).toBeGreaterThan(red[1] * 2)
+    expect(gold[1]).toBeGreaterThan(gold[0] * 0.5)
+    expect(gold[2]).toBeLessThan(gold[1] * 0.75)
+    expect(white[2]).toBeGreaterThan(white[0] * 0.9)
+    // Its eyes and its black stay an elite's
+    for (const p of [/^eye/, /^dome/, /^thigh/, /^barrel/]) expect(colour(elite, p)).toEqual(colour(plain, p))
+    // Ice-blue armour, steel as it was
+    const [from, to] = [colour(plain, /^dome/), colour(ice, /^dome/)]
+    expect(to[2]).toBeGreaterThan(from[2] * 2)
+    expect(to[2]).toBeGreaterThan(to[0] * 1.5)
+    expect(colour(ice, /^barrel/)).toEqual(colour(plain, /^barrel/))
   })
 })
 

@@ -226,7 +226,7 @@ export class BossCrane {
     this.drops.drop({
       x, z, y: this.y,
       warn: CRANE_WARN, fall: CRANE_FALL, height: this.crateY,
-      reach: 0.9, cost: CRANE_COST, mesh: this.hanging, sound: 'alert', hazard: 'crate', color: '#ffb12a',
+      reach: 0.9, cost: CRANE_COST, mesh: this.hanging, sound: 'alert', hazard: 'crate', lob: true, color: '#ffb12a',
       onLand: () => this.landed(boss)
     })
   }

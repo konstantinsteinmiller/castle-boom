@@ -61,7 +61,7 @@ const setup = (dist: number, elite = false, map = field()) => {
     combat: { iframes: 0, charging: false, charge: 0 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
     hitStop: 0, fireEnemyShot, lobShell: vi.fn(), hitPlayer, shake: noop, sfx: vi.fn()
   } as unknown as World
   return { w, e, hitPlayer, fireEnemyShot }

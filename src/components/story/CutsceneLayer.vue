@@ -14,9 +14,13 @@
     //- Flux aims at, and the game's "KRANCK!" when the shot lands in it.
     div.charge-xh(ref="xhEl" aria-hidden="true")
       svg(viewBox="0 0 100 100")
+        circle.bed(cx="50" cy="50" r="43.2")
         circle.track(cx="50" cy="50" r="40")
         circle.l1(ref="xhL1El" cx="50" cy="50" r="40")
         circle.l2(ref="xhL2El" cx="50" cy="50" r="46")
+        circle.seam(cx="50" cy="50" r="43.2")
+        path.cuts(:d="RING_CUTS")
+        path.tips(:d="RING_TIPS")
         circle.dot(cx="50" cy="50" r="5")
     span.kranck(ref="kranckEl" aria-hidden="true") {{ t('combat.kranck') }}
     div.fp-hud(ref="hudEl" aria-hidden="true")
@@ -76,7 +80,7 @@ import { cine, cineLive, openGate, skipCutscene } from '@/game/story/cine'
 import { flow } from '@/game/flow'
 import { ATLAS_HOLD, VEX_ON, OVER_STATS, ramp } from '@/game/story/introScript'
 import { chargeInfo } from '@/game/sim/stats'
-import { initChargeRing, paintChargeRing } from '@/components/hud/chargeRing'
+import { initChargeRing, paintChargeRing, RING_CUTS, RING_TIPS } from '@/components/hud/chargeRing'
 import { KRANCK_LIFE, kranckTransform } from '@/components/hud/kranck'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import SkipButton from '@/components/atoms/SkipButton.vue'

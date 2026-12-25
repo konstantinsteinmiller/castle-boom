@@ -1,12 +1,13 @@
 import {
   BufferGeometry, SphereGeometry, IcosahedronGeometry, CapsuleGeometry, LatheGeometry, TorusGeometry, CylinderGeometry,
   Vector2, Vector3, Matrix4, Quaternion, Euler, Float32BufferAttribute, Uint16BufferAttribute,
-  Bone, Skeleton, SkinnedMesh, Group, Color, Mesh, type Material
+  Bone, Skeleton, SkinnedMesh, Group, Color, Mesh, type Material, type Object3D
 } from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rigToon, rigGlow, outlineMat } from './toon'
 import type { MeshToonMaterial, MeshBasicMaterial } from 'three'
 import { deviceClass } from '@/use/deviceProfile'
+import { perfFlag } from '@/use/perfVariants'
 
 /**
  * ─── Rounded low-poly kit ────────────────────────────────────────────────────
@@ -155,7 +156,10 @@ export const rbox = (w: number, h: number, d: number, round = 0.35, ws = 16, hs 
 
 /** `rbox` at exactly these segment counts (`rboxSplit` indexes its rows). */
 const rboxAt = (w: number, h: number, d: number, round: number, ws: number, hs: number): BufferGeometry => {
-  const g = new SphereGeometry(1, ws, hs)
+  // Four sides: their corners must lie on the box's corners, not on the middles
+  // of its faces (that drew a diamond); two rows have no side wall at all (a
+  // bipyramid). Small and thin parts are asked for in exactly these counts.
+  const g = new SphereGeometry(1, ws, Math.max(3, hs), ws === 4 ? Math.PI / 4 : 0)
   const pos = g.attributes.position!
   const v = new Vector3()
   // Exponent < 1 squares the sphere; `round` = 1 keeps it a sphere.
@@ -859,6 +863,38 @@ export class RigBuilder {
   }
 }
 
+/**
+ * Another of the same: its geometry shared, bones and materials of its own (the
+ * Glitch Stalker's holograms are it, whichever model it wears). No outline.
+ */
+export const twinRig = (of: Rig): Rig => {
+  const from = of.mesh.skeleton.bones
+  const bones: Record<string, Bone> = {}
+  const list = from.map((q) => {
+    const b = new Bone()
+    b.name = q.name
+    const at = of.rest[q.name]
+    b.position.copy(at?.p ?? q.position)
+    b.quaternion.copy(at?.q ?? q.quaternion)
+    if (q.name) bones[q.name] = b
+    return b
+  })
+  from.forEach((q, i) => {
+    const up = from.indexOf(q.parent as Bone)
+    if (up >= 0) list[up]!.add(list[i]!)
+  })
+  const material = rigToon()
+  const glowMaterial = rigGlow()
+  const mesh = new SkinnedMesh(of.mesh.geometry, Array.isArray(of.mesh.material) ? [material, glowMaterial] : material)
+  mesh.add(list[0]!)
+  mesh.bind(new Skeleton(list, of.mesh.skeleton.boneInverses), of.mesh.bindMatrix)
+  mesh.frustumCulled = false
+  const root = new Group()
+  root.scale.copy(of.root.scale)
+  root.add(mesh)
+  return { root, mesh, outline: null, bones, rest: of.rest, material, glowMaterial, height: of.height }
+}
+
 // ─── Pose helpers ────────────────────────────────────────────────────────────
 
 const _pq = new Quaternion()
@@ -932,4 +968,17 @@ export const staticProp = (toonGeos: BufferGeometry[], glowGeos: BufferGeometry[
   }
   if (glowGeos.length) g.add(new Mesh(merge(glowGeos), glowMaterial))
   return g
+}
+
+/** Baseline arm (`engine/compileAhead.ts`). */
+const FREE_SHARED = perfFlag('bosswarm-legacy')
+/** Free the geometry under a rig that is done with, except a sculpt's
+ *  (`sculpted.ts`): that one is shared with every other rig of the same machine.
+ *  A cameo's or a portrait's rig freeing it took the boss waiting in his room
+ *  off the graphics card (2026-12-24). A mission that ends frees them all. */
+export const dropGeometry = (root: Object3D): void => {
+  root.traverse((o) => {
+    const g = (o as Mesh).geometry as BufferGeometry | undefined
+    if (g && (!g.userData.shared || FREE_SHARED)) g.dispose()
+  })
 }

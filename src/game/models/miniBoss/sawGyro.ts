@@ -1,5 +1,6 @@
-import { Color } from 'three'
-import { RigBuilder, sph, ell, torus, rcyl, rcone, rbox, lathe, pose, nudge, scaleBone, type Rig } from '../kit'
+import { Color, ExtrudeGeometry, Shape, Vector2, type BufferGeometry } from 'three'
+import { RigBuilder, sph, ell, torus, rcyl, rcone, rbox, lathe, pose, nudge, scaleBone, stripUv, type Rig } from '../kit'
+import { GYRO_CORE_Y } from '../figureBones'
 import { newPhase, phaseAt, type Phase } from '../spring'
 
 /**
@@ -53,17 +54,19 @@ export interface GyroPose {
   dizzy: number
   /** Mid-ricochet: tipped into its run. */
   rush: number
+  /** Leaning the way it runs (−1..1: to its side, forwards). */
+  leanX: number
+  leanZ: number
   heat: number
   dying: number
   time: number
 }
 
-export const newGyroPose = (): GyroPose => ({ prec: newPhase(), gimbal: newPhase(), spinRate: 4, spinA: 0, sawA: 0, spinUp: 0, flare: 0, dizzy: 0, rush: 0, heat: 1, dying: 0, time: 0 })
+export const newGyroPose = (): GyroPose => ({ prec: newPhase(), gimbal: newPhase(), spinRate: 4, spinA: 0, sawA: 0, spinUp: 0, flare: 0, dizzy: 0, rush: 0, leanX: 0, leanZ: 0, heat: 1, dying: 0, time: 0 })
 
 export const GYRO_SCALE = 1.1
 
-/** Height of its core over the floor at scale 1 (the weak spot). */
-export const GYRO_CORE_Y = 1.52
+export { GYRO_CORE_Y }
 
 export const buildSawGyro = (c = GYRO_COLORS): Rig => {
   const rig = sawGyroParts(c).build({ outline: 0.022, height: 1.85 * GYRO_SCALE })
@@ -128,17 +131,35 @@ export const sawGyroParts = (c = GYRO_COLORS): RigBuilder => {
   return b
 }
 
+/** A saw blade on edge (its axle along x), its teeth hooked the way it rolls. */
+const hooked = (r: number, tip: number, thick: number): BufferGeometry => {
+  const n = 14
+  const pts: Vector2[] = []
+  for (let k = 0; k < n; k++) {
+    for (const [at, out] of [[0, 0], [0.35, 0.3], [0.7, 0.72], [1.02, 1], [0.93, 0.45]] as const) {
+      const a = ((k + at) / n) * Math.PI * 2
+      const q = r + (tip - r) * out
+      pts.push(new Vector2(-Math.sin(a) * q, Math.cos(a) * q))
+    }
+  }
+  const g = stripUv(new ExtrudeGeometry(new Shape(pts), { depth: thick, bevelEnabled: false }))
+  g.translate(0, 0, -thick / 2)
+  g.rotateY(Math.PI / 2)
+  g.setIndex(Array.from({ length: g.attributes.position!.count }, (_, i) => i))
+  return g
+}
+
 /** One of its saw blades: a toothed disc on edge, a hot rim, rolling on `spin`. */
 export const sawBladeParts = (c = GYRO_COLORS): RigBuilder => {
   const b = new RigBuilder()
   b.bone('root', null, [0, 0, 0]).bone('spin', 'root', [0, 0.42, 0])
-  b.part('spin', rcyl(0.36, 0.07, 0.025, 28, 2), c.steel, { r: [0, 0, Math.PI / 2] })
-  b.part('spin', torus(0.3, 0.025, 6, 32), c.hot, { r: [0, Math.PI / 2, 0], glow: true, outline: false })
-  b.part('spin', sph(0.08, 10, 8), c.dark)
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2
-    b.part('spin', rcone(0.06, 0.006, 0.16, 0.005, 6), c.steel, { p: [0, Math.cos(a) * 0.4, Math.sin(a) * 0.4], r: [a + 0.4, 0, 0], outline: false })
-  }
+  // Hooked teeth as on its ring, a red-hot edge standing out past the steel
+  b.part('spin', hooked(0.315, 0.455, 0.05), c.steel, { outline: false })
+  b.part('spin', hooked(0.34, 0.485, 0.022), c.hot, { glow: true, outline: false })
+  b.part('spin', rcyl(0.27, 0.075, 0.012, 24, 2), c.dark, { r: [0, 0, Math.PI / 2], outline: false })
+  b.part('spin', torus(0.2, 0.018, 6, 24), c.hot, { p: [0.036, 0, 0], r: [0, Math.PI / 2, 0], glow: true, outline: false })
+  b.part('spin', torus(0.2, 0.018, 6, 24), c.hot, { p: [-0.036, 0, 0], r: [0, Math.PI / 2, 0], glow: true, outline: false })
+  b.part('spin', sph(0.085, 10, 8), c.steel)
   return b
 }
 
@@ -152,7 +173,7 @@ export const poseSawGyro = (rig: Rig, p: GyroPose): void => {
   const prec = phaseAt(p.prec, T, 4 + 4 * p.dizzy)
   // (Dizzy, its core swings ~0.25 m off its axis: still inside the weak spot.)
   const tilt = 0.03 + 0.14 * p.dizzy + 0.12 * p.dying
-  pose(rig, 'body', -0.28 * p.spinUp + 0.22 * p.rush + Math.sin(prec) * tilt, 0, Math.cos(prec) * tilt)
+  pose(rig, 'body', -0.28 * p.spinUp + 0.22 * p.rush + 0.2 * p.leanZ + Math.sin(prec) * tilt, 0, Math.cos(prec) * tilt - 0.2 * p.leanX)
   // The squat: the crown drops and the skirt flares.
   nudge(rig, 'body', 0, -0.12 * p.flare - 0.1 * p.dying, 0)
   pose(rig, 'spin', 0, p.spinA, 0)
@@ -160,9 +181,25 @@ export const poseSawGyro = (rig: Rig, p: GyroPose): void => {
   scaleBone(rig, 'skirt', 1 + 0.16 * p.flare + 0.05 * p.spinUp, 1, 1 + 0.16 * p.flare + 0.05 * p.spinUp)
   pose(rig, 'gimbal', phaseAt(p.gimbal, T, 2 + 6 * p.heat), T * 1.3, 0)
   // The petals: shut, fluttering in the spin-up, wide open when dizzy.
-  for (let k = 0; k < 3; k++) {
-    const open = 1.25 * p.dizzy + 0.08 * p.spinUp * Math.sin(T * 40 + k) + 0.6 * p.dying
+  const sculpt = !!rig.bones.tip
+  for (let k = 0; rig.bones[`petal${k}`]; k++) {
+    // (The sculpt's are taller: they lean out less, no two alike)
+    const open = (sculpt ? 0.86 + 0.14 * Math.sin(k * 2.4) : 1.25) * p.dizzy + 0.08 * p.spinUp * Math.sin(T * 40 + k) + 0.6 * p.dying
     pose(rig, `petal${k}`, open, 0, 0)
+  }
+  if (sculpt) {
+    // Its point: up into the collar as it squats, not into the floor
+    pose(rig, 'tip', 0, p.sawA, 0)
+    nudge(rig, 'tip', 0, 0.12 * p.flare + 0.1 * p.dying, 0)
+    pose(rig, 'gimbal2', T * -1.7, 0, phaseAt(p.gimbal, T, 2 + 6 * p.heat) * -0.7)
+    // The face: it frowns down on a wind-up and in its run; dizzy, its brow
+    // slides up askew and the eye flutters; now and then it blinks
+    const cross = Math.min(1, p.spinUp + p.flare + p.rush)
+    const blink = Math.max(0, 1 - Math.abs((T % 3.7) - 0.09) / 0.09) * (1 - cross)
+    const flutter = p.dizzy * (0.35 + 0.25 * Math.sin(T * 13) * Math.sin(T * 5.3))
+    scaleBone(rig, 'eye', 1, Math.max(0.08, (1 - 0.92 * blink) * (1 - 0.18 * cross) * (1 - flutter) * (1 - 0.9 * p.dying)), 1)
+    nudge(rig, 'brow', 0, 0.04 * p.dizzy - 0.028 * cross - 0.03 * blink - 0.02 * p.dying, 0)
+    pose(rig, 'brow', 0, 0, 0.07 * p.dizzy * Math.sin(T * 4.1))
   }
   scaleBone(rig, 'core', 1 + 0.18 * p.dizzy * (0.5 + 0.5 * Math.sin(T * 8)))
   const flick = 1 + 0.15 * Math.sin(T * 29) * Math.min(1, p.heat - 1)

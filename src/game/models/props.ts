@@ -57,6 +57,8 @@ export interface BossDoorFx {
   beamMat: MeshBasicMaterial
   floorMat: MeshBasicMaterial
   chevronMats: MeshBasicMaterial[]
+  /** The red eye in the middle of the shutter (both faces): the mission blinks it. */
+  eyeMat: MeshBasicMaterial
   /** Warning strength 0..1, eased by the mission (it powers down once the
    *  boss has fallen). */
   level: number
@@ -460,6 +462,13 @@ const partMorph = (g: BufferGeometry): BufferGeometry => {
   return g
 }
 
+/** How bright the boss door's red eye is at `t` (s), its warning at `level`
+ *  0..1: mostly low, up in a soft short blink every 1.6 s. */
+export const eyeBlink = (t: number, level: number): number => {
+  const k = (t % 1.6) / 0.5
+  return 0.4 + level * (0.2 + (k < 1 ? 0.55 * Math.sin(k * Math.PI) ** 2 : 0))
+}
+
 /** The Vex screen's plane stands this far off its bezel's face (m). */
 export const BOSS_SCREEN_GAP = 0.06
 
@@ -479,6 +488,9 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
     xform(paint(ell(0.5, 0.5, 0.12), PAL.glowRed), [0, h * 0.55, -0.28])
   ]
   const shutter = assemble(toon, glowG, 0.03)
+  // (A material of its own: it blinks by its colour alone)
+  const eyeMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+  shutter.glow!.material = eyeMat
   panels.push(shutter.root)
   root.add(shutter.root)
 
@@ -556,7 +568,7 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
     chevronMats.push(m)
     root.add(c)
   }
-  return { root, panels, part: () => {}, boss: true, lamp, lampMat, warn: { beacons, domeMat, beamMat, floorMat, chevronMats, level: 1, screenMat, glowMat } }
+  return { root, panels, part: () => {}, boss: true, lamp, lampMat, warn: { beacons, domeMat, beamMat, floorMat, chevronMats, eyeMat, level: 1, screenMat, glowMat } }
 }
 
 // ─── Teleporter pad ──────────────────────────────────────────────────────────

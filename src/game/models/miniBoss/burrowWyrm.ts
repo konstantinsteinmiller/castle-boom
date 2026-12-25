@@ -1,4 +1,5 @@
 import { Color, Euler, Quaternion } from 'three'
+import { WYRM_GAP, WYRM_NECK, WYRM_SEGS, wyrmSegR } from '../figureBones'
 import { RigBuilder, sph, ell, cap, torus, rcone, pose, nudge, type Rig } from '../kit'
 
 /**
@@ -21,6 +22,9 @@ import { RigBuilder, sph, ell, cap, torus, rcone, pose, nudge, type Rig } from '
  * stopped and the mandibles flung wide on the glowing maw; the dive rears it
  * and then plunges the head into the floor; the eruption throws it straight
  * up out of the ground, head to the sky.
+ *
+ * The sculpted one (tools/blender/burrow_wyrm.py) stands on the same bones and
+ * one more: a lower jaw that drops for the spit, its two hooks swinging out.
  */
 
 export const WYRM_COLORS = {
@@ -34,13 +38,7 @@ export const WYRM_COLORS = {
   eye: '#ff5a2a'
 }
 
-/** Its body segments, head to tail. */
-export const WYRM_SEGS = 8
-/** Each segment's radius (m), head end to tail. */
-export const wyrmSegR = (i: number): number => 0.5 - (0.24 * i) / (WYRM_SEGS - 1)
-/** Path distance from the head to the first segment, and between segments (m). */
-export const WYRM_NECK = 0.78
-export const WYRM_GAP = 0.6
+export { WYRM_GAP, WYRM_NECK, WYRM_SEGS, wyrmSegR }
 
 /** A bone's place and heading in the rig's frame (radians: `ry` about up,
  *  `rx` its pitch, nose up negative). */
@@ -145,9 +143,18 @@ export const poseBurrowWyrm = (rig: Rig, p: WyrmPose): void => {
   pose(rig, 'drill', 0, 0, p.spin)
   // The spit's tell pushes the bit out on its shaft, baring the glowing maw.
   nudge(rig, 'drill', 0, 0, 0.32 * p.jaw)
-  const open = 0.12 + 0.05 * Math.sin(T * 3) + 0.95 * p.jaw + 0.4 * p.dying
-  pose(rig, 'jawL', 0, -open, 0)
-  pose(rig, 'jawR', 0, open, 0)
+  if (rig.bones.jaw) {
+    // (It breathes; its head down, the jaw hangs less: not into the floor)
+    const nod = Math.min(1, Math.max(p.dying, 1.6 * p.head.rx))
+    pose(rig, 'jaw', 0.22 + 0.04 * Math.sin(T * 3) + 0.62 * p.jaw - 0.12 * Math.max(0, nod), 0, 0)
+    const out = 0.04 + 0.03 * Math.sin(T * 3 + 0.8) + 0.62 * p.jaw + 0.35 * p.dying
+    pose(rig, 'jawL', 0, -out, 0)
+    pose(rig, 'jawR', 0, out, 0)
+  } else {
+    const open = 0.12 + 0.05 * Math.sin(T * 3) + 0.95 * p.jaw + 0.4 * p.dying
+    pose(rig, 'jawL', 0, -open, 0)
+    pose(rig, 'jawR', 0, open, 0)
+  }
   // The glow: the seams pulse down its length; brighter with every tell.
   const flick = 1 + 0.15 * Math.sin(T * 29) * Math.min(1, Math.max(0, p.heat - 1))
   const k = Math.max(0.2, p.heat * flick * (1 - 0.75 * p.dying))

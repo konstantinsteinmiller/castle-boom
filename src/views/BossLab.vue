@@ -105,6 +105,7 @@ import { buildSculptedRig, loadSculpt } from '@/game/models/sculpted'
 import { toon } from '@/game/models/toon'
 import { noteHit } from '@/game/models/motion'
 import type { Rig } from '@/game/models/kit'
+import type { EnemyKind } from '@/game/models/enemies'
 import { createBoss, startBossAttack, startBossIntro, syncBossVisual, updateBoss } from '@/game/sim/bosses'
 import { CombatSystem, type CombatHost } from '@/game/sim/combat'
 import { baseStats } from '@/game/sim/stats'
@@ -114,6 +115,9 @@ import { createNav } from '@/game/world/nav'
 import { bakeTextures } from '@/game/world/textures'
 import { THEMES } from '@/game/world/themes'
 import { createMiniBoss, startMiniBoss, syncMiniBoss, updateMiniBoss } from '@/game/sim/miniBosses'
+import { createEnemy, stepMotion, syncEnemyVisual, updateEnemy } from '@/game/sim/enemies'
+import { ENEMIES } from '@/game/data/enemies'
+import { useFigureRig, type FigureSculpt } from '@/game/models/figureRigs'
 import type { Room } from '@/game/world/levelGen'
 import { FIGURES, isFigure, type FigureId, type FigurePlay, type FigureSpec } from './figureStage'
 
@@ -177,7 +181,8 @@ const DT = 1 / 60
 interface Arena { name: string; scene: Scene; host: CombatHost; e: Enemy; sys: CombatSystem; bytes: number; dim: (k: number) => void; fig?: FigurePlay }
 interface Stat { name: string; body: number; hull: number; verts: number; calls: number; bytes: number }
 const arenas = shallowRef<Arena[]>([])
-const stats = computed<Stat[]>(() => arenas.value.map(({ name, e, bytes }) => {
+const stats = computed<Stat[]>(() => arenas.value.map(({ name, e, bytes, fig }) => {
+  if (fig?.count) return { name, bytes, ...fig.count() }
   const { mesh, outline: o } = e.rig
   const tri = (m: typeof mesh | null): number => (m ? (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3 : 0)
   return {
@@ -190,11 +195,23 @@ const stats = computed<Stat[]>(() => arenas.value.map(({ name, e, bytes }) => {
 /** A mini-boss's room: the whole floor. */
 const ROOM = { id: 0, x0: 4, z0: 4, w: 32, h: 32 } as unknown as Room
 
+/** An ordinary machine on this rig. */
+const createUnit = (kind: EnemyKind, rigOf: () => Rig): Enemy => {
+  useFigureRig(kind as FigureSculpt, rigOf)
+  const e = createEnemy(kind, 1, MID, MID, 0)
+  useFigureRig(kind as FigureSculpt, null)
+  return e
+}
+/** Its attacks as the AI would start them: how long the wind-up, a red ring. */
+const UNIT_TELE: Record<string, [number, boolean]> = { cannon: [1, false], slam: [0.85, true], brood: [0.8, false], shot: [0.6, false], lunge: [ENEMIES.stalker.tele, false] }
+
 const makeArena = (name: string, id: Who, rigOf: () => Rig, bytes: number, foeOf?: () => Rig): Arena => {
   const th = THEMES[(isFigure(id) ? FIGURES[id].theme : SECTORS.find(s => s.boss === id)?.id ?? 'blaze') as keyof typeof THEMES]
   const scene = new Scene()
   scene.background = new Color(th.skyBottom)
-  scene.fog = new Fog(new Color(th.fog), th.fogNear, th.fogFar)
+  // (The cameras of a giant stand further off)
+  const zoom = isFigure(id) ? FIGURES[id].zoom ?? 1 : 1
+  scene.fog = new Fog(new Color(th.fog), th.fogNear * zoom, th.fogFar * zoom)
   const sun = new DirectionalLight(new Color(th.sun), th.sunIntensity)
   sun.position.set(0.45, 1, 0.3)
   const sky = new HemisphereLight(new Color(th.hemiSky), new Color(th.hemiGround), 1.05)
@@ -222,14 +239,14 @@ const makeArena = (name: string, id: Who, rigOf: () => Rig, bytes: number, foeOf
   const shocks = new ShockRings()
   const frost = new FrostWave()
   const fire = new FireWave()
-  const volt = id === 'voltMaster' || id === 'vexMk1' ? new VoltWave() : null
+  const volt = id === 'voltMaster' || id === 'vexMk1' || id === 'grandMaster' ? new VoltWave() : null
   scene.add(fx.points, markers.root, shocks.root, frost.root, fire.root)
   const wind = id === 'galeMaster' ? new WindWave() : null
   if (volt) scene.add(volt.root)
   if (wind) scene.add(wind.root)
-  const magnet = id === 'magnetMaster' ? new MagnetWave() : null
+  const magnet = id === 'magnetMaster' || id === 'grandMaster' ? new MagnetWave() : null
   if (magnet) scene.add(magnet.root)
-  const tide = id === 'tideMaster' ? new TideWave() : null
+  const tide = id === 'tideMaster' || id === 'grandMaster' ? new TideWave() : null
   if (tide) scene.add(tide.root)
   const scrap = id === 'scrapper' ? new ScrapWave() : null
   if (scrap) scene.add(scrap.root)
@@ -238,7 +255,7 @@ const makeArena = (name: string, id: Who, rigOf: () => Rig, bytes: number, foeOf
   if (neon && shadows) scene.add(neon.root, shadows.root)
   const rotor = id === 'rotorMaster' ? new RotorWave() : null
   if (rotor) scene.add(rotor.root)
-  const drill = id === 'drillMaster' ? new DrillWave() : null
+  const drill = id === 'drillMaster' || id === 'grandMaster' ? new DrillWave() : null
   if (drill) scene.add(drill.root)
   const vexWave = id === 'vexMk1' ? new VexWave() : null
   if (vexWave) scene.add(vexWave.root)
@@ -254,17 +271,21 @@ const makeArena = (name: string, id: Who, rigOf: () => Rig, bytes: number, foeOf
     spawnRing: (...a: Parameters<CombatSystem['spawnRing']>) => sys.spawnRing(...a),
     fireOrb: (...a: Parameters<CombatSystem['fireOrb']>) => sys.fireOrb(...a),
     fireMissile: (...a: Parameters<CombatSystem['fireMissile']>) => sys.fireMissile(...a),
+    fireSeeker: (...a: Parameters<CombatSystem['fireSeeker']>) => sys.fireSeeker(...a),
+    addEnemy: (o: Enemy) => { h.enemies.push(o); scene.add(o.root, o.shadow, o.ring) },
     hitPlayer: () => 'hit', shake: none, sfx: none, onEnemyKilled: none, onPickup: none, onPlayerHurt: none, onPlayerDown: none
   } as unknown as CombatHost
   const sys = new CombatSystem(h)
   if (isFigure(id) && FIGURES[id].play) {
     // No machine of the sim: he plays by himself, and stands in for one here
-    const fig = FIGURES[id].play!(scene, rigOf, MID, MID, foeOf)
-    mark.visible = false
+    const fig = FIGURES[id].play!(scene, rigOf, MID, MID, foeOf, h, () => sys)
+    mark.visible = !!fig.flux
+    if (fig.flux) mark.position.z = MID + fig.flux
     const e = { rig: fig.rig, root: new Group(), x: MID, z: MID, y: 0, st: 0, state: 'engage' } as unknown as Enemy
     return { name, scene, host: h, e, sys, bytes, dim, fig }
   }
-  const e = isFigure(id) ? createMiniBoss({ ...FIGURES[id].mini!.spec, build: rigOf }, 1, MID, MID, ROOM) : createBoss(id, 1, MID, MID, 0, rigOf())
+  const unit = isFigure(id) ? FIGURES[id].unit : undefined
+  const e = unit ? createUnit(unit, rigOf) : isFigure(id) ? createMiniBoss({ ...FIGURES[id].mini!.spec, build: rigOf }, 1, MID, MID, ROOM) : createBoss(id, 1, MID, MID, 0, rigOf())
   e.offstage = false
   e.awake = true
   e.state = 'engage'
@@ -330,6 +351,10 @@ const start = (what: string): void => {
       fig.start(what)
       continue
     }
+    if (isFigure(boss.value) && FIGURES[boss.value].unit) {
+      startUnit(h, e, what, arenas.value.find(a => a.e === e)!.sys)
+      continue
+    }
     if (isFigure(boss.value)) {
       startMini(FIGURES[boss.value].mini!, h, e, what)
       continue
@@ -362,15 +387,43 @@ const start = (what: string): void => {
     } else if (what !== 'idle' && what !== 'walk') startBossAttack(h, e, what)
   }
 }
+/** An ordinary machine, by the enemies' own AI. */
+const startUnit = (h: CombatHost, e: Enemy, what: string, sys: CombatSystem): void => {
+  // What it sent out last time is put away
+  for (const o of h.enemies.splice(0)) if (o !== e) for (const g of [o.root, o.shadow, o.ring]) g.removeFromParent()
+  h.enemies.push(e)
+  h.markers.clear()
+  const near = what === 'slam' ? 5.2 : what === 'lunge' ? FLUX_Z - MID - 4.6 : 0
+  Object.assign(e, { x: MID, z: MID + near, px: MID, pz: MID + near, y: 0, py: 0, yaw: 0, st: 0, step: 0, a: 0, b: 0, cd: 1e9, state: 'engage', attack: '', guard: 1, hp: e.maxHp, flash: 0, deathT: 0, stunT: 0, brood: [], hatched: 0, aim: 0, parryAnim: 0, shattered: undefined })
+  e.root.visible = true
+  e.root.scale.setScalar(1)
+  e.shadow.visible = true
+  e.ring.visible = false
+  if (what === 'hit') {
+    e.flash = 1
+    noteHit(e.mo, e.anim, 1, e.x, e.z, e.yaw, e.x + (hits % 2 ? 5 : -5), e.z + 3, false)
+  } else if (what === 'stun') {
+    e.state = 'stun'
+    e.stunT = 2.5
+  } else if (what === 'defeat') e.state = 'dead'
+  else if (what === 'parry') sys.spawnPlayerShot('charge1', MID, 1, FLUX_Z, 0, 0, -1, 1, false, null)
+  else if (UNIT_TELE[what]) {
+    e.state = 'tele'
+    e.attack = what
+    ;[e.teleDur, e.teleRed] = UNIT_TELE[what]!
+    if (what === 'slam') h.markers.spawn(e.x, e.z, 2.7, 0.9, e)
+  }
+}
 /** A mini-boss, by its own AI. */
 const startMini = (mini: NonNullable<FigureSpec['mini']>, h: CombatHost, e: Enemy, what: string): void => {
   const c = e.challenge!
   const old = c.mem
   e.state = 'idle'
   startMiniBoss(e)
-  mini.again(h, old, c.mem)
+  mini.again(h, old, c.mem, what)
   h.markers.clear()
-  Object.assign(e, { x: MID, z: MID, px: MID, pz: MID, y: 0, py: 0, yaw: 0, st: 0, step: 0, cd: 1e9, hp: e.maxHp, flash: 0, deathT: 0, stunT: 0, shattered: undefined })
+  const y = what === 'entrance' ? 0 : mini.hover ?? 0
+  Object.assign(e, { x: MID, z: MID, px: MID, pz: MID, y, py: y, yaw: 0, st: 0, step: 0, cd: 1e9, hp: e.maxHp, flash: 0, deathT: 0, stunT: 0, shattered: undefined })
   e.root.rotation.z = 0
   e.root.visible = true
   e.ring.visible = false
@@ -400,6 +453,12 @@ const over = (): boolean => {
   if (now.value === 'walk') return false
   if (now.value === 'defeat') return since > 2.6
   if (now.value === 'hit') return since > 0.9
+  if (now.value === 'parry') return since > 1.4
+  // Its crawlers run about a while
+  if (now.value === 'brood') return since > 6.5
+  const mini = isFigure(boss.value) ? FIGURES[boss.value].mini : undefined
+  if (mini?.busy?.(a.e.challenge?.mem)) return false
+  if (since > (mini?.until?.[now.value] ?? Infinity)) return true
   return a.e.state === 'engage' && since > 0.5 && !a.sys.waves.some(w => w.active) && !a.sys.rings.some(r => r.active)
 }
 
@@ -409,10 +468,20 @@ const tick = (n: number): void => {
     for (const { e, host: h, sys, fig } of arenas.value) {
       h.time += DT
       if (fig) fig.tick(DT, h.fx)
+      else if (isFigure(boss.value) && FIGURES[boss.value].unit) {
+        // (Walking: back to its place whenever it has come up to him)
+        if (now.value === 'walk') { if (e.z > MID + 4) e.z = e.pz = MID - 6; e.px = e.x; e.pz = e.z; e.mo.pyaw = e.yaw; e.anim += DT; e.z += e.def.speed * DT; stepMotion(e, DT) } else for (const o of [...h.enemies]) updateEnemy(h, o, DT)
+      }
       else if (isFigure(boss.value)) updateMiniBoss(h, e, DT)
       else updateBoss(h, e, DT, null)
       e.cd = 1e9
-      if (!fig) sys.update(DT)
+      if (!fig || fig.sim) {
+        // (Its shield throws back half his shots or more: here every one)
+        const random = Math.random
+        if (now.value === 'parry') Math.random = () => 0.3
+        sys.update(DT)
+        Math.random = random
+      }
       h.markers.update(DT, h.time)
       h.shocks.update(DT)
       h.frost?.update(DT, h.fx)
@@ -443,9 +512,11 @@ const frame = (k: keyof typeof CAMS): void => {
   const [x, y, z, ty] = CAMS[k]
   const e = arenas.value[0]?.e
   follow.set(e?.x ?? MID, 0, e?.z ?? MID)
-  camera.position.set(follow.x + x, y, follow.z + z)
+  const zoom = isFigure(boss.value) ? FIGURES[boss.value].zoom ?? 1 : 1
+  if (controls) controls.maxDistance = 30 * Math.min(2.5, zoom)
+  camera.position.set(follow.x + x * zoom, y * zoom, follow.z + z * zoom)
   // (One who hovers has his middle where the others have their feet)
-  controls?.target.set(follow.x, ty - (!isFigure(boss.value) && BOSSES[boss.value].fly ? 1.05 : 0), follow.z)
+  controls?.target.set(follow.x, ty * (ty > 1.5 ? zoom : 1 + (zoom - 1) * 0.75) - (!isFigure(boss.value) && BOSSES[boss.value].fly ? 1.05 : 0), follow.z)
   controls?.update()
 }
 
@@ -458,10 +529,12 @@ const draw = (alpha: number): void => {
   for (const a of list) {
     if (a.fig) {
       a.fig.at(a.e.root.position)
+      if (a.fig.sim) a.sys.sync(alpha)
       a.dim(0)
       continue
     }
-    if (isFigure(boss.value)) syncMiniBoss(a.e, alpha, a.host.time)
+    if (isFigure(boss.value) && FIGURES[boss.value].unit) for (const o of a.host.enemies) syncEnemyVisual(o, alpha, a.host.time)
+    else if (isFigure(boss.value)) syncMiniBoss(a.e, alpha, a.host.time)
     else syncBossVisual(a.e, alpha)
     a.sys.sync(alpha)
     a.host.shadows?.sync(alpha, a.host.time)
@@ -531,6 +604,7 @@ onMounted(async () => {
   window.addEventListener('resize', resize)
   await rebuild()
   frame('fight')
+  watch(() => (isFigure(boss.value) ? FIGURES[boss.value].zoom ?? 1 : 1), () => frame('fight'))
   // Handle for headless screenshot scripts (dev-only page)
   ;(window as unknown as { __bosslab: unknown }).__bosslab = {
     choose, tick, frame, stats: () => stats.value, attacks: () => attacks.value.map(a => a.id), arenas: () => arenas.value, camera, draw: () => draw(1)

@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Color, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
+  AdditiveBlending, Box3, Color, CylinderGeometry, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   PerspectiveCamera, Scene, Vector3, PlaneGeometry, DoubleSide, type Points
 } from 'three'
 import type { GameMode } from '../engine/app'
@@ -49,9 +49,10 @@ const EASE = 1.6
 /** Pip in the corner of the view: his size, and how far in front of the lens he hovers. */
 const PIP_SIZE = 0.62
 const PIP_AT = 2.6
-/** The next Master's hologram: how tall it stands over its sector (diorama m), and how high it floats. */
+/** The next Master's hologram: how tall it stands (diorama m), and the air under his feet: he floats clear of
+ *  the landmark he stands over, however high that is (owner, 2026-12-25: every one of them stood in a tower). */
 const HOLO_TALL = 4.6
-const HOLO_LIFT = 2.6
+const HOLO_AIR = 0.75
 
 export class DebriefMode implements GameMode {
   scene = new Scene()
@@ -68,6 +69,8 @@ export class DebriefMode implements GameMode {
   private readonly holoMat: MeshBasicMaterial
   private readonly holoBeam: Mesh
   private holoOn = 0
+  /** His feet, over y 0. */
+  private readonly holoY: number
   /** Dr. Vex's face over the Spire while his part plays (#112: he spoke
    *  with no face on screen; the intro shows it the same way). */
   private readonly vexMat: MeshBasicMaterial
@@ -124,17 +127,24 @@ export class DebriefMode implements GameMode {
     }
     // At rest he wears the damage of his second phase
     if (p.toBoss === 'vexMk1') poseBoss(boss, 'vexMk1', 0.3, 'idle', 0)
+    if (BOSSES[p.toBoss as BossId].fly && !under) {
+      // (Drawn in code he hovers too)
+      const box = new Box3().setFromObject(boss.root)
+      under = -box.min.y
+      tall = box.max.y + under
+    }
     const k = HOLO_TALL / Math.max(0.5, tall)
     boss.root.scale.setScalar(k)
     boss.root.position.y = under * k
     this.holoBeam = new Mesh(
-      new CylinderGeometry(HOLO_TALL * 0.34, 0.12, HOLO_LIFT + 0.4, 20, 1, true),
+      new CylinderGeometry(HOLO_TALL * 0.3, 0.12, HOLO_AIR + 0.2, 20, 1, true),
       new MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false })
     )
-    this.holoBeam.position.y = -(HOLO_LIFT + 0.4) / 2 + 0.2
+    this.holoBeam.position.y = -(HOLO_AIR + 0.2) / 2 + 0.15
     this.holo.add(boss.root, this.holoBeam)
     const to = this.valley.sectorPos(p.to)
-    this.holo.position.set(to.x, to.y + HOLO_LIFT, to.z)
+    this.holoY = this.valley.sectorTop(p.to) + HOLO_AIR
+    this.holo.position.set(to.x, this.holoY, to.z)
     this.holo.visible = false
     s.add(this.holo)
     this.vexMat = new MeshBasicMaterial({
@@ -208,8 +218,8 @@ export class DebriefMode implements GameMode {
       case 'next':
         // Far enough to hold the Master's hologram whole over its sector.
         // (Aimed high: the card must hang clear of the Magnet Master's horns.)
-        out(to, 11, 6.5)
-        this.toLook.set(to.x, to.y + HOLO_LIFT + HOLO_TALL * 0.5, to.z)
+        out(to, 11, this.holoY + 3.6)
+        this.toLook.set(to.x, this.holoY + HOLO_TALL * 0.5 - 0.3, to.z)
         break
       default:
         // The whole valley, the freed sector toward the camera.

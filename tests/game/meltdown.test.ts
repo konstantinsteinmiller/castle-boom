@@ -126,14 +126,14 @@ const body = (x: number, z: number, y = 0): ClimbBody => ({
   x, z, y, vx: 0, vz: 0, vy: 0, yaw: YAW_PX, ground: true, ladder: -1, plat: -1, air: 0, safeY: y, mantle: 0, mx: 0, mz: 0, path: null
 })
 
-const hostFor = (map: MapData, o: { said?: AtlasLine[]; hits?: number[]; rings?: number[]; theme?: keyof typeof THEMES } = {}): ClimbHost => {
+const hostFor = (map: MapData, o: { said?: AtlasLine[]; hits?: number[]; rings?: number[]; lanes?: number[][]; theme?: keyof typeof THEMES } = {}): ClimbHost => {
   const scene = new Scene()
   const noop = () => {}
   return {
     nav: createNav(map), map, theme: THEMES[o.theme ?? 'blaze'],
     combat: { maxHp: 100 } as ClimbHost['combat'],
     fx: { sparks: noop, riseRing: noop, emit: noop } as unknown as ClimbHost['fx'],
-    markers: { spawn: (x: number) => { o.rings?.push(x) } } as unknown as ClimbHost['markers'],
+    markers: { spawn: (x: number) => { o.rings?.push(x) }, lane: (...a: number[]) => { o.rings?.push(a[0]!); o.lanes?.push(a) } } as unknown as ClimbHost['markers'],
     shocks: { spawn: noop } as unknown as ClimbHost['shocks'],
     hitPlayer: (_e, dmg) => { o.hits?.push(dmg); return 'hit' }, sfx: noop, shake: noop, onPickup: noop, propParent: () => scene,
     scene, time: 0, level: { root: new Group(), rooms: [], sky: null as never, bounds: [], owner: new Int16Array(0) },
@@ -699,6 +699,23 @@ describe('flame vents', () => {
     }
     return { hits, rings, hitTimes }
   }
+
+  it('a wall jet marks the very strip it burns, on the floor before it', () => {
+    const { map, wall } = ventMap()
+    const lanes: number[][] = []
+    const f = new VentFeature(hostFor(map, { lanes }), map.terrain!, 'fire', FIRE_STYLE)
+    f.update(DT, 0, body(cellCenter(2), cellCenter(1), 0), true)
+    expect(lanes).toHaveLength(1)
+    const [x0, z0, x1, z1, half] = lanes[0] as [number, number, number, number, number]
+    expect(x0).toBe(x1)
+    // (inside its edge it burns, outside it does not; and as far as it is drawn)
+    for (const s of [-1, 1]) {
+      expect(inJet(wall, x0 + s * (half - 0.05), 0, (z0 + z1) / 2)).toBe(true)
+      expect(inJet(wall, x0 + s * (half + 0.05), 0, (z0 + z1) / 2)).toBe(false)
+    }
+    expect(inJet(wall, x0, 0, z1 - 0.05)).toBe(true)
+    expect(inJet(wall, x0, 0, z1 + 0.3)).toBe(false)
+  })
 
   it('the jet\'s shape: a wall jet across its cell at its height, a floor column over its grate', () => {
     const { wall, floor } = ventMap()

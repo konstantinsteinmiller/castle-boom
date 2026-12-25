@@ -3,11 +3,12 @@ import { Group } from 'three'
 import type { Enemy, Shot, World } from './world'
 import { ENEMIES, scaleDmg, scaleHp, type Element, type EnemyDef } from '../data/enemies'
 import {
-  buildEnemyRig, poseHardhat, poseTrooper, poseHeli, posePolar, poseMole, posePuffer, poseStalker, poseEmber, poseSpotter, poseHornet, poseWarden, poseGatekeeper, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem,
+  buildEnemyRig, poseHardhat, poseTrooper, poseHeli, posePolar, poseMole, posePuffer, poseStalker, poseEmber, poseSpotter, poseHornet, poseWarden, poseMite, type WardenAct, poseGatekeeper, poseHopper, poseRoller, poseBrute, poseTurret, poseGolem,
   BASE_COLORS, SPOTTER_LENS, type EnemyKind, type EnemyColors
 } from '../models/enemies'
 import { poseShade, type ShadeAct } from '../models/newFoes'
-import { poseAdd, nudge } from '../models/kit'
+import { poseAdd, nudge, scaleBone } from '../models/kit'
+import { plantFeet } from '../models/plantFeet'
 import { makeTeleRing, setTeleRing, makeBlobShadow } from '../fx/markers'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '../fx/searchBeam'
 import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorAt, groundAt, isSolidAt, STEP_UP } from '../world/nav'
@@ -97,6 +98,32 @@ export const UNAWARE_TROOPER_GUARD = 1
 export const ECHO_SCALE = 0.82
 /** The Warden's shutters stay open this long after it fires (s). */
 export const WARDEN_OPEN = 1.7
+/** Its cannon: three rounds, this far apart (s), swept across him (rad each). */
+export const WARDEN_ROUNDS = 3
+export const WARDEN_GAP = 0.17
+const WARDEN_SWEEP = 0.17
+/** Its front legs come down round it (m) after this wind-up (s); then it is
+ *  spent this long (s). */
+export const WARDEN_SLAM_R = 2.7
+export const WARDEN_SLAM_TELE = 0.85
+const WARDEN_SLAM_REST = 1.3
+/** Its crawlers: this many a time, this many alive at once, this many in all,
+ *  and no more than this in the whole level at once; one every so often (s). */
+export const WARDEN_BROOD = 2
+export const WARDEN_ALIVE = 3
+export const WARDEN_MITES = 6
+export const MITES_MAX = 6
+const HATCH_GAP = 0.35
+/** A crawler leaps from this close (m), so far through the air at most (m), in
+ *  this long (s), this high (m). Two never leap within a beat (s). */
+export const MITE_LEAP_R = 2.9
+const MITE_LEAP = 3.1
+export const MITE_AIR = 0.36
+const MITE_UP = 0.55
+const MITE_STAGGER = 0.3
+/** Out of the shell and over its side (s, m up). */
+const HATCH_AIR = 0.5
+const HATCH_UP = 0.8
 /** The Gatekeeper: its chest hatch stays open after a barrage (s), and its
  *  stomp's reach (m). */
 export const GATE_OPEN = 2.4
@@ -338,7 +365,7 @@ const landStrike = (w: World, e: Enemy, k: { x: number; z: number; y: number }):
   const near = Math.hypot(w.player.x - k.x, w.player.z - k.z)
   if (near < 8) w.shake(0.25)
   if (near < SPOT_STRIKE_R + PLAYER_R && Math.abs((w.player.y ?? 0) - k.y) < 1.5) {
-    w.hitPlayer(e, e.dmg, { blockable: false, fromX: k.x, fromZ: k.z, kind: 'aoe' })
+    w.hitPlayer(e, e.dmg, { blockable: false, fromX: k.x, fromZ: k.z, kind: 'aoe', lob: true })
   }
 }
 
@@ -993,6 +1020,9 @@ const keepRange = (w: World, e: Enemy, dt: number, strafe = 0.6): void => {
 const separate = (w: World, e: Enemy): void => {
   for (const o of w.enemies) {
     if (o === e || o.state === 'dead' || o.offstage) continue
+    // A crawler runs under a Warden, between its legs: pushed off it, it stood
+    // pressed against the one between it and Flux for good (2026-12-24).
+    if ((e.kind === 'mite' && o.kind === 'warden') || (e.kind === 'warden' && o.kind === 'mite')) continue
     const dx = e.x - o.x
     const dz = e.z - o.z
     const rr = e.def.radius + o.def.radius
@@ -1543,7 +1573,44 @@ const golemTick = (w: World, e: Enemy, dt: number, d: number): void => {
   e.def.hitR = GOLEM_SLEEP_HIT + (ENEMIES.golem.hitR - GOLEM_SLEEP_HIT) * k
   g.dodgeCd = Math.max(0, g.dodgeCd - dt)
   g.aimT = fullChargeOn(w, e, d) ? g.aimT + dt : 0
-  if (!(e.state === 'act' && e.attack === 'dodge') && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
+  if (!(e.state === 'act' && e.attack === 'dodge') && e.state !== 'stun' && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
+}
+
+/** A stunned machine's fall (m/s²)… */
+export const STUN_FALL_G = 24
+/** …from above this height (m); lower than that it only settles. */
+const STUN_AIR = 0.25
+/** Down with a thud, it stays dazed at least this long (s). */
+const STUN_LANDED = 0.25
+
+/**
+ * Stunned in the air (a leap, a stomp, a hop, a lunge): it drops, whatever
+ * kind it is. Everything that walks goes through here, so a new leaper can
+ * never be left hanging. Returns whether it is still in the air: the stun
+ * holds that long, or it would think and strike from up there.
+ */
+const fallStunned = (w: World, e: Enemy, dt: number): boolean => {
+  if (e.def.fly !== 0) return false
+  // The broken-off leap's own height is not the next one's
+  e.leapApex = undefined
+  if (e.y <= 0) {
+    e.fallV = 0
+    return false
+  }
+  if (!e.fallV && e.y <= STUN_AIR) {
+    e.y = Math.max(0, e.y - dt * 7)
+    return false
+  }
+  e.fallV = (e.fallV ?? 0) + STUN_FALL_G * dt
+  e.y = Math.max(0, e.y - e.fallV * dt)
+  if (e.y > 0) return true
+  e.fallV = 0
+  e.stunT = Math.max(e.stunT, STUN_LANDED)
+  const fy = (e.floor ?? 0) + 0.05
+  w.shocks.spawn(e.x, fy, e.z, e.def.radius * 2, '#c9b89a', 0.35)
+  w.fx.sparks(e.x, fy + 0.1, e.z, '#b3a386', 8, 3, 0.2)
+  w.sfx('punch', e.x, e.z)
+  return false
 }
 
 // ─── Main update ─────────────────────────────────────────────────────────────
@@ -1555,7 +1622,8 @@ const golemTick = (w: World, e: Enemy, dt: number, d: number): void => {
  */
 export const frozenDt = (e: Enemy, dt: number): number => {
   if (e.frozenT <= 0 || e.state === 'dead') return dt
-  if (e.kind !== 'heli' && e.kind !== 'polar' && e.kind !== 'puffer' && e.kind !== 'hornet' && e.kind !== 'spotter' && e.y > (e.floor ?? 0) + 0.2) return dt
+  // (`e.y` counts from its own floor, however high that lies)
+  if ((e.boss || e.def.fly === 0) && e.y > 0.2) return dt
   return dt * (1 - (e.boss ? FREEZE_SLOW_BOSS : FREEZE_SLOW))
 }
 
@@ -1578,6 +1646,7 @@ export const STUN_IMMUNE = 3
 /** Stun `e` for `dur` seconds, diminished by its chain. Returns the stun
  *  given (0: immune, or the chain just ran out — `resisted` then). */
 export const tryStun = (e: Enemy, dur: number): { dur: number; resisted: boolean } => {
+  if (steady(e)) return { dur: 0, resisted: true }
   if (e.stunImmune > 0) return { dur: 0, resisted: false }
   e.stunN = e.stunAge < STUN_CHAIN ? e.stunN + 1 : 1
   e.stunAge = 0
@@ -1594,6 +1663,9 @@ export const tryStun = (e: Enemy, dur: number): { dur: number; resisted: boolean
   e.ring.visible = false
   return { dur: d, resisted: false }
 }
+
+/** A mini-boss in a move nothing stuns it out of (`MiniBossBehaviour.steady`). */
+export const steady = (e: Enemy): boolean => !!e.challenge?.spec.behaviour.steady?.(e, e.challenge.mem)
 
 /**
  * ─── Slow thinking for machines nobody sees (#perf-Analysis round three) ────
@@ -1686,9 +1758,8 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       if (e.kind === 'heli' || e.kind === 'polar' || e.kind === 'puffer' || e.kind === 'hornet') e.y = Math.max(0.45, e.y - dt * 6)
       // A dazed Searchlight Drone sags, but stays over the cover
       else if (e.kind === 'spotter') e.y = Math.max(e.def.fly - 0.9, e.y - dt * 3)
-      // A Guardroid knocked out of its stomp falls back to the floor
-      else if ((e.kind === 'brute' || e.kind === 'shade' || e.kind === 'scrapling') && e.y > 0) e.y = Math.max(0, e.y - dt * 7)
-      if (e.stunT <= 0) {
+      const falling = fallStunned(w, e, dt)
+      if (e.stunT <= 0 && !falling) {
         e.cd = Math.max(e.cd, 0.6)
         enterState(e, 'engage')
       }
@@ -2079,6 +2150,46 @@ const fallbackTick = (w: World, e: Enemy, dt: number, d: number): boolean => {
     return true
   }
   return false
+}
+
+/** The Warden's crawlers still on their legs. */
+const broodUp = (e: Enemy): number => (e.brood ?? []).reduce((n, o) => n + (o.state !== 'dead' ? 1 : 0), 0)
+const mayHatch = (w: World, e: Enemy): boolean =>
+  !!w.addEnemy && broodUp(e) < WARDEN_ALIVE && (e.hatched ?? 0) < WARDEN_MITES &&
+  w.enemies.reduce((n, o) => n + (o.kind === 'mite' && o.state !== 'dead' ? 1 : 0), 0) < MITES_MAX
+
+/** It keeps to its own room and is no target outside it (the Store room's
+ *  drones). A Warden's crawler holds no door either, but goes after Flux. */
+export const keepsHome = (e: Pick<Enemy, 'optional' | 'kind'>): boolean => !!e.optional && e.kind !== 'mite'
+
+/** One crawler out of the shell on its back, over its `side`, down ahead of it. */
+const hatch = (w: World, e: Enemy, side: 1 | -1): void => {
+  const [s, c] = [Math.sin(e.yaw), Math.cos(e.yaw)]
+  const [x, z] = [e.x - s * 0.35, e.z - c * 0.35]
+  const o = createEnemy('mite', e.level, x, z, e.room, { element: e.element })
+  // (Where the floor is: never over an edge or into a wall)
+  moveCircle(w.nav, e.x, e.z, c * side * 1.35 + s * 0.7, -s * side * 1.35 + c * 0.7, o.def.radius, _out)
+  o.floor = e.floor
+  o.leash = e.leash
+  o.roam = e.roam
+  // It holds no door and pays nothing
+  o.optional = true
+  o.rebuilt = true
+  o.awake = true
+  o.yaw = Math.atan2(_out[0] - x, _out[1] - z)
+  o.hopY = 1.15
+  o.y = o.py = 1.15
+  o.sx = x
+  o.sz = z
+  o.tx = _out[0]
+  o.tz = _out[1]
+  o.attack = 'hop'
+  enterState(o, 'act')
+  ;(e.brood ??= []).push(o)
+  e.hatched = (e.hatched ?? 0) + 1
+  w.addEnemy!(o)
+  w.fx.sparks(x, 1.4, z, '#ff5a4a', 8, 3.5, 0.13)
+  w.sfx('droneArrive', e.x, e.z)
 }
 
 const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
@@ -2798,34 +2909,147 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       break
     }
 
-    // ── Warden: turns, charges its cannon (the core glows through the
-    //    seams), fires three; then its shutters stay open a while ──
+    // ── Warden: turns on its six legs, comes closer when he is far. Its
+    //    cannon (the core glows through the seams) sweeps three rounds across
+    //    him; up close its front legs come down round it; and its shell opens
+    //    to let its crawlers out. After each its shutters stay open a while ──
     case 'warden': {
       if (e.state === 'engage') {
         faceTo(e, px, pz, 2, dt)
         e.guard += (1 - e.guard) * Math.min(1, dt * 6)
         e.b = Math.max(0, e.b - dt * 3)
-        if (canAttack && inReach(w, e, d, 18)) startTele(e, 'cannon', def.tele, false)
+        if (d > 10 && seesPlayer(w, e)) seek(w, e, px, pz, def.speed, dt)
+        if (canAttack && d < WARDEN_SLAM_R + PLAYER_R - 0.2) {
+          startTele(e, 'slam', WARDEN_SLAM_TELE, true)
+          w.markers.spawn(e.x, e.z, WARDEN_SLAM_R, WARDEN_SLAM_TELE + 0.05, e)
+          w.sfx('alert', e.x, e.z)
+        } else if (canAttack && inReach(w, e, d, 18)) {
+          if (e.step % 3 === 1 && mayHatch(w, e)) {
+            startTele(e, 'brood', 0.8, false)
+            w.sfx('trapClick', e.x, e.z)
+          } else startTele(e, 'cannon', def.tele, false)
+        }
       } else if (e.state === 'tele') {
-        faceTo(e, px, pz, 3, dt)
-        e.b = Math.min(1, e.st / e.teleDur)
-        if (e.st >= e.teleDur) {
-          const ang = Math.atan2(px - e.x, pz - e.z)
-          for (const off of [-0.18, 0, 0.18]) {
-            const a = ang + off
-            w.fireEnemyShot(e, e.x + Math.sin(a) * 0.7, 1.25, e.z + Math.cos(a) * 0.7, Math.sin(a), 0, Math.cos(a), 12, Math.round(e.dmg * 0.7))
+        const k = Math.min(1, e.st / e.teleDur)
+        if (e.attack !== 'slam') faceTo(e, px, pz, 3, dt)
+        if (e.attack === 'cannon') {
+          e.b = k
+          // Embers drawn into the muzzle
+          if (Math.random() < 14 * dt) {
+            const a = e.yaw + (Math.random() - 0.5) * 2
+            w.fx.emit({ x: e.x + Math.sin(a) * 1.5, y: 1 + Math.random() * 0.8, z: e.z + Math.cos(a) * 1.5, vx: -Math.sin(a) * 2.6, vz: -Math.cos(a) * 2.6, color: '#ff5a3a', size: 0.12, sizeEnd: 0.03, life: 0.32 })
           }
-          w.sfx('enemyShot', e.x, e.z)
+        } else if (e.attack === 'brood') {
+          e.b = 0.5 * k
+          if (Math.random() < 10 * dt) w.fx.emit({ x: e.x - Math.sin(e.yaw) * 0.4, y: 1.35, z: e.z - Math.cos(e.yaw) * 0.4, vy: 1, color: '#ff5a4a', size: 0.22, sizeEnd: 0.05, life: 0.4 })
+        }
+        if (e.st >= e.teleDur) {
+          e.a = 0
+          e.step++
+          // Where he stands now is what the rounds sweep across
+          e.tx = Math.atan2(px - e.x, pz - e.z)
+          e.tz = Math.random() < 0.5 ? -1 : 1
+          if (e.attack === 'slam') {
+            const y0 = 0.06
+            w.shocks.spawn(e.x, (e.floor ?? 0) + y0, e.z, WARDEN_SLAM_R, '#ff3f5f', 0.35)
+            for (let k = 0; k < 14; k++) {
+              const a = (k / 14) * Math.PI * 2
+              w.fx.emit({ x: e.x + Math.sin(a) * 0.9, y: 0.15, z: e.z + Math.cos(a) * 0.9, vx: Math.sin(a) * 4.5, vy: 0.8 + Math.random(), vz: Math.cos(a) * 4.5, color: '#6d7080', size: 0.35, sizeEnd: 0.8, life: 0.5 })
+            }
+            for (const s of [-0.45, 0.45]) w.fx.sparks(e.x + Math.sin(e.yaw + s) * 1.4, 0.12, e.z + Math.cos(e.yaw + s) * 1.4, '#ffb24a', 9, 5, 0.16)
+            w.shake(0.35)
+            w.sfx('stomp', e.x, e.z)
+            if (d < WARDEN_SLAM_R + PLAYER_R) w.hitPlayer(e, e.dmg, { blockable: false, fromX: e.x, fromZ: e.z, kind: 'aoe' })
+          }
           enterState(e, 'act')
         }
       } else if (e.state === 'act') {
+        let busy = 0
+        if (e.attack === 'cannon') {
+          busy = (WARDEN_ROUNDS - 1) * WARDEN_GAP
+          while (e.a < WARDEN_ROUNDS && e.st >= e.a * WARDEN_GAP) {
+            const a = e.tx + (e.a - (WARDEN_ROUNDS - 1) / 2) * WARDEN_SWEEP * e.tz
+            const [sx, cz] = [Math.sin(a), Math.cos(a)]
+            w.fireEnemyShot(e, e.x + sx * 0.75, 1.25, e.z + cz * 0.75, sx, 0, cz, 12, Math.round(e.dmg * 0.7))
+            w.fx.flash(e.x + sx * 0.85, 1.27, e.z + cz * 0.85, '#ff7a3a', 0.9, 0.09)
+            for (let k = 0; k < 3; k++) w.fx.emit({ x: e.x + sx * 0.8, y: 1.27, z: e.z + cz * 0.8, vx: sx * 2 + (Math.random() - 0.5) * 2, vy: Math.random() * 1.2, vz: cz * 2 + (Math.random() - 0.5) * 2, color: '#6d7080', size: 0.2, sizeEnd: 0.55, life: 0.45 })
+            w.sfx('enemyShot', e.x, e.z)
+            e.a++
+          }
+          faceTo(e, e.x + Math.sin(e.tx + (Math.min(e.a, WARDEN_ROUNDS) - 2) * WARDEN_SWEEP * e.tz), e.z + Math.cos(e.tx + (Math.min(e.a, WARDEN_ROUNDS) - 2) * WARDEN_SWEEP * e.tz), e.st < busy ? 6 : 0, dt)
+        } else if (e.attack === 'brood') {
+          busy = WARDEN_BROOD * HATCH_GAP
+          while (e.a < WARDEN_BROOD && e.st >= e.a * HATCH_GAP) {
+            if (mayHatch(w, e)) hatch(w, e, e.a % 2 ? 1 : -1)
+            e.a++
+          }
+        }
         // Spent: the shutters open, the core bare.
-        e.guard += (0 - e.guard) * Math.min(1, dt * 10)
+        if (e.st >= busy || e.attack === 'brood') e.guard += (0 - e.guard) * Math.min(1, dt * 10)
         e.b = Math.max(0, e.b - dt * 2)
-        if (e.st > WARDEN_OPEN) {
+        if (e.st > (e.attack === 'slam' ? WARDEN_SLAM_REST : busy + WARDEN_OPEN)) {
           e.cd = cooldown()
           enterState(e, 'engage')
         }
+      }
+      break
+    }
+
+    // ── The Warden's crawler: over its mother's side, zigzags at him, gathers
+    //    itself (its eye flares) and leaps where he stood; a block turns it,
+    //    a perfect one leaves it on its back ──
+    case 'mite': {
+      if (e.state === 'act' && e.attack === 'hop') {
+        const k = Math.min(1, e.st / HATCH_AIR)
+        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        e.y = (1 - k) * (e.hopY ?? 0) + Math.sin(k * Math.PI) * HATCH_UP
+        if (k >= 1) {
+          e.y = 0
+          w.fx.sparks(e.x, 0.1, e.z, '#ff5a4a', 4, 2.5, 0.1)
+          e.cd = 0.3
+          enterState(e, 'engage')
+        }
+        break
+      }
+      if (e.state === 'engage') {
+        e.y = Math.max(0, e.y - dt * 6)
+        // From side to side, the straighter the nearer
+        const side = Math.sin(e.anim * 3.4 + e.id) * Math.min(1.3, d * 0.22)
+        const l = d || 1
+        seek(w, e, px + ((pz - e.z) / l) * side, pz - ((px - e.x) / l) * side, d > 1.2 ? def.speed : 0, dt)
+        faceTo(e, px, pz, 9, dt)
+        if (canAttack && d < MITE_LEAP_R && !w.enemies.some(o => o !== e && o.kind === 'mite' && o.state === 'tele' && o.st < MITE_STAGGER)) {
+          startTele(e, 'bite', def.tele, false)
+          w.sfx('alert', e.x, e.z)
+        }
+      } else if (e.state === 'tele') {
+        faceTo(e, px, pz, 8, dt)
+        if (e.st >= e.teleDur) {
+          const l = d || 1
+          const far = Math.min(MITE_LEAP, d + 0.4)
+          e.sx = (px - e.x) / l * far / MITE_AIR
+          e.sz = (pz - e.z) / l * far / MITE_AIR
+          e.hitPlayer = false
+          enterState(e, 'act')
+        }
+      } else if (e.state === 'act') {
+        step(w, e, e.sx * dt, e.sz * dt)
+        e.y = Math.sin(Math.min(1, e.st / MITE_AIR) * Math.PI) * MITE_UP
+        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < 0.5 + PLAYER_R) {
+          e.hitPlayer = true
+          if (w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' }) === 'parry') {
+            e.stunT = 2.2
+            enterState(e, 'stun')
+            break
+          }
+        }
+        if (e.st >= MITE_AIR) {
+          e.y = 0
+          enterState(e, 'recover')
+        }
+      } else if (e.state === 'recover' && e.st > 0.6) {
+        e.cd = cooldown()
+        enterState(e, 'engage')
       }
       break
     }
@@ -3220,7 +3444,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           e.tz = (pz - e.z) / dd
           startTele(e, 'ram', GOLEM_RAM_TELE, true)
           const reach = GOLEM_RAM_SPEED * GOLEM_RAM_TIME
-          for (let s = 1; s <= 5; s++) w.markers.spawn(e.x + e.tx * reach * s / 5, e.z + e.tz * reach * s / 5, 0.5, GOLEM_RAM_TELE + 0.1, e)
+          w.markers.lane(e.x + e.tx * 0.6, e.z + e.tz * 0.6, e.x + e.tx * (reach + 0.5), e.z + e.tz * (reach + 0.5), 0.6, GOLEM_RAM_TELE + 0.1, e, undefined, { hold: 0.1 })
         } else if (canAttack && inReach(w, e, d, 16)) {
           if (g.throws >= 2) {
             // The boulder, at where Flux stands now (red: step out)
@@ -3277,6 +3501,29 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
 
 // ─── Visual sync (called per rendered frame) ─────────────────────────────────
 
+const _act: WardenAct = { rear: 0, slam: 0, sac: 0, kick: 0 }
+/** What the Warden's body does in this moment of its attack. */
+const wardenAct = (e: Enemy): WardenAct => {
+  _act.rear = _act.slam = _act.sac = _act.kick = 0
+  const [tele, act] = [e.state === 'tele', e.state === 'act']
+  const ease = (u: number): number => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k) }
+  if (e.attack === 'slam') {
+    // Up slowly, down in a blink, then off its front legs again
+    if (tele) {
+      const down = ease((e.st - e.teleDur + 0.12) / 0.12)
+      _act.rear = ease(e.st / (e.teleDur * 0.65)) * (1 - down)
+      _act.slam = down
+    } else if (act) _act.slam = 1 - ease((e.st - 0.35) / 0.55)
+  } else if (e.attack === 'brood') {
+    if (tele) _act.sac = ease(e.st / e.teleDur)
+    else if (act) _act.sac = 1 - ease((e.st - WARDEN_BROOD * HATCH_GAP - 0.5) / 0.5)
+  } else if (e.attack === 'cannon' && act) {
+    const since = e.st - Math.min(WARDEN_ROUNDS - 1, Math.floor(e.st / WARDEN_GAP)) * WARDEN_GAP
+    _act.kick = Math.exp(-since / 0.07)
+  }
+  return _act
+}
+
 export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => {
   const x = e.px + (e.x - e.px) * alpha
   const z = e.pz + (e.z - e.pz) * alpha
@@ -3323,7 +3570,10 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
       poseHornet(r, e.b, e.state === 'act' ? 1 : 0, t, m)
       break
     case 'warden':
-      poseWarden(r, 1 - e.guard, e.b, t, m)
+      poseWarden(r, 1 - e.guard, e.b, t, m, wardenAct(e))
+      break
+    case 'mite':
+      poseMite(r, e.state === 'tele' ? Math.min(1, e.st / (e.teleDur * 0.7)) : 0, e.state === 'act' ? 1 : 0, t, m)
       break
     case 'gatekeeper':
       poseGatekeeper(r, 1 - e.guard, e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : 0, e.b, t, m)
@@ -3358,6 +3608,9 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
         poseAdd(r, 'head', 0.05 * sh, -0.2 * sh, 0)
         nudge(r, 'hips', 0, -0.04 * sh, 0.06 * sh)
       }
+      // (The sculpted one's: its pane swells at the shot, its boots stay flat)
+      scaleBone(r, 'pane', 1 + 0.1 * sh, 1 + 0.1 * sh, 1)
+      plantFeet(r, 1, 0.05 * m.startle)
       break
     }
     case 'shade': {
@@ -3423,7 +3676,9 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
       // Asleep it is crate-sized and casts no blob (a crate has none); both
       // grow in as it unfolds
       if (e.elite) r.root.scale.setScalar(1 + 0.18 * k)
-      if (k < 0.02) e.shadow.visible = false
+      // …unless a crane holds it: its shadow shows where it will come down.
+      if (e.hang !== undefined) e.shadow.scale.setScalar(sh * 1.5)
+      else if (k < 0.02) e.shadow.visible = false
       else e.shadow.scale.setScalar(sh * Math.min(1, k * 1.5))
       break
     }

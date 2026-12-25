@@ -17,9 +17,10 @@ const FLUX_DRAWN = perfFlag('flux-drawn')
 export const SCULPTED = Object.keys(SCULPTS) as BossId[]
 
 /** The Masters a mission in this sector can show: its own (the fight, his
- *  cameo); in the Fortress all of them (the echoes, the Grand Master). */
+ *  cameo); in the Fortress the two of the echoes as well. (The Grand Master
+ *  wears nobody's limbs any more: he has a sculpt of his own, `figuresIn`.) */
 export const mastersIn = (sector: SectorId): BossId[] =>
-  sector === 'fortress' ? SECTORS.map(s => s.boss as BossId) : [SECTOR_BY_ID[sector].boss as BossId]
+  [...(sector === 'fortress' ? ['blazeMaster', 'frostMaster'] as const : []), SECTOR_BY_ID[sector].boss as BossId]
 
 /**
  * Wait for the sculpts of these bosses before the scene that shows them is
@@ -33,14 +34,22 @@ export const bossModelsReady = async (ids: readonly BossId[], capMs = 8000, clon
   if (want.length) await capped(m => m.loadHdBosses(want, clones), capMs)
 }
 
+/** Where a Bulwark stands (`world/stages/`; the first level's rides the Store room's lift). */
+const BULWARKS: readonly SectorId[] = ['blaze', 'cryo', 'volt', 'magnet', 'drill', 'tide', 'neon', 'rotor']
+/** Where Glow Stalkers stand: by name in the stages, rolled in the other levels (`data/regions.ts`). */
+const STALKERS: readonly SectorId[] = ['neon', 'rotor', 'fortress']
+
 /** Who else is in this mission, sculpted: the two behind the first level's
  *  window (`show`: this device gets the window), Blaze's challenge room's hound,
- *  Cryo's brute, Volt's spider;
- *  and Flux, his cannon, the Shades, his hologram where a lesson may be held
- *  (`lesson`). */
+ *  Cryo's brute, Volt's spider, the Magnet Works' golem, the Deep Mine's wyrm, the Locks' puffer, the Boulevard's stalker, Rotor Run's gyro, the Fortress's sentinel and its Wardens;
+ *  the Bulwarks and the Glow Stalkers; the Grand Master Bot at the end of the Fortress's story; and Flux, his cannon, the Shades, his hologram where a lesson may be held
+ *  (`lesson`: the first level and every story mission). */
 export const figuresIn = (sector: SectorId, tutorial: boolean, show: boolean, lesson = tutorial): Array<FigureSculpt | FluxPart> => [
   'flux', 'fluxArm', 'shade', ...(lesson ? ['fluxHolo' as const] : []),
-  ...(tutorial ? (show ? ['crimson', 'steelHound'] as const : []) : sector === 'blaze' ? ['steelHound'] as const : sector === 'cryo' ? ['icebreakerBrute'] as const : sector === 'volt' ? ['arcSpider'] as const : [])
+  ...(tutorial ? (show ? ['crimson', 'steelHound'] as const : []) : sector === 'blaze' ? ['steelHound'] as const : sector === 'cryo' ? ['icebreakerBrute'] as const : sector === 'volt' ? ['arcSpider'] as const : sector === 'magnet' ? ['lodestoneGolem'] as const : sector === 'drill' ? ['burrowWyrm'] as const : sector === 'tide' ? ['pufferMatriarch'] as const : sector === 'neon' ? ['glitchStalker'] as const : sector === 'rotor' ? ['sawGyro'] as const : sector === 'fortress' ? ['sentinelPrototype', 'warden'] as const : []),
+  ...(tutorial || BULWARKS.includes(sector) ? ['bulwark' as const] : []),
+  ...(!tutorial && STALKERS.includes(sector) ? ['stalker' as const] : []),
+  ...(lesson && sector === 'fortress' ? ['grandMaster' as const] : [])
 ]
 
 /** The same wait for them. */

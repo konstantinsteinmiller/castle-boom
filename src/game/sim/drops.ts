@@ -9,7 +9,7 @@ import { PLAYER_R } from './constants'
  * Scrapper's crane, the lightning on the Fortress roof): a red ring opens on
  * the floor and fills (`warn` s), the object falls (`fall` s, accelerating),
  * and where it lands it hurts whoever stands within `reach` — Flux by `cost`
- * of his max health, not blockable, and machines through `hurtMachines` (never
+ * of his max health (blocked only as `lob` says), and machines through `hurtMachines` (never
  * a Core Master: a feature that wants the boss hurt does it in `onLand`).
  *
  * In first person nobody looks up, so the ring on the floor is the warning;
@@ -34,6 +34,8 @@ export interface DropSpec {
   mesh?: Object3D
   /** The ring's opening sound. */
   sound?: string
+  /** A machine's attack, not the place's: a raised shield softens it like a shell (`BLOCK_CUT`). */
+  lob?: boolean
   /** The hazard name Flux's hit carries (the damage feed, Atlas's lines). */
   hazard?: string
   /** The impact colour (sparks, shock ring). */
@@ -104,7 +106,7 @@ export class Drops {
       const reach = s.reach + PLAYER_R * 0.6
       if ((p.x - s.x) ** 2 + (p.z - s.z) ** 2 <= reach * reach) {
         hit = true
-        h.hitPlayer(null, Math.round(h.combat.maxHp * s.cost), { blockable: false, fromX: s.x, fromZ: s.z, kind: 'aoe', hazard: s.hazard })
+        h.hitPlayer(null, Math.round(h.combat.maxHp * s.cost), { blockable: false, fromX: s.x, fromZ: s.z, kind: 'aoe', hazard: s.hazard, lob: s.lob })
       }
     }
     s.onLand?.(s, hit)

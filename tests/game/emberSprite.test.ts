@@ -39,7 +39,7 @@ const world = () => {
     player: { x: 15 * CELL, z: 15 * CELL, y: 0, yaw: 0, pitch: 0 },
     combat: { iframes: 0 } as World['combat'],
     enemies: [] as World['enemies'],
-    fx: stubs(), markers: { spawn: noop }, shocks: stubs(),
+    fx: stubs(), markers: { spawn: noop, lane: noop }, shocks: stubs(),
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop, pull: noop, slowPlayer: noop,
     spawnEnemy: noop, hitPlayer: (_e: unknown, _d: number, o: { kind: string }) => { hits.push(o.kind); return 'hit' }, shake: noop, sfx: noop
   } as unknown as World

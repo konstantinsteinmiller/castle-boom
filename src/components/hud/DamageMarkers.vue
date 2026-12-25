@@ -16,7 +16,7 @@ import { bearingOf, damageFeed, damageView, markerAlpha, unseen, MARKER_POOL } f
  * wedge on a ring round the crosshair at the source's bearing — ahead at the
  * top, behind at the bottom — re-aimed every frame as Flux turns, held a
  * moment and faded out. Size and strength follow the damage; a source off
- * the screen or behind draws a stronger wedge and a red bloom on the screen's
+ * the screen or behind draws a stronger wedge and a red half-disc on the screen's
  * edge on its side, where the eye already is when the view is busy.
  *
  * A fixed pool of elements and direct style writes from the HUD ticker, like
@@ -259,7 +259,7 @@ onUnmounted(() => {
     left: 0
     top: 0
     border-radius: 50%
-    background: radial-gradient(closest-side, rgba(255, 34, 58, 0.6), rgba(255, 34, 58, 0.24) 55%, rgba(255, 34, 58, 0) 100%)
+    background: radial-gradient(closest-side, rgba(255, 45, 70, 0.72) 30%, #ff5468 30.6%, #ff5468 33.5%, #141a33 34.1%, #141a33 35.8%, rgba(20, 26, 51, 0) 36.4%)
     opacity: 0
     will-change: transform, opacity
   // Centred on the crosshair (Crosshair.vue sits at the layer's middle too).
@@ -278,8 +278,8 @@ onUnmounted(() => {
     will-change: transform, opacity
     .glow
       fill: none
-      stroke: rgba(255, 40, 64, 0.45)
-      stroke-width: 9
+      stroke: rgba(12, 16, 36, 0.5)
+      stroke-width: 7
       stroke-linejoin: round
     .body
       fill: #ff2d46

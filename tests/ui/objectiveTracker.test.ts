@@ -125,3 +125,33 @@ describe('the boss portrait on the card', () => {
     expect(w.find('img.portrait').exists()).toBe(false)
   })
 })
+
+// Owner, 2026-12-25: a new objective went unnoticed.
+describe('a new objective', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('blinks its "Target" and turns the card green, then settles; never at the start, nor done', async () => {
+    vi.useFakeTimers()
+    objectiveFor(storyQuest(SECTOR_BY_ID.scrapyard, 3, 1))
+    const w = tracker()
+    await nextTick()
+    expect(w.find('.obj-flash').exists()).toBe(false)
+    hud.objectiveKey = 'objective.exit'
+    await nextTick()
+    expect(w.find('.obj-flash').exists()).toBe(true)
+    expect(w.get('.obj-head').classes()).toContain('fresh')
+    vi.advanceTimersByTime(3900)
+    await nextTick()
+    expect(w.find('.obj-flash').exists()).toBe(true)
+    vi.advanceTimersByTime(300)
+    await nextTick()
+    expect(w.find('.obj-flash').exists()).toBe(false)
+    expect(w.get('.obj-head').classes()).not.toContain('fresh')
+    hud.objectiveKey = 'objective.boss'
+    await nextTick()
+    hud.objectiveDone = true
+    await nextTick()
+    expect(w.find('.obj-flash').exists()).toBe(false)
+    hud.objectiveDone = false
+  })
+})

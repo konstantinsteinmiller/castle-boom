@@ -7,6 +7,7 @@ import { buildEnemyRig } from '../models/enemies'
 import { AMBUSH_COLORS } from '../world/stages/tutorial'
 import type { Particles } from '../fx/particles'
 import { VexHologram } from '../fx/vexHologram'
+import { BEAM_IN_END, BEAM_IN_LAND } from './beamIn'
 
 /**
  * ─── The Wake-Up Call's first seconds (#Event-Analysis 2026-12-05) ──────────
@@ -19,7 +20,9 @@ import { VexHologram } from '../fx/vexHologram'
  *              sight) and DROPS the ambush: two small red Rotor Drones fly
  *              from its belly down into the pad (`DROP_LEN`), and where they
  *              stop the real ones take over (`Mission.revealAmbush`), one
- *              shot each. It hangs there DROP_HOLD more, then swings a little
+ *              shot each. (Owner, 2026-12-25) They are there the moment he
+ *              LANDS: before that, players ran at a door that did not open,
+ *              saw nothing to shoot, and quit. It hangs there DROP_HOLD more, then swings a little
  *              to his right, passes over the Charge room (`way`) and flies
  *              off for good, climbing. (Owner, 2026-12-20: parked over the
  *              Charge room's way out, players chased it the moment they had
@@ -36,22 +39,22 @@ import { VexHologram } from '../fx/vexHologram'
  */
 
 /** (Owner, 2026-12-15: landing in an empty room felt unsatisfying; #223: the
- *  ship drops the ambush) The ship is in view right after he gets control. */
-export const SHIP_AT = 0.15
-/** (Owner, 2026-12-21) The opening's clock starts this long before the
- *  beam-in ends (`Mission`): the ship sweeps in while Flux is still landing
- *  and the drones are down 0.35 s after he has control, 2 s sooner than
- *  before — players who ran straight on had their backs to the drop and
- *  missed the Shade's pass after it. A skipped beam-in just ends it sooner. */
-export const OPENING_LEAD = 2
-/** Its sweep in to the drop spot (s), the drones' flight down (s), and how
- *  long it hangs there after they have landed (s) before it goes. */
-export const SHIP_ARRIVE = 1.3
-export const DROP_LEN = 0.9
+ *  ship drops the ambush) The ship comes as the beam-in starts. */
+export const SHIP_AT = 0.05
+/** (Owner, 2026-12-25) The opening's clock starts this long before the
+ *  beam-in ends (`Mission`): with it, so sweep and drop fit in before Flux
+ *  touches the plate (`BEAM_IN_LAND`), and ship and drones both hang in front
+ *  of him when the camera dives into his eyes. A beam-in skipped sooner
+ *  brings the drones at once (`landNow`). */
+export const OPENING_LEAD = BEAM_IN_END
+/** The drones' flight down (s), its sweep in to the drop spot before it (s),
+ *  and how long it hangs there after they have landed (s) before it goes. */
+export const DROP_LEN = 0.5
+export const SHIP_ARRIVE = BEAM_IN_LAND - SHIP_AT - DROP_LEN
 /** The ambush's drones it carries (`TUTORIAL_CAST`'s start pad: owner,
  *  2026-12-20, two instead of three). */
 export const AMBUSH_DROPS = 2
-export const DROP_HOLD = 2
+export const DROP_HOLD = 3.6
 /** Going: a swing this far to his right and this much up (m, from where he
  *  looked at the drop), then over the Charge room's middle, in AWAY_LEN (s). */
 const AWAY_RIGHT = 10
@@ -476,6 +479,20 @@ export class TutorialOpening {
   /** The opening's ship has turned for home (or there was none to wait for). */
   get shipAway(): boolean {
     return this.flight === 'leave' || this.flight === 'gone'
+  }
+
+  /** Flux has control and the drones are not down yet (he skipped the
+   *  beam-in): the ship is at its spot and they are in, this very step. */
+  landNow(c: Ctx): void {
+    if (this.ambushSent || this.encored) return
+    if (this.flight === 'in') {
+      this.ship.position.set(this.dropAt.x, this.dropAt.y, this.dropAt.z)
+      this.heading = Math.atan2(-(c.z - this.dropAt.z), c.x - this.dropAt.x)
+      this.startDrop()
+    }
+    for (const d of this.drops) d.root.visible = false
+    this.flightT = DROP_LEN
+    this.ambushDue = true
   }
 
   /** The ambush has been revealed (the mission's part). */

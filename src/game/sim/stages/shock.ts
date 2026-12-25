@@ -27,11 +27,11 @@ export const SHOCK_COST = 0.12
 const SPARK_EVERY = 0.12
 
 const GRID = {
-  rest: new Color('#2a3a7a'),
+  rest: new Color('#6f8cff'),
   warn: new Color('#ffb02a'),
-  warnDim: new Color('#5a3a08'),
-  live: new Color('#fffbe0'),
-  liveAlt: new Color('#9fe8ff')
+  warnDim: new Color('#ff8a1f'),
+  live: new Color('#8fe6ff'),
+  liveAlt: new Color('#4fc4ff')
 }
 
 interface PanelRt {
@@ -90,6 +90,8 @@ export class ShockFeature implements StageFeature {
       if (live) pn.mesh.mat.color.copy(Math.floor(time * 20 + d.i) % 2 ? GRID.live : GRID.liveAlt)
       else if (warn) pn.mesh.mat.color.copy(Math.floor(toGo * 12) % 2 ? GRID.warn : GRID.warnDim)
       else pn.mesh.mat.color.copy(GRID.rest)
+      // Its mark fills over the warning, full as it goes live
+      pn.mesh.mark.set(live ? 1 : warn ? Math.max(0.02, 1 - toGo / SHOCK_WARN) : 0, time, live ? 0.5 + 0.5 * Math.sin(time * 40) : 0)
       // One click per row's warning, one hiss as it goes live.
       if (warn && pn.warned !== cyc + 1 && near) {
         pn.warned = cyc + 1

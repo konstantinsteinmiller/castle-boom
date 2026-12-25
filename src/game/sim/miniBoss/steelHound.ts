@@ -1,4 +1,6 @@
-import { AdditiveBlending, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three'
+import { Color, Group, Mesh, Vector3 } from 'three'
+import { TELE_RED } from '../../fx/teleRing'
+import { FloorTell } from '../../fx/floorTell'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { firstInReach, ANYWHERE } from '../attackReach'
@@ -9,7 +11,7 @@ import {
 import { BREATH_JET, EmberRain, GroundFire, PuffJet, STACK_SMOKE } from '../../fx/houndFire'
 import { figureRig } from '../../models/figureRigs'
 import type { Particles } from '../../fx/particles'
-import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
+import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, runIn, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -93,6 +95,7 @@ export interface HoundMem {
   phase2: boolean
   /** The floor cone of the breath (a child of its root, built on first use). */
   cone: Mesh | null
+  mark: FloorTell | null
   /** The intro's sparks are out. */
   burst: boolean
   /** Where it strafes (±1), flipped now and then. */
@@ -201,17 +204,11 @@ const drawFire = (e: Enemy, m: HoundMem, dt: number, was: number): void => {
   f.embers.end()
 }
 
-const makeCone = (e: Enemy): Mesh => {
-  const g = new CircleGeometry(BREATH_RANGE, 24, -Math.PI / 2 - BREATH_HALF, BREATH_HALF * 2)
-  g.rotateX(-Math.PI / 2)
-  const m = new Mesh(g, new MeshBasicMaterial({
-    color: CONE_COLOR.clone(), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-  }))
-  m.position.y = 0.05
-  m.renderOrder = 1
-  m.visible = false
-  e.root.add(m)
-  return m
+const makeCone = (m: HoundMem, e: Enemy): Mesh => {
+  m.mark = new FloorTell().cone(BREATH_RANGE, BREATH_HALF, 0.5).look('danger', TELE_RED)
+  m.mark.mesh.position.y = 0.05
+  e.root.add(m.mark.mesh)
+  return m.mark.mesh
 }
 
 /** How far each move reaches when it starts (m; `sim/attackReach.ts`, #180). */
@@ -255,15 +252,13 @@ export const beginHound = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Roo
     m.ax = dx / d
     m.az = dz / d
     m.len = Math.min(LUNGE_SPEED * LUNGE_MAX_T, Math.max(5, d + 3))
-    // The lane: red markers along it, inside the room, for the wind-up and the dash.
-    for (let s = 1.2; s <= m.len; s += 1.6) {
-      const [x, z] = inRoom(room, e.x + m.ax * s, e.z + m.az * s, 0.6)
-      w.markers.spawn(x, z, 0.95, e.teleDur + 0.25, e)
-    }
+    // The lane, inside the room, for the wind-up and the dash.
+    const run = runIn(room, e.x, e.z, m.ax, m.az, m.len, 0.6)
+    w.markers.lane(e.x + m.ax * 0.5, e.z + m.az * 0.5, e.x + m.ax * (run + 0.5), e.z + m.az * (run + 0.5), 0.95, e.teleDur + 0.25, e, TELE_RED, { hold: 0.25 })
     w.sfx('alert', e.x, e.z)
   } else if (a === 'breath') {
     e.teleDur = BREATH_TELE * tempo
-    m.cone ??= makeCone(e)
+    m.cone ??= makeCone(m, e)
     w.sfx('trapHiss', e.x, e.z)
   } else {
     e.teleDur = HOWL_TELE
@@ -313,7 +308,7 @@ const tickHazards = (w: World, e: Enemy, m: HoundMem, dt: number): void => {
     m.fire?.ground.light(b.x, y0, b.z, 1.1)
     w.sfx('explode', b.x, b.z)
     if (e.state !== 'dead' && near(w, b.x, b.z, EMBER_R)) {
-      w.hitPlayer(e, Math.round(e.dmg * 0.8), { blockable: false, fromX: b.x, fromZ: b.z, kind: 'aoe', hazard: 'fire' })
+      w.hitPlayer(e, Math.round(e.dmg * 0.8), { blockable: false, fromX: b.x, fromZ: b.z, kind: 'aoe', lob: true, hazard: 'fire' })
     }
   }
 }
@@ -342,7 +337,7 @@ const stride = (e: Enemy, m: HoundMem, dt: number): void => {
 export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
   init: () => ({
     pose: newHoundPose(), vel: {}, attack: '', ax: 0, az: 1, len: 0, ticks: 0, lastX: 0, lastZ: 0, trailCd: 0,
-    trail: [], embers: [], sinceHowl: 0, phase2: false, cone: null, burst: false, side: 1, fire: null, fx: null, drawn: -1, beat: 0, yaw: 0
+    trail: [], embers: [], sinceHowl: 0, phase2: false, cone: null, mark: null, burst: false, side: 1, fire: null, fx: null, drawn: -1, beat: 0, yaw: 0
   }),
 
   intro(w, e, m, _room, dt) {
@@ -438,9 +433,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           breath = down ? 1 : 0
           // Aim follows him until the lock, then holds.
           if (e.teleDur - e.st > BREATH_LOCK) faceTo(e, w.player.x, w.player.z, k < 0.4 ? 4.5 : 2.4, dt)
-          const c = m.cone!
-          c.visible = true
-          ;(c.material as MeshBasicMaterial).opacity = 0.12 + 0.3 * k + (k > 0.8 ? 0.12 * Math.sin(e.st * 40) : 0)
+          m.mark!.set(k, w.time)
         } else {
           howl = Math.min(1, k * 1.5)
           faceTo(e, w.player.x, w.player.z, 3, dt)
@@ -499,7 +492,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           heat = 2.3
           const c = m.cone!
           // (The fire itself leaves its mouth: `drawFire`; this is its light on the floor.)
-          ;(c.material as MeshBasicMaterial).opacity = 0.24 + 0.08 * Math.sin(e.st * 30)
+          m.mark!.set(1, w.time, 0.8)
           look = 0
           const tick = Math.floor(e.st / BREATH_TICK)
           if (tick >= m.ticks) {

@@ -125,14 +125,17 @@ const plates = async () => {
 // cut-out sticker. The model is kept by the references, and by looking at every return.
 
 const OUTS = { '16x9': [[1920, 1080], [1360, 850], [800, 450], [512, 340], [400, 225]], '2x3': [[800, 1200]], '1x1': [[800, 800], [628, 628], [512, 512]] }
+/** Formats only the chosen cover has: painted for these shapes, where the others trim their widest picture. */
+const EXTRA = { powerswap: { '3x2': [1620, 1080], '4x3': [1440, 1080], '9x16': [1080, 1920] } }
+const EXTRA_OUTS = { '3x2': [[1360, 850], [512, 340]], '4x3': [[512, 384]], '9x16': [[1080, 1920]], '16x9': [[1920, 1080], [800, 450], [400, 225]] }
 /** The hero covers carry the logo at twice the shared size; Flux is laid out to leave it room. */
 const LOGO_SCALE = 2
 /** The bottom right is clear of every face: the plates and prompts keep it calm for the logo. */
 /** Cover name → its file prefix in the ultra folder. */
-const ULTRA = { knockout: 'ko', faceoff: 'fo', powerclash: 'pw' }
-const logoCorner = (key) => key === 'clash-16x9' || key === 'powerclash-16x9' || (key.startsWith('faceoff') && key !== 'faceoff-2x3') ? ['bottom-centre'] : ['bottom-right']
+const ULTRA = { knockout: 'ko', faceoff: 'fo', powerclash: 'pw', powerswap: 'ps' }
+const logoCorner = (key) => key === 'clash-16x9' || key === 'powerclash-16x9' || key === 'powerswap-16x9' || key === 'powerswap-3x2' || (key.startsWith('faceoff') && key !== 'faceoff-2x3') ? ['bottom-centre'] : ['bottom-right']
 /** The wide clash has a fighter in each bottom corner: its logo fits the gap between their boots. */
-const logoScale = (key) => key === 'clash-16x9' ? LOGO_SCALE * 0.88 : LOGO_SCALE
+const logoScale = (key) => key === 'clash-16x9' ? LOGO_SCALE * 0.88 : key === 'powerswap-9x16' ? LOGO_SCALE * 0.78 : key === 'powerswap-3x2' ? LOGO_SCALE * 0.82 : LOGO_SCALE
 const upscale = (src, dest) => {
   const exe = process.env.REALESRGAN ?? join(homedir(), 'tools', 'realesrgan', 'realesrgan-ncnn-vulkan.exe')
   const r = spawnSync(process.execPath, [join(homedir(), '.claude', 'skills', 'worker-budget', 'budget.mjs'), 'run', '--want', '2', '--', exe, '-i', src, '-o', dest, '-n', 'realesrgan-x4plus-anime', '-s', '4', '-j', '1:2:1'], { stdio: 'ignore' })
@@ -143,14 +146,14 @@ const finish = async (key) => {
   const [id, f] = key.split('-')
   /** Each cover's newest paintings: the clash has its own folder, Vex the lowered arm, the rest the big shot. */
   const src = (end) => ULTRA[id] ? join(DIR, 'ultra', `${ULTRA[id]}-${f}${end}`) : id === 'clash' ? join(DIR, 'clash', `${f}${end}`) : join(DIR, 'v4', id === 'vex' ? 'low' : 'shot', `${key}${end}`)
-  const [W, H] = FORMATS[f]
+  const [W, H] = EXTRA[id]?.[f] ?? FORMATS[f]
   const x4 = src('-x4.png')
   upscale(src('.jpg'), x4)
   const master = src('-final.png')
   await sharp(x4).resize(W, H, { fit: 'cover', kernel: 'lanczos3' }).png().toFile(master)
   const to = join(ROOT, 'promotion', 'hero', id)
   mkdirSync(to, { recursive: true })
-  for (const [w, h] of OUTS[f]) {
+  for (const [w, h] of (EXTRA[id] && EXTRA_OUTS[f]) ?? OUTS[f]) {
     const bare = await sharp(master).resize(w, h, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()
     for (const [e, buf] of [['', bare], ['-logo', await withCoverLogo(bare, w, h, LOGO_WIDTH[shapeOf(w, h)] * logoScale(key), logoCorner(key))]]) {
       await sharp(buf).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toFile(join(to, `${id}-${w}x${h}${e}.jpg`))

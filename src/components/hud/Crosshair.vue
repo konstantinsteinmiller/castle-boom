@@ -2,9 +2,13 @@
   div.xh-layer(aria-hidden="true")
     div.xh(ref="xh")
       svg(viewBox="0 0 100 100")
+        circle.bed(cx="50" cy="50" r="43.2")
         circle.track(cx="50" cy="50" r="40")
         circle.l1(ref="l1" cx="50" cy="50" r="40")
         circle.l2(ref="l2" cx="50" cy="50" r="46")
+        circle.seam(cx="50" cy="50" r="43.2")
+        path.cuts(:d="RING_CUTS")
+        path.tips(:d="RING_TIPS")
         circle.dot(cx="50" cy="50" r="5")
     div.lock(ref="lock")
       span.c.tl
@@ -18,15 +22,15 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
 import { currentMission } from '@/game/boot'
 import { chargeInfo } from '@/game/sim/stats'
-import { initChargeRing, paintChargeRing } from './chargeRing'
+import { initChargeRing, paintChargeRing, RING_CUTS, RING_TIPS } from './chargeRing'
 
 /**
  * Crosshair + charge ring + lock-on bracket. Updated every frame by the HUD
  * ticker with direct style writes (never through Vue reactivity):
  *
  *   • inner ring fills to charge level 1, outer ring to the full charge;
- *   • at full charge the ring flickers, and inside the PERFECT window it turns
- *     gold — release then for a critical;
+ *   • at full charge the ring shimmers and four points close in on it; inside
+ *     the PERFECT window it all turns gold — release then for a critical;
  *   • the bracket tracks the locked target's aim point on screen; while the
  *     target is out of sight (the lock's grace, `Mission.targetHidden`) it
  *     turns faint, grey and dashed, and snaps back the moment it is seen.
@@ -102,7 +106,7 @@ onUnmounted(() => off?.())
     width: 26%
     height: 26%
     border: 3px solid #ffffff
-    filter: drop-shadow(0 0 2px rgba(20, 26, 51, 0.9))
+    filter: drop-shadow(1.2px 1.2px 0 #141a33) drop-shadow(-1.2px -1.2px 0 #141a33)
   .tl
     left: 0
     top: 0

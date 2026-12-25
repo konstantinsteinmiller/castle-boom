@@ -21,7 +21,7 @@ const rig = () => {
     nav: createNav(map),
     theme: THEMES.scrapyard,
     player: { x: (room.x0 + 2) * 3, y: 0, z: (room.z0 + 2) * 3 },
-    markers: { spawn: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn() },
     sfx: vi.fn(),

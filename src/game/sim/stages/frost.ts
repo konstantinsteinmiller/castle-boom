@@ -152,10 +152,9 @@ export class FrostThrowers implements StageFeature {
     if (warning && n.warned !== cyc) {
       n.warned = cyc
       this.host.sfx('trapHiss', n.fx, n.fz)
-      // The lane's floor, marked cell by cell.
-      for (let s = CELL / 2; s < n.len; s += CELL) {
-        this.host.markers.spawn(n.mx + d.dx * s, n.mz + d.dz * s, 1.3, FROST_WARN + d.on)
-      }
+      // The lane's floor, as wide as the blast.
+      this.host.markers.lane(n.mx, n.mz, n.mx + d.dx * n.len, n.mz + d.dz * n.len, CONE_W0, FROST_WARN + d.on, null, undefined,
+        { hold: d.on, halfEnd: Math.min(CELL / 2 - 0.1, CONE_W0 + n.len * CONE_SPREAD) })
     }
     if (!blasting) return
     const s = this.puff

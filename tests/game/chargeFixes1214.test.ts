@@ -94,7 +94,7 @@ const mission = (stats = { ...baseStats(), giga: true }) => {
     vm: { barrier: { impact: noop } }, activePellets: () => 0,
     aimShot: () => [0, 0, -1, null, null, 0], muzzle: () => [0, 1, 0], shotOpensDoor: noop, shake: noop,
     shocks: { spawn: noop }, coach: { use: noop }, makeNoise: noop,
-    system: { spawnPlayerShot: (kind: string, ...a: unknown[]) => { shots.push({ kind, dmg: a[6] as number, crit: a[7] as boolean }); return {} } },
+    system: { bursts: { spawn: () => {} }, spawnPlayerShot: (kind: string, ...a: unknown[]) => { shots.push({ kind, dmg: a[6] as number, crit: a[7] as boolean }); return {} } },
     firePellet: () => shots.push({ kind: 'pellet', dmg: 0, crit: false })
   })
   hud.phase = 'play'

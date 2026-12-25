@@ -13,14 +13,17 @@
     div.float
       InputGlyph(v-if="glyphOrMove" v-bind="glyphOrMove")
       span.holo-btn(v-else-if="button" :class="button.cls" :style="button.style")
-        GameIcon(:name="button.icon")
+        WeaponIcon.wi(v-if="button.weapon" :id="button.weapon")
+        GameIcon(v-else :name="button.icon")
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker, hud, hudLive } from '@/game/state/hud'
-import { WEAPON_ICON, type WeaponId } from '@/game/data/weapons'
+import type { WeaponId } from '@/game/data/weapons'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import WeaponIcon from '@/components/icons/WeaponIcon.vue'
+import type { GameIconName } from '@/components/icons/iconNames'
 import InputGlyph from './InputGlyph.vue'
 
 /**
@@ -45,7 +48,7 @@ const glyph = computed(() => {
   }
 })
 /** On a phone or tablet: the HUD button itself, in its own colours. */
-const button = computed(() => {
+const button = computed((): { icon: GameIconName; cls: string; style: Record<string, string>; weapon?: WeaponId } | null => {
   if (!live.value || hud.device !== 'touch') return null
   switch (hud.holoAct) {
     case 'fire': return { icon: 'buster', cls: 'fire', style: {} }
@@ -54,7 +57,7 @@ const button = computed(() => {
     case 'tank': return { icon: 'flask', cls: 'tank', style: {} }
     case 'weapon': {
       const w = hud.weapons[0]
-      return { icon: WEAPON_ICON[w?.id as WeaponId] ?? 'buster', cls: 'weapon', style: { '--wc': w?.color ?? '#ffd84a' } }
+      return { icon: 'buster', cls: 'weapon', style: { '--wc': w?.color ?? '#ffd84a' }, weapon: (w?.id || undefined) as WeaponId | undefined }
     }
     // Walking is the stick, not a button: its ∞ finger, as on the controls card.
     case 'move': return null
@@ -78,6 +81,7 @@ onUnmounted(() => off?.())
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/tech' as *
 .holo-glyph
   position: absolute
   left: 0
@@ -122,6 +126,9 @@ onUnmounted(() => off?.())
   :deep(.game-icon)
     width: 54%
     height: 54%
+  .wi
+    width: 80%
+    height: 80%
   &.fire
     background: radial-gradient(circle at 40% 30%, #ffe7a8, #ffb13c 45%, #e0621f)
   &.block
@@ -131,7 +138,8 @@ onUnmounted(() => off?.())
   &.tank
     background: radial-gradient(circle at 40% 30%, #b8ffc8, #5dff8a 45%, #1f9a4a)
   &.weapon
-    background: radial-gradient(circle at 40% 30%, #ffffff, var(--wc) 55%, #141a33 120%)
+    border-color: var(--wc)
+    background: tech-fill(var(--wc), 24%)
 .down .holo-btn
   transform: scale(0.88)
   box-shadow: 0 0 0 4px #ffd84a, 0 0 18px rgba(255, 216, 74, 0.9), inset 0 -3px 0 rgba(0, 0, 0, 0.18)

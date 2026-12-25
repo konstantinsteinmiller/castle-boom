@@ -214,6 +214,8 @@ export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   scrapling: { L: 0.86, A: 0.49, beta: 0.55, knee: 1.1, hipW: 0.28, side: 0.6 },
   // The Bulwark walks on the Shield Trooper's legs (the same bones).
   bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
+  // Six legs, three down at a time (`spiderLegs.ts`: its own steps, this clock)
+  warden: { L: 0.62, A: 0.28, beta: 0.5, knee: 0, hipW: 0.6, side: 0 },
   brute: { L: 1.03, A: 0.38, beta: 0.55, knee: 0.8, hipW: 0.22 },
   // Stubby stone legs under a crate: hip → knee 0.3, knee → sole 0.315
   golem: { L: 0.615, A: 0.32, beta: 0.55, knee: 0.7, hipW: 0.27 }
@@ -340,6 +342,8 @@ export const FIDGET_LEN: Record<EnemyKind, readonly number[]> = {
   hornet: [],
   // None: the Fortress's machines stand their post.
   warden: [],
+  // None: its legs tick (its pose's idle).
+  mite: [],
   gatekeeper: [],
   echo: [],
   // None: a mini-boss runs its own pose (`sim/miniBosses.ts`).

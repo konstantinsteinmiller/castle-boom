@@ -1,3 +1,5 @@
+import { figureRig } from './figureRigs'
+import { poseSpiderLegs } from './spiderLegs'
 import { Color, Euler, Quaternion } from 'three'
 import {
   RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, paintBy, xform, type Rig, pose, nudge, scaleBone,
@@ -5,7 +7,7 @@ import {
 } from './kit'
 import { PAL } from './palette'
 import {
-  GAIT, TAU, HOP_H, bump, frac, fidgetEnv, fidgetP, gaitAmp, smoothstep, type EnemyMotion
+  GAIT, TAU, HOP_H, bump, frac, fidgetEnv, fidgetP, gaitAmp, smoothstep, type EnemyMotion, type GaitSpec
 } from './motion'
 import { legL, legR, gaitDir, gaitLegs, stanceDrop, poseLegs } from './gait'
 import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooperAct } from './trooperAct'
@@ -27,7 +29,7 @@ import { buildSmallBossRig } from './bosses'
 
 /** `miniboss`: a challenge room's mini-boss (`sim/miniBosses.ts`); its rig,
  *  stats and AI are its registry entry's, like an `echo`'s are its Master's. */
-export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling'
+export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling' | 'mite'
 
 export interface EnemyColors {
   main: string
@@ -72,6 +74,7 @@ export const BASE_COLORS: Record<EnemyKind, EnemyColors> = {
   hornet: { main: '#ffd23a', deep: '#22232e', accent: '#ff4a3a', eye: '#ff2a2a', metal: '#c8ccd6' },
   // The Fortress's machines: Vex's black-and-red.
   warden: { main: '#3a3e4c', deep: '#1c1e26', accent: '#ff3f5f', eye: '#ff3f5f', metal: '#8a8f9e' },
+  mite: { main: '#2c303c', deep: '#15171e', accent: '#ff3f5f', eye: '#ff5a4a', metal: '#8a8f9e' },
   gatekeeper: { main: '#454a5a', deep: '#22252e', accent: '#ff3f5f', eye: '#ffcf3a', metal: '#8a8f9e' },
   // A Master's echo wears its Master's rig (`buildEnemyRig` with a boss id).
   echo: { main: '#ff3f5f', deep: '#22252e', accent: '#ff3f5f', eye: '#ff3f5f', metal: '#8a8f9e' },
@@ -284,10 +287,13 @@ export const TROOPER_GUN_REST: Readonly<ArmPose> = { x: -0.25, y: -0.1, z: 0.08,
 /** The gun arm at aim 1: exactly the old aim pose (the burst telegraph). */
 const TROOPER_GUN_AIM: Readonly<ArmPose> = { x: -1.55, y: 0, z: 0.03, elbow: -0.15 }
 
+const ANKLE_GAIT: GaitSpec = { ...GAIT.trooper!, L: 0.55, A: Math.asin((GAIT.trooper!.L * Math.sin(GAIT.trooper!.A)) / 0.55) }
+
 const animateTrooper = (rig: Rig, guard: number, aim: number, t: number, m: EnemyMotion): void => {
   const T = t * m.tempo
   const calm = m.calm
-  const g = GAIT.trooper!
+  // (The sculpted Bulwark's legs end at an ankle: the same stride on a shorter pendulum)
+  const g = rig.bones.pane ? ANKLE_GAIT : GAIT.trooper!
   const wk = gaitAmp(m.walk)
   const still = 1 - wk
   gaitLegs(g, m, wk)
@@ -614,6 +620,14 @@ export const poseStalker = (rig: Rig, flare: number, lunge: number, t: number, m
   pose(rig, 'armR', up + 0.2 * Math.sin(T * 2 + 1), -0.2, 0.2)
   pose(rig, 'wheel', T * 6 * (0.3 + lunge), 0, 0)
   scaleBone(rig, 'head', 1 + 0.06 * flare * Math.sin(T * 40))
+  // The sculpted one's ears and tail: they twitch while it looks about, stand
+  // up as it whines, lie back in the lunge
+  if (!rig.bones.earL) return
+  const twitch = (o: number): number => Math.max(0, Math.sin(T * 1.3 + o)) ** 12 * Math.sin(T * 34)
+  for (const [n, s, o] of [['earL', -1, 0], ['earR', 1, 2.1]] as const) {
+    pose(rig, n, 0.22 * flare * (1 - lunge) - 0.95 * lunge, 0, s * (-0.16 + 0.22 * flare - 0.1 * lunge) + 0.16 * twitch(o) * (1 - flare))
+  }
+  pose(rig, 'tail', 0.12 * Math.sin(T * 2.2) + 0.5 * flare - 0.8 * lunge, 0, (0.35 + 0.3 * flare) * Math.sin(T * (3 + 9 * flare)))
 }
 
 // ─── Ember Sprite ────────────────────────────────────────────────────────────
@@ -778,7 +792,7 @@ export const buildWarden = (c: EnemyColors = BASE_COLORS.warden): Rig => {
     .bone('gun', 'body', [0, 0.32, 0.2])
   b.part('body', dome(0.62, Math.PI / 2, 20, 10), c.main, { p: [0, -0.1, 0] })
   b.part('body', rcyl(0.62, 0.22, 0.05, 20), c.deep, { p: [0, -0.18, 0] })
-  b.part('body', sph(0.3, 14, 10), c.accent, { p: [0, 0.05, 0.18], glow: true, outline: false })
+  b.part('body', sph(0.25, 14, 10), c.accent, { p: [0, 0.04, 0.41], glow: true, outline: false })
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2 + Math.PI / 6
     b.part('body', cap(0.07, 0.6), c.metal, { p: [Math.sin(a) * 0.45, -0.55, Math.cos(a) * 0.45], r: [Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4] })
@@ -790,16 +804,79 @@ export const buildWarden = (c: EnemyColors = BASE_COLORS.warden): Rig => {
   return b.build({ outline: 0.02, height: 1.6 })
 }
 
-export const poseWarden = (rig: Rig, open: number, charge: number, t: number, m?: EnemyMotion): void => {
+export interface WardenAct {
+  /** 0..1: reared back on its hind legs, the front pair up. */
+  rear: number
+  /** 0..1: come down on them. */
+  slam: number
+  /** 0..1: the shell on its back open (its drones climb out). */
+  sac: number
+  /** 0..1: the gun thrown back by a round. */
+  kick: number
+}
+const STILL: WardenAct = { rear: 0, slam: 0, sac: 0, kick: 0 }
+
+export const poseWarden = (rig: Rig, open: number, charge: number, t: number, m?: EnemyMotion, act: Readonly<WardenAct> = STILL): void => {
   const T = m ? t * m.tempo : t
-  nudge(rig, 'body', 0, 0.02 * Math.sin(T * 2), 0)
-  pose(rig, 'body', 0, m ? 0.25 * m.look * m.calm : 0, 0)
+  const { rear, slam, sac, kick } = act
+  // (On its hind legs, down on its front ones, hunched as the drones climb out)
+  nudge(rig, 'body', 0, 0.02 * Math.sin(T * 2) + 0.14 * rear - 0.2 * slam - 0.08 * sac, -0.12 * rear + 0.1 * slam - 0.05 * kick)
+  pose(rig, 'body', -0.42 * rear + 0.2 * slam + 0.12 * sac - 0.05 * kick, m ? 0.25 * m.look * m.calm : 0, 0)
+  poseSpiderLegs(rig, m, rear, slam)
+  pose(rig, 'sacL', 0, 0, 1.05 * sac + (sac > 0 ? 0.03 * Math.sin(T * 34) * sac : 0))
+  pose(rig, 'sacR', 0, 0, -1.05 * sac - (sac > 0 ? 0.03 * Math.sin(T * 34 + 1) * sac : 0))
   // The shutters slide apart (and swing out) to bare the core.
   nudge(rig, 'shutL', -0.3 * open, 0, 0)
   nudge(rig, 'shutR', 0.3 * open, 0, 0)
   pose(rig, 'shutL', 0, -0.6 * open, 0)
   pose(rig, 'shutR', 0, 0.6 * open, 0)
-  pose(rig, 'gun', -0.1 * charge + 0.04 * Math.sin(T * 30) * charge, 0, 0)
+  nudge(rig, 'gun', 0, 0, -0.13 * kick)
+  pose(rig, 'gun', -0.1 * charge + 0.04 * Math.sin(T * 30) * charge - 0.16 * kick, 0, 0)
+}
+
+// ─── The Warden's crawlers ───────────────────────────────────────────────────
+
+/**
+ * A killer drone out of the Warden's shell: a black dome the size of a helmet
+ * on six bent legs, one red eye, two drills for fangs. `coil` 0..1 gathers it
+ * for the leap, `leap` 0..1 stretches it in the air.
+ */
+export const buildMite = (c: EnemyColors = BASE_COLORS.mite): Rig => miteParts(c).build({ outline: 0.013, height: 0.5 })
+
+export const miteParts = (c: EnemyColors = BASE_COLORS.mite): RigBuilder => {
+  const b = new RigBuilder()
+  b.bone('body', null, [0, 0.2, 0])
+    .bone('fangL', 'body', [-0.07, -0.05, 0.17])
+    .bone('fangR', 'body', [0.07, -0.05, 0.17])
+  b.part('body', ell(0.2, 0.15, 0.22, 12, 8), c.main)
+  b.part('body', torus(0.205, 0.022, 5, 14), c.metal, { p: [0, -0.02, 0], r: [Math.PI / 2, 0, 0], outline: false })
+  b.part('body', rbox(0.05, 0.05, 0.26, 0.3, 3, 3), c.accent, { p: [0, 0.135, -0.03], glow: true, outline: false })
+  b.part('body', rcyl(0.095, 0.06, 0.015, 12), c.deep, { p: [0, 0.04, 0.185], r: [Math.PI / 2, 0, 0], outline: false })
+  b.part('body', ell(0.066, 0.066, 0.035, 10, 7), c.eye, { p: [0, 0.04, 0.215], glow: true, outline: false })
+  b.mirror((s, t) => b.part(`fang${t}`, rcone(0.028, 0.004, 0.16, 0.004, 6), c.metal, { p: [0, -0.02, 0.07], r: [Math.PI / 2 + 0.35, 0, s * 0.3] }))
+  for (let k = 0; k < 6; k++) {
+    const way = (k < 3 ? -1 : 1) * [0.75, 1.55, 2.35][k % 3]!
+    b.bone(`leg${k}`, 'body', [Math.sin(way) * 0.17, -0.02, Math.cos(way) * 0.17], [0, way, 0])
+    b.part(`leg${k}`, cap(0.022, 0.13, 3, 5), c.metal, { p: [0, 0.05, 0.075], r: [Math.PI / 2 - 0.6, 0, 0] })
+    b.part(`leg${k}`, rcone(0.026, 0.004, 0.3, 0.004, 5), c.deep, { p: [0, -0.04, 0.175], r: [Math.PI - 0.22, 0, 0] })
+  }
+  return b
+}
+
+export const poseMite = (rig: Rig, coil: number, leap: number, t: number, m?: EnemyMotion): void => {
+  const w = m?.walk ?? 0
+  const T = m ? t * m.tempo : t
+  nudge(rig, 'body', 0, 0.012 * Math.sin(T * 5) + 0.02 * w * Math.abs(Math.sin(T * 17)) - 0.08 * coil + 0.03 * leap, -0.06 * coil)
+  pose(rig, 'body', -0.28 * coil - 0.35 * leap, 0.1 * w * Math.sin(T * 17), 0.03 * Math.sin(T * 23) * coil)
+  const bite = 0.5 * coil + 0.7 * leap
+  pose(rig, 'fangL', 0, -bite, 0)
+  pose(rig, 'fangR', 0, bite, 0)
+  for (let k = 0; k < 6; k++) {
+    // Three and three; in the air all swept back
+    const q = T * 24 + (k % 2 ? Math.PI : 0)
+    const s = k < 3 ? -1 : 1
+    pose(rig, `leg${k}`, -0.42 * w * Math.max(0, Math.sin(q)) + 0.2 * coil - 0.7 * leap, s * (0.34 * w * Math.cos(q) + 0.5 * leap), 0)
+  }
 }
 
 // ─── Gatekeeper ──────────────────────────────────────────────────────────────
@@ -1408,14 +1485,15 @@ export const buildEnemyRig = (kind: EnemyKind, colors?: EnemyColors): Rig => {
     case 'polar': return buildPolar(c)
     case 'mole': return buildMole(c)
     case 'puffer': return buildPuffer(c)
-    case 'stalker': return buildStalker(c)
+    case 'stalker': return figureRig('stalker', c) ?? buildStalker(c)
     case 'shade': return buildShade(c)
     case 'scrapling': return buildSmallBossRig('scrapper')
-    case 'bulwark': return buildBulwark(c)
+    case 'bulwark': return figureRig('bulwark', c) ?? buildBulwark(c)
     case 'ember': return buildEmber(c)
     case 'spotter': return buildSpotter(c)
     case 'hornet': return buildHornet(c)
-    case 'warden': return buildWarden(c)
+    case 'warden': return figureRig('warden', c) ?? buildWarden(c)
+    case 'mite': return buildMite(c)
     case 'gatekeeper': return buildGatekeeper(c)
     // Built from its Master's rig by `createEnemy` (it knows which).
     case 'echo': return buildWarden(c)

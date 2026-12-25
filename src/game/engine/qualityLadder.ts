@@ -27,7 +27,8 @@
 
 import { perfFlag } from '@/use/perfVariants'
 import { setOutlinesVisible } from '../models/toon'
-import { setLiteDecor } from './sceneTier'
+import { liteDecor, setLiteDecor } from './sceneTier'
+import { noteTrimWindow, trimWatchOpen } from './trimWatch'
 import { deviceClass } from '@/use/deviceProfile'
 import { outlinesDroppedByWatch } from './outlineWatch'
 import { modelWatchOpen, noteModelWindow } from './lightModels'
@@ -134,15 +135,17 @@ export const ladderPlaying = (on: boolean): void => {
 export const ladderRoomEntry = (): void => { restart() }
 
 /** Every frame, with its interval (ms). A branch or two while settled or idle.
- *  Its windows also tell who gets the light models (`lightModels.ts`), which
- *  goes on after the ladder has settled. */
+ *  Its windows also tell who gets the light models (`lightModels.ts`) and who
+ *  keeps a light build's wall trim (`trimWatch.ts`), which goes on after the
+ *  ladder has settled. */
 export const sampleLadderFrame = (ms: number): void => {
-  if (!playing || (settled && !modelWatchOpen())) return
+  if (!playing || (settled && !modelWatchOpen() && !(trimWatchOpen() && liteDecor()))) return
   if (ms > 0 && ms < 500) { samples.push(ms); sampled += ms }
   if (sampled < WINDOW_MS) return
   const fps = windowFps(samples)
   restart()
   noteModelWindow(fps)
+  if (liteDecor()) noteTrimWindow(fps)
   if (settled) return
   const v = ladderVerdict(fps, step, judging, keepFps())
   if (v === 'down') {

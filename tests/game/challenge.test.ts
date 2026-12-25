@@ -509,7 +509,7 @@ describe('the Steel Hound', () => {
       player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
       combat: {}, enemies: [e],
       fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-      markers: { spawn: () => markers.push(t) },
+      markers: { spawn: () => markers.push(t), lane: () => markers.push(t) },
       shocks: { spawn: stub, spawnLinear: stub },
       hitPlayer: (_s: Enemy | null, _d: number, o: { hazard?: string }) => {
         hits.push({ t, state: e.state, attack: e.attack, hazard: o.hazard === 'fire' && e.state !== 'act' ? 'hazard' : undefined })
@@ -560,7 +560,8 @@ describe('the Steel Hound', () => {
   })
 
   it('lunges and breathes fire, each drawn on the floor first; under half health it howls embers down', () => {
-    const calm = fight(40)
+    // (Long enough that no one run of the dice is all lunges)
+    const calm = fight(120)
     expect(calm.acts).toContain('lunge')
     expect(calm.acts).toContain('breath')
     expect(calm.acts).not.toContain('howl')

@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { sceneQuality } from '../engine/quality'
 import { arcTime } from './arcs'
+import { TELL_GLSL } from './floorTell'
 import { GroundWave } from './groundWave'
 import type { Particles } from './particles'
 
@@ -60,7 +61,7 @@ void lay(vec3 c, float a) {
 const uniformsOf = (own: Record<string, IUniform>): Record<string, IUniform> => ({
   uTime: { value: 0 }, uPink: { value: new Color(NEON_PINK) }, uViolet: { value: new Color(NEON_VIOLET) }, ...own
 })
-const lightMaterial = (vertex: string, fragment: string, own: Record<string, IUniform>): ShaderMaterial => new ShaderMaterial({
+export const lightMaterial = (vertex: string, fragment: string, own: Record<string, IUniform>): ShaderMaterial => new ShaderMaterial({
   uniforms: uniformsOf(own), vertexShader: `uniform float uTime;\n${vertex}`, fragmentShader: LIGHT + fragment,
   transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor
 })
@@ -178,9 +179,9 @@ void main() {
 `
 
 /** Where the equaliser's bars stand: rings of them, `gap` m apart. */
-export const neonBars = (gap: number): Array<{ x: number; z: number; d: number; a: number }> => {
+export const neonBars = (gap: number, reach = NEON_REACH): Array<{ x: number; z: number; d: number; a: number }> => {
   const out: Array<{ x: number; z: number; d: number; a: number }> = []
-  for (let d = gap; d <= NEON_REACH; d += gap) {
+  for (let d = gap; d <= reach; d += gap) {
     const n = Math.round((Math.PI * 2 * d) / gap)
     for (let k = 0; k < n; k++) {
       const a = ((k + (Math.round(d / gap) % 2) * 0.5) / n) * Math.PI * 2
@@ -190,7 +191,7 @@ export const neonBars = (gap: number): Array<{ x: number; z: number; d: number; 
   return out
 }
 
-const barGeometry = (gap: number): BufferGeometry => {
+const barGeometry = (gap: number, reach?: number): BufferGeometry => {
   const box = new BoxGeometry(0.2, 1, 0.12).translate(0, 0.5, 0).toNonIndexed()
   const p = box.attributes.position!
   const n = box.attributes.normal!
@@ -198,7 +199,7 @@ const barGeometry = (gap: number): BufferGeometry => {
   const nor: number[] = []
   const foot: number[] = []
   let seed = 91
-  for (const b of neonBars(gap)) {
+  for (const b of neonBars(gap, reach)) {
     seed = (seed * 16807) % 2147483647
     const [s, c] = [Math.sin(b.a), Math.cos(b.a)]
     for (let i = 0; i < p.count; i++) {
@@ -330,14 +331,11 @@ uniform float uWide;
 uniform float uGrow;
 uniform float uDue; // 0..1: how near the dash is
 varying vec2 vAt;
+${TELL_GLSL}
 void main() {
-  float ends = smoothstep(0.3, 1.2, vAt.y) * (1.0 - smoothstep(uLong - 0.7, uLong, vAt.y));
-  vec4 edge = tube(uPink, abs(vAt.x) - uWide + 0.14, 0.16);
-  // Chevrons running his way, faster towards the end; what is due fills up
-  float v = fract((vAt.y + abs(vAt.x) * 0.8) * 0.8 - uTime * 4.0);
-  float chev = smoothstep(0.0, 0.06, v) * (1.0 - smoothstep(0.34, 0.40, v)) * step(abs(vAt.x), uWide - 0.35);
-  float full = 1.0 - smoothstep(uDue * uLong - 0.2, uDue * uLong, vAt.y);
-  lay(mix(mix(uViolet, uPink, full), edge.rgb, edge.a), max(edge.a, chev * (0.30 + 0.45 * full) + 0.16 * full) * ends * uGrow);
+  vec4 c = tellLane(uPink, vec2(vAt.x, vAt.y - 0.5), uWide - 0.05, uLong - 0.55, uDue, 0.0, uTime, 0.0);
+  c.a *= uGrow;
+  tellOut(c);
 }
 `
 
@@ -351,17 +349,20 @@ export class NeonWave extends GroundWave {
   private readonly fences: Array<Shown & { of: object | null }> = []
   private readonly cuts: Array<{ mesh: Mesh; mat: ShaderMaterial; age: number }> = []
 
-  constructor() {
+  /** `own`: a mini-boss's (the Glitch Stalker's): only the rings, the cuts and the lane, its
+   *  bars `gap` m apart as far as it reaches, this colour for his violet, on its floor. */
+  constructor(private readonly own?: { reach: number; gap: number; second: string; floor: number }) {
     const low = sceneQuality() === 'low'
     const tubes = sheet([{ u: low ? 48 : 96, v: 1 }])
-    const own = (): Record<string, IUniform> => ({ uFront: { value: 0 }, uReach: { value: NEON_REACH }, uWake: { value: 1 } })
-    super(barGeometry(low ? 1.3 : 0.95), () => [
-      new ShaderMaterial({ name: 'bars', uniforms: uniformsOf(own()), vertexShader: BAR_VERT, fragmentShader: BAR_FRAG }),
-      lightMaterial(RING_VERT, RING_FRAG, own())
-    ], NEON_REACH, 3.4, (geo, m) => (m.name === 'bars' ? ticking(new Mesh(geo, m), m, 0) : ticking(new Mesh(tubes, m), m, 6)))
+    const far = own?.reach ?? NEON_REACH
+    const mine = (): Record<string, IUniform> => ({ uFront: { value: 0 }, uReach: { value: far }, uWake: { value: 1 }, ...(own ? { uViolet: { value: new Color(own.second) } } : {}) })
+    super(barGeometry(own?.gap ?? (low ? 1.3 : 0.95), far), () => [
+      new ShaderMaterial({ name: 'bars', uniforms: uniformsOf(mine()), vertexShader: BAR_VERT, fragmentShader: BAR_FRAG }),
+      lightMaterial(RING_VERT, RING_FRAG, mine())
+    ], far, 3.4, (geo, m) => (m.name === 'bars' ? ticking(new Mesh(geo, m), m, 0) : ticking(new Mesh(tubes, m), m, 6)))
 
     const shown = (geo: BufferGeometry, vertex: string, fragment: string, order: number, uniforms: Record<string, IUniform> = {}): Shown => {
-      const mat = lightMaterial(vertex, fragment, { uGrow: { value: 0 }, ...uniforms })
+      const mat = lightMaterial(vertex, fragment, { uGrow: { value: 0 }, ...(own ? { uViolet: { value: new Color(own.second) } } : {}), ...uniforms })
       const mesh = ticking(new Mesh(geo, mat), mat, order)
       mesh.visible = false
       return { mesh, mat, seen: 0, grow: 0 }
@@ -372,13 +373,13 @@ export class NeonWave extends GroundWave {
     this.line = shown(sheet([{ u: 1, v: 1 }]), LANE_VERT, LANE_FRAG, 4, { uLong: { value: 1 }, uWide: { value: 1 }, uDue: { value: 0 } })
     this.root.add(this.line.mesh)
     const fence = sheet([{ u: 1, v: 1 }, { u: 1, v: 1, more: [1, 0] }])
-    for (let k = 0; k < FENCES; k++) {
+    for (let k = 0; !own && k < FENCES; k++) {
       const f = { ...shown(fence, FENCE_VERT, FENCE_FRAG, 6, { uWide: { value: 1 } }), of: null }
       this.fences.push(f)
       this.root.add(f.mesh)
     }
     const cut = sheet([{ u: low ? 12 : 22, v: 1 }])
-    for (let k = 0; k < SLASHES; k++) {
+    for (let k = 0; k < (own ? 4 : SLASHES); k++) {
       const mat = lightMaterial(SLASH_VERT, SLASH_FRAG, { uAge: { value: 0 }, uSide: { value: 1 }, uTint: { value: new Color(NEON_PINK) } })
       const mesh = ticking(new Mesh(cut, mat), mat, 7)
       mesh.visible = false
@@ -486,8 +487,8 @@ export class NeonWave extends GroundWave {
     for (let k = 0; k < (this.low ? 1 : 2); k++) {
       const a = Math.random() * Math.PI * 2
       fx.emit({
-        x: x + Math.sin(a) * r, y: 0.4, z: z + Math.cos(a) * r, vx: Math.sin(a) * speed * 0.4, vy: 1.5 + Math.random() * 1.5, vz: Math.cos(a) * speed * 0.4,
-        color: Math.random() < 0.5 ? NEON_PINK : NEON_VIOLET, size: 0.22, sizeEnd: 0.03, life: 0.45, gravity: 5
+        x: x + Math.sin(a) * r, y: 0.4 + (this.own?.floor ?? 0), z: z + Math.cos(a) * r, vx: Math.sin(a) * speed * 0.4, vy: 1.5 + Math.random() * 1.5, vz: Math.cos(a) * speed * 0.4,
+        color: Math.random() < 0.5 ? NEON_PINK : this.own?.second ?? NEON_VIOLET, size: 0.22, sizeEnd: 0.03, life: 0.45, gravity: 5
       })
     }
   }

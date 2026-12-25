@@ -1,6 +1,8 @@
+import { TELE_RED } from '../fx/teleRing'
+import { FloorTell } from '../fx/floorTell'
 import { makeFlameMaterial, setFlame } from '../fx/flameCone'
 import {
-  Group, Mesh, MeshBasicMaterial, PlaneGeometry, AdditiveBlending, DoubleSide, Color, type BufferGeometry, type ShaderMaterial
+  Group, Mesh, MeshBasicMaterial, PlaneGeometry, Color, type BufferGeometry, type ShaderMaterial
 } from 'three'
 import { rcyl, rbox, torus, sph, cap, xform, paint, paintBy, merge } from './kit'
 import { toonVC, glowVC, outlineMat } from './toon'
@@ -18,9 +20,9 @@ import {
  *
  * Built in a local frame — X across the corridor (walls at ±1.5 m), Z along
  * it — and turned onto the corridor. Static parts are one toon mesh plus its
- * outline; everything that glows or flickers uses the mission marker's exact
- * additive material parameters (or the door lamps' plain glow), so no trap
- * ever compiles a program of its own mid-mission. Fire is the mission's pooled
+ * outline; the warnings on the floor are the mission's own marks
+ * (`fx/floorTell.ts`), so no trap ever compiles a program of its own
+ * mid-mission. Fire is the mission's pooled
  * `Particles`, emitted through ONE scratch spec (no allocation per spark), and
  * only while the trap's room is drawn.
  */
@@ -28,12 +30,6 @@ import {
 export interface TrapMesh extends TrapView {
   root: Group
 }
-
-/** The walk marker's parameters: the same (precompiled) program. */
-const addMat = (hex: string): MeshBasicMaterial => new MeshBasicMaterial({
-  color: new Color(hex), transparent: true, opacity: 0, blending: AdditiveBlending,
-  depthWrite: false, side: DoubleSide, toneMapped: false
-})
 
 const assemble = (toonParts: BufferGeometry[], glowParts: BufferGeometry[], outline = 0.025): Group => {
   const g = new Group()
@@ -106,11 +102,13 @@ const buildFlame = (spot: TrapSpot, theme: Theme, fx: Particles): TrapMesh => {
     root.add(plate)
   }
   // The warning strip: lights up across the floor before every burst.
-  const stripMat = addMat(PAL.glowOrange)
-  const strip = new Mesh(new PlaneGeometry(CELL - 0.4, FLAME_HALF * 1.8), stripMat)
-  strip.rotation.x = -Math.PI / 2
-  strip.position.y = 0.035
-  root.add(strip)
+  const strip = new FloorTell().lane(CELL - 0.4, FLAME_HALF * 0.9).look('danger', TELE_RED)
+  // Out of the nozzle's wall (from both, it runs in from the left)
+  const from = spot.side || -1
+  strip.mesh.position.set(from * (HALF - 0.2), 0.045, 0)
+  strip.mesh.rotation.y = -from * Math.PI / 2
+  strip.set(0, 0, 0.01)
+  root.add(strip.mesh)
   // The sheet: three layered curtains, hottest in the middle. Built visible
   // (opacity 0) so the precompile sees them; the first step hides them until
   // they burn.
@@ -168,10 +166,7 @@ const buildFlame = (spot: TrapSpot, theme: Theme, fx: Particles): TrapMesh => {
       else if (s.stage === 'cool') pc.copy(PILOT_WARN).lerp(PILOT_IDLE, s.k)
       else if (s.parked || s.stage === 'spent') pc.copy(PILOT_OFF)
       else pc.copy(PILOT_IDLE)
-      stripMat.opacity = warn ? 0.18 + 0.32 * s.k * (0.6 + 0.4 * Math.sin(time * 22)) : burning ? 0.6 : s.stage === 'cool' ? 0.35 * (1 - s.k) : 0
-      // Once live, a layer with nothing to show is not drawn at all (it was
-      // in the scene for the precompile; its program is the marker's anyway).
-      strip.visible = stripMat.opacity > 0.003
+      strip.set(warn ? s.k : 1, time, warn ? Math.min(1, 0.4 + s.k * 4) : burning ? 1 : s.stage === 'cool' ? Math.max(0, 1 - s.k * 2.5) : 0, !warn)
       // The curtains: up fast, a live flicker, then gone.
       const rise = burning ? Math.min(1, s.k * 7) : 0
       sheet.visible = rise > 0
@@ -253,13 +248,13 @@ const buildBlade = (spot: TrapSpot, theme: Theme): TrapMesh => {
   const edge = xform(paint(torus(BLADE_ARM + 0.15, 0.035, 6, 10, arc), PAL.glowRed), [0, 0, 0], [0, 0, turn])
   swing.add(assemble(swingToon, [edge], 0.02))
   root.add(swing)
-  // Where it swings: a red line across the floor, brightest as it comes down,
+  // Where it swings: a red lane across the floor, clearest as it comes down,
   // and its shadow running along it.
-  const lineMat = addMat(PAL.glowRed)
-  const line = new Mesh(new PlaneGeometry(CELL - 0.3, 0.22), lineMat)
-  line.rotation.x = -Math.PI / 2
-  line.position.y = 0.03
-  root.add(line)
+  const line = new FloorTell().lane(CELL - 0.3, 0.3, 0.3, true).look('danger', TELE_RED)
+  line.mesh.position.set(-(CELL - 0.3) / 2, 0.03, 0)
+  line.mesh.rotation.y = Math.PI / 2
+  line.set(1, 0, 0.4, true)
+  root.add(line.mesh)
   const shadow = makeBlobShadow(0.42)
   root.add(shadow)
   const view: TrapMesh = {
@@ -270,7 +265,7 @@ const buildBlade = (spot: TrapSpot, theme: Theme): TrapMesh => {
     sync(s: TrapState): void {
       swing.rotation.z = s.angle
       const low = 1 - Math.min(1, Math.abs(s.angle) / BLADE_AMP)
-      lineMat.opacity = s.parked ? 0.08 : 0.12 + 0.5 * low * low
+      line.set(s.parked ? 0 : 1, 0, s.parked ? 0.25 : 0.45 + 0.55 * low * low, true)
       shadow.position.set(BLADE_ARM * Math.sin(s.angle), 0.02, 0)
       shadow.scale.setScalar(0.34 + 0.12 * low)
     }

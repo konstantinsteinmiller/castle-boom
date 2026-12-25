@@ -1,5 +1,5 @@
 import { sceneQuality } from '../engine/quality'
-import { IcosahedronGeometry, AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, BufferAttribute, BufferGeometry } from 'three'
+import { IcosahedronGeometry, AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import { rcyl, rcone, torus, sph, ell, rbox, lathe, xform, paint, merge } from '../models/kit'
 import { buildArcs, buildOrb, type Spark } from './arcs'
 import { buildFlameShot, tickFlameShot } from './flameShot'
@@ -33,10 +33,11 @@ export const SHOT_STYLES = ['scrapBurst', 'iceLance', 'magnetPull', 'drillBomb',
  *  the Tide Master's bubbles and driven drops of water, the Scrapyard Master's
  *  broken crates and junk, the Neon Master's blades of light,
  *  the Rotor Master's little drones and finned bombs, the Drill Master's
- *  boring bombs and the rock his quake brings down, Dr. Vex's skull shells and
- *  rockets.
+ *  boring bombs and the rock his quake brings down, the Burrow Wyrm's molten
+ *  rocks, Dr. Vex's skull shells and rockets, the Sentinel Prototype's seekers and shells,
+ *  the Warden's slugs.
  *  No copied weapon's. */
-export const BOSS_SHOT_STYLES = ['icicle', 'flame', 'voltOrb', 'feather', 'windBlade', 'magnetRed', 'magnetBlue', 'scrapLump', 'waterBall', 'waterDart', 'brokenCrate', 'junk', 'lightCross', 'lightPink', 'lightViolet', 'swarmDrone', 'finBomb', 'boreBomb', 'mineRock', 'vexShell', 'vexRocket'] as const
+export const BOSS_SHOT_STYLES = ['icicle', 'flame', 'voltOrb', 'feather', 'windBlade', 'magnetRed', 'magnetBlue', 'scrapLump', 'waterBall', 'waterDart', 'brokenCrate', 'junk', 'lightCross', 'lightPink', 'lightViolet', 'swarmDrone', 'finBomb', 'boreBomb', 'mineRock', 'moltenRock', 'vexShell', 'vexRocket', 'seeker', 'podShell', 'coreSlug'] as const
 export type ShotStyle = (typeof SHOT_STYLES)[number] | (typeof BOSS_SHOT_STYLES)[number]
 
 export const isShotStyle = (id: string): id is ShotStyle => ([...SHOT_STYLES, ...BOSS_SHOT_STYLES] as readonly string[]).includes(id)
@@ -62,6 +63,8 @@ interface Spec {
   oriented: boolean
   /** Turn rates (rad/s) about the flight axis (or the world's, if not oriented). */
   spin: { x?: number; y?: number; z?: number }
+  /** Several fly at once: each turned its own way. */
+  any?: boolean
   /** A drone's rotor: its own fast turn about its own up. */
   rotor?: { geo: BufferGeometry; at: [number, number, number]; rate: number }
   /** A bubble's wobble (0: none). */
@@ -527,6 +530,58 @@ const mineRockParts = (): Spec => {
   return { toon, glow, along: 'z', oriented: false, spin: { x: 3.4, z: 2.2 }, size: 1 }
 }
 
+/** What the Burrow Wyrm spits: a white-hot stone in a crust that has burst into
+ *  plates, light between them; two plates have come off. */
+const moltenRockParts = (): Spec => {
+  const low = sceneQuality() === 'low'
+  const core = new IcosahedronGeometry(0.215, low ? 0 : 1)
+  const crust: BufferGeometry[] = []
+  const ico = new IcosahedronGeometry(1, 0).attributes.position!
+  const [a, b, c, mid] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
+  // (Its corners pushed about, each the same way on every plate it belongs to)
+  const push = (v: Vector3): Vector3 => {
+    const q = (k: number): number => Math.abs(Math.sin(v.x * 37.1 + v.y * 71.7 + v.z * 113.5 + k * 9.7) * 4375.85) % 1 - 0.5
+    return v.set(v.x + q(1) * 0.55, v.y + q(2) * 0.55, v.z + q(3) * 0.55).setLength(1.04 + q(4) * 0.16)
+  }
+  for (let f = 0; f < 20; f++) {
+    if (f === 4 || f === 13) continue
+    a.fromBufferAttribute(ico, f * 3)
+    b.fromBufferAttribute(ico, f * 3 + 1)
+    c.fromBufferAttribute(ico, f * 3 + 2)
+    push(a)
+    push(b)
+    push(c)
+    mid.copy(a).add(b).add(c).divideScalar(3)
+    // (Each its own size and thickness)
+    const odd = Math.abs(Math.sin(f * 12.9898) * 43758.5) % 1
+    const at = (v: Vector3, r: number, k: number): number[] => v.clone().lerp(mid, k).multiplyScalar(r).toArray()
+    const r = 0.285 + 0.055 * odd
+    const top = [a, b, c].map(v => at(v, r, 0.17 + 0.13 * odd))
+    const foot = [a, b, c].map(v => at(v, 0.19 + 0.02 * odd, 0.1 + 0.07 * odd))
+    const tri: number[] = [...top[0]!, ...top[1]!, ...top[2]!]
+    for (let k = 0; k < 3; k++) {
+      const n = (k + 1) % 3
+      tri.push(...foot[k]!, ...foot[n]!, ...top[n]!, ...foot[k]!, ...top[n]!, ...top[k]!)
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(tri), 3))
+    g.computeVertexNormals()
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(tri.length / 3 * 2), 2))
+    g.setIndex(Array.from({ length: tri.length / 3 }, (_, i) => i))
+    crust.push(paint(g, ['#4b3a36', '#362b2c', '#5f4840'][f % 3]!))
+  }
+  core.setIndex(Array.from({ length: core.attributes.position!.count }, (_, i) => i))
+  const heart = paint(core, '#ff9a24')
+  // (Hotter here, cooler there)
+  const [hot, cool] = [new Color('#ffd24a'), new Color('#ff6a12')]
+  const tint = heart.attributes.color!
+  for (let i = 0; i < tint.count; i++) {
+    const q = hot.clone().lerp(cool, 0.5 + 0.5 * Math.sin(core.attributes.position!.getX(i) * 31 + core.attributes.position!.getY(i) * 23 + 1))
+    tint.setXYZ(i, q.r, q.g, q.b)
+  }
+  return { toon: crust, glow: [heart], along: 'z', oriented: false, spin: { x: 5.2, y: 1.7, z: 3.1 }, any: true, size: 1 }
+}
+
 /** Dr. Vex's mortar shell: an iron ball with his own skull for a nose, a crimson
  *  band, four fins. (Nose up +Y; its brow towards -Z: that is up in flight.) */
 const vexShellParts = (): Spec => {
@@ -581,6 +636,72 @@ const vexRocketParts = (): Spec => {
   }
 }
 
+/** The Sentinel Prototype's seeker: a stubby gunmetal missile with its maker's
+ *  red eye for a nose, two violet rings, four rusty fins and a small burner. */
+const seekerParts = (): Spec => {
+  const low = sceneQuality() === 'low'
+  const n = low ? 8 : 12
+  const [GUN, DARK, RUST] = ['#6d7386', '#2f3340', '#9a5630']
+  const toon: BufferGeometry[] = [
+    xform(paint(lathe([[0, -0.24], [0.075, -0.24], [0.11, -0.17], [0.115, 0.14], [0.1, 0.2], [0, 0.2]], n), GUN)),
+    // The eye's collar, a belt with the seam of its warhead, the burner's bell
+    xform(paint(torus(0.088, 0.026, 5, n), DARK), [0, 0.2, 0], [Math.PI / 2, 0, 0]),
+    xform(paint(rcyl(0.124, 0.05, 0.01, n), DARK), [0, 0.02, 0]),
+    xform(paint(rcone(0.082, 0.05, 0.07, 0.008, n), DARK), [0, -0.262, 0], [Math.PI, 0, 0])
+  ]
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4
+    toon.push(xform(paint(rbox(0.13, 0.15, 0.022, 0.2, 4, 3), RUST), [Math.cos(a) * 0.15, -0.165, Math.sin(a) * 0.15], [0, -a, 0]))
+  }
+  const glow = [
+    xform(paint(ell(0.074, 0.06, 0.074, n, low ? 5 : 7), '#ff2d3f'), [0, 0.215, 0]),
+    xform(paint(ell(0.03, 0.02, 0.03, 7, 5), '#ffd6da'), [0, 0.268, 0]),
+    ...[0.095, -0.06].map(y => xform(paint(torus(0.113, 0.011, 4, n), '#a46bff'), [0, y, 0], [Math.PI / 2, 0, 0])),
+    xform(paint(ell(0.045, 0.12, 0.045, 7, 6), '#ff9a3a'), [0, -0.36, 0])
+  ]
+  return { toon, glow, along: 'y', oriented: true, spin: { z: 1.4 }, size: 1 }
+}
+
+/** The shell out of its pod: short and fat, a dark nose with a red fuse, one
+ *  violet ring, hazard yellow round its waist and a ring of small fins. */
+const podShellParts = (): Spec => {
+  const low = sceneQuality() === 'low'
+  const n = low ? 8 : 12
+  const [GUN, DARK, RUST] = ['#6d7386', '#2f3340', '#9a5630']
+  const toon: BufferGeometry[] = [
+    xform(paint(lathe([[0, -0.22], [0.1, -0.22], [0.165, -0.1], [0.17, 0.06], [0.155, 0.1], [0, 0.1]], n), GUN)),
+    xform(paint(lathe([[0.152, 0.09], [0.135, 0.18], [0.085, 0.255], [0, 0.28]], n), DARK)),
+    xform(paint(torus(0.168, 0.018, 4, n), '#d8962a'), [0, -0.055, 0], [Math.PI / 2, 0, 0]),
+    xform(paint(rcyl(0.07, 0.07, 0.01, n), DARK), [0, -0.25, 0])
+  ]
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4
+    toon.push(xform(paint(rbox(0.12, 0.13, 0.024, 0.2, 4, 3), RUST), [Math.cos(a) * 0.13, -0.24, Math.sin(a) * 0.13], [0, -a, 0]))
+  }
+  const glow = [
+    xform(paint(torus(0.166, 0.013, 4, n), '#a46bff'), [0, 0.045, 0], [Math.PI / 2, 0, 0]),
+    xform(paint(ell(0.04, 0.03, 0.04, 7, 5), '#ff2d3f'), [0, 0.285, 0]),
+    xform(paint(ell(0.045, 0.05, 0.045, 7, 5), '#ff9a3a'), [0, -0.3, 0])
+  ]
+  return { toon, glow, along: 'y', oriented: true, spin: {}, size: 1 }
+}
+
+/** A Warden's round: a red-hot core in a black cage of three ribs, a steel nose. */
+const coreSlugParts = (): Spec => {
+  const low = sceneQuality() === 'low'
+  const n = low ? 6 : 9
+  const toon: BufferGeometry[] = [
+    xform(paint(rcone(0.1, 0.012, 0.16, 0.008, n), '#7a8094'), [0, 0.24, 0]),
+    xform(paint(rcyl(0.11, 0.06, 0.012, n), '#2a2d38'), [0, 0.145, 0]),
+    xform(paint(rcyl(0.11, 0.06, 0.012, n), '#2a2d38'), [0, -0.17, 0])
+  ]
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2
+    toon.push(xform(paint(rbox(0.045, 0.3, 0.03, 0.2, 3, 3), '#3a3e4c'), [Math.cos(a) * 0.115, -0.01, Math.sin(a) * 0.115], [0, -a, 0]))
+  }
+  return { toon, glow: [xform(paint(ell(0.088, 0.16, 0.088, n, 6), '#ff7a4a')), xform(paint(ell(0.05, 0.09, 0.05, n, 5), '#ffd9a0'), [0, -0.22, 0])], along: 'y', oriented: true, spin: { z: 7 }, size: 1 }
+}
+
 /** Water in flight (`fx/waterShot.ts`). */
 const waterParts = (water: WaterShape) => (): Spec => ({
   toon: [], glow: [], water, along: 'z',
@@ -592,8 +713,12 @@ const BUILD: Record<ShotStyle, () => Spec> = {
   finBomb: finBombParts,
   boreBomb: boreBombParts,
   mineRock: mineRockParts,
+  moltenRock: moltenRockParts,
   vexShell: vexShellParts,
   vexRocket: vexRocketParts,
+  seeker: seekerParts,
+  podShell: podShellParts,
+  coreSlug: coreSlugParts,
   waterBall: waterParts('ball'),
   waterDart: waterParts('dart'),
   magnetRed: squareMagnet('#e2283c', '#ff8a96'),
@@ -642,6 +767,8 @@ export interface ShotProp {
   style: ShotStyle
   oriented: boolean
   rates: { x: number; y: number; z: number }
+  /** Where in its turn this one started (s). */
+  phase: number
   pulse: number
   rotor: Mesh | null
   rotorRate: number
@@ -733,7 +860,7 @@ export const buildShotProp = (id: ShotStyle): ShotProp => {
   return {
     root, spin, style: id, oriented: s.oriented,
     rates: { x: s.spin.x ?? 0, y: s.spin.y ?? 0, z: s.spin.z ?? 0 },
-    pulse: s.pulse ?? 0, rotor, rotorRate: s.rotor?.rate ?? 0, size: s.size
+    phase: s.any ? Math.random() * 40 : 0, pulse: s.pulse ?? 0, rotor, rotorRate: s.rotor?.rate ?? 0, size: s.size
   }
 }
 
@@ -770,7 +897,8 @@ export const poseShotProp = (p: ShotProp, x: number, y: number, z: number, vx: n
   // arc tips over its nose, whichever way it flies.
   if (p.oriented && vx * vx + vy * vy + vz * vz > 1e-6) p.root.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0)
   else if (!p.oriented) p.root.quaternion.identity()
-  p.spin.rotation.set(p.rates.x * clock, p.rates.y * clock, p.rates.z * clock)
+  const turn = clock + p.phase
+  p.spin.rotation.set(p.rates.x * turn, p.rates.y * turn, p.rates.z * turn)
   if (p.style === 'flame') tickFlameShot(clock + 100)
   if (p.pulse) {
     const w = Math.sin(clock * p.pulse) * 0.09

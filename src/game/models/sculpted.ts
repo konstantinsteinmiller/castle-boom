@@ -3,9 +3,11 @@ import {
 } from 'three'
 import { MASTER_BONES, SCRAPPER_BONES } from './masterBones'
 import { VEX_BONES } from './vexBones'
-import { BRUTE_BONES, HERO_BONES, HOUND_BONES, RIVAL_BONES, SPIDER_BONES, type BoneList } from './figureBones'
+import { BRUTE_BONES, BULWARK_BONES, NIGHT_BONES, GM_BONES, GYRO_BONES, HERO_BONES, HOUND_BONES, LODE_BONES, PUFFER_BONES, RIVAL_BONES, SENTINEL_BONES, WARDEN_BONES, SPIDER_BONES, STALKER_BONES, WYRM_BONES, type BoneList } from './figureBones'
 import { heroGloss } from './hero'
 import { cockpitGlass } from './vexGlass'
+import { shieldGlass } from './shieldGlass'
+import { sceneQuality } from '../engine/quality'
 import { outlineMat, rigGlow, rigToon } from './toon'
 import { buildArcs, type Spark } from '../fx/arcs'
 import { buildMuzzleFire } from '../fx/muzzleFire'
@@ -113,6 +115,8 @@ export const parseSculpt = (buf: ArrayBuffer): SculptData => {
     g.setAttribute('skinWeight', new BufferAttribute(weight, 4, true))
     g.setAttribute('outlinePull', new Float32BufferAttribute(pull, 1))
     g.setIndex(new BufferAttribute(index, 1))
+    // (Every rig of him draws this one: `dropGeometry`)
+    g.userData.shared = true
     return g
   }
 
@@ -148,10 +152,20 @@ export const loadSculpt = (url: string): Promise<SculptData> => {
 export const skeletonOf = (d: Pick<SculptData, 'bones'>): BoneList => {
   const has = (name: string): boolean => d.bones.some(b => b[0] === name)
   if (has('tail3')) return RIVAL_BONES
+  if (has('giant')) return GM_BONES
   if (has('boulder')) return BRUTE_BONES
+  if (has('scrap0')) return LODE_BONES
   if (has('ankleL')) return HERO_BONES
   if (has('pawFL')) return HOUND_BONES
   if (has('abdomen')) return SPIDER_BONES
+  if (has('seg0')) return WYRM_BONES
+  if (has('crown')) return PUFFER_BONES
+  if (has('cape0')) return STALKER_BONES
+  if (has('gimbal')) return GYRO_BONES
+  if (has('beltFL')) return SENTINEL_BONES
+  if (has('sacL')) return WARDEN_BONES
+  if (has('pane')) return BULWARK_BONES
+  if (has('earL')) return NIGHT_BONES
   return has('dome') ? VEX_BONES : has('spine') ? MASTER_BONES : SCRAPPER_BONES
 }
 
@@ -231,6 +245,8 @@ export const buildSculptedRig = (d: SculptData, height = d.extra.height?.[0] ?? 
   }
   // Dr. Vex's cockpit: see-through, so no part of the sculpt itself
   if (bones.dome) bones.dome.add(cockpitGlass())
+  // The panes in the Sentinel's drones' shields
+  if (bones.beltFL && sceneQuality() !== 'low') for (const k of [0, 1, 2]) bones[`drone${k}`]!.add(shieldGlass())
   // Authored with its "R" bones at +X, as Flux is: turned about once, inside its root (`buildHero`)
   if (d.extra.mirror) {
     const mirror = new Group()

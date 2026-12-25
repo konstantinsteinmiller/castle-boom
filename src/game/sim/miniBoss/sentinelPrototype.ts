@@ -1,14 +1,16 @@
-import { AdditiveBlending, Color, CylinderGeometry, Mesh, MeshBasicMaterial, type Group } from 'three'
+import type { Group } from 'three'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import {
-  buildSentinelPrototype, poseSentinel, newSentinelPose, SENTINEL_COLORS, SENTINEL_SCALE, RING_R, RING_Y, EYE_Y, EYE_FWD,
+  buildSentinelPrototype, poseSentinel, newSentinelPose, SENTINEL_COLORS, SENTINEL_SCALE, COG_R, RING_R, RING_Y, EYE_Y, EYE_FWD,
   type SentinelPose
 } from '../../models/miniBoss/sentinelPrototype'
-import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, teleRing, ease, angDiff, TAU, sprung, type PoseVel } from './kit'
-import { fxLayer, alignFx, FloorArc, FloorStrip } from './worldFx'
+import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, floorLayer, teleRing, ease, angDiff, TAU, sprung, type PoseVel } from './kit'
+import { SentinelFire } from '../../fx/sentinelFire'
+import { sentinelTube } from '../sentinelTube'
+import { figureRig } from '../../models/figureRigs'
 import { toWall } from './sawGyro'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
@@ -36,6 +38,12 @@ import { hasLineOfSight } from '../../world/nav'
  *    line at the edge it starts from; then the beam sweeps the arc. A wall
  *    or a post between them stops it (it never reaches through cover), and
  *    a slide passes under it.
+ *  - SEEKERS (orange). The pod tips half up, its mouths glowing
+ *    (SEEK_TELE), and lets go of one slow missile a tube. They come after
+ *    Flux until they burn out (SEEK_LIFE), while it goes on fighting: not
+ *    to be shot down or sidestepped, only slid through or blocked (a
+ *    perfect block takes all of it, and does not send it back). A wall or a
+ *    post stops them. No new ones while the last can still be about.
  *
  * Its entrance: it drops in with a crash, then boots — the eye lights and
  * the drones fly out to their ring one by one (INTRO_T).
@@ -64,7 +72,19 @@ export const BEAM_ARC = 2.1
 export const BEAM_RANGE = 11
 const BEAM_HALF = 0.35
 
-type Attack = 'mortar' | 'beam'
+/** The seekers: wind-up (s), how many (one a tube), the gap between them (s),
+ *  their pace (m/s: Flux walks 4.7), how long they last (s), their share of
+ *  its damage. */
+export const SEEK_TELE = 1.0
+export const SEEK_N = 4
+export const SEEK_GAP = 0.4
+export const SEEK_SPEED = 3.3
+export const SEEK_LIFE = 10
+const SEEK_DMG = 0.6
+/** How far up the pod swings for them (`SentinelPose.mortar`). */
+const SEEK_POD = 0.6
+
+type Attack = 'mortar' | 'beam' | 'seekers'
 
 export interface SentinelMem {
   /** Its sprung pose channels' velocities (`kit.ts` `sprung`). */
@@ -87,12 +107,17 @@ export interface SentinelMem {
   a1: number
   beamA: number
   beamLen: number
+  /** Seekers let go this time, and when the last of them have burnt out (`World.time`). */
+  sent: number
+  seekEnd: number
   phase2: boolean
   side: number
-  layer: Group | null
-  arc: FloorArc | null
-  edge: FloorStrip | null
-  beam: Mesh | null
+  /** How clearly its beam's arc lies on the floor this tick (0: not). */
+  lie: number
+  floor: Group | null
+  /** Its fire (none without a scene: the tests), and when that was last drawn. */
+  fire: SentinelFire | null
+  drawn: number
   boot: number
 }
 
@@ -100,17 +125,18 @@ const fy = (e: Enemy): number => e.floor ?? 0
 const S = SENTINEL_SCALE
 
 const ensureFx = (e: Enemy, m: SentinelMem): void => {
-  if (m.layer) return
-  m.layer = fxLayer(e)
-  m.arc = new FloorArc(m.layer, '#ff2d3f')
-  m.edge = new FloorStrip(m.layer, '#ff9aa6', 0.065)
-  // The beam: a glowing rod out of the eye, length 1 along +z (scaled).
-  const g = new CylinderGeometry(0.16, 0.16, 1, 10, 1, true)
-  g.rotateX(Math.PI / 2)
-  g.translate(0, 0, 0.5)
-  m.beam = new Mesh(g, new MeshBasicMaterial({ color: new Color('#ff5a6a'), transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, toneMapped: false }))
-  m.beam.visible = false
-  m.layer.add(m.beam)
+  if (m.fire || !e.root.parent) return
+  const f = new SentinelFire(fy(e))
+  m.floor = floorLayer(e, m.floor)
+  m.floor.add(f.root)
+  m.fire = f
+  // Its shells leave a hole where they land
+  e.spill = (x, _y, z, size) => f.crater(x, z, size)
+}
+
+const hideTele = (m: SentinelMem): void => {
+  m.lie = 0
+  m.fire?.clear()
 }
 
 /** A drone's world place (its middle). */
@@ -123,30 +149,48 @@ const droneAt = (e: Enemy, m: SentinelMem, k: number): [number, number] => {
 export const SENTINEL_REACH: Record<Attack, number> = {
   // Shells onto his spot; the beam sweeps out to BEAM_RANGE.
   mortar: ANYWHERE,
-  beam: BEAM_RANGE + PLAYER_R
+  beam: BEAM_RANGE + PLAYER_R,
+  // They come after him wherever he is.
+  seekers: ANYWHERE
 }
 
-const pick = (e: Enemy, m: SentinelMem, d: number): Attack | null => {
+/** Fire (`hot`: a tongue of it) and `n` puffs of smoke out of a tube. */
+const puff = (w: World, from: { x: number; y: number; z: number }, way: { x: number; y: number; z: number }, n: number, hot = false): void => {
+  w.fx.flash(from.x, from.y, from.z, '#ff9a4a', 0.8, 0.12)
+  const { x, y, z } = from
+  if (hot) for (let k = 1; k < 4; k++) w.fx.emit({ x: x + way.x * k * 0.16, y: y + way.y * k * 0.16, z: z + way.z * k * 0.16, vx: way.x * 4, vy: way.y * 4, vz: way.z * 4, color: k < 2 ? '#ffd27a' : '#ff7a2a', size: 0.42 - 0.06 * k, sizeEnd: 0.05, life: 0.16 })
+  for (let k = 0; k < n; k++) w.fx.emit({ x, y, z, vx: (Math.random() - 0.5) * 1.6 - way.x, vy: Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6 - way.z, color: '#8a8492', size: 0.3, sizeEnd: 0.75, life: 0.6 })
+}
+
+const pick = (w: World, e: Enemy, m: SentinelMem, d: number): Attack | null => {
+  if (w.time >= m.seekEnd && m.attack && m.attack !== 'seekers' && Math.random() < 0.6) return 'seekers'
   const wantMortar = d > 7 ? 0.65 : d < 4.5 ? 0.3 : 0.5
   let a: Attack = Math.random() < wantMortar ? 'mortar' : 'beam'
   if (a === m.attack && e.step >= 1) a = a === 'mortar' ? 'beam' : 'mortar'
   return firstInReach(SENTINEL_REACH, d, a, a === 'mortar' ? 'beam' : 'mortar')
 }
 
-const begin = (w: World, e: Enemy, m: SentinelMem, a: Attack, room: Room): void => {
+/** It starts attack `a` (the boss lab starts them by name). */
+export const beginSentinel = (w: World, e: Enemy, m: SentinelMem, a: Attack, room: Room): void => {
+  ensureFx(e, m)
+  hideTele(m)
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
   e.state = 'tele'
   e.st = 0
   e.hitPlayer = false
-  e.teleRed = true
+  e.teleRed = a !== 'seekers'
   const tempo = m.phase2 ? 0.88 : 1
   const dx = w.player.x - e.x
   const dz = w.player.z - e.z
   const d = Math.hypot(dx, dz) || 1
   const to = Math.atan2(dx, dz)
-  if (a === 'mortar') {
+  if (a === 'seekers') {
+    e.teleDur = SEEK_TELE * tempo
+    m.sent = 0
+    w.sfx('alert', e.x, e.z)
+  } else if (a === 'mortar') {
     e.teleDur = MORTAR_TELE * tempo
     // The barrage creeps along the line through him: three across each
     // volley, the middle volley on him. Every ring is down from the start.
@@ -170,10 +214,6 @@ const begin = (w: World, e: Enemy, m: SentinelMem, a: Attack, room: Room): void 
     m.a0 = to - dir * BEAM_ARC / 2
     m.a1 = to + dir * BEAM_ARC / 2
     m.beamA = m.a0
-    const lo = Math.min(m.a0, m.a1)
-    m.arc!.place(e.x, e.z, lo, lo + BEAM_ARC, BEAM_RANGE)
-    const r = toCover(w, e.x, e.z, Math.sin(m.a0), Math.cos(m.a0), Math.min(BEAM_RANGE, toWall(roomBox(room, 0.2), e.x, e.z, Math.sin(m.a0), Math.cos(m.a0)).t))
-    m.edge!.place(e.x, e.z, e.x + Math.sin(m.a0) * r, e.z + Math.cos(m.a0) * r, 0.35)
     w.sfx('charge2', e.x, e.z)
   }
 }
@@ -226,16 +266,10 @@ const tickDrones = (w: World, e: Enemy, m: SentinelMem, dt: number): void => {
   }
 }
 
-const hideTele = (m: SentinelMem): void => {
-  m.arc?.hide()
-  m.edge?.hide()
-  if (m.beam) m.beam.visible = false
-}
-
 export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
   init: () => ({
     pose: newSentinelPose(), vel: {}, kickT: 0, attack: '', ringA: 0, droneHp: [DRONE_HP, DRONE_HP, DRONE_HP], droneBack: [0, 0, 0], aim: 0,
-    shells: [], a0: 0, a1: 0, beamA: 0, beamLen: BEAM_RANGE, phase2: false, side: 1, layer: null, arc: null, edge: null, beam: null, boot: 0
+    shells: [], sent: 0, seekEnd: 0, a0: 0, a1: 0, beamA: 0, beamLen: BEAM_RANGE, phase2: false, side: 1, lie: 0, floor: null, fire: null, drawn: -1, boot: 0
   }),
 
   intro(w, e, m, _room, dt) {
@@ -298,25 +332,28 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
         const sp = e.def.speed * want * dt
         if (sp !== 0) moveBody(w, e, fx * sp, fz * sp)
         e.cd -= dt
-        const a = e.cd <= 0 ? pick(e, m, d) : null
-        if (a) begin(w, e, m, a, room)
+        const a = e.cd <= 0 ? pick(w, e, m, d) : null
+        if (a) beginSentinel(w, e, m, a, room)
         break
       }
       case 'tele': {
         const k = Math.min(1, e.st / e.teleDur)
-        teleRing(e, k, true, 1.9)
+        teleRing(e, k, e.teleRed, 1.9)
         heat = 1 + 1.3 * k
         faceTo(e, w.player.x, w.player.z, 0.8, dt)
-        if (m.attack === 'mortar') {
-          mortar = Math.min(1, k * 1.8)
+        if (m.attack !== 'beam') {
+          mortar = Math.min(1, k * 1.8) * (m.attack === 'seekers' ? SEEK_POD : 1)
           // The tubes' mouths smoke and glow.
-          if (Math.random() < 0.4 * k) w.fx.emit({ x: e.x - Math.sin(e.yaw) * 0.7, y: y0 + 2.1, z: e.z - Math.cos(e.yaw) * 0.7, vy: 1.5, color: '#ff8a6a', size: 0.3, sizeEnd: 0.6, life: 0.5 })
+          if (Math.random() < 0.55 * k) {
+            const { from } = sentinelTube(e, Math.floor(Math.random() * 4))
+            w.fx.emit({ x: from.x, y: from.y, z: from.z, vy: 1.3, color: Math.random() < 0.5 ? '#ff8a4a' : '#7a7482', size: 0.2, sizeEnd: 0.5, life: 0.5 })
+          }
         } else {
           charge = Math.min(1, k * 1.5)
           aimTo = m.a0
           aimRate = 4
-          m.arc!.show(0.14 + 0.24 * k + (k > 0.75 ? 0.08 * Math.sin(e.st * 40) : 0))
-          m.edge!.show(0.35 + 0.5 * k)
+          m.lie = 0.55 + 0.45 * k
+          m.fire?.arc(e.x, e.z, m.a0, m.a1 - m.a0, BEAM_RANGE, m.lie + (k > 0.75 ? 0.12 * Math.sin(e.st * 40) : 0), k)
           // The eye draws light in.
           if (Math.random() < 0.7) {
             const ex = e.x + Math.sin(m.aim) * EYE_FWD * S
@@ -331,14 +368,25 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
           e.ring.visible = false
           if (m.attack === 'beam') {
             m.beamA = m.a0
-            m.edge!.hide()
             w.sfx('flameJet', e.x, e.z)
           }
         }
         break
       }
       case 'act': {
-        if (m.attack === 'mortar') {
+        if (m.attack === 'seekers') {
+          mortar = SEEK_POD
+          heat = 1.8
+          if (m.sent < SEEK_N && e.st >= m.sent * SEEK_GAP) {
+            const { from, way } = sentinelTube(e, m.sent++)
+            w.fireSeeker?.(e, from.x, from.y, from.z, way.x, way.y, way.z, SEEK_SPEED * (m.phase2 ? 1.15 : 1), SEEK_LIFE, Math.round(e.dmg * SEEK_DMG))
+            puff(w, from, way, 4)
+            m.seekEnd = w.time + SEEK_LIFE
+            m.kickT = 0.04
+            w.sfx('enemyShot', e.x, e.z)
+          }
+          if (e.st >= SEEK_N * SEEK_GAP + 0.2) { e.state = 'recover'; e.st = 0 }
+        } else if (m.attack === 'mortar') {
           mortar = 1
           heat = 1.8
           let volley = false
@@ -351,6 +399,11 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
           if (volley) {
             // Each volley bucks the hull (a short push on its spring).
             m.kickT = 0.07
+            // Fire and smoke out of all four tubes
+            for (let k = 0; k < 4; k++) {
+              const { from, way } = sentinelTube(e, k)
+              puff(w, from, way, 3, true)
+            }
             w.sfx('lob', e.x, e.z)
           }
           const last = m.shells.reduce((t, s) => Math.max(t, s.v), 0)
@@ -363,15 +416,16 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
           m.beamA = m.a0 + (m.a1 - m.a0) * (k * k * (3 - 2 * k))
           aimTo = m.beamA
           aimRate = 50
-          m.arc!.show(0.22)
+          m.lie = 1
+          m.fire?.arc(e.x, e.z, m.a0, m.a1 - m.a0, BEAM_RANGE, 1, 1, Math.max(0.002, (m.beamA - m.a0) / (m.a1 - m.a0)))
           if (!e.hitPlayer && inBeam(w, e, was, m.beamA)) {
             e.hitPlayer = true
-            w.hitPlayer(e, Math.round(e.dmg * 1.1), { blockable: false, fromX: e.x, fromZ: e.z, kind: 'aoe' })
+            w.hitPlayer(e, Math.round(e.dmg * 1.1), { blockable: false, fromX: e.x, fromZ: e.z, kind: 'aoe', proj: true })
           }
           // Where it strikes the wall or the floor at its end: sparks.
           const r = toCover(w, e.x, e.z, Math.sin(m.beamA), Math.cos(m.beamA), Math.min(BEAM_RANGE, toWall(roomBox(room, 0.2), e.x, e.z, Math.sin(m.beamA), Math.cos(m.beamA)).t))
           m.beamLen = r
-          w.fx.sparks(e.x + Math.sin(m.beamA) * r, y0 + 0.9, e.z + Math.cos(m.beamA) * r, '#ffb0b8', 2, 5, 0.14)
+          w.fx.sparks(e.x + Math.sin(m.beamA) * r, y0 + 0.12, e.z + Math.cos(m.beamA) * r, Math.random() < 0.5 ? '#ffb0b8' : '#ffb24a', 2, 5, 0.14)
           if (k >= 1) { hideTele(m); e.state = 'recover'; e.st = 0 }
         }
         break
@@ -391,8 +445,9 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
     if (e.state !== 'tele' && e.state !== 'act') hideTele(m)
     m.aim += Math.max(-aimRate * dt, Math.min(aimRate * dt, angDiff(aimTo, m.aim)))
     keepInRoom(e, room)
-    const moved = Math.hypot(e.x - e.px, e.z - e.pz)
-    p.roll += moved / 0.22
+    // Its treads: forwards or back as it goes, one against the other as it turns
+    p.roll += ((e.x - e.px) * Math.sin(e.yaw) + (e.z - e.pz) * Math.cos(e.yaw)) / S / COG_R
+    p.skid += (angDiff(e.yaw, e.mo.pyaw) * 0.82) / COG_R
     for (let k = 0; k < 3; k++) p.drones[k] = ease(p.drones[k]!, m.droneHp[k]! > 0 ? 1 : 0, 8, dt)
     p.mortar = sprung(p.mortar, m.vel, 'mortar', mortar, 8, dt)
     m.kickT -= dt
@@ -420,19 +475,16 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
     p.turret = angDiff(m.aim, e.yaw)
     p.ring = angDiff(m.ringA, e.yaw)
     poseSentinel(e.rig, p)
-    if (!m.layer) return
-    alignFx(e, m.layer)
-    const b = m.beam
-    if (b) {
-      b.visible = e.state === 'act' && m.attack === 'beam'
-      if (b.visible) {
-        const ex = e.x + Math.sin(m.beamA) * EYE_FWD * S
-        const ez = e.z + Math.cos(m.beamA) * EYE_FWD * S
-        b.position.set(ex, EYE_Y * S, ez)
-        b.rotation.set(0.12, m.beamA, 0, 'YXZ')
-        b.scale.set(1 + 0.2 * Math.sin(time * 60), 1 + 0.2 * Math.sin(time * 60), Math.max(0.5, m.beamLen - EYE_FWD * S))
-      }
+    const f = m.fire
+    if (!f) return
+    if (e.state === 'act' && m.attack === 'beam') {
+      // Out of its eye, down to the floor where it strikes
+      const [sx, cz] = [Math.sin(m.beamA), Math.cos(m.beamA)]
+      const { x, z } = e.root.position
+      f.ray(x + sx * EYE_FWD * S, fy(e) + EYE_Y * S, z + cz * EYE_FWD * S, x + sx * Math.max(1.4, m.beamLen), z + cz * Math.max(1.4, m.beamLen))
     }
+    f.update(m.drawn < 0 ? 0 : Math.max(0, Math.min(0.1, time - m.drawn)))
+    m.drawn = time
   },
 
   clear(_w, _e, m) {
@@ -463,7 +515,8 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
       // Broken: it drops out of the ring, back after a while.
       m.droneBack[k] = DRONE_BACK * (m.phase2 ? 0.8 : 1)
       const [x, z] = droneAt(e, m, k)
-      w.fx.orbBurst(x, y0 + RING_Y * S, z, SENTINEL_COLORS.shield, 0.8)
+      w.fx.orbBurst(x, y0 + RING_Y * S, z, SENTINEL_COLORS.shield, 0.6)
+      m.fire?.splinter(x + Math.sin(m.ringA + (k / 3) * TAU) * 0.4 * S, y0 + RING_Y * S, z + Math.cos(m.ringA + (k / 3) * TAU) * 0.4 * S, m.ringA + (k / 3) * TAU)
       w.sfx('guardBreak', x, z)
       if (m.droneHp.every(h => h <= 0) && e.state !== 'stun' && e.state !== 'dead') {
         // All three down: it overloads.
@@ -491,6 +544,6 @@ export const SENTINEL_PROTOTYPE: MiniBossSpec<SentinelMem> = {
     weak: { part: 'head', up: EYE_Y * S, fwd: EYE_FWD * S, side: 0, r: 0.26 },
     color: SENTINEL_COLORS.vex
   },
-  build: () => buildSentinelPrototype(),
+  build: () => figureRig('sentinelPrototype') ?? buildSentinelPrototype(),
   behaviour: SENTINEL_AI
 }

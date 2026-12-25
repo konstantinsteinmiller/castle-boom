@@ -9,7 +9,7 @@ import { isSolidAt, type Nav } from '../world/nav'
 import { roomAt } from './lessons'
 import { leapTop } from './scrapperCameo'
 import { CameoGait } from './cameoGait'
-import type { Rig } from '../models/kit'
+import { dropGeometry, type Rig } from '../models/kit'
 import type { Particles } from '../fx/particles'
 
 /**
@@ -281,7 +281,7 @@ export class ShadeCameo {
     this.root.removeFromParent()
     this.shadow.removeFromParent()
     this.shadow.geometry.dispose()
-    this.rig.root.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose() })
+    dropGeometry(this.rig.root)
     this.rig.material.dispose()
     this.rig.glowMaterial.dispose()
   }

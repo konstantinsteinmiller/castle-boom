@@ -1,9 +1,14 @@
 import {
   AdditiveBlending, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial,
-  SphereGeometry, Vector3, type BufferGeometry, type Material
+  SphereGeometry, Vector3, BufferGeometry, Float32BufferAttribute, type Material
 } from 'three'
+import { FloorTell } from '../fx/floorTell'
+import { makePrismRing, PRISM_EDGE, setPrismRing } from '../fx/prismRing'
+import { makeTeleRing, setTeleRing, TELE_CLOSED, TELE_ORANGE } from '../fx/teleRing'
+import { buildShotProp, poseShotProp, shellHeading, type ShotProp, type ShotStyle } from '../fx/weaponShots'
 import { CELL, type Room } from '../world/levelGen'
-import { rbox, rcyl, rcone, sph, torus, xform, paint, merge, type V3 } from '../models/kit'
+import { GM_HIP, GM_KNEE_Y } from '../models/figureBones'
+import { dropGeometry, rbox, rcyl, rcone, sph, torus, xform, paint, paintBy, merge, type Rig, type V3 } from '../models/kit'
 import { toonVC, outlineMat } from '../models/toon'
 import { MASTER_COLOR } from '../data/signature'
 import { BOSSES } from '../data/bosses'
@@ -16,6 +21,7 @@ import type { AtlasLine } from './atlas'
 import type { ClimbBody } from './climb'
 import type { StageFeature } from './stageFeatures'
 import type { Enemy, Shot } from './world'
+import { PARRY_WINDOW } from './enemies'
 import { Drops, type DropHost } from './drops'
 import { GM_HP_MUL, WEAK_SPOT_MUL, WEAKNESS_MUL } from './grandMasterTune'
 import { PLAYER_R } from './constants'
@@ -52,15 +58,17 @@ export { GM_HP_MUL, WEAK_SPOT_MUL, WEAKNESS_MUL }
  * comes back to the fight with every broken part still broken.
  */
 
-type PartId = 'armL' | 'armR' | 'footL' | 'footR' | 'head' | 'body'
+export type PartId = 'armL' | 'armR' | 'footL' | 'footR' | 'head' | 'body'
 
 interface Part {
   id: PartId
   master: BossId
-  root: Group
+  root: Object3D
   /** The part's own joint (the neck, a shoulder, the hips): attacks and the
    *  idle turn it round `pivot`; its meshes hang under it. */
-  pose: Group
+  pose: Object3D
+  /** The giant's own frame inside the joint: what hangs on it by its place in the whole. */
+  content: Group
   pivot: Vector3
   /** Its weak spot, in the giant's frame (it faces +z, toward the roof's
    *  south side, where Flux lands). */
@@ -113,7 +121,7 @@ const DROP_S = 0.5
 /** Fight timing. */
 const ARM_EVERY = 2.2
 /** The arm draws back this long before it fires (inside ARM_EVERY). */
-const ARM_TELL = 0.5
+const ARM_TELL = 0.7
 /** An arm's recoil after it fires (#183): up in a few frames, past its rest
  *  and back, still by ARM_KICK_T (long before that arm fires again, so the
  *  muzzle it fires from stands where it always did). Was a one-frame snap
@@ -138,7 +146,7 @@ const PRISM_EVERY = 9
 const PRISM_CHARGE = 1.5
 const BODY_EVERY = 2.0
 /** The lens takes the next attack's colour this long before it comes. */
-const BODY_TELL = 0.6
+const BODY_TELL = 0.7
 const DEATH_S = 2.4
 /** The beams: where they aim (Flux's chest at his range, then on to the
  *  floor), their half-width either side of the line (rad, the hit test) and
@@ -148,8 +156,34 @@ const LASER_WIDTH = 0.06
 const PRISM_WIDTH = 0.16
 const LASER_R = 0.3
 const PRISM_R = 0.85
+/** How wide a sweep swings, and how far from the giant its mark on the roof begins (m). */
+const SWEEP_ARC = 1.2
+const FAN_FROM = 2.4
+/** A sweep's mark needs no more of the charge than this to be read (s). */
+const FAN_IN = 0.15
+/** What it throws, each in the shape its Master gave it, how much larger than
+ *  that Master's own (and the light round it, where Flux has the same one). */
+type Throw = readonly [style: ShotStyle, size: number, halo?: string]
+const THROW: Partial<Record<BossId, Throw>> = {
+  blazeMaster: ['flame', 1.5], frostMaster: ['iceLance', 1.7, '#2f86cc'], neonMaster: ['lightCross', 1.7], rotorMaster: ['swarmDrone', 1.5],
+  tideMaster: ['waterBall', 2], scrapper: ['scrapLump', 2]
+}
+/** What it flings up out of its core comes down on three marks: the flight
+ *  (ring and fall, s) and its arch (m). */
+const LOB_N = 3
+const LOB_WARN = 1.1
+const LOB_FALL = 0.25
+const LOB_ARCH = 3.2
+/** Its core's attacks that hurt nobody: no tell over them. */
+const HARMLESS: ReadonlySet<BossId> = new Set(['magnetMaster', 'galeMaster'])
+/** …and what is better got out of than blocked. */
+const RED: ReadonlySet<BossId> = new Set(['voltMaster', 'drillMaster', 'scrapper', 'tideMaster'])
+interface Lob { prop: ShotProp; size: number; t: number; from: Vector3; to: Vector3 }
 /** Seconds the glow takes to come up once it wakes. */
 const POWER_UP = 0.8
+/** Where a sculpt's hidden parts wait: under the floor, the folded wings inside its barrel. */
+const HIDDEN_Y = -30
+const IN_BODY_Y = 5
 /** With its feet gone it flies (#145): how low it hangs, how fast the wings
  *  unfold out of its back, and their beat. */
 const HOVER_Y = -1.6
@@ -177,6 +211,8 @@ export const GM_FOOT_Z0 = -1.3
 export const GM_FOOT_Z1 = 2.25
 
 const FEET = ['footL', 'footR'] as const
+/** Where a spread wing ends, from its shoulder joint (the right one's). */
+export const GM_WING_TIP = [3.2 * Math.cos(0.42) + 2.6 * Math.cos(0.2), 3.2 * Math.sin(0.42) - 2.6 * Math.sin(0.2)] as const
 const ORDER: PartId[] = ['footL', 'footR', 'body', 'armL', 'armR', 'head']
 const ALL_MASTERS = Object.keys(MASTER_COLOR).filter(id => id !== 'vexMk1') as BossId[]
 const ALL_COLORS = ALL_MASTERS.map(id => new Color(MASTER_COLOR[id]))
@@ -378,6 +414,43 @@ export const gmPartPieces = (id: PartId, hd = isHdBoss(PART_OF[id])): { toon: Bu
   return { toon, glow, eye }
 }
 
+/** The sculpted head's eye: a burning slash either side, high outside, and the
+ *  laser's lens between them, in front of its dark visor. */
+const gmEyeSculpted = (): BufferGeometry[] => [
+  ...[-1, 1].map(s => {
+    // [x, y, z, hot]: its rim, then the white-hot line down its middle
+    const P = [
+      [0.12, 7.59, 0.9, 0], [0.40, 7.60, 0.83, 0], [0.70, 7.80, 0.62, 0], [0.66, 7.87, 0.66, 0], [0.34, 7.75, 0.86, 0], [0.12, 7.68, 0.9, 0],
+      [0.20, 7.64, 0.91, 1], [0.38, 7.68, 0.86, 1], [0.56, 7.77, 0.75, 0.7]
+    ] as const
+    const F = [[0, 1, 6], [1, 7, 6], [1, 2, 7], [2, 8, 7], [2, 3, 8], [3, 4, 8], [4, 7, 8], [4, 6, 7], [4, 5, 6], [5, 0, 6]]
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(P.flatMap(q => [s * q[0], q[1], q[2]]), 3))
+    g.setIndex(F.flatMap(f => s > 0 ? f : [f[0]!, f[2]!, f[1]!]))
+    g.computeVertexNormals()
+    g.setAttribute('color', new Float32BufferAttribute(P.flatMap(q => hot(q[3])), 3))
+    return g
+  }),
+  xform(hotBall(0.12, 0.75, 0.6), [GM_EYE[0], GM_EYE[1] + 0.04, 0.95])
+]
+
+/** What a light's own colour is multiplied with: 0 as it is, 1 white-hot. */
+const hot = (k: number): V3 => [1 + 2 * k, 1 + 6 * k, 1 + 3 * k]
+
+/** A glass ball lit from inside, facing +z: white-hot in its middle, deeper
+ *  toward its rim, a shine up on the left. */
+const hotBall = (r: number, rim: number, heart: number): BufferGeometry => {
+  const c = new Color()
+  return paintBy(sph(r, 20, 12), (x, y, z) => {
+    const out = Math.hypot(x, y) / r
+    const k = Math.max(0, 1 - out / (heart * 2.2))
+    const shine = Math.max(0, (-x * 0.5 + y * 0.6 + z * 0.62) / r - 0.93) * 9
+    const [a, b, d] = hot(Math.min(1, k * k * 1.5 + shine))
+    const deep = 1 - (1 - rim) * Math.min(1, out * out)
+    return c.setRGB(a * deep, b * deep * (1 - 0.35 * out * out), d * deep).clone()
+  })
+}
+
 /** The beam's look: a soft round edge (bright where it faces the eye) and
  *  bands running out along it. */
 const BEAM_VERT = /* glsl */`
@@ -411,7 +484,7 @@ void main() {
  * A beam, in the giant's parent frame (the world): a white-hot core in a
  * coloured glow, both open cones from the source out along +z (so the source
  * IS the origin: nothing reaches back into the body), a flare at the source
- * and a splash where it lands, a scorch ring when that is the floor.
+ * and a splash where it lands.
  */
 export class GmBeam {
   readonly group = new Group()
@@ -421,14 +494,12 @@ export class GmBeam {
   readonly glow: Mesh
   readonly flare: Mesh
   readonly splash: Mesh
-  readonly scorch: Mesh
   readonly origin = new Vector3()
   readonly end = new Vector3()
   private readonly coreMat: ShaderMaterial
   private readonly glowMat: ShaderMaterial
   private readonly flareMat: ShaderMaterial
   private readonly splashMat: ShaderMaterial
-  private readonly scorchMat: MeshBasicMaterial
   private readonly tmp = new Color()
 
   constructor() {
@@ -456,21 +527,17 @@ export class GmBeam {
     const ball = new SphereGeometry(1, 16, 12)
     this.flareMat = mat(1.6)
     this.splashMat = mat(1.6)
-    this.scorchMat = new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide })
     this.flare = new Mesh(ball, this.flareMat)
     this.splash = new Mesh(ball, this.splashMat)
-    // Flat on the floor, lifted off it (additive, no depth write: a decal).
-    this.scorch = new Mesh(merge([torus(1, 0.22, 6, 32)]), this.scorchMat)
-    this.scorch.rotation.x = Math.PI / 2
-    for (const m of [this.flare, this.splash, this.scorch]) m.renderOrder = 6
-    this.group.add(this.shaft, this.flare, this.splash, this.scorch)
+    for (const m of [this.flare, this.splash]) m.renderOrder = 6
+    this.group.add(this.shaft, this.flare, this.splash)
     this.hide()
   }
 
   /** Only the flare at the source: the charge, the tell. */
   charge(o: Vector3, size: number, color: Color, alpha: number, time: number): void {
     this.group.visible = true
-    this.shaft.visible = this.splash.visible = this.scorch.visible = false
+    this.shaft.visible = this.splash.visible = false
     this.flare.visible = size > 0.01
     this.flare.position.copy(o)
     this.flare.scale.setScalar(size)
@@ -486,9 +553,9 @@ export class GmBeam {
   }
 
   /** The beam from `o` along `yaw` / `pitch` (down) for `len` m, `r` its
-   *  radius, `alpha` its strength; `floor`: it lands on the floor. A thin
+   *  radius, `alpha` its strength. A thin
    *  faint one is the tell's sight line. */
-  fire(o: Vector3, yaw: number, pitch: number, len: number, r: number, color: Color, alpha: number, time: number, floor: boolean): void {
+  fire(o: Vector3, yaw: number, pitch: number, len: number, r: number, color: Color, alpha: number, time: number): void {
     this.group.visible = this.shaft.visible = true
     this.origin.copy(o)
     this.shaft.position.copy(o)
@@ -510,12 +577,8 @@ export class GmBeam {
     this.flare.scale.setScalar(r * 2.2 * flick)
     this.light(this.flareMat, this.tmp, alpha, time)
     this.splash.position.copy(this.end)
-    this.splash.scale.setScalar(r * 2.8 * flick)
+    this.splash.scale.setScalar(r * 1.9 * flick)
     this.light(this.splashMat, color, alpha, time * 1.3)
-    this.scorch.visible = hot && floor
-    this.scorch.position.set(this.end.x, 0.06, this.end.z)
-    this.scorch.scale.setScalar(r * 2.6 * (1 + 0.15 * Math.sin(time * 17)))
-    this.scorchMat.color.copy(color).multiplyScalar(0.7 * alpha)
   }
 
   hide(): void {
@@ -524,8 +587,8 @@ export class GmBeam {
 
   dispose(): void {
     this.group.removeFromParent()
-    for (const m of [this.core, this.glow, this.flare, this.scorch]) m.geometry.dispose()
-    for (const m of [this.coreMat, this.glowMat, this.flareMat, this.splashMat, this.scorchMat]) m.dispose()
+    for (const m of [this.core, this.glow, this.flare]) m.geometry.dispose()
+    for (const m of [this.coreMat, this.glowMat, this.flareMat, this.splashMat]) m.dispose()
   }
 }
 
@@ -539,9 +602,11 @@ export interface GmHost extends DropHost {
   propParent(x: number, z: number): Object3D
   sfx(name: string, x?: number, z?: number): void
   say(line: AtlasLine): void
-  fireEnemyShot(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, dmg: number): void
-  spawnWave(e: Enemy, x: number, z: number, dx: number, dz: number, speed: number, halfWidth: number, range: number, dmg: number, color: string): void
+  fireEnemyShot(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, dmg: number, look?: readonly [style: ShotStyle, size: number, halo?: string]): void
+  spawnWave(e: Enemy, x: number, z: number, dx: number, dz: number, speed: number, halfWidth: number, range: number, dmg: number, color: string, as?: BossId): void
   pull(x: number, z: number, speed: number, dur: number): void
+  /** The Magnet Master's field over the floor, from (x, z) towards Flux: said every step it lasts. */
+  field?(x: number, z: number, px: number, pz: number): void
   skyFlash?(amount: number): void
   keepRetryPoint(): void
   /** A press this frame (skips the intro). */
@@ -553,6 +618,7 @@ export interface GmHost extends DropHost {
 const _v = new Vector3()
 const _o = new Vector3()
 const _c = new Color()
+const _head = [0, 0, 0]
 
 export class GrandMaster implements StageFeature {
   state: GmState = 'dormant'
@@ -569,10 +635,20 @@ export class GrandMaster implements StageFeature {
   private readonly roof: Room
   private readonly drops: Drops
   private readonly button: Group
+  private readonly mark: FloorTell
   private readonly marker: Mesh
+  private readonly markCol = new Color()
   /** The laser's and the Prism Cannon's beam (in the world, not the body). */
   readonly beam = new GmBeam()
-  private readonly prism: Mesh
+  /** Its indicators, in the world: the tell where the next attack leaves it, the
+   *  prism's charge, a sweep's way over the roof, and what it flings. */
+  readonly aids = new Group()
+  private readonly tell = makeTeleRing()
+  private readonly prism = makePrismRing(ALL_COLORS)
+  private readonly fan = new FloorTell()
+  private readonly lobs: Lob[] = []
+  private fieldT = 0
+  private gustT = 0
   /** Where each beam leaves the body: the eye, the lens. */
   private readonly eyeAt = new Object3D()
   private readonly lensAt = new Object3D()
@@ -583,7 +659,7 @@ export class GrandMaster implements StageFeature {
   private readonly lensMat = new MeshBasicMaterial({ color: LENS, toneMapped: false })
   private readonly lens: Mesh
   /** Every part's glowing pieces share it: dark until it wakes, then a pulse. */
-  private readonly glowMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+  private readonly glowMat: MeshBasicMaterial
   private readonly owned: Material[] = []
   private phase = 0
   private armT = ARM_EVERY
@@ -618,13 +694,13 @@ export class GrandMaster implements StageFeature {
   private readonly spec: ParticleSpec = { x: 0, y: 0, z: 0, color: new Color(), size: 0.2, life: 0.4 }
   /** The flight rig (#145) on the core's back: Gale's and Rotor's wings, the
    *  hover jets under the torso. Folded away until the feet are gone. */
-  readonly wings = new Group()
+  readonly wings: Object3D
   /** The wings' shoulder joints: [left, right]. */
-  readonly hinges: Group[] = []
+  readonly hinges: Object3D[] = []
   private readonly jets: Mesh[] = []
   private readonly tipJets: Mesh[] = []
   /** Each wing's feathers, pivoting where they hang from the spars. */
-  private readonly feathers: Group[][] = []
+  private readonly feathers: Object3D[][] = []
   /** Gale's fan and Rotor's blades: on the back, low, under the wing roots. */
   readonly backTrim: Mesh[] = []
   /** Seconds since the wings began to unfold (-1: still folded away). */
@@ -636,8 +712,13 @@ export class GrandMaster implements StageFeature {
   private beatHz = WING_HZ_HOVER
   private lastStroke = -1
 
-  constructor(private readonly host: GmHost, roof: Room) {
+  /** `sculpt`: its body as one skinned figure on `GM_BONES`; without it, the
+   *  one drawn here. The same joints under both, so the same moves. */
+  constructor(private readonly host: GmHost, roof: Room, private readonly sculpt: Rig | null = null) {
     this.roof = roof
+    this.glowMat = sculpt?.glowMaterial ?? new MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+    this.wings = sculpt?.bones.wings ?? new Group()
+    if (sculpt) this.body.add(sculpt.root)
     this.drops = new Drops(host)
     this.x = (roof.x0 + roof.w / 2) * CELL
     this.z = (roof.z0 + 1.1) * CELL
@@ -647,26 +728,33 @@ export class GrandMaster implements StageFeature {
     this.body.position.set(0, -3, 0)
     this.rig.add(this.body)
     this.root.add(this.rig)
-    this.lens = new Mesh(sph(0.6, 20, 14), this.lensMat)
+    // (A sculpted giant's holds its light in the glass itself)
+    this.lensMat.vertexColors = !!sculpt
+    this.lens = new Mesh(sculpt ? hotBall(0.6, 0.62, 0.3) : sph(0.6, 20, 14), this.lensMat)
     // Its white-hot heart, bulging out of the front.
     const heart = new MeshBasicMaterial({ color: '#fff4d6', toneMapped: false })
     this.owned.push(heart)
     const core = new Mesh(sph(0.3, 14, 10), heart)
     core.position.set(0, 0, 0.42)
+    core.visible = !sculpt
     this.lens.add(core)
     const vexMax = host.vex.maxHp
     for (const id of ORDER) this.parts.push(this.build(id, vexMax))
     this.buildWings()
     // Atlas's mark on the weak spot to hit.
-    this.marker = new Mesh(merge([paint(torus(1, 0.08, 6, 32), '#ffffff')]), new MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }))
+    this.mark = new FloorTell().look('safe', new Color('#ffffff'))
+    this.marker = this.mark.mesh
+    // (Upright, facing down the roof)
+    this.marker.rotation.x = Math.PI / 2
     this.marker.visible = false
     this.body.add(this.marker)
-    // The Prism Cannon's charge: a ring of the ten colours round the lens.
-    this.prism = new Mesh(merge([torus(1.1, 0.16, 6, 40)]), new MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false }))
-    this.prism.position.set(0, 5.1, 1.85)
-    this.prism.visible = false
-    this.part('body').pose.children[0]!.add(this.prism)
-    this.owned.push(this.marker.material as Material, this.prism.material as Material, this.lensMat, this.glowMat)
+    for (const id of ['tideMaster', 'scrapper'] as const) for (let k = 0; k < LOB_N; k++) {
+      const [style, size] = THROW[id]!
+      this.lobs.push({ prop: buildShotProp(style), size, t: -1, from: new Vector3(), to: new Vector3() })
+    }
+    // (The core's other shots are built with it, for the same reason: nothing is made in the fight)
+    this.aids.add(this.tell, this.prism, this.fan.mesh, ...this.lobs.map(l => l.prop.root))
+    this.owned.push(this.marker.material as Material, this.prism.material, this.fan.mesh.material, (this.tell as Mesh).material as Material, this.lensMat, this.glowMat)
     // Vex's big red button (shown where he fell, during the intro).
     this.button = new Group()
     this.button.add(this.toon(merge([
@@ -677,6 +765,7 @@ export class GrandMaster implements StageFeature {
     const parent = host.propParent(this.x, this.z)
     parent.add(this.root)
     parent.add(this.beam.group)
+    parent.add(this.aids)
     this.setGlow()
   }
 
@@ -693,24 +782,27 @@ export class GrandMaster implements StageFeature {
   private build(id: PartId, vexMax: number): Part {
     const master = PART_OF[id]
     const [wx, wy, wz, r] = WEAK[id]
-    const pieces = gmPartPieces(id)
-    const root = new Group()
+    const bones = this.sculpt?.bones
+    const pieces = bones ? null : gmPartPieces(id)
+    const root = bones?.[`${id}Part`] ?? new Group()
     // root → pose (at the joint) → content (back by the joint) → meshes.
     const pivot = new Vector3(...PIVOT[id])
-    const pose = new Group()
+    const pose = bones?.[id] ?? new Group()
     pose.position.copy(pivot)
     const content = new Group()
     content.position.copy(pivot).negate()
     pose.add(content)
-    root.add(pose)
-    content.add(this.toon(merge(pieces.toon)))
-    if (pieces.glow.length) content.add(new Mesh(merge(pieces.glow), this.glowMat))
+    if (pieces) {
+      root.add(pose)
+      content.add(this.toon(merge(pieces.toon)))
+      if (pieces.glow.length) content.add(new Mesh(merge(pieces.glow), this.glowMat))
+    }
     if (id === 'head') {
       // The eye: dark until the giant wakes.
-      this.visor = new MeshBasicMaterial({ color: VISOR_OFF, toneMapped: false })
+      this.visor = new MeshBasicMaterial({ color: VISOR_OFF, toneMapped: false, vertexColors: !!bones })
       this.owned.push(this.visor)
       // Centred on itself, so the alarm can widen it in place.
-      this.eye = new Mesh(merge(pieces.eye).translate(0, -7.6, -0.86), this.visor)
+      this.eye = new Mesh(merge(pieces?.eye ?? gmEyeSculpted()).translate(0, -7.6, -0.86), this.visor)
       this.eye.position.set(0, 7.6, 0.86)
       content.add(this.eye)
       this.eyeAt.position.set(...GM_EYE)
@@ -728,10 +820,10 @@ export class GrandMaster implements StageFeature {
       content.add(m)
       this.muzzles[id === 'armL' ? 0 : 1] = m
     }
-    this.body.add(root)
+    if (!bones) this.body.add(root)
     const max = Math.round(vexMax * GM_HP_MUL * SHARES[id])
     return {
-      id, master, root, pose, pivot, wx, wy, wz, r, share: SHARES[id], hp: max, max,
+      id, master, root, pose, content, pivot, wx, wy, wz, r, share: SHARES[id], hp: max, max,
       weakTo: BOSSES[master].weakTo, gone: false, fallT: -1, flash: 0, home: [0, 0, 0]
     }
   }
@@ -764,12 +856,20 @@ export class GrandMaster implements StageFeature {
     const mount: ReturnType<typeof paint>[] = []
     for (const s of [-1, 1]) {
       // Hover jets where the legs were, under the torso stump.
+      this.wings.add(jet(s * 0.9, 2.5, 0, 0.34, 0.9))
+      if (this.sculpt) {
+        this.hingeOf(this.sculpt, s, jet)
+        continue
+      }
       mount.push(xform(paint(rcone(0.45, 0.3, 0.5), dark), [s * 0.9, 2.75, 0]))
       mount.push(xform(paint(torus(0.42, 0.07, 6, 20), '#ffb04a'), [s * 0.9, 2.53, 0], [Math.PI / 2, 0, 0]))
-      this.wings.add(jet(s * 0.9, 2.5, 0, 0.34, 0.9))
       // A strut out of the back to each shoulder joint.
       this.wings.add(this.toon(merge([xform(paint(rcyl(0.2, 1.0, 0.06), dark), [s * 1.5, 6.0, -1.65], [Math.PI / 2, 0, 0])])))
       this.hinges.push(this.buildWing(s, dark, jet))
+    }
+    if (this.sculpt) {
+      this.wings.visible = false
+      return
     }
     this.wings.add(this.toon(merge(mount)))
     // Gale's fan and Rotor's blades: low on the back, under the wing roots,
@@ -789,6 +889,39 @@ export class GrandMaster implements StageFeature {
     for (const hinge of this.hinges) this.wings.add(hinge)
     this.wings.visible = false
     this.part('body').root.add(this.wings)
+  }
+
+  /** A sculpted wing: its joint and its feathers are bones already; the jet
+   *  at its tip is all it still needs. */
+  private hingeOf(sculpt: Rig, s: number, jet: (x: number, y: number, z: number, r: number, len: number) => Mesh): void {
+    const t = s < 0 ? 'L' : 'R'
+    const hinge = sculpt.bones[`wing${t}`]!
+    const tip = jet(s * GM_WING_TIP[0], GM_WING_TIP[1] - 0.32, 0, 0.18, 0.7)
+    this.tipJets.push(tip)
+    hinge.add(tip)
+    this.hinges.push(hinge)
+    this.feathers.push([0, 1, 2, 3, 4].map(k => sculpt.bones[`feather${t}${k}`]!))
+  }
+
+  /** What is hidden of a skinned body is drawn all the same: its bone shrinks
+   *  to nothing instead (and comes back at its size). */
+  private hideBones(): void {
+    // (Out of sight as well: the outline round it keeps its thickness, and left
+    // a dark dot on the floor)
+    for (const p of this.parts) if (!p.root.visible) {
+      p.root.scale.setScalar(1e-4)
+      p.root.position.y = HIDDEN_Y
+    } else if (p.flash <= 0) p.root.scale.setScalar(1)
+    this.wings.scale.setScalar(this.wings.visible ? 1 : 1e-4)
+    this.wings.position.y = this.wings.visible ? 0 : IN_BODY_Y
+  }
+
+  /** Its thighs from the hips to the knees, wherever a hop has the feet. */
+  private hangThighs(sculpt: Rig): void {
+    for (const t of ['L', 'R'] as const) {
+      const a = this.part(`foot${t}`).pose.rotation.x
+      sculpt.bones[`thigh${t}`]!.rotation.x = -Math.atan2(GM_KNEE_Y * Math.sin(a), GM_HIP[1] - GM_KNEE_Y * Math.cos(a))
+    }
   }
 
   /** One wing, spread, round its shoulder joint: two jointed spars rising
@@ -978,7 +1111,9 @@ export class GrandMaster implements StageFeature {
       const stack = this.part('body')
       if (!stack.gone) {
         for (const s of [-1, 1]) {
-          _v.set(s * 0.62, 7.75, -1.7).sub(stack.pivot)
+          if (this.sculpt) _v.set(s * 1.12, 8, -1.45)
+          else _v.set(s * 0.62, 7.75, -1.7)
+          _v.sub(stack.pivot)
           this.worldOfLocal(stack, _v)
           this.puff(_v.x, _v.y, _v.z, (Math.random() - 0.5) * 0.6, 2.2, -0.9, '#ff9a4a', 0.32, 0.7)
         }
@@ -1093,12 +1228,19 @@ export class GrandMaster implements StageFeature {
 
   update(dt: number, _time: number, p: ClimbBody, playing: boolean): void {
     this.drops.update(dt, p, playing)
+    this.stepLobs(dt)
     for (const part of this.parts) this.stepFall(part, dt)
     if (this.state === 'intro') this.stepIntro(dt)
     else if (this.state === 'fight' && playing) this.stepFight(dt)
     else if (this.state === 'dying') this.stepDeath(dt)
     if (this.root.visible && (this.state === 'fight' || this.state === 'dying') && (playing || this.state === 'dying')) this.stepLook(dt)
+    if (this.state !== 'fight') this.hideTells()
+    else if (playing) this.stepTell()
     this.stepWings(dt)
+    if (this.sculpt) {
+      this.hideBones()
+      this.hangThighs(this.sculpt)
+    }
     if (this.root.visible) this.keepOff(p)
   }
 
@@ -1216,8 +1358,7 @@ export class GrandMaster implements StageFeature {
     if (target) {
       this.marker.visible = true
       this.marker.position.set(target.wx, target.wy, target.wz + 0.1)
-      this.marker.scale.setScalar(target.r * (1.2 + 0.15 * Math.sin(this.t * 6)))
-      ;(this.marker.material as MeshBasicMaterial).color.set(MASTER_COLOR[target.master])
+      this.mark.disc(target.r * (1.2 + 0.1 * Math.sin(this.t * 6))).look('safe', this.markCol.set(MASTER_COLOR[target.master])).set(0, this.t)
     }
     for (const part of this.parts) {
       if (part.flash > 0) {
@@ -1241,7 +1382,7 @@ export class GrandMaster implements StageFeature {
       if (this.prismT <= 0) {
         this.prismT = PRISM_EVERY
         this.chargeT = 0
-        this.prism.visible = true
+        this.sweepDir = Math.random() < 0.5 ? 1 : -1
         h.sfx('bossWarn', this.x, this.z)
         h.say('hint.gm.prism')
       }
@@ -1249,19 +1390,19 @@ export class GrandMaster implements StageFeature {
   }
 
   /** From a part's muzzle (the giant's frame, unturned), aimed at Flux's chest. */
-  private fire(lx: number, ly: number, lz: number, speed: number, dmg: number, spread = 0): void {
+  private fire(lx: number, ly: number, lz: number, speed: number, dmg: number, spread: number, look: BossId): void {
     _o.set(this.x + lx, ly + this.root.position.y, this.z + lz)
-    this.fireFrom(_o, speed, dmg, spread)
+    this.fireFrom(_o, speed, dmg, look, spread)
   }
 
   /** From a point in the world, aimed at Flux's chest. */
-  private fireFrom(o: Vector3, speed: number, dmg: number, spread = 0): void {
+  private fireFrom(o: Vector3, speed: number, dmg: number, look: BossId, spread = 0): void {
     const h = this.host
     const p = h.player
     const dx = p.x - o.x
     const dz = p.z - o.z
     const a = Math.atan2(dx, dz) + spread
-    h.fireEnemyShot(h.vex, o.x, o.y, o.z, Math.sin(a), (p.y + 1.2 - o.y) / Math.max(1, Math.hypot(dx, dz)), Math.cos(a), speed, dmg)
+    h.fireEnemyShot(h.vex, o.x, o.y, o.z, Math.sin(a), (p.y + 1.2 - o.y) / Math.max(1, Math.hypot(dx, dz)), Math.cos(a), speed, dmg, THROW[look])
   }
 
   private armsAttack(dt: number, dmg: number): void {
@@ -1287,13 +1428,13 @@ export class GrandMaster implements StageFeature {
     const m = this.worldOf(this.muzzles[use]!, _v)
     if (use === 0) {
       // Blaze's cannon: a fan of three fireballs.
-      for (const s of [-0.22, 0, 0.22]) this.fireFrom(m, 9, Math.round(dmg * 0.7), s)
+      for (const s of [-0.22, 0, 0.22]) this.fireFrom(m, 9, Math.round(dmg * 0.7), 'blazeMaster', s)
       this.host.sfx('flameJet', this.x + left.wx, this.z)
       this.host.fx.flash(m.x, m.y, m.z, '#ffb347', 1.8, 0.16)
       this.host.fx.sparks(m.x, m.y, m.z, '#ff8a3a', 14, 7, 0.2)
     } else {
-      // Frost's lance: one fast spike.
-      this.fireFrom(m, 16, Math.round(dmg * 0.9))
+      // Frost's lance: one fast spike of ice, as he throws it.
+      this.fireFrom(m, 16, Math.round(dmg * 0.9), 'frostMaster')
       this.host.sfx('enemyShot', this.x + right.wx, this.z)
       this.host.fx.flash(m.x, m.y, m.z, '#dff8ff', 1.4, 0.14)
       this.host.fx.sparks(m.x, m.y, m.z, '#bff4ff', 10, 6, 0.16)
@@ -1313,7 +1454,7 @@ export class GrandMaster implements StageFeature {
       if (f.gone) continue
       const x = this.x + f.wx
       const z = this.z + f.wz
-      h.spawnWave(h.vex, x, z, p.x - x, p.z - z, 7, 1.2, 22, Math.round(dmg * 1.1), MASTER_COLOR[f.master])
+      h.spawnWave(h.vex, x, z, p.x - x, p.z - z, 7, 1.2, 22, Math.round(dmg * 1.1), MASTER_COLOR[f.master], f.master)
       // Dust and a ring of the foot's colour where it lands.
       h.fx.riseRing(x, 0.15, z - 0.4, MASTER_COLOR[f.master], 1.4, 18)
       h.fx.sparks(x, 0.3, z - 0.4, '#d9cbb0', 16, 6, 0.26)
@@ -1348,55 +1489,60 @@ export class GrandMaster implements StageFeature {
     this.bodyKick = Math.max(this.bodyKick, 0.5)
     switch (pick) {
       case 'blazeMaster':
-        for (const s of [-0.3, -0.1, 0.1, 0.3]) this.fireFrom(lens, 9, Math.round(dmg * 0.6), s)
+        for (const s of [-0.3, -0.1, 0.1, 0.3]) this.fireFrom(lens, 9, Math.round(dmg * 0.6), pick, s)
         break
       case 'frostMaster':
       case 'neonMaster':
-        this.fireFrom(lens, 17, Math.round(dmg * 0.8))
+        this.fireFrom(lens, 17, Math.round(dmg * 0.8), pick)
         break
       case 'voltMaster':
       case 'drillMaster':
-        h.spawnWave(h.vex, this.x, this.z + 1.5, p.x - this.x, p.z - this.z, 7.5, 1.4, 22, dmg, color)
+        h.spawnWave(h.vex, this.x, this.z + 1.5, p.x - this.x, p.z - this.z, 7.5, 1.4, 22, dmg, color, pick)
         h.fx.riseRing(this.x, 0.15, this.z + 1.5, color, 1.6, 18)
         break
       case 'scrapper':
       case 'tideMaster':
-        // Scrap (or water) from the sky: three rings round Flux.
-        for (let k = 0; k < 3; k++) {
+        // Scrap (or water) flung up out of its core: three marks round Flux.
+        for (let k = 0; k < LOB_N; k++) {
           const a = Math.random() * Math.PI * 2
           const d = 0.5 + Math.random() * 2.2
-          this.drops.drop({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, y: p.y, warn: 1.1, fall: 0.25, height: 0, reach: 1, cost: 0.07, sound: k ? undefined : 'alert', color })
+          const x = p.x + Math.cos(a) * d
+          const z = p.z + Math.sin(a) * d
+          this.lob(pick, k, lens, x, p.y, z)
+          this.drops.drop({ x, z, y: p.y, warn: LOB_WARN, fall: LOB_FALL, height: 0, reach: 1, cost: 0.07, lob: true, sound: k ? undefined : 'alert', color })
         }
         break
       case 'magnetMaster':
         h.pull(this.x, this.z + 2, 2.4, 1.4)
+        this.fieldT = 1.4
         h.sfx('locate', this.x, this.z)
         this.streaks(color, -1)
         break
       case 'galeMaster':
         h.pull(this.x, this.z + 2, -3.2, 1.2)
         h.sfx('gust', this.x, this.z)
-        this.streaks(color, 1)
+        this.gustT = 1.2
         break
       case 'rotorMaster':
-        for (const s of [-0.5, 0.5]) this.fire(s * 4, 6.9, -1, 8, Math.round(dmg * 0.6), s * 0.4)
+        for (const s of [-0.5, 0.5]) this.fire(s * 4, 6.9, -1, 8, Math.round(dmg * 0.6), s * 0.4, pick)
         break
     }
   }
 
   /** A pull or a gust you can see: motes streaming between the giant and
    *  Flux (`dir` 1 out toward him, -1 in toward the giant). */
-  private streaks(color: string, dir: number): void {
+  private streaks(color: string, dir: number, n = 26): void {
     const p = this.host.player
     const dx = p.x - this.x
     const dz = p.z - (this.z + 2)
     const d = Math.max(1, Math.hypot(dx, dz))
-    for (let k = 0; k < 26; k++) {
+    const fast = dir > 0 ? 15 : 9
+    for (let k = 0; k < n; k++) {
       const f = Math.random()
       const side = (Math.random() - 0.5) * 5
       const x = this.x + dx * f - dz / d * side
       const z = this.z + 2 + dz * f + dx / d * side
-      this.puff(x, 0.4 + Math.random() * 2.4, z, dir * dx / d * 9, 0, dir * dz / d * 9, color, 0.3, 0.5, 0.5)
+      this.puff(x, 0.4 + Math.random() * 2.4, z, dir * dx / d * fast, 0, dir * dz / d * fast, color, dir > 0 ? 0.24 : 0.3, 0.5, 0.5)
     }
   }
 
@@ -1407,9 +1553,10 @@ export class GrandMaster implements StageFeature {
     this.sweepHit = false
     const o = this.worldOf(kind === 'laser' ? this.eyeAt : this.lensAt, _o)
     const toFlux = Math.atan2(p.x - o.x, p.z - o.z)
-    this.sweepDir = Math.random() < 0.5 ? 1 : -1
+    // (The prism's was settled as it began to charge: its mark is on the roof)
+    if (kind === 'laser') this.sweepDir = Math.random() < 0.5 ? 1 : -1
     // It starts off to one side of Flux and sweeps through him.
-    this.sweepYaw = toFlux - this.sweepDir * 0.6
+    this.sweepYaw = toFlux - this.sweepDir * SWEEP_ARC / 2
     if (kind === 'laser') this.host.sfx('bossWarn', this.x, this.z)
   }
 
@@ -1420,8 +1567,15 @@ export class GrandMaster implements StageFeature {
    * reach across the floor (m) — the hit test uses the same origin and line.
    */
   private aimBeam(yaw: number, r: number, color: Color, alpha: number): number {
-    const p = this.host.player
     const o = this.worldOf(this.sweepKind === 'laser' ? this.eyeAt : this.lensAt, _o)
+    const { reach, pitch } = this.beamLine(o, yaw)
+    this.beam.fire(o, yaw, pitch, reach / Math.cos(pitch), r, color, alpha, this.lookT)
+    return reach
+  }
+
+  /** How a beam from `o` along `yaw` runs: its dip, how far over the floor. */
+  private beamLine(o: Vector3, yaw: number): { reach: number; pitch: number } {
+    const p = this.host.player
     const range = Math.max(4, Math.hypot(p.x - o.x, p.z - o.z))
     const drop = Math.max(0.2, o.y - BEAM_AIM_Y)
     const pitch = Math.atan2(drop, range)
@@ -1438,9 +1592,113 @@ export class GrandMaster implements StageFeature {
     if (sx < -1e-4) toWall = Math.min(toWall, (x0 - o.x) / sx)
     if (sz > 1e-4) toWall = Math.min(toWall, (z1 - o.z) / sz)
     if (sz < -1e-4) toWall = Math.min(toWall, (z0 - o.z) / sz)
-    const reach = Math.max(1, Math.min(toFloor, toWall))
-    this.beam.fire(o, yaw, pitch, reach / Math.cos(pitch), r, color, alpha, this.lookT, toFloor <= toWall)
-    return reach
+    return { reach: Math.max(1, Math.min(toFloor, toWall)), pitch }
+  }
+
+  /** The sweep's way over the roof: all of what it will burn, a line on it
+   *  where the beam stands (`k` 0..1), from which side it comes. */
+  private markSweep(k: number, width: number, show: number): void {
+    const o = this.worldOf(this.sweepKind === 'laser' ? this.eyeAt : this.lensAt, _o)
+    const mid = this.sweepYaw + this.sweepDir * SWEEP_ARC / 2
+    const m = this.fan
+    m.mesh.position.set(o.x, 0.04, o.z)
+    m.mesh.rotation.y = mid
+    m.cone(Math.max(FAN_FROM + 1, this.beamLine(o, mid).reach), SWEEP_ARC / 2 + width, FAN_FROM, this.sweepDir as 1 | -1)
+      .look('danger', TELE_ORANGE).set((width + SWEEP_ARC * k) / (SWEEP_ARC + 2 * width), this.lookT, show, true)
+  }
+
+  /** The tell where the next attack leaves the giant: orange, a shield takes
+   *  it; red, better out of its way. It closes as the attack comes. */
+  private stepTell(): void {
+    let from: Object3D | null = null
+    let k = 0
+    let dur = 1
+    let size = 2.4
+    let red = false
+    if (this.chargeT >= 0) {
+      dur = PRISM_CHARGE * 0.6
+      k = 1 - (PRISM_CHARGE - this.chargeT) / dur
+      if (k >= 0) from = this.lensAt
+      size = PRISM_EDGE / TELE_CLOSED
+      this.prism.position.copy(this.worldOf(this.lensAt, _v))
+      setPrismRing(this.prism, this.chargeT / PRISM_CHARGE, this.lookT)
+    } else this.prism.visible = false
+    if (this.sweepT >= 0) {
+      dur = LASER_TELL
+      k = this.sweepT / dur
+      if (this.sweepKind === 'laser' && k < 1) from = this.eyeAt
+    } else if (this.chargeT < 0) {
+      this.fan.hide()
+      if (this.armNext >= 0) {
+        dur = ARM_TELL
+        k = 1 - this.armT / dur
+        from = this.muzzles[this.armNext]!
+      } else if (this.bodyPick && !HARMLESS.has(this.bodyPick)) {
+        dur = BODY_TELL
+        k = 1 - this.bodyT / dur
+        from = this.lensAt
+        red = RED.has(this.bodyPick)
+      } else if (this.phase === 1 && this.stompT < STOMP_TELL) {
+        // (Over what comes down: both feet)
+        dur = STOMP_TELL
+        k = 1 - this.stompT / dur
+        red = true
+        _v.set(this.x, this.root.position.y + 1.7, this.z + 1.6)
+        this.tell.position.copy(_v)
+        setTeleRing(this.tell, k, red, 0, 3)
+        return
+      }
+    }
+    if (!from) {
+      this.tell.visible = false
+      return
+    }
+    this.tell.position.copy(this.worldOf(from, _v))
+    setTeleRing(this.tell, k, red, Math.min(0.5, PARRY_WINDOW / dur), size)
+  }
+
+  private hideTells(): void {
+    this.tell.visible = this.prism.visible = false
+    this.fan.hide()
+  }
+
+  /** Lump `n` of `who`'s leaves the core for its mark at (x, y, z). */
+  private lob(who: BossId, n: number, from: Vector3, x: number, y: number, z: number): void {
+    const l = this.lobs[(who === 'scrapper' ? LOB_N : 0) + n]!
+    l.t = 0
+    l.from.copy(from)
+    l.to.set(x, y + 0.2, z)
+    this.stepLob(l)
+  }
+
+  private stepLob(l: Lob): void {
+    const k = l.t / (LOB_WARN + LOB_FALL)
+    l.prop.root.visible = k < 1
+    if (k >= 1) {
+      l.t = -1
+      return
+    }
+    const { from: a, to: b } = l
+    shellHeading(k, LOB_WARN + LOB_FALL, LOB_ARCH, a.x, a.y, a.z, b.x, b.y, b.z, _head)
+    poseShotProp(l.prop, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + LOB_ARCH * Math.sin(k * Math.PI), a.z + (b.z - a.z) * k, _head[0]!, _head[1]!, _head[2]!, l.size, l.t)
+  }
+
+  private stepLobs(dt: number): void {
+    for (const l of this.lobs) {
+      if (l.t < 0) continue
+      l.t += dt
+      this.stepLob(l)
+    }
+    if (this.fieldT > 0) {
+      this.fieldT -= dt
+      const p = this.host.player
+      this.host.field?.(this.x, this.z + 2, p.x, p.z)
+    }
+    if (this.gustT > 0) {
+      // The gust blows as long as it pushes him
+      if (Math.floor(this.gustT * 16) !== Math.floor((this.gustT - dt) * 16)) this.streaks('#5fcfb4', 1, 14)
+      this.gustT -= dt
+    }
   }
 
   private stepSweep(dt: number): void {
@@ -1454,6 +1712,7 @@ export class GrandMaster implements StageFeature {
       // The tell: the head rears (`stepLook`), the eye flares and a faint
       // sight line shows where the sweep begins.
       const k = this.sweepT / tell
+      this.markSweep(0, LASER_WIDTH, Math.min(1, this.sweepT / FAN_IN))
       this.aimBeam(this.sweepYaw, 0.05 + 0.04 * k, color, 0.25 + 0.35 * k * (0.6 + 0.4 * Math.sin(this.sweepT * 40)))
       const o = this.beam.origin
       _c.copy(color).lerp(WHITE, 0.5)
@@ -1482,10 +1741,11 @@ export class GrandMaster implements StageFeature {
       h.skyFlash?.(laser ? 0.2 : 0.45)
       if (!laser) pushHud({ t: 'flash', color: '#ffffff', strength: 0.22 })
     }
-    const yaw = this.sweepYaw + this.sweepDir * 1.2 * k
+    const yaw = this.sweepYaw + this.sweepDir * SWEEP_ARC * k
     // In fast, out fast, a flicker in between.
     const ease = Math.min(1, k / 0.06, (1 - k) / 0.08)
     const r = (laser ? LASER_R : PRISM_R) * (0.35 + 0.65 * ease) * (1 + 0.06 * Math.sin(this.lookT * 70))
+    this.markSweep(k, laser ? LASER_WIDTH : PRISM_WIDTH, Math.min(1, (1 - k) / 0.12))
     const reach = this.aimBeam(yaw, r, color, 0.6 + 0.4 * ease)
     h.shake(dt * (laser ? 1.95 : 2.3))
     this.sparkT -= dt
@@ -1513,14 +1773,17 @@ export class GrandMaster implements StageFeature {
   private stepCharge(dt: number): void {
     this.chargeT += dt
     const k = Math.min(1, this.chargeT / PRISM_CHARGE)
-    // Ten colours round the cannon, changing 2.5 times a second, the ring
-    // tightening on the lens as the light pours in.
+    // The light in the lens runs through the ten colours, ten cells fill round
+    // it (`stepTell`), and where the beam will sweep lies on the roof, swinging
+    // after Flux until it fires.
     const c = ALL_COLORS[Math.floor(this.chargeT * 2.5) % ALL_COLORS.length]!
-    ;(this.prism.material as MeshBasicMaterial).color.copy(c)
-    this.prism.scale.setScalar(1.7 - 0.9 * k + 0.05 * Math.sin(this.chargeT * 40))
-    this.prism.rotation.z += dt * (2 + 8 * k)
+    const p = this.host.player
+    this.sweepKind = 'prism'
+    const from = this.worldOf(this.lensAt, _o)
+    this.sweepYaw = Math.atan2(p.x - from.x, p.z - from.z) - this.sweepDir * SWEEP_ARC / 2
+    this.markSweep(0, PRISM_WIDTH, Math.min(1, this.chargeT / FAN_IN))
     const o = this.worldOf(this.lensAt, _o)
-    this.beam.charge(o, 0.4 + 1.1 * k * k, c, 0.6 + 0.4 * k, this.lookT)
+    this.beam.charge(o, 0.35 + 0.55 * k * k, c, 0.6 + 0.4 * k, this.lookT)
     if (Math.floor(this.chargeT * 20) !== Math.floor((this.chargeT - dt) * 20)) {
       for (let n = 0; n < 3; n++) {
         const a = Math.random() * Math.PI * 2
@@ -1531,7 +1794,6 @@ export class GrandMaster implements StageFeature {
     this.host.shake(dt * 1.95 * k)
     if (this.chargeT >= PRISM_CHARGE) {
       this.chargeT = -1
-      this.prism.visible = false
       this.beam.hide()
       this.startSweep('prism')
       this.host.sfx('chargeShotBig', this.x, this.z)
@@ -1594,7 +1856,7 @@ export class GrandMaster implements StageFeature {
       this.t = 0
       this.marker.visible = false
       this.beam.hide()
-      this.prism.visible = false
+      this.hideTells()
       this.sweepT = -1
       this.chargeT = -1
       this.bodyPick = null
@@ -1605,7 +1867,7 @@ export class GrandMaster implements StageFeature {
       this.sweepT = -1
       this.chargeT = -1
       this.beam.hide()
-      this.prism.visible = false
+      this.hideTells()
       h.say(`hint.gm.${PHASE_LINE[next]}`)
       // The body crashes down a little once the feet are gone: the head is in reach.
       if (next === 2) this.root.position.y = HOVER_Y
@@ -1680,14 +1942,53 @@ export class GrandMaster implements StageFeature {
     this.wake(true)
   }
 
+  /** Whole again, on its feet, every part at full health: Flux was down and
+   *  starts from the checkpoint (owner, 2026-12-25). An ad, a gel or the free
+   *  reboot brings him back where he fell instead, and what is broken stays so. */
+  mend(): void {
+    if (this.state !== 'fight') return
+    for (const p of this.parts) {
+      p.hp = p.max
+      p.gone = false
+      p.fallT = -1
+      p.flash = 0
+      p.root.rotation.z = 0
+      p.root.scale.setScalar(1)
+    }
+    this.wingT = -1
+    this.wings.visible = false
+    this.root.position.y = 0
+    this.sweepT = this.chargeT = this.armNext = -1
+    this.armKick.fill(-1)
+    this.bodyPick = null
+    this.fieldT = this.gustT = 0
+    this.armT = ARM_EVERY
+    this.stompT = STOMP_EVERY
+    this.laserT = LASER_EVERY
+    this.prismT = PRISM_EVERY
+    this.bodyT = BODY_EVERY
+    for (const l of this.lobs) {
+      l.t = -1
+      l.prop.root.visible = false
+    }
+    this.drops.clear()
+    this.beam.hide()
+    this.hideTells()
+    this.wake(true)
+  }
+
   dispose(): void {
     this.drops.clear()
     this.root.removeFromParent()
     this.button.removeFromParent()
     this.beam.dispose()
-    for (const o of [this.root, this.button]) {
-      o.traverse(n => { const m = n as Mesh; if (m.isMesh) m.geometry.dispose() })
-    }
+    // (The marks' and the lumps' shapes are shared: they stay)
+    this.aids.removeFromParent()
+    this.prism.geometry.dispose()
+    // (The sculpt's is shared: it stays)
+    for (const o of [this.root, this.button]) dropGeometry(o)
+    this.sculpt?.material.dispose()
+    this.sculpt?.mesh.skeleton.dispose()
     for (const m of this.owned) m.dispose()
   }
 }

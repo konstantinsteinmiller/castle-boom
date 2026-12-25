@@ -16,7 +16,7 @@ import * as log from '@/game/playtestLog'
 import { syncGameplayLifecycle } from '@/use/useGameplayLifecycle'
 import { __resetAnalytics } from '@/use/useAnalytics'
 import type { Quest } from '@/game/data/quests'
-import { BEAM_IN_END } from '@/game/sim/beamIn'
+import { BEAM_IN_END, BEAM_IN_LAND } from '@/game/sim/beamIn'
 import { vexShipParts, OPENING_LEAD, SHIP_AT, AMBUSH_AT, CRASH_AT, SHIP_LEN, CRASH_LEN, frame, shipPoint, crashPoint } from '@/game/sim/tutorialOpening'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { EYE_H } from '@/game/sim/constants'
@@ -176,15 +176,15 @@ describe('the opening', () => {
     expect(CRASH_AT).toBeLessThan(10)
   })
 
-  it('starts 2 s before the beam-in ends: the ship while he lands, the drones as he gets control', () => {
-    // Owner, 2026-12-21: players who ran straight on missed the drop behind them.
-    expect(OPENING_LEAD).toBe(2)
+  it('starts with the beam-in: the drones are down the moment he lands', () => {
+    // Owner, 2026-12-25: players ran at the shut door before there was a drone.
+    expect(OPENING_LEAD).toBe(BEAM_IN_END)
+    expect(AMBUSH_AT).toBeCloseTo(BEAM_IN_LAND)
     expect(OPENING_LEAD).toBeLessThanOrEqual(BEAM_IN_END)
     // The ship shows up during the beam-in…
     expect(SHIP_AT - OPENING_LEAD).toBeLessThan(0)
-    // …and the drones are down within half a second of control.
-    expect(AMBUSH_AT - OPENING_LEAD).toBeGreaterThan(0)
-    expect(AMBUSH_AT - OPENING_LEAD).toBeLessThan(0.5)
+    // …and the drones are down well before control.
+    expect(AMBUSH_AT - OPENING_LEAD).toBeLessThan(-1)
   })
 })
 

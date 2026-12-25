@@ -6,6 +6,10 @@ import { useFigureRig, useFluxSculpt, type FigureSculpt, type FluxPart } from '.
 import { paintArm, paintSlots, shadeFrom } from './fluxPaint'
 import { FIGURE_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from './hdFiles'
 import { buildSculptedRig, loadSculpt, type SculptData } from './sculpted'
+import { BASE_COLORS, type EnemyColors } from './enemies'
+import { paintWarden } from './wardenPaint'
+import { paintBulwark } from './bulwarkPaint'
+import { paintStalker } from './stalkerPaint'
 
 /**
  * ─── HD bosses in the game ───────────────────────────────────────────────────
@@ -104,7 +108,12 @@ export const loadFigures = async (ids: ReadonlyArray<FigureSculpt | FluxPart>): 
       const d = await loadSculpt(url)
       figureFrom.set(id, url)
       if (isFlux(id)) FLUX[id](d)
-      else useFigureRig(id, () => buildSculptedRig(d))
+      else if (id === 'warden' || id === 'bulwark' || id === 'stalker') {
+        // (A level has several, and an elite or two: one geometry a colour)
+        const recolour = id === 'warden' ? paintWarden : id === 'stalker' ? paintStalker : paintBulwark
+        const paint = inColours((c: EnemyColors) => recolour(d, c, BASE_COLORS[id]))
+        useFigureRig(id, (c = BASE_COLORS[id]) => buildSculptedRig(paint(c)))
+      } else useFigureRig(id, () => buildSculptedRig(d))
     } catch (e) {
       console.warn('[hd-bosses] keeping the model it has:', id, e)
     }

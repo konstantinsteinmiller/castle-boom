@@ -241,14 +241,15 @@ const TETHER_VERT = /* glsl */`
 uniform vec3 uA; // his hands
 uniform vec3 uB; // the lump
 uniform float uPower;
+uniform float uArch; // how high it bows (m)
 vec3 path(float t) {
   vec3 d = uB - uA;
   float len = length(d);
   vec3 p = normalize(cross(d, vec3(0.0, 1.0, 0.0)) + vec3(1e-4));
   vec3 q = normalize(cross(p, d));
   float w = t * len * 1.5 - uTime * 6.0 + aA.x * 3.14159;
-  float m = 0.2 * sin(3.14159 * t);
-  return mix(uA, uB, t) + (p * cos(w) + q * sin(w)) * m + vec3(0.0, 0.5 * sin(3.14159 * t), 0.0);
+  float m = min(0.2, len * 0.12) * sin(3.14159 * t);
+  return mix(uA, uB, t) + (p * cos(w) + q * sin(w)) * m + vec3(0.0, uArch * sin(3.14159 * t), 0.0);
 }
 ${LAY}
 void main() {
@@ -260,31 +261,33 @@ void main() {
 `
 
 export class MagnetWave extends GroundWave {
-  private readonly field: { mesh: Mesh; mat: ShaderMaterial; seen: number; grow: number }
-  private readonly held: Array<{ prop: ShotProp; line: Mesh; mat: ShaderMaterial; seen: number }> = []
+  private readonly field: { mesh: Mesh; mat: ShaderMaterial; seen: number; grow: number; want: number }
+  private readonly held: Array<{ prop: ShotProp | null; line: Mesh; mat: ShaderMaterial; seen: number }> = []
 
-  constructor() {
+  /** `lumps`: with the scrap he holds (the golem's is its own). */
+  constructor(lumps = true) {
     super(ringGeometry(sceneQuality() === 'low'), () => [
       fieldMaterial(RING_VERT, { uFront: { value: 0 }, uReach: { value: MAGNET_REACH }, uWake: { value: 1 } })
     ], MAGNET_REACH, 2.4, (geo, m) => ticking(new Mesh(geo, m), m))
     const mat = fieldMaterial(PULL_VERT, { uGrow: { value: 0 } })
-    this.field = { mesh: ticking(new Mesh(pullGeometry(this.low), mat), mat), mat, seen: 0, grow: 0 }
+    this.field = { mesh: ticking(new Mesh(pullGeometry(this.low), mat), mat), mat, seen: 0, grow: 0, want: 1 }
     this.root.add(this.field.mesh)
     const geo = arcGeometry([[[0, 0, 0, 0], [0, 0, 0, 0]], [[1, 0, 0, 0], [0, 0, 0, 0]]], this.low ? 14 : 24)
     for (let k = 0; k < HELD; k++) {
-      const mt = fieldMaterial(TETHER_VERT, { uA: { value: new Vector3() }, uB: { value: new Vector3() }, uPower: { value: 1 } })
-      const h = { prop: buildShotProp('scrapLump'), line: ticking(new Mesh(geo, mt), mt), mat: mt, seen: 0 }
-      this.root.add(h.prop.root, h.line)
+      const mt = fieldMaterial(TETHER_VERT, { uA: { value: new Vector3() }, uB: { value: new Vector3() }, uPower: { value: 1 }, uArch: { value: 0.5 } })
+      const h = { prop: lumps ? buildShotProp('scrapLump') : null, line: ticking(new Mesh(geo, mt), mt), mat: mt, seen: 0 }
+      this.root.add(...(h.prop ? [h.prop.root] : []), h.line)
       this.held.push(h)
     }
     for (const o of [this.field.mesh, ...this.held.map(h => h.line)]) o.visible = false
   }
 
   /** He pulls at (x, z), towards Flux at (px, pz): said every tick while he
-   *  does; once that falls silent the field dies down. */
-  pull(x: number, z: number, px: number, pz: number): void {
+   *  does; once that falls silent the field dies down. `strength`: how much of it (0..1). */
+  pull(x: number, z: number, px: number, pz: number, strength = 1): void {
     const f = this.field
     f.seen = 0.05
+    f.want = strength
     f.mesh.position.set(x, 0, z)
     f.mesh.rotation.y = Math.atan2(px - x, pz - z)
     f.mesh.visible = true
@@ -298,33 +301,58 @@ export class MagnetWave extends GroundWave {
   /** Lump `k` hangs at (x, y, z) on its lines from (hx, hy, hz): said every tick too. */
   hold(k: number, hx: number, hy: number, hz: number, x: number, y: number, z: number, size: number, clock: number): void {
     const h = this.held[k]
+    if (!h?.prop) return
+    this.tether(k, hx, hy, hz, x, y, z)
+    h.prop.root.visible = true
+    poseShotProp(h.prop, x, y, z, 0, 0, 0, size, clock * 0.35 + k)
+  }
+
+  /** Just the lines, from (hx, hy, hz) to (x, y, z), bowed `arch` m: said every tick. */
+  tether(k: number, hx: number, hy: number, hz: number, x: number, y: number, z: number, power = 1, arch = 0.5): void {
+    const h = this.held[k]
     if (!h) return
     h.seen = 0.05
-    h.prop.root.visible = h.line.visible = true
-    poseShotProp(h.prop, x, y, z, 0, 0, 0, size, clock * 0.35 + k)
+    h.line.visible = true
+    h.mat.uniforms.uPower!.value = power
+    h.mat.uniforms.uArch!.value = arch
     ;(h.mat.uniforms.uA!.value as Vector3).set(hx, hy, hz)
     ;(h.mat.uniforms.uB!.value as Vector3).set(x, y, z)
   }
 
   /** Lumps hanging now. */
   get holding(): number {
-    return this.held.filter(h => h.seen > 0).length
+    return this.held.filter(h => h.line.visible).length
   }
 
   override update(dt: number, fx: Pick<Particles, 'emit'>): void {
     super.update(dt, fx)
     const f = this.field
     if (f.mesh.visible) {
+      // (What was said since the last update holds through this one, however long it is)
+      const to = f.seen > 0 ? f.want : 0
       f.seen -= dt
-      f.grow = Math.min(1, Math.max(0, f.grow + (f.seen > 0 ? dt : -dt) / PULL_S))
+      f.grow += Math.min(dt / PULL_S, Math.max(-dt / PULL_S, to - f.grow))
       f.mat.uniforms.uGrow!.value = f.grow
-      if (f.grow <= 0) f.mesh.visible = false
+      if (f.grow <= 1e-6 && f.seen <= 0) { f.grow = 0; f.mesh.visible = false }
     }
     for (const h of this.held) {
-      if (h.seen <= 0) continue
+      if (!h.line.visible) continue
+      if (h.seen <= 0) this.drop(h)
       h.seen -= dt
-      if (h.seen <= 0) h.prop.root.visible = h.line.visible = false
     }
+  }
+
+  private drop(h: { prop: ShotProp | null; line: Mesh; seen: number }): void {
+    h.seen = 0
+    h.line.visible = false
+    if (h.prop) h.prop.root.visible = false
+  }
+
+  override halt(): void {
+    super.halt()
+    this.field.grow = this.field.seen = 0
+    this.field.mesh.visible = false
+    for (const h of this.held) this.drop(h)
   }
 
   /** Sparks off the coil. */

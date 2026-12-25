@@ -5,6 +5,8 @@ import { DECOR, SECTOR_DECOR, type DecorKind } from '../models/decorProps'
 import type { SectorId } from './themes'
 import { RAIL_POST_H } from '../models/gantryCrane'
 import { liteDecor } from '../engine/sceneTier'
+import { trimFits } from '../engine/trimWatch'
+import { trimPick } from './wallTrim'
 
 /**
  * ─── Where each level's set dressing stands (#114) ───────────────────────────
@@ -297,9 +299,11 @@ const planDecorUncached = (map: MapData, sector: SectorId): DecorPlan => {
   const t: Terrain | undefined = map.terrain
   if (!t) return { props: [], cranes: [] }
   const plan = planDecorFull(map, sector, t)
-  // Lighter scenes (`engine/sceneTier.ts`): no set-dressing props, in the
-  // mesh and the sim alike. The cranes stay: one holds the tutorial's golem.
-  return liteDecor() ? { ...plan, props: [] } : plan
+  if (!liteDecor()) return plan
+  // Lighter scenes (`engine/sceneTier.ts`): no props on the floor, and some of
+  // the walls' above 25 fps (`wallTrim.ts`), in the mesh and the sim alike. The
+  // cranes stay: one holds the tutorial's golem.
+  return { ...plan, props: trimFits() ? plan.props.filter(p => p.face).filter((_, n) => trimPick(n)) : [] }
 }
 
 const planDecorFull = (map: MapData, sector: SectorId, t: Terrain): DecorPlan => {

@@ -22,6 +22,7 @@
           @click="wSlot = i"
         )
           span.ws-orb
+            WeaponIcon(v-if="profile.hero.slots[i]" :id="profile.hero.slots[i]")
           span.ws-name {{ profile.hero.slots[i] ? t(`weapon.${profile.hero.slots[i]}.name`) : t('hero.weaponSlot', { n: i + 1 }) }}
       div.wlist(v-if="profile.hero.weapons.length")
         button.wrow(
@@ -33,6 +34,7 @@
           @click="assign(w)"
         )
           span.ws-orb
+            WeaponIcon(:id="w")
           span.wr-name {{ t(`weapon.${w}.name`) }}
           span.wr-rank {{ t('hero.weaponRank', { n: weaponRank(profile.hero.weaponXp[w] ?? 0, WEAPONS[w]) }) }}
           span.wr-desc {{ t(`weapon.${w}.desc`) }}
@@ -115,6 +117,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
+import WeaponIcon from '@/components/icons/WeaponIcon.vue'
 import ItemDetail from './ItemDetail.vue'
 import { SLOT_ICON } from './gearFormat'
 import { compareItems, rivalFor } from '@/game/data/itemCompare'
@@ -328,11 +331,15 @@ const statRows = computed(() => {
     --plate-fill: #{tech-fill(var(--ui-gold), 22%)}
 .ws-orb
   flex: 0 0 auto
-  width: 20px
-  height: 20px
+  box-sizing: border-box
+  width: 34px
+  height: 34px
+  padding: 3px
   border-radius: 50%
-  background: radial-gradient(circle, #fff 0%, var(--wc, var(--ui-slate)) 70%)
-  box-shadow: 0 0 8px var(--wc, transparent)
+  border: 2px solid var(--wc, var(--ui-slate))
+  background: rgba(7, 13, 28, 0.7)
+.wrow .ws-orb
+  grid-row: 1 / 3
 .wlist
   display: flex
   flex-direction: column

@@ -294,7 +294,7 @@ export const DEMO_ORB = { x: 131, y: 50, core: [5, 9, 13], halo: [8.5, 15, 22] }
 /** The card's horizontal anchor: the shot's column, as a share of its width. */
 export const DEMO_ANCHOR = r4(DEMO_ORB.x / DEMO_W)
 /** Crosshair colours: inner ring, outer ring, its full-charge flicker, PERFECT. */
-export const DEMO_RING = { l1: '#c8ff7a', l2: '#7ff4ff', full: '#ffffff', full2: '#3cc8ff', perfect: '#ffd84a' } as const
+export const DEMO_RING = { l1: '#b4f55a', l2: '#5fe9ff', full: '#e9fdff', full2: '#8cf1ff', perfect: '#ffd84a' } as const
 /** The shots' looks (core, glow): a pellet, charge 1, charge 2, a PERFECT crit. */
 export const DEMO_SHOT = {
   pellet: ['#fff6b0', '#ffe066'],

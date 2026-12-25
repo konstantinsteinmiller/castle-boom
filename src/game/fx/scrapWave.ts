@@ -30,8 +30,8 @@ const METAL = ['#aab3c6', '#7d879c', '#a5603a'] as const
 const BRASS = '#d9a53a'
 
 
-/** A piece about 1 m long, round its own middle. */
-const chunk = (kind: number, rnd: () => number): Chunk => {
+/** A piece about 1 m long, round its own middle: 0 a board, 1 a crate's corner, 2 a plate, 3 a cog, 4 a nut, 5 a pipe. */
+export const scrapPiece = (kind: number, rnd: () => number): Chunk => {
   const pick = (a: readonly string[]): string => a[Math.floor(rnd() * a.length)]!
   if (kind === 0) {
     // A board, one end splintered
@@ -71,7 +71,7 @@ const chunk = (kind: number, rnd: () => number): Chunk => {
 }
 /** How often each kind comes: wood before all, it is his crates that break. */
 const MIX = [0, 1, 2, 0, 3, 1, 0, 4, 2, 5, 0, 1] as const
-const scrap = (k: number, rnd: () => number): Chunk => chunk(MIX[k % MIX.length]!, rnd)
+const scrap = (k: number, rnd: () => number): Chunk => scrapPiece(MIX[k % MIX.length]!, rnd)
 
 /** Where the wave's pieces lie, `per` a square metre: no gap to stand in. */
 export const scrapFeet = (per: number): Array<{ x: number; z: number; d: number }> => {

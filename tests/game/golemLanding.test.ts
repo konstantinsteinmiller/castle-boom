@@ -20,6 +20,13 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
+vi.mock('@/game/world/decor', async (orig) => {
+  const real = await orig<typeof import('@/game/world/decor')>()
+  return { ...real, planDecor: vi.fn(real.planDecor) }
+})
+
+import { planDecor } from '@/game/world/decor'
+import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { Mission, type MissionSetup } from '@/game/sim/mission'
 import { createEnemy, golemShielded } from '@/game/sim/enemies'
 import { baseStats } from '@/game/sim/stats'
@@ -52,13 +59,30 @@ describe('the tutorial crane golem', () => {
     e.offstage = true
     const crane = { unpark: () => {}, landed: () => {} }
     const g = m as unknown as { golemDrop: unknown; stepGolemDrop(dt: number): void }
-    g.golemDrop = { e, crane, falling: false, vy: 0 }
-    for (let i = 0; i < 240 && g.golemDrop; i++) g.stepGolemDrop(1 / 60)
+    g.golemDrop = { e, crane, falling: false, vy: 0, yaw: 0, t: -1 }
+    // It hangs a moment for him to see it, then falls all the way
+    g.stepGolemDrop(1 / 60)
+    expect(e.y).toBe(3)
+    const ys: number[] = []
+    for (let i = 0; i < 240 && g.golemDrop; i++) { g.stepGolemDrop(1 / 60); ys.push(e.y) }
+    expect(ys.filter(y => y > 0 && y < 3).length).toBeGreaterThan(10)
     expect(g.golemDrop).toBeNull()
     expect(e.offstage).toBe(false)
     expect(e.dormant).toBe(false)
     expect(e.awake).toBe(true)
     // Still untouchable through its unfold, as anywhere else.
     expect(golemShielded(e)).toBe(true)
+  })
+
+  it('with no crane over its room stands there from the start, as a machine and not a crate', () => {
+    const e = createEnemy('golem', 1, 30, 30, 9)
+    e.callsDrone = true
+    const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, {
+      map: { ...generateWakeUpCall(1), rooms: [] }, setup: { sector: 'scrapyard', tutorial: true }, nav: { props: [] }, enemies: [e], golemDrop: null, roomCranes: []
+    }) as unknown as { setupDressing(): void; golemDrop: unknown }
+    vi.mocked(planDecor).mockReturnValueOnce({ props: [], cranes: [] })
+    m.setupDressing()
+    expect(m.golemDrop).toBeNull()
+    expect([e.dormant, e.offstage ?? false, e.hang, golemShielded(e)]).toEqual([false, false, undefined, false])
   })
 })

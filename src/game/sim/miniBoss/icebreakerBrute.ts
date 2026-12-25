@@ -1,4 +1,5 @@
 import { Group, Object3D, Quaternion, Vector3 } from 'three'
+import { TELE_RED } from '../../fx/teleRing'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { PLAYER_R } from '../constants'
@@ -183,7 +184,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: Attack, room: Roo
       }
       m.lanes.push({ ax, az, len, hit: false, next: 1.2 })
       const life = e.teleDur + len / SPIKE_SPEED + 0.15
-      for (let s = 1.4; s <= len; s += 1.3) w.markers.spawn(e.x + ax * s, e.z + az * s, SPIKE_HALF, life)
+      w.markers.lane(e.x + ax, e.z + az, e.x + ax * len, e.z + az * len, SPIKE_HALF, life, null, TELE_RED, { hold: life - e.teleDur })
     }
     w.sfx('alert', e.x, e.z)
   } else if (a === 'boulder') {
@@ -304,7 +305,7 @@ const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
   w.shake(0.3)
   w.sfx('explode', m.bx, m.bz)
   if (e.state !== 'dead' && near(w, m.bx, m.bz, BOULDER_R)) {
-    w.hitPlayer(e, e.dmg, { blockable: false, fromX: m.bx, fromZ: m.bz, kind: 'aoe' })
+    w.hitPlayer(e, e.dmg, { blockable: false, fromX: m.bx, fromZ: m.bz, kind: 'aoe', lob: true })
   }
 }
 

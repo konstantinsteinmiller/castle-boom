@@ -20,6 +20,8 @@ import { perfFlag } from '@/use/perfVariants'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { decorParts } from '../models/decorProps'
 import { indexRuns } from './indexRuns'
+import { showTrimRange, trimPick, trimRange, wallTrim, type TrimRange } from './wallTrim'
+import { trimFits } from '../engine/trimWatch'
 
 /** Baseline arm (`?perf=frames-legacy`): a group of three meshes per door
  *  frame, as before 2026-12-21. */
@@ -86,6 +88,8 @@ export const buildClimbLevel = async (
   /** Lighter scenes (`engine/sceneTier.ts`): no purely decorative parts. The
    *  random draws still happen, so the level is the same level. */
   const LITE = liteDecor()
+  /** …but for the share of the walls' it has above 25 fps (`wallTrim.ts`). */
+  const TRIM = LITE && trimFits()
   const WEAK_PIT = weakPit()
   const templates = new Map<string, BufferGeometry>()
   const piece = (key: string, make: () => BufferGeometry): BufferGeometry => {
@@ -244,7 +248,7 @@ export const buildClimbLevel = async (
   const snowy = theme.id === 'cryo'
   const pitKindAt = (k: number) => pitKindOf(t, roomOf(k))
 
-  type Parts = { ink: Map<number, BufferGeometry>; batches: QuadBatch[]; decor: BufferGeometry[][]; glows: BufferGeometry[][]; lava: BufferGeometry[][] }
+  type Parts = { ink: Map<number, BufferGeometry>; batches: QuadBatch[]; decor: BufferGeometry[][]; glows: BufferGeometry[][]; trim: BufferGeometry[][]; trimGlow: BufferGeometry[][]; lava: BufferGeometry[][] }
   /** The set dressing's vertex runs by prop index, filled by the pass that builds its room. */
   const dressRuns: Array<{ room: number; toon: [number, number]; glow: [number, number] } | null | undefined> = []
 
@@ -262,6 +266,15 @@ export const buildClimbLevel = async (
     const lava: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     // A light build's walls have no trim to carry an outline: their lines alone.
     const inkWalls: InkWall[] = []
+    // A light build's trim, apart: it is merged behind the room's decoration.
+    const trim: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+    const trimGlow: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+    const hung = new Array<number>(nRooms).fill(0)
+    /** Where a pipe or a light strip of room `o` goes: a light build keeps some. */
+    const some = (o: number, to: BufferGeometry[][], lite: BufferGeometry[][]): BufferGeometry[] | null =>
+      !LITE ? to[o]! : TRIM && trimPick(hung[o]!++) ? lite[o]! : null
+    /** Where a window's frame goes. */
+    const frame = (o: number): BufferGeometry[] | null => !LITE ? decor[o]! : TRIM ? trim[o]! : null
     // Corner pilasters, deduplicated: the lowest foot and highest top seen.
     // Each corner also counts the wall runs meeting at it (`axes`: 1 along x,
     // 2 along z) and whether any of them is a room's: a straight joint inside a
@@ -476,12 +489,12 @@ export const buildClimbLevel = async (
               const wz = mz + e.n[2] * 0.09
               const top = low + WIN_TOP
               const sill = low + WIN_SILL
-              if (!LITE) decor[o]!.push(xform(piece('winLintel', () => paint(rbox(CELL, 0.2, 0.28, 0.4), theme.trim)), [wx, top + 0.1, wz]))
-              if (!LITE) decor[o]!.push(xform(piece('winSill', () => paint(rbox(CELL + 0.1, 0.14, 0.44, 0.4), theme.trim)), [wx + e.n[0] * 0.07, sill - 0.07, wz + e.n[2] * 0.07]))
+              frame(o)?.push(xform(piece('winLintel', () => paint(rbox(CELL, 0.2, 0.28, 0.4), theme.trim)), [wx, top + 0.1, wz]))
+              frame(o)?.push(xform(piece('winSill', () => paint(rbox(CELL + 0.1, 0.14, 0.44, 0.4), theme.trim)), [wx + e.n[0] * 0.07, sill - 0.07, wz + e.n[2] * 0.07]))
               for (const sx of [-1, 1]) {
                 // (A window of several cells has uprights at its ends only.)
                 if (windowFaces.has(`${K(i + sx, j)}:${e.di},${e.dj}`)) continue
-                if (!LITE) decor[o]!.push(xform(piece('winPost', () => paint(rbox(0.18, WIN_TOP - WIN_SILL, 0.28, 0.4), theme.trim)), [wx + sx * (CELL / 2 - 0.09), (top + sill) / 2, wz]))
+                frame(o)?.push(xform(piece('winPost', () => paint(rbox(0.18, WIN_TOP - WIN_SILL, 0.28, 0.4), theme.trim)), [wx + sx * (CELL / 2 - 0.09), (top + sill) / 2, wz]))
               }
             }
             if (mine) {
@@ -503,7 +516,7 @@ export const buildClimbLevel = async (
               } else if (c === Cell.Room && rng() < 0.45) {
                 if (mine) {
                   const accent = look?.accent ?? theme.accent
-                  if (!LITE) glows[o]!.push(xform(piece(`strip${accent}`, () => paint(cap(0.07, 1.1, 8, 2), accent)), [mx + e.n[0] * 0.12, fy + (ramp ? 3.6 : 2.95), mz + e.n[2] * 0.12], rotAlong))
+                  some(o, glows, trimGlow)?.push(xform(piece(`strip${accent}`, () => paint(cap(0.07, 1.1, 8, 2), accent)), [mx + e.n[0] * 0.12, fy + (ramp ? 3.6 : 2.95), mz + e.n[2] * 0.12], rotAlong))
                 }
               } else if (rng() < 0.25) {
                 // Over head height, both ends back in the wall (`wallPipe.ts`);
@@ -512,7 +525,7 @@ export const buildClimbLevel = async (
                 if (mine) {
                   let clear = py !== null
                   for (let m = 1; clear && m < bands; m++) if (Math.abs(low + (topY - low) * m / bands - py!) < 0.3) clear = false
-                  if (clear && !LITE) decor[o]!.push(...wallPipe(mx, mz, e.n, py!, alongX, theme.pipe, theme.pilaster))
+                  if (clear) some(o, decor, trim)?.push(...wallPipe(mx, mz, e.n, py!, alongX, theme.pipe, theme.pilaster))
                 }
               }
             }
@@ -611,11 +624,13 @@ export const buildClimbLevel = async (
       const o = owner[p.face ? Number(p.face.split(':')[0]) : K(Math.floor(p.x / CELL), Math.floor(p.z / CELL))]!
       if (o < 0 || !keep(o)) continue
       const parts = decorParts(p.kind)
-      const t0 = vertsOf(decor[o]!)
-      const g0 = vertsOf(glows[o]!)
-      for (const g of parts.toon) decor[o]!.push(xform(g, [p.x, p.y, p.z], [0, p.yaw, 0]))
-      for (const g of parts.glow) glows[o]!.push(xform(g, [p.x, p.y, p.z], [0, p.yaw, 0]))
-      dressRuns[n] = { room: o, toon: [t0, vertsOf(decor[o]!) - t0], glow: [g0, vertsOf(glows[o]!) - g0] }
+      const toon = LITE ? trim[o]! : decor[o]!
+      const glow = LITE ? trimGlow[o]! : glows[o]!
+      const t0 = vertsOf(toon)
+      const g0 = vertsOf(glow)
+      for (const g of parts.toon) toon.push(xform(g, [p.x, p.y, p.z], [0, p.yaw, 0]))
+      for (const g of parts.glow) glow.push(xform(g, [p.x, p.y, p.z], [0, p.yaw, 0]))
+      dressRuns[n] = { room: o, toon: [t0, vertsOf(toon) - t0], glow: [g0, vertsOf(glow) - g0] }
       await slice()
     }
     await slice()
@@ -803,7 +818,17 @@ export const buildClimbLevel = async (
       glows[o]!.push(xform(piece('rewardRing', () => paint(torus(0.62, 0.05, 6, 24), '#8dff7a')), [r.x, r.y + 0.15, r.z], [Math.PI / 2, 0, 0]))
     }
     await slice()
-    return { batches, decor, glows, lava, ink: wallInk(inkWalls, keep) }
+    if (TRIM) for (const [o, gs] of wallTrim(inkWalls, keep, theme, snowy)) trim[o]!.push(...gs)
+    // (A prop's vertex run counts from its mesh's start: past the decoration.)
+    if (LITE) {
+      for (const run of dressRuns) {
+        if (!run || !keep(run.room)) continue
+        run.toon[0] += vertsOf(decor[run.room]!)
+        run.glow[0] += vertsOf(glows[run.room]!)
+      }
+    }
+    await slice()
+    return { batches, decor, glows, trim, trimGlow, lava, ink: wallInk(inkWalls, keep) }
   }
 
   // ── Secret false walls: a striped slab over the alcove's mouth, each its
@@ -867,6 +892,9 @@ export const buildClimbLevel = async (
     bounds.push({ x: 0, z: 0, r: 0 })
     root.add(g, sh)
   }
+  /** The meshes with a light build's trim at their end, and whether it is drawn. */
+  const trims: TrimRange[] = []
+  let trimShown = true
   /** Put the rooms' built geometry into their groups. */
   const assemble = async (parts: Parts, ids: readonly number[], slice: Slice, onProgress?: (f01: number) => void): Promise<void> => {
     let n = 0
@@ -880,8 +908,9 @@ export const buildClimbLevel = async (
         bounds[r] = { x: bs.center.x, z: bs.center.z, r: bs.radius }
       }
       await slice()
-      if (parts.decor[r]!.length) {
-        const dg = merge(parts.decor[r]!)
+      if (parts.decor[r]!.length + parts.trim[r]!.length) {
+        const dg = merge([...parts.decor[r]!, ...parts.trim[r]!])
+        if (parts.trim[r]!.length) trims.push(trimRange(dg, parts.decor[r]!))
         dg.computeBoundingSphere()
         decorGeo[r] = dg
         g.add(still(new Mesh(dg, toonVC())))
@@ -890,13 +919,15 @@ export const buildClimbLevel = async (
         g.add(ol)
       }
       await slice()
-      if (parts.glows[r]!.length) {
-        const gg = merge(parts.glows[r]!)
+      if (parts.glows[r]!.length + parts.trimGlow[r]!.length) {
+        const gg = merge([...parts.glows[r]!, ...parts.trimGlow[r]!])
+        if (parts.trimGlow[r]!.length) trims.push(trimRange(gg, parts.glows[r]!))
         glowGeo[r] = gg
         g.add(still(new Mesh(gg, glowVC())))
       }
       const lines = parts.ink.get(r)
       if (lines) g.add(inkMesh(lines))
+      if (!trimShown) for (const x of trims) showTrimRange(x, false)
       if (parts.lava[r]!.length) g.add(new Mesh(merge(parts.lava[r]!), lavaMaterial()))
       secretWalls.forEach((w, k) => { if (secretOwner[k] === r) g.add(w) })
       onProgress?.(++n / ids.length)
@@ -968,6 +999,13 @@ export const buildClimbLevel = async (
     }
   }
   if (secretWalls.length) out.secretWalls = secretWalls
+  if (LITE) {
+    out.showTrim = (on: boolean): void => {
+      if (on === trimShown) return
+      trimShown = on
+      for (const x of trims) showTrimRange(x, on)
+    }
+  }
   out.breakDecor = (n: number): void => {
     const run = dressRuns[n]
     if (!run) return

@@ -1,0 +1,77 @@
+import { Color, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
+import { rbox, rcyl, torus, xform, paint, merge } from '../kit'
+import { toonVC, outlineMat } from '../toon'
+
+/**
+ * ─── A plate on a wall to shoot ──────────────────────────────────────────────
+ *
+ * Light switches, crusher levers and polarity panels are one thing to the
+ * player, so they look like one: a bolted housing, a dark dish, and round it
+ * the three arcs that mean "here" in every mark of the game
+ * (`fx/floorTell.ts`), lit in the colour of what it does now. The sign in the
+ * dish says which kind it is: `power` for a switch, `magnet` for a rail's pull.
+ */
+export type TargetSign = 'power' | 'magnet'
+
+const HOUSING = '#6b7389'
+const DISH = '#191c2b'
+const BOLT = '#c9d0e0'
+const NORTH = '#ff4a5e'
+const SOUTH = '#4f86ff'
+const PALE = '#eef2fb'
+
+const TAU = Math.PI * 2
+const arc = (r: number, thick: number, from: number, len: number, seg: number): BufferGeometry =>
+  xform(torus(r, thick, 6, seg, len), [0, 0, 0], [0, 0, from])
+
+const cache = new Map<TargetSign, { body: BufferGeometry; lit: BufferGeometry }>()
+
+const geoOf = (sign: TargetSign): { body: BufferGeometry; lit: BufferGeometry } => {
+  let g = cache.get(sign)
+  if (g) return g
+  const body: BufferGeometry[] = [
+    xform(paint(rbox(1.08, 1.08, 0.12, 0.3, 16, 8), HOUSING), [0, 0, 0.04]),
+    xform(paint(rcyl(0.47, 0.08, 0.025, 28, 2), DISH), [0, 0, 0.11], [Math.PI / 2, 0, 0]),
+    ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, y]) =>
+      xform(paint(rcyl(0.05, 0.05, 0.02, 8, 1), BOLT), [x * 0.43, y * 0.43, 0.105], [Math.PI / 2, 0, 0]))
+  ]
+  const lit: BufferGeometry[] = [0, 1, 2].map(k => xform(arc(0.39, 0.038, Math.PI / 2 + 0.2 + (k * TAU) / 3, TAU / 3 - 0.4, 12), [0, 0, 0.165]))
+  if (sign === 'power') {
+    // A power sign: a ring open at the top, a bar through the gap
+    lit.push(xform(arc(0.17, 0.034, Math.PI / 2 + 0.62, TAU - 1.24, 18), [0, -0.02, 0.165]))
+    lit.push(xform(rbox(0.066, 0.21, 0.066, 0.4, 8, 6), [0, 0.13, 0.17]))
+  } else {
+    // A horseshoe: one leg red, one blue, pale tips
+    const z = 0.18
+    body.push(
+      xform(paint(torus(0.13, 0.055, 8, 8, Math.PI / 2), SOUTH), [0, 0.03, z]),
+      xform(paint(torus(0.13, 0.055, 8, 8, Math.PI / 2), NORTH), [0, 0.03, z], [0, 0, Math.PI / 2]),
+      xform(paint(rcyl(0.055, 0.12, 0.005, 10, 1), SOUTH), [0.13, -0.03, z]),
+      xform(paint(rcyl(0.055, 0.12, 0.005, 10, 1), NORTH), [-0.13, -0.03, z]),
+      xform(paint(rcyl(0.056, 0.08, 0.012, 10, 1), PALE), [0.13, -0.13, z]),
+      xform(paint(rcyl(0.056, 0.08, 0.012, 10, 1), PALE), [-0.13, -0.13, z])
+    )
+  }
+  g = { body: merge(body), lit: merge(lit.map(q => paint(q, '#ffffff'))) }
+  cache.set(sign, g)
+  return g
+}
+
+export interface WallTarget {
+  root: Group
+  /** The arcs' light (and a switch's sign). */
+  ring: MeshBasicMaterial
+}
+
+/** One facing +Z (the caller turns it into the room). */
+export const buildWallTarget = (sign: TargetSign, color: string): WallTarget => {
+  const geo = geoOf(sign)
+  const root = new Group()
+  root.add(new Mesh(geo.body, toonVC()))
+  const o = new Mesh(geo.body, outlineMat(0.022))
+  o.renderOrder = -1
+  root.add(o)
+  const ring = new MeshBasicMaterial({ color: new Color(color), toneMapped: false })
+  root.add(new Mesh(geo.lit, ring))
+  return { root, ring }
+}

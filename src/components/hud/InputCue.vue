@@ -1,5 +1,5 @@
 <template lang="pug">
-  //- A desktop's mouse under the crosshair, bouncing under a yellow arrow,
+  //- A desktop's mouse under the crosshair, bouncing under a gold arrow,
   //- when the game shows the one input that matters right now (on a phone
   //- the HUD button itself bounces under yellow arrows: `ActionButtons`):
   //- - the block lesson's held shot (`hud.blockCue`): time stands still with
@@ -11,7 +11,7 @@
   div.input-cue(v-if="cue" :class="{ key: cue === 'space' }" aria-hidden="true")
     div.bounce
       PressCue.press(v-if="hud.blockCue || cue === 'space'")
-      span.arrow(v-else)
+      CueArrow.arrow(v-else)
       InputGlyph(v-if="cue === 'space'" kind="key" code="Space" :wide="true")
       InputGlyph(v-else kind="mouse" v-bind="cue")
 </template>
@@ -21,6 +21,7 @@ import { computed } from 'vue'
 import { hud } from '@/game/state/hud'
 import InputGlyph from './InputGlyph.vue'
 import PressCue from './PressCue.vue'
+import CueArrow from './CueArrow.vue'
 
 const cue = computed(() => {
   if (hud.phase !== 'play' || hud.device !== 'mouse') return null
@@ -41,7 +42,7 @@ const cue = computed(() => {
   height: clamp(70px, 14vmin, 120px)
   transform: translate(-50%, 0)
   pointer-events: none
-  filter: drop-shadow(0 0 12px rgba(255, 216, 74, 0.9)) drop-shadow(0 3px 0 rgba(20, 26, 51, 0.6))
+  filter: drop-shadow(0 3px 0 rgba(20, 26, 51, 0.6))
   :deep(.glyph)
     height: 100%
 // The Space bar is wide and flat: a lower glyph keeps it the mouse's width.
@@ -51,29 +52,24 @@ const cue = computed(() => {
 .bounce
   position: relative
   height: 100%
-  animation: block-cue-bounce 0.6s ease-in-out infinite
-// The yellow hint arrow over it, tip down, as on the touch button.
+  animation: block-cue-bounce 1s ease-in-out infinite
+// The gold hint arrow over it, tip down, as on the touch button.
 .arrow
   position: absolute
   left: 50%
-  bottom: calc(100% + 6px)
-  width: 0
-  height: 0
-  border-left: 17px solid transparent
-  border-right: 17px solid transparent
-  border-top: 30px solid #ffd84a
+  bottom: calc(100% + 8px)
+  width: 34px
   transform: translateX(-50%)
-  filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.95)) drop-shadow(0 2px 0 rgba(20, 26, 51, 0.7))
 // The block's press glyph over it: an arrow onto a bar, once.
 .press
   position: absolute
   left: 50%
-  bottom: calc(100% + 6px)
-  width: 42px
+  bottom: calc(100% + 8px)
+  width: 48px
   transform: translateX(-50%)
 @keyframes block-cue-bounce
   50%
-    transform: translateY(-10px) scale(1.08)
+    transform: translateY(-5px)
 @media (prefers-reduced-motion: reduce)
   .bounce
     animation: none

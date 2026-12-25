@@ -245,7 +245,8 @@ export class RoomCrane {
       if (this.refillT <= 0 && !this.job) this.refill()
       else if (this.refillT <= 0) this.refillT = 0.5
     }
-    c.setDrop(HOOK_DROP + Math.sin(time * 0.7 + this.cx) * 0.05)
+    // (Still while it holds the golem, which hangs where it was hung)
+    c.setDrop(HOOK_DROP + (this.parked ? 0 : Math.sin(time * 0.7 + this.cx) * 0.05))
     const j = this.job
     if (j) {
       if (!j.falling) {

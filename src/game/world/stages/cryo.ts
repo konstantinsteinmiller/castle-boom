@@ -96,6 +96,9 @@ export const generateGlacier = (seed: number): MapData => {
   b.crumble(15, 4, TOP, 1, 1)
   b.checkpoint(10, 4, YAW_PX, [[10, 2], [10, 3], [10, 4], [10, 5], [10, 6]])
   b.foe('turret', 16, 6, YAW_NX, [16, 6, 16, 6])
+  // A Bulwark stands before the spur with the bolts: past its shield to the
+  // reward, or by it along the walkway.
+  b.foe('ground', spur, 3, YAW_PZ, [spur, 3, spur, 4], undefined, 'bulwark')
   b.corridor(17, 4, 1, 0, 2, TOP)
 
   // ── 3 Frost lane ──────────────────────────────────────────────────────────

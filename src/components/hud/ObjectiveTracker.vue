@@ -1,6 +1,8 @@
 <template lang="pug">
   div.obj(v-if="hud.objectiveKey && hud.phase !== 'hub'" :class="{ done: hud.objectiveDone }" data-zone="objective")
-    div.obj-head
+    //- A new objective: the card goes green, and back to its own colour.
+    span.obj-flash(v-if="fresh" :key="fresh" aria-hidden="true")
+    div.obj-head(:key="`h${fresh}`" :class="{ fresh }")
       span.dot
       span.label {{ hud.objectiveDone ? t('objective.complete') : t('objective.title') }}
     div.obj-body
@@ -53,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { hud } from '@/game/state/hud'
 import { resolveParams } from '@/game/state/i18nParams'
@@ -82,6 +84,26 @@ const bossId = computed<BossId | null>(() => {
   return q && BOSS_OBJECTIVES.includes(hud.objectiveKey) ? SECTOR_BY_ID[q.sector].boss as BossId : null
 })
 const bossName = computed(() => (bossId.value ? t(`boss.${bossId.value}`) : ''))
+/** Counts the changes of objective while the last one is still announced (0:
+ *  nothing new): the head blinks and the card is green for 2 s, then both
+ *  settle over 2 s more (owner, 2026-12-25). */
+const FRESH_MS = 4000
+const fresh = ref(0)
+let freshN = 0
+let freshTimer: number | null = null
+const calm = (): void => {
+  if (freshTimer !== null) clearTimeout(freshTimer)
+  freshTimer = null
+  fresh.value = 0
+}
+watch(() => (hud.phase === 'hub' || hud.objectiveDone ? '' : hud.objectiveKey), (key) => {
+  calm()
+  if (!key) return
+  fresh.value = ++freshN
+  freshTimer = window.setTimeout(calm, FRESH_MS + 100)
+})
+onUnmounted(calm)
+
 const text = computed(() => {
   if (hud.objectiveDone) return t('objective.beamOutHint')
   const params = resolveParams(t, hud.objectiveParams)
@@ -126,6 +148,31 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
   &.done
     --obj-tone: var(--ui-ok)
     filter: drop-shadow(0 0 0.6em rgba(141, 255, 122, 0.35))
+// Green for 2 s, then 2 s back: a plate of its own over the card's, so only its
+// opacity moves.
+.obj-flash
+  position: absolute
+  inset: 0
+  z-index: -1
+  pointer-events: none
+  opacity: 0
+  animation: obj-green 4s linear both
+  +tech-plate(#8dff7a, linear-gradient(180deg, #146030, #0e4522), 0.55rem, var(--ui-edge), false)
+@keyframes obj-green
+  0%
+    opacity: 0
+  4%, 50%
+    opacity: 1
+  100%
+    opacity: 0
+// "Target" blinks between orange and green, slow enough to be no flicker.
+.obj-head.fresh
+  animation: obj-blink 0.8s step-end 5
+@keyframes obj-blink
+  0%
+    color: #ffc04a
+  50%
+    color: #a8ff8f
 .obj-head
   display: flex
   align-items: center
@@ -178,8 +225,10 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
     transform: none
     filter: none
 @media (prefers-reduced-motion: reduce)
-  .obj-text
+  .obj-text, .obj-head.fresh
     animation: none
+  .obj-head.fresh
+    color: #ffc04a
 @keyframes portrait-in
   from
     opacity: 0

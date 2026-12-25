@@ -1,6 +1,6 @@
 import { Group, Quaternion, type Mesh, type Object3D, type Scene } from 'three'
 import { buildBossRig, isHdBoss, poseBoss } from '../models/bosses'
-import { pose, type Rig } from '../models/kit'
+import { dropGeometry, pose, type Rig } from '../models/kit'
 import { buildCrate, type PropMesh } from '../models/props'
 import { makeBlobShadow } from '../fx/markers'
 import { THEMES } from '../world/themes'
@@ -301,7 +301,7 @@ export class ScrapperCameo {
     this.root.removeFromParent()
     this.shade.removeFromParent()
     this.shade.geometry.dispose()
-    this.rig.root.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose() })
+    dropGeometry(this.rig.root)
     this.rig.material.dispose()
     this.rig.glowMaterial.dispose()
     for (const c of this.crates) {

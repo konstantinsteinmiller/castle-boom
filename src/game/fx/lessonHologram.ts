@@ -1,7 +1,9 @@
 import {
-  AdditiveBlending, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
-  Quaternion, RingGeometry, SphereGeometry, Vector3, type Object3D
+  AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  Quaternion, RingGeometry, SphereGeometry, Vector3, type BufferGeometry, type Object3D
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { FloorTell } from './floorTell'
 import { buildHero, buildViewmodel, animateHeroIdle, animateHeroWalk, animateHeroHop, heroFeet, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
 import { buildEnemyRig, poseHeli, poseTrooper, poseHopper } from '../models/enemies'
 import { pose, poseToward, nudge, atDetail, type Rig } from '../models/kit'
@@ -111,9 +113,13 @@ const holoRig = (rig: Rig, mat: MeshBasicMaterial): Rig => {
   return rig
 }
 
+/** A ring of light: three arcs, as a friendly mark's are drawn (`floorTell.ts`), round at any size. */
+const lightRing = (inner: number, outer: number): BufferGeometry =>
+  mergeGeometries([0, 1, 2].map(k => new RingGeometry(inner, outer, 32, 1, (k + 0.09) * TAU / 3, 0.82 * TAU / 3)))!
+
 /** A thin ring flat over the floor, under an actor's feet. */
 const feetRing = (mat: MeshBasicMaterial): Mesh => {
-  const m = new Mesh(new RingGeometry(HOLO_FEET_R * 0.8, HOLO_FEET_R, 32, 1), mat)
+  const m = new Mesh(lightRing(HOLO_FEET_R * 0.86, HOLO_FEET_R), mat)
   m.rotation.x = -Math.PI / 2
   m.position.y = HOLO_FEET_Y
   return m
@@ -344,7 +350,7 @@ export class LessonHologram {
     this.orb.visible = false
     this.root.add(this.orb)
     // The Stomper's landing ring, the gel's heal ring.
-    this.ring = new Mesh(new RingGeometry(0.8, 1, 40, 1), this.fx)
+    this.ring = new Mesh(lightRing(0.88, 1), this.fx)
     this.ring.rotation.x = -Math.PI / 2
     this.ring.visible = false
     this.root.add(this.ring)
@@ -360,7 +366,7 @@ export class LessonHologram {
         this.shots.push(s)
         this.root.add(s)
         for (let r = 0; r < 2; r++) {
-          const h = new Mesh(new RingGeometry(0.55, 0.7, 32, 1), this.fx)
+          const h = new Mesh(lightRing(0.6, 0.7), this.fx)
           h.visible = false
           this.halos.push(h)
           this.root.add(h)
@@ -1062,13 +1068,15 @@ export const ARM_HOLO_FOR = 5
 /**
  * The copied weapon, shown (#D26): the moment the boss falls, Flux's arm in
  * the new weapon's colours (the red flame arm for the Flame Wave) hangs in
- * front of him as a hologram, turning on a light ring, for ARM_HOLO_FOR; it
+ * front of him as a hologram, turning over its emitter, for ARM_HOLO_FOR; it
  * grows in and shrinks away. A beam-out clears it at once (`dispose`).
  */
 export class ArmHologram {
   readonly root = new Group()
   private readonly arm: Group
-  private readonly ringMat: MeshBasicMaterial
+  /** The emitter it hangs over: two marks turning against each other, and their light. */
+  private readonly rings = [new FloorTell().disc(0.62), new FloorTell().disc(0.42)] as const
+  private readonly beam: MeshBasicMaterial
   private t = 0
 
   constructor(colors: HeroColors, ringColor: string) {
@@ -1079,11 +1087,19 @@ export class ArmHologram {
     this.arm.scale.setScalar(1.9)
     this.arm.rotation.set(0.35, 0, 0)
     this.root.add(this.arm)
-    this.ringMat = new MeshBasicMaterial({ color: new Color(ringColor), transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-    const ring = new Mesh(new RingGeometry(0.75, 0.9, 40, 1), this.ringMat)
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = -0.55
-    this.root.add(ring)
+    const c = new Color(ringColor)
+    this.rings.forEach((r, k) => {
+      r.look('safe', c).mesh.position.y = -0.55 - 0.03 * k
+      this.root.add(r.mesh)
+    })
+    // Its light, gone half way up the arm
+    const cone = new CylinderGeometry(0.34, 0.57, 0.6, 40, 1, true).translate(0, -0.25, 0)
+    const p = cone.getAttribute('position')
+    const lit = new Float32Array(p.count * 3)
+    for (let k = 0; k < p.count; k++) lit.fill(p.getY(k) < -0.25 ? 1 : 0, k * 3, k * 3 + 3)
+    cone.setAttribute('color', new BufferAttribute(lit, 3))
+    this.beam = new MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
+    this.root.add(new Mesh(cone, this.beam))
     this.root.scale.setScalar(0.01)
   }
 
@@ -1102,12 +1118,15 @@ export class ArmHologram {
     this.root.scale.setScalar(Math.max(0.01, k))
     this.arm.rotation.y = t * 1.2
     this.arm.position.y = Math.sin(t * 2) * 0.06
-    this.ringMat.opacity = (0.55 + 0.3 * Math.sin(t * 6)) * k
+    this.rings[0].set(0, t * 1.4, k)
+    this.rings[1].set(0, 40 - t * 2, k)
+    this.beam.opacity = (0.13 + 0.03 * Math.sin(t * 6)) * k
     return t < ARM_HOLO_FOR
   }
 
   dispose(): void {
     this.root.removeFromParent()
-    this.ringMat.dispose()
+    for (const r of this.rings) r.mesh.material.dispose()
+    this.beam.dispose()
   }
 }

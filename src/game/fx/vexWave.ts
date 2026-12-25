@@ -1,5 +1,6 @@
 import { Color, CustomBlending, DoubleSide, FrontSide, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type BufferGeometry, type IUniform } from 'three'
 import { sceneQuality } from '../engine/quality'
+import { TELL_GLSL } from './floorTell'
 import { GroundWave } from './groundWave'
 import { sheet, ticking } from './neonWave'
 import type { Particles } from './particles'
@@ -160,19 +161,22 @@ uniform float uLive; // 0 the warning, 1 the beam is on
 uniform float uDue;  // 0..1: how near it is
 varying vec2 vAt;
 varying float vWide;
+${TELL_GLSL}
 void main() {
   float x = abs(vAt.x);
   float edge = 1.0 - smoothstep(0.05, 0.11, (1.0 - x) * vWide);
   float ends = smoothstep(1.0, 1.7, vAt.y) * (1.0 - smoothstep(uLong - 0.8, uLong, vAt.y));
-  // Before: arrows running out along it, filling up. Then: alight under the beam
-  float v = fract((vAt.y + x * vWide * 0.8) * 0.7 - uTime * 3.2);
-  float chev = smoothstep(0.0, 0.06, v) * (1.0 - smoothstep(0.40, 0.46, v)) * step(x, 0.86);
-  float full = 1.0 - smoothstep(uDue * uLong - 0.3, uDue * uLong, vAt.y);
-  float warn = max(edge * 0.9, chev * (0.22 + 0.4 * full) + 0.14 * full);
+  // Before: the mark of a strike to come. Then: alight under the beam
+  if (uLive < 0.5) {
+    vec4 t = tellLane(uRed, vec2(x * vWide, vAt.y - 1.05), vWide - 0.05, uLong - 1.1, uDue, 0.0, uTime, 0.0);
+    t.a *= uGrow;
+    tellOut(t);
+    return;
+  }
   float heat = 1.0 - x;
   float lit = max(edge * 0.75, 0.16 + 0.75 * heat * heat * (0.8 + 0.2 * sin(vAt.y * 5.0 - uTime * 27.0)));
   vec3 c = mix(uRed, uHot, uLive * smoothstep(0.55, 1.0, heat) * 0.8);
-  lay(c, mix(warn, lit, uLive) * ends * uGrow);
+  lay(c, lit * ends * uGrow);
 }
 `
 

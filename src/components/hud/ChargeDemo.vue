@@ -377,7 +377,6 @@ onUnmounted(() => off?.())
   stroke-width: 4
 .cd-e1, .cd-l1, .cd-e2, .cd-l2
   fill: none
-  stroke-linecap: round
 .cd-e1
   stroke: #141a33
   stroke-width: 10

@@ -1,3 +1,4 @@
+import { FloorTell } from '../fx/floorTell'
 import { ngHpMul, ngTempo, ngFollowUp } from './ngPlus'
 import { bossTempoMul, nextBossTempo, tempoExempt } from './bossTempo'
 import { planDecor } from '../world/decor'
@@ -7,9 +8,11 @@ import { RepairCrews } from './repairDrones'
 import { SQUASH_HAZARDS, SQUASH_DUR, SQUASH_LIFT, SQUASH_SPRING, SQUASH_FLAT_W, SQUASH_FLAT_Y, squashY } from './squash'
 import {
   Scene, PerspectiveCamera, Fog, HemisphereLight, DirectionalLight, Color, Vector3, Vector2,
-  Mesh, RingGeometry, CylinderGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide, Group, AmbientLight,
+  Mesh, CylinderGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide, Group, AmbientLight,
   Frustum, Matrix4, Sphere, WebGLRenderTarget, Quaternion, Euler, Shape, ShapeGeometry, type Object3D
 } from 'three'
+import { BOSS_WARM_R, bossDrawables, drawAlone } from './bossWarm'
+import { BOSS_WARM_LEGACY, compileAhead } from '../engine/compileAhead'
 import type { GameMode } from '../engine/app'
 import { buildCityscape, CITY_BAKED, type Cityscape } from '../world/cityscape'
 import { batchDoors, type DoorBatch } from '../models/doorBatch'
@@ -43,13 +46,14 @@ import { buildSlideMarks } from '../fx/slideMarks'
 import { buildLevel, buildWallPlug, doorFramePos, SKY_FAR, type LevelMeshes } from '../world/levelMesh'
 import { roomSightSteps } from '../world/roomSight'
 import { THEMES, type Theme, type SectorId } from '../world/themes'
-import { buildDoor, buildTeleporter, type DoorMesh, type PadMesh } from '../models/props'
+import { buildDoor, buildTeleporter, eyeBlink, type DoorMesh, type PadMesh } from '../models/props'
 import {
   buildViewmodel, buildFlux, animateHeroIdle, animateHeroVictory, animateHeroWalk, animateHeroHop, easeHero, heroFeet, type Viewmodel
 } from '../models/hero'
 import { buildExitDrone, poseExitDrone, type ExitDroneView } from '../models/exitDrone'
 import { pose, type Rig } from '../models/kit'
 import { GOLEM_CRATE } from '../models/enemies'
+import { figureRig } from '../models/figureRigs'
 import { newMotion, type EnemyMotion } from '../models/motion'
 import { PAL, RARITY_COLOR as RARITY_HEX } from '../models/palette'
 import {
@@ -60,7 +64,7 @@ import { hud, hudLive, tickHud, pushHud } from '../state/hud'
 import { feedDamage } from '../state/damageFeed'
 import type { CombatPlayer, Enemy, PickupKind, Shot } from './world'
 import { CombatSystem, blockCut, type CombatHost } from './combat'
-import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping } from './enemies'
+import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping, steady } from './enemies'
 import { spawnEncounters, spawnTutorial, roomLeash, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
@@ -74,7 +78,7 @@ import { FireWave } from '../fx/fireWave'
 import { VoltWave } from '../fx/voltWave'
 import { WindWave } from '../fx/wind'
 import { MagnetWave } from '../fx/magnetWave'
-import { TideWave } from '../fx/tideWave'
+import { FLOOD_DEEP, TideWave } from '../fx/tideWave'
 import { ScrapWave } from '../fx/scrapWave'
 import { NeonWave } from '../fx/neonWave'
 import { RotorWave } from '../fx/rotorWave'
@@ -108,6 +112,7 @@ import { flow, finishMission, retryFromSnapshot, copyBossWeapon } from '../flow'
 import { showBanner, clearBanner } from '../state/banner'
 import { DEFEAT_DELAY, SINK_S } from './respawn'
 import { armOutlineWatch } from '../engine/outlineWatch'
+import { trimFits } from '../engine/trimWatch'
 import { updateVisibleWorld, MATRIX_LEGACY, TWOPASS_LEGACY, onePass } from '../engine/visibleMatrices'
 import { keepPrograms } from '../engine/programKeeper'
 import { qualityStep, ladderPlaying, ladderRoomEntry, LADDER_LEGACY } from '../engine/qualityLadder'
@@ -133,7 +138,7 @@ import { bossHpMul, runScaling, stageFoeHpMul, PROGRESS_HP } from './adaptive'
 import { LessonHologram, TargetArrow, ArmHologram, holoRetired, type HoloId, type HoloProgress } from '../fx/lessonHologram'
 import { tickLava } from '../models/lava'
 import { Shatter } from '../fx/shatter'
-import { chargeGlowAt, newChargeGlow } from '../fx/chargeGlow'
+import { ChargePlasma, chargePace, plasmaLook } from '../fx/plasma'
 import { wantsKillCam, KILLCAM_DUR, KILLCAM_HAZARD_R, KILLCAM_ALERT_R } from './killCam'
 import { killCamsEnabled, setKillCamsEnabled } from '@/use/useKillCam'
 import {
@@ -267,6 +272,10 @@ const GEL_HOLO_NEAR = 9
 /** The golem room's Burst Drone comes under this share of the golem's health,
  *  this many metres over it (`stepGolemCall`). */
 const GOLEM_CALL_AT = 0.3
+/** The crane holds the golem this long after Flux came in (s), and until he
+ *  looks its way, but no longer than GOLEM_DROP_WAIT. */
+const GOLEM_DROP_BEAT = 0.5
+const GOLEM_DROP_WAIT = 2.5
 const GOLEM_CALL_UP = 10
 /** The checklist's arrow toward a lesson stays up this long (s). */
 const LESSON_POINT_FOR = 6
@@ -810,9 +819,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /** The boss shutter's klaxon has sounded (once per mission). */
   private bossWarned = false
   private vmFlash = 0
-  /** The muzzle's charge glow this frame (`fx/chargeGlow.ts`). */
-  private readonly chargeGlow = newChargeGlow()
   private vmFlashColor = '#ffffff'
+  /** The charge at the muzzle while the button is held. */
+  private chargeFx!: ChargePlasma
   /** The wordless control coach (`sim/coach.ts`). */
   readonly coach = new Coach()
   private coachCtx: CoachContext = {
@@ -876,7 +885,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private hintsSig = ''
   /** The coach's first step, passed on to the playtest log once. */
   private steppedSeen = false
-  private marker!: Mesh
+  private walkMark!: FloorTell
   private markerT = 0
   private shakeAmt = 0
   /** A rail cart's ride (0..1 by its speed) and its rattle's phase: the
@@ -1077,7 +1086,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.fx.emit({ x, y, z, vy: 2, color: Math.random() < 0.4 ? '#ff8a2a' : '#3a3a44', size: 2.2, sizeEnd: 4, life: 1.1 })
   }
   /** The tutorial's golem, held up by its room's crane until Flux comes. */
-  private golemDrop: { e: Enemy; crane: RoomCrane; falling: boolean; vy: number } | null = null
+  private golemDrop: { e: Enemy; crane: RoomCrane; falling: boolean; vy: number; yaw: number; t: number } | null = null
   /** The tutorial's supply drops: when each crane may drop again (`time`). */
   private craneSupplyAt = new Map<RoomCrane, number>()
   /** Vex's Core Descent (`sim/coreDescent.ts`), in the Fortress only. */
@@ -1251,13 +1260,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // Under its room's group, like any static prop: hidden with the room.
     this.propParent(sx, sz).add(this.pad.root)
 
-    this.marker = new Mesh(
-      new RingGeometry(0.34, 0.5, 32),
-      new MeshBasicMaterial({ color: new Color(PAL.glowCyan), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-    )
-    this.marker.rotation.x = -Math.PI / 2
-    this.marker.position.y = 0.03
-    this.scene.add(this.marker)
+    this.walkMark = new FloorTell().disc(0.5).look('safe', new Color(PAL.glowCyan))
+    this.walkMark.mesh.position.y = 0.03
+    this.scene.add(this.walkMark.mesh)
 
     const sy = floorAt(this.nav, sx, sz)
     this.player = {
@@ -1280,6 +1285,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // "SLIDE!" before each gap a walk off the edge cannot carry.
       buildSlideMarks(this.map, this.nav, (x, z) => this.propParent(x, z))
     }
+
+    // The marks lie on the water: the level's own, and the Tide Master's flood.
+    this.markers.water = (x, y, z) => Math.max(this.climb?.waterOver(x, y, z) ?? 0, y === 0 && this.tide ? this.tide.flooding * FLOOD_DEEP : 0)
 
     // Mission objects + objective, then the cast (deterministic order: the
     // resume snapshot refers to enemies by index).
@@ -1432,15 +1440,25 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           shake: (a) => self.shake(a),
           hitPlayer: (e, d, o) => self.hitPlayer(e, d, o),
           hurtMachines: (c, x, z, hit) => self.hurtMachines(c, x, z, hit),
-          fireEnemyShot: (e, x, y, z, dx, dy, dz, sp, d) => self.system.spawnEnemyShot(e, x, y, z, dx, dy, dz, sp, d),
-          spawnWave: (e, x, z, dx, dz, sp, hw, range, d, c) => self.spawnWave(e, x, z, dx, dz, sp, hw, range, d, c),
+          fireEnemyShot: (e, x, y, z, dx, dy, dz, sp, d, look) => {
+            const s = self.system.spawnEnemyShot(e, x, y, z, dx, dy, dz, sp, d)
+            if (look) self.system.setShotStyle(s, ...look)
+          },
+          spawnWave: (e, x, z, dx, dz, sp, hw, range, d, c, as) => self.system.spawnWave(e, x, z, dx, dz, sp, hw, range, d, c, as),
+          field: (x, z, px, pz) => self.magnet?.pull(x, z, px, pz),
           pull: (x, z, sp, dur) => self.pull(x, z, sp, dur),
           skyFlash: (a) => self.skyFlash(a),
           keepRetryPoint: () => self.keepRetryPoint(),
           pressed: () => self.input.anyPressed,
           onDefeated: () => self.finaleDone()
-        }, roof)
+        }, roof, figureRig('grandMaster'))
         this.climb.features.push(this.finale)
+        // What its feet and its core borrow (Vex's own bolts are the Volt
+        // Master's): the breaker, the broken ground (no rings of it), the field
+        this.tide = new TideWave()
+        this.drill = new DrillWave({ reach: 2, bore: false })
+        this.magnet = new MagnetWave(false)
+        this.scene.add(this.tide.root, this.drill.root, this.magnet.root)
       }
       // The Core itself, molten in the ring's pit: it breathes (see update).
       const ring = this.map.rooms[stages[stages.length - 1]!]
@@ -1530,6 +1548,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.vm = buildViewmodel(heroColors())
     this.vmRoot.add(this.vm.root)
     this.vmScene.add(this.vmRoot)
+    this.chargeFx = new ChargePlasma(0.142)
+    this.chargeFx.root.position.copy(this.vm.core.position).z -= 0.14
+    this.vmRoot.add(this.chargeFx.root)
     this.vmScene.add(new HemisphereLight(0xffffff, 0x445066, 1.2))
     const vmSun = new DirectionalLight(0xffffff, 1.1)
     vmSun.position.set(-0.4, 1, 0.6)
@@ -1552,6 +1573,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.scene.add(this.tractor)
     this.scene.add(this.atlasWorld.root)
     const q = setup.quest
+    // (His Absolute Zero: the Frost Master's, or his copy's in Vex's fortress)
+    hud.frosty = setup.sector === 'cryo' || setup.sector === 'fortress'
     this.atlas = new AtlasDirector({
       tutorial: !!setup.tutorial,
       kind: q?.kind ?? 'job',
@@ -1789,6 +1812,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         // breaks in its frames instead of fewer long ones.
         await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : near <= 1 ? 2 : backfillSliceMs()))
         if (!this.disposed) await this.warmRoom(room)
+        // (`warmRoom` linked what an off-screen draw needs; the screen's own are others)
+        const built = this.level.rooms[room]
+        if (built && !this.disposed) await compileAhead(getRenderer(), built, this.camera, this.scene, () => this.disposed)
       } catch (e) {
         console.warn('[mission] backfill of room', room, 'failed', e)
       } finally {
@@ -1829,9 +1855,45 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
   }
 
-  private warmPart(id: number, withShell: boolean, kids: ReadonlySet<Object3D>): void {
+  /** What of the boss is still to be drawn off screen (null: not begun). */
+  private bossWarm: Object3D[] | null = null
+
+  /** The first time Flux nears the boss door: the boss and his effects go to
+   *  the graphics card, one mesh a frame, so his entrance uploads nothing
+   *  (`sim/bossWarm.ts`). */
+  private stepBossWarm(): void {
+    const b = this.boss
+    if (!b || BOSS_WARM_LEGACY || this.bossWarm?.length === 0 || this.bossStarted || b.state === 'dead' || hud.phase !== 'play' || this.disposed) return
+    if (!this.bossWarm) {
+      const d = this.bossDoor()
+      if (!d || Math.hypot(d.x - this.player.x, d.z - this.player.z) > BOSS_WARM_R) return
+      this.bossWarm = bossDrawables([
+        b.root, this.frost?.root, this.fire?.root, this.volt?.root, this.wind?.root, this.magnet?.root, this.tide?.root,
+        this.scrap?.root, this.neon?.root, this.shadows?.root, this.rotor?.root, this.drill?.root, this.vexWave?.root, this.finale?.aids
+      ])
+      // (The Grand Master after them: he comes once Vex has fallen)
+      this.bossWarm.push(...bossDrawables([this.finale?.root]))
+    }
+    // (Not in the frame a room uploads in.)
+    if (this.backfillBusy) return
+    const o = this.bossWarm.shift()
+    if (!o) return
     const r = getRenderer()
-    this.warmRt ??= new WebGLRenderTarget(64, 64)
+    const prev = r.getRenderTarget()
+    try {
+      this.warmRt ??= new WebGLRenderTarget(64, 64)
+      r.setRenderTarget(this.warmRt)
+      drawAlone(this.scene, o, this.warmCamera(), (s, c) => r.render(s, c))
+    } catch (e) {
+      console.warn('[mission] boss warm-up failed (he uploads as he enters)', e)
+      this.bossWarm = []
+    } finally {
+      r.setRenderTarget(prev)
+    }
+  }
+
+  /** High above, the whole sector in frame. */
+  private warmCamera(): PerspectiveCamera {
     if (!this.warmCam) {
       const cam = new PerspectiveCamera(70, 1, 1, 2000)
       const cx = (this.map.w * CELL) / 2
@@ -1841,6 +1903,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       cam.updateMatrixWorld()
       this.warmCam = cam
     }
+    return this.warmCam
+  }
+
+  private warmPart(id: number, withShell: boolean, kids: ReadonlySet<Object3D>): void {
+    const r = getRenderer()
+    this.warmRt ??= new WebGLRenderTarget(64, 64)
+    const cam = this.warmCamera()
     const rooms = this.level.rooms
     const shells = this.level.shells ?? []
     const group = rooms[id]!
@@ -1856,7 +1925,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       rooms.forEach((g, k) => { g.visible = k === id && kids.size > 0 })
       shells.forEach((g, k) => { g.visible = k === id && withShell })
       group.children.forEach((o, k) => { o.visible = kidWas[k]! && kids.has(o) })
-      r.render(this.scene, this.warmCam)
+      r.render(this.scene, cam)
     } finally {
       top.forEach((o, k) => { o.visible = topWas[k]! })
       rooms.forEach((g, k) => { g.visible = roomWas[k]! })
@@ -1939,6 +2008,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.system.fireMissile(e, x, y, z, dx, dz, speed, turn, dmg, color)
   }
 
+  fireSeeker(...a: Parameters<CombatSystem['fireSeeker']>): void {
+    this.system.fireSeeker(...a)
+  }
+
   pull(x: number, z: number, speed: number, dur: number): void {
     this.pullX = x
     this.pullZ = z
@@ -2000,7 +2073,18 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return parryWindow(this.input.device, this.stats.parryBonus)
   }
 
-  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
+  /** What a hit of `dmg` costs Flux with his shield down: his armour, the
+   *  first runs' reliefs. Not rounded. */
+  private unblocked(e: Enemy | null, dmg: number): number {
+    let taken = dmg * this.stats.damageTakenMul
+    if (this.setup.tutorial) taken *= 0.6
+    // The Blaze Master hits a first-timer 25 % softer, on the first run
+    // (not New Game+) until it has fallen once (Event-Analysis 2.8.3).
+    if (e?.boss && e.bossId === 'blazeMaster' && profile.world.ngPlus === 0 && this.blazeFirstClear) taken *= BLAZE_FIRST_DMG
+    return taken
+  }
+
+  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
     const c = this.combat
     const p = this.player
     if (c.dead || hud.phase !== 'play') return 'miss'
@@ -2035,7 +2119,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.climb && this.offLevel(e, o.kind, o.fromX, o.fromZ)) return 'miss'
     // What a held shield takes off this hit (`blockCut`): 0 = it cannot.
     const cut = blockCut(o, !!e)
-    // A lobbed shell drops from above: the shield takes it from any side (`SHELL_BLOCK_CUT`).
+    // A lobbed shell drops from above: the shield takes it from any side.
     if (cut > 0 && ((c.blocking && (frontal || !!o.lob) && c.guardBroken <= 0) || chained)) {
       // Only a blockable attack can be parried (a blast is softened at best),
       // and a dash's contact (`parryable`, #172): it stuns the dasher.
@@ -2048,7 +2132,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         this.fx.sparks(p.x - Math.sin(p.yaw) * 0.8, p.y + EYE_H - 0.3, p.z - Math.cos(p.yaw) * 0.8, '#bff6ff', 18, 7, 0.2)
         sfx('parry')
         bark('parry')
-        if (e && o.kind === 'melee') {
+        if (e && o.kind === 'melee' && !steady(e)) {
           e.state = 'stun'
           e.st = 0
           e.stunT = 1.6 + this.stats.parryStunBonus
@@ -2075,7 +2159,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       }
       // ── BLOCK ──
       // A Master's homing missile (`noChip`, #188): the shield takes it whole.
-      const taken = o.noChip ? 0 : Math.max(1, Math.round(dmg * (1 - cut) * this.stats.blockDmgMul))
+      // The share comes off what the hit would have cost him, armour and all:
+      // off the bare damage a well-armoured Flux lost more behind his shield
+      // than without it (owner, 2026-12-24).
+      const taken = o.noChip ? 0 : Math.max(1, Math.round(this.unblocked(e, dmg) * (1 - cut) * this.stats.blockDmgMul))
       if (taken > 0) this.lastHitCause = e?.boss ? 'boss' : e ? 'machine' : o.hazard ? 'hazard' : 'other'
       c.power -= dmg * 0.45 * this.stats.blockCostMul
       c.powerDelay = 0.9
@@ -2103,12 +2190,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       return 'block'
     }
     // ── HIT ──
-    let taken = dmg * this.stats.damageTakenMul
-    if (this.setup.tutorial) taken *= 0.6
-    // The Blaze Master hits a first-timer 25 % softer, on the first run
-    // (not New Game+) until it has fallen once (Event-Analysis 2.8.3).
-    if (e?.boss && e.bossId === 'blazeMaster' && profile.world.ngPlus === 0 && this.blazeFirstClear) taken *= BLAZE_FIRST_DMG
-    taken = Math.max(1, Math.round(taken))
+    let taken = Math.max(1, Math.round(this.unblocked(e, dmg)))
     if (this.setup.tutorial) taken = tutorialHitFloor(taken, c.maxHp, e, o.kind)
     this.lastHitCause = e?.boss ? 'boss' : e ? 'machine' : o.hazard ? 'hazard' : 'other'
     if (e?.boss) this.guardHardest = Math.max(this.guardHardest, taken)
@@ -2957,6 +3039,19 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * one breaks it and its bolts rain down.
    */
   private shotHitsCraneLoad(x: number, y: number, z: number, r: number, charge: number): boolean {
+    // The golem on its hook: the first shot lets it down.
+    const g = this.golemDrop
+    if (g && !g.falling) {
+      const { e } = g
+      const mid = floorAt(this.nav, e.x, e.z) + (e.hang ?? 0) + GOLEM_CRATE / 2
+      if (Math.abs(y - mid) <= GOLEM_CRATE / 2 + r && Math.hypot(x - e.x, z - e.z) <= 0.62 + r) {
+        this.fx.sparks(x, y, z, '#ffffff', 6, 4, 0.14)
+        this.sfx('tink', x, z)
+        g.falling = true
+        g.crane.unpark()
+        return true
+      }
+    }
     const cr = this.roomCranes.find(c => c.shotHitsLoad(x, y, z, r))
     if (!cr) return false
     if (charge <= 0) {
@@ -3069,7 +3164,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * reached too.
    */
   private shotHitsDecor(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): boolean {
-    if (!this.decorTargets.length) return false
+    // (A light build's props go with its wall trim: nothing unseen stops a shot.)
+    if (!this.decorTargets.length || (this.level.showTrim && !trimFits())) return false
     const d = decorHit(this.decorTargets, ax, ay, az, bx, by, bz, r)
     if (!d) return false
     const c = this.combat
@@ -3627,6 +3723,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (!drop) this.fx.riseRing(e.x, 0.1, e.z, '#ff3048', 0.8, 18)
       this.fx.sparks(e.x, e.y, e.z, '#ff6a6a', 10, 5, 0.18)
       wake(this, e)
+      // In as he lands: they hold still in front of him until he has control
+      if (hud.phase === 'beamIn') e.st = -Math.max(0, BEAM_IN_END - this.phaseT)
     }
     if (any && !quiet) {
       if (!this.ambushDrop.length) this.sfx('beamIn')
@@ -3995,6 +4093,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return c ? { id: c.id, x: c.x, z: c.z } : null
   }
 
+  strikeBack(e: Enemy, dmg: number, x: number, y: number, z: number): void {
+    const p = this.player
+    this.system.damageEnemy(e, Math.round(this.stats.busterDmg * 2.5 + dmg), { crit: false, charge: 2, fromX: p.x, fromZ: p.z, x, y, z, color: '#7ff4ff' })
+  }
+
   /** Barrel blast: hurts every machine (and crate) in the radius. */
   explode(x: number, z: number, r: number, dmg: number): void {
     for (const e of this.enemies) {
@@ -4151,6 +4254,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private respawnNow(): void {
     this.sinking = false
     this.placeAfterFall(this.respawnSpot())
+    // (The Grand Master is whole again, as after "Retry from checkpoint")
+    this.finale?.mend()
     this.revive()
     this.dirty = true
   }
@@ -4468,6 +4573,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       e.state = 'dead'
       e.hp = 0
       e.deathT = 10
+      // (A boss came apart then: not a second time now, in front of the Grand Master)
+      e.shattered = true
       e.root.visible = false
       e.shadow.visible = false
       // Its drone came before the save (or is gone with it): none again.
@@ -4543,6 +4650,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     botHook.driver?.drive(this, rawDt, first)
     // A freeze-frame: the world holds still, the effects play on.
     if (this.freeze.active) {
+      // (A freeze-frame swallows the press: the lightbox must not outlive it)
+      if (first && this.input.slideQueued && hud.slideCue) this.endSlideCue(true)
       this.stepFreeze(rawDt, first)
       return
     }
@@ -4584,7 +4693,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const fluxRoom = this.optionalUp || slowOn ? roomAt(this.map, p.x, p.z) : -1
     for (const e of this.enemies) {
       const fdt = frozenDt(e, dt)
-      if (e.optional && e.awake && fluxRoom !== e.room && e.state === 'engage') {
+      if (keepsHome(e) && e.awake && fluxRoom !== e.room && e.state === 'engage') {
         e.awake = false
         e.state = 'idle'
         e.st = 0
@@ -4694,14 +4803,19 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.shadows?.update(this, dt)
     this.updateDoors(dt)
     this.stepBackfill(dt)
+    this.stepBossWarm()
     ladderPlaying(hud.phase === 'play' && !this.disposed)
     // The tutorial's opening (#Event-Analysis): the ship, the ambush, the crash.
-    // Its clock starts OPENING_LEAD before the beam-in ends (owner,
-    // 2026-12-21): players who ran straight on had their backs to the drop.
+    // Its clock starts OPENING_LEAD before the beam-in ends, and the drones
+    // are in as he lands (owner, 2026-12-25). Every step, not once a frame:
+    // on a phone at 20 fps the drones came three times as late.
     const op = this.opening
-    if (op && first && (hud.phase === 'play' || (hud.phase === 'beamIn' && this.phaseT >= BEAM_IN_END - OPENING_LEAD))) {
+    if (op && (hud.phase === 'play' || (hud.phase === 'beamIn' && this.phaseT >= BEAM_IN_END - OPENING_LEAD))) {
       const er = this.map.encoreRoom ?? -1
-      if (op.needsDrop) op.planDrop(this.planAmbushDrop(), { x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw })
+      const eye = { x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw }
+      if (op.needsDrop) op.planDrop(this.planAmbushDrop(), eye)
+      // The beam-in skipped: they do not keep him waiting
+      if (hud.phase === 'play') op.landNow(eye)
       op.update(dt, {
         x: p.x, y: p.y + EYE_H, z: p.z, yaw: p.yaw,
         cleared: op.encored && !this.enemies.some(e => e.room === er && e.state !== 'dead' && !e.offstage),
@@ -4726,8 +4840,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     this.updateRoomCulling()
     this.markerT = Math.max(0, this.markerT - dt)
-    ;(this.marker.material as MeshBasicMaterial).opacity = p.path ? 0.55 + Math.sin(this.time * 8) * 0.25 : this.markerT * 2
-    this.marker.scale.setScalar(p.path ? 1 + Math.sin(this.time * 6) * 0.08 : 1 + (0.5 - this.markerT) * 0.6)
+    this.walkMark.disc(p.path ? 0.5 + Math.sin(this.time * 6) * 0.04 : 0.5 + (0.5 - this.markerT) * 0.3)
+      .set(0, this.time, p.path ? 1 : Math.min(1, this.markerT * 2))
     // The pad beams Flux in; he leaves by drone, so it stays idle after.
     this.pad.setBeamView(Math.hypot(p.x - this.pad.root.position.x, p.z - this.pad.root.position.z), hud.phase === 'beamIn' && this.phaseT < BEAM_IN_COLUMN, dt)
     this.pad.ring.rotation.y += dt * 0.6
@@ -4982,6 +5096,15 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.slideCued = e
     this.slideCue = e
     hud.slideCue = true
+  }
+
+  /** The slide input's lightbox goes, and the shield with it: a slide pressed
+   *  under it, the leap over, its Stomper down or the lesson done elsewhere. */
+  private endSlideCue(pressed = false): void {
+    hud.slideCueHit = pressed
+    if (this.slideCue) this.slideCueDone = true
+    this.slideCue = null
+    hud.slideCue = false
   }
 
   /**
@@ -5737,6 +5860,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private stepTraining(playing: boolean, dt: number): void {
     this.trainSpot = null
     this.stepTrainingBeats(playing, dt)
+    // Checked here, in every room and lesson: a slide in time ends the lesson,
+    // and the beats that took the lightbox down again never ran after it
+    // (owner, 2026-12-25: it stayed up for good).
+    if (hud.slideCue && (this.training.done.has('slide') || this.slideCue?.state !== 'act')) this.endSlideCue()
     this.stepExitRoom(playing, dt)
     if (playing) this.stepHolograms(dt)
     this.stepBlockRoom(dt)
@@ -6031,6 +6158,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const spec = miniBossFor(setup.sector)
     if (!spec) return
     const e = createMiniBoss(spec, setup.enemyLevel, x, z, room)
+    this.system.readyShots(e)
     const mul = Math.max(bossHpMul(this.stats, setup.enemyLevel), this.runMul?.hp ?? 1) * (ng > 0 ? ngHpMul(ng) : 1)
     e.maxHp = Math.round(e.maxHp * mul)
     e.hp = e.maxHp
@@ -6458,12 +6586,23 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       e.offstage = true
       e.hang = c.hookAt().y - GOLEM_CRATE - 0.02 - floorAt(this.nav, e.x, e.z)
       e.y = e.py = e.hang
-      this.golemDrop = { e, crane: c, falling: false, vy: 0 }
+      this.golemDrop = { e, crane: c, falling: false, vy: 0, yaw: e.yaw, t: -1 }
+    }
+    // No crane over the tutorial's golem room: it stands there from the start,
+    // awake once it sees Flux, no sleeping crate (`stepGolemDrop`'s reason).
+    if (this.setup.tutorial && !this.golemDrop) {
+      const e = this.enemies.find(o => o.callsDrone && o.dormant && o.state !== 'dead')
+      if (e?.golem) {
+        e.dormant = false
+        e.golem.unfold = 1
+      }
     }
   }
 
-  /** The held golem: Flux walks into its room, the crane lets go; it lands
-   *  with a thud and unfolds. */
+  /** The held golem hangs from the hook, in plain view (owner, 2026-12-25: it
+   *  was hidden up there and popped out of nothing on the floor). Flux walks
+   *  into its room and looks its way (or GOLEM_DROP_WAIT passes, or he shoots
+   *  it), the crane lets go; it lands with a thud and unfolds. */
   private stepGolemDrop(dt: number): void {
     const g = this.golemDrop
     if (!g) return
@@ -6471,8 +6610,15 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (e.state === 'dead') { this.golemDrop = null; return }
     if (!g.falling) {
       const p = this.player
+      e.py = e.y = e.hang ?? 0
+      e.yaw = g.yaw + Math.sin(this.time * 0.9) * 0.14
       const k = Math.floor(p.z / CELL) * this.map.w + Math.floor(p.x / CELL)
-      if (this.map.room[k] !== e.room && Math.hypot(p.x - e.x, p.z - e.z) > 9) return
+      if (this.map.room[k] !== e.room) return
+      if (g.t < 0) g.t = 0
+      g.t += dt
+      const d = Math.hypot(e.x - p.x, e.z - p.z) || 1
+      const ahead = (-Math.sin(p.yaw) * (e.x - p.x) - Math.cos(p.yaw) * (e.z - p.z)) / d
+      if (g.t < GOLEM_DROP_BEAT || (ahead < 0.8 && g.t < GOLEM_DROP_WAIT)) return
       g.falling = true
       g.crane.unpark()
       sfx('alert')
@@ -6480,6 +6626,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     g.vy += CRANE_G * dt
     e.hang = Math.max(0, (e.hang ?? 0) - g.vy * dt)
+    e.py = e.y
+    e.y = e.hang
     if (e.hang > 0) return
     e.hang = undefined
     e.offstage = false
@@ -6712,9 +6860,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (first && inp.slideQueued && this.climb && p.ladder >= 0 && !kicked) this.climb.letGo(p)
     // The missed-leap cue's slide must happen: no cooldown or empty power
     // can eat it (as the held leap's, `stepFreeze`).
-    if (first && inp.slideQueued && this.slideMissed && !kicked) {
+    if (first && inp.slideQueued && (this.slideMissed || hud.slideCue) && !kicked) {
       c.slideCd = 0
       c.power = Math.max(c.power, st.slideCost)
+      // Pressed is pressed: the lightbox goes, even where he cannot slide now
+      this.endSlideCue(true)
     }
     // A slide that runs into a kick wall's foot kicks up it (#Event-Analysis
     // 2026-12-07): one press, whether it began at the wall or a few strides off.
@@ -7089,12 +7239,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.system.spawnPlayerShot(kind, m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
     this.shotOpensDoor(dx, dz)
     c.fireCd = 0.25
-    c.recoil = 1
-    this.shake(level === 3 ? 0.3 : level >= 2 ? 0.2 : 0.08)
-    this.fx.flash(m[0] + dx * 0.6, m[1] + dy * 0.6, m[2] + dz * 0.6, level >= 2 ? '#7ff4ff' : '#c8ff7a', level === 3 ? 1.1 : level >= 2 ? 0.75 : 0.45, 0.14)
-    // A full charge leaves the buster in a burst of sparks and a ring of shock (#trailer-8)
-    if (level >= 2) this.fx.sparks(m[0] + dx * 0.6, m[1] + dy * 0.6, m[2] + dz * 0.6, crit ? '#ffd84a' : level === 3 ? '#ff5fd8' : '#7ff4ff', level === 3 ? 26 : 14, 6, 0.14)
-    if (level === 3) this.shocks.spawn(m[0] + dx * 0.8, m[1] + dy * 0.8, m[2] + dz * 0.8, 1.6, '#7ff4ff', 0.25)
+    // The arm is thrown back, further the fuller the charge
+    c.recoil = level === 3 ? 1.7 : perfect ? 1.45 : level === 2 ? 1.2 : 1
+    this.shake(level === 3 ? 0.34 : perfect ? 0.26 : level >= 2 ? 0.2 : 0.08)
+    // It leaves the buster in a burst of its own plasma (`fx/plasma.ts`), sparks with it (#trailer-8)
+    const look = plasmaLook(kind, crit)
+    this.system.bursts.spawn(look, m[0] + dx * 0.7, m[1] + dy * 0.7, m[2] + dz * 0.7, [0, 0.26, 0.42, 0.54][level]! / look.burst, 0)
+    if (level >= 2) this.fx.sparks(m[0] + dx * 0.6, m[1] + dy * 0.6, m[2] + dz * 0.6, look.accent, level === 3 ? 26 : 16, 6, 0.12)
     if (perfect) {
       pushHud({ t: 'flash', color: '#ffd84a', strength: 0.25 })
       pushHud({ t: 'text', x: m[0] + dx * 3, y: m[1] + 0.4, z: m[2] + dz * 3, key: 'combat.perfect', color: '#ffd84a' })
@@ -7146,7 +7297,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (e.spyCam && !spyCamLockable(ang, e === c.target, fighting)) continue
       if (e.sky && !spyCamLockable(ang, e === c.target, false)) continue
       // An optional machine (the Store room's drones) only while Flux is in its room.
-      if (e.optional && e.room !== fluxRoom) continue
+      if (keepsHome(e) && e.room !== fluxRoom) continue
       // A spy cam never fights: under the crosshair it may take the lock, but
       // it is no fight (2026-12-14: one perched over the start pad's door
       // hid the trail whenever the player looked at the door).
@@ -7179,7 +7330,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const t = c.target
     const valid = t && t.state !== 'dead' && Math.hypot(t.x - p.x, t.z - p.z) < 24 && !(t.spyCam && !spyCamLockable(targetAng, true, fighting)) &&
       !(t.sky && !spyCamLockable(targetAng, true, false)) &&
-      !(t.optional && t.room !== fluxRoom)
+      !(keepsHome(t) && t.room !== fluxRoom)
     if (valid && !hasLineOfSight(this.nav, p.x, p.z, t.x, t.z)) this.targetLostT += dt
     else this.targetLostT = 0
     if (!valid || this.targetLostT > LOCK_GRACE) {
@@ -7359,6 +7510,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const flash = 0.5 + 0.5 * Math.sin(t * 8.8)
     fx.beamMat.opacity = 0.5 * a
     fx.domeMat.color.setRGB(0.55 + 0.45 * flash * a, 0.1 + 0.08 * flash * a, 0.14)
+    // The red eye: a short blink every 1.6 s; dim and still once he has fallen
+    fx.eyeMat.color.setScalar(eyeBlink(t, a))
     fx.floorMat.opacity = (0.45 + 0.2 * Math.sin(t * 2.4)) * a
     // Dr. Vex's screen: a signal that glitches now and then, going dark
     // once his Core Master has fallen.
@@ -7441,6 +7594,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const p = this.player
     const far = this.theme.fogFar + 6
     const lv = this.level
+    lv.showTrim?.(trimFits())
     const n = lv.rooms.length
     const vis = this.roomVis
     const cam = this.camera
@@ -7560,7 +7714,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       const near = away < far
       const o = cellOwner(e.x, e.z)
       const seen = o < 0 || vis[o] === ROOM_FULL || (vis[o] === ROOM_SHELL && (e.awake || !!e.boss))
-      e.root.visible = alive && !e.offstage && !e.buried && near && seen
+      e.root.visible = alive && (!e.offstage || e.hang !== undefined) && !e.buried && near && seen
       e.shadow.visible = e.root.visible
       // (By its layer: `visible` is the hit flash's and the cloak's)
       if (e.rig.outline) e.rig.outline.layers.mask = FAR_INK || away < INK_FAR ? 1 : 0
@@ -7744,7 +7898,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // Boss bar: fills segment by segment during the entrance, then tracks HP
     const b = this.boss
     // (The Grand Master keeps the bar its own while it is up.)
-    const giant = this.finale && this.finale.state !== 'dormant' && this.finale.state !== 'done'
+    // (From the fight on: while it is put together, Vex's empty bar goes.)
+    const giant = this.finale && this.finale.state !== 'dormant' && this.finale.state !== 'intro' && this.finale.state !== 'done'
     if (b && this.bossStarted && !giant) {
       this.bossBarT += 1 / 15
       const fill = Math.min(1, this.bossBarT / (BOSS_INTRO_T * 0.7))
@@ -8032,6 +8187,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // In a Searchlight Drone's light: the screen's edge says so (its cone
     // fades out round the eye).
     hudLive.spotLit = hud.phase === 'play' && !cine ? spotWarning(this.enemies) : 0
+    hudLive.frozen = this.frozenT > 0 && !cine && hud.phase === 'play' && !this.combat.dead
     tickHud(dt)
   }
 
@@ -8427,6 +8583,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.chargeSparks(info, c.charging && hud.phase === 'play' && fl <= 0, dt)
     const coreMat = this.vm.coreMat
     const haloMat = this.vm.haloMat
+    const charging = fl <= 0 && c.charging && (info.level === 3 || info.toL1 > 0.25)
+    if (!charging) this.chargeFx.hide()
+    this.vm.core.visible = !charging
     if (fl > 0) {
       // The muzzle sparks and sputters while the arm flails.
       coreMat.color.set(FUMBLE_SPARKS[Math.floor(tt * 24) % FUMBLE_SPARKS.length]!)
@@ -8434,29 +8593,24 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       haloMat.opacity = (0.2 + Math.random() * 0.35) * fl
       this.vm.core.scale.setScalar(1 + Math.random() * 0.8 * fl)
       this.vm.halo.scale.setScalar(0.5 + Math.random() * 0.5 * fl)
-    } else if (c.charging && (info.level === 3 || info.toL1 > 0.25)) {
-      // The charge's own look (`fx/chargeGlow.ts`, the intro's too): green,
-      // the full charge's flickering cyan, bleeding to the Overload's violet.
-      const g = chargeGlowAt(info, this.time, this.vm.coreColor, this.chargeGlow)
-      coreMat.color.copy(g.core)
-      haloMat.color.copy(g.halo)
-      haloMat.opacity = g.haloOpacity
-      this.vm.core.scale.setScalar(g.coreScale)
-      this.vm.halo.scale.setScalar(g.haloScale)
-      // Dragging to look on touch: the halo shrinks and thins out of the way
-      // (the phone tester: a corner of the view always glowing).
-      if (this.input.device === 'touch' && this.time - this.manualLookAt < 0.3) {
-        haloMat.opacity *= 0.4
-        this.vm.halo.scale.multiplyScalar(0.6)
-      }
-      if (g.over) {
-        // Overloaded: the halo turns, the arm trembles and spits violet sparks.
-        this.vm.halo.rotation.z += dt * 5
-        vm.rotation.z += Math.sin(this.time * 47) * 0.012
-        if (Math.random() < 0.3) {
-          const m = this.muzzle()
-          this.fx.sparks(m[0], m[1], m[2], '#d38bff', 2, 3, 0.08)
-        }
+    } else if (charging) {
+      // The charge's own look (`fx/plasma.ts`, the intro's too): green, the
+      // full charge's cyan, bleeding to the Overload's violet. Dragging to
+      // look on touch, it shrinks and thins out of the way (the phone tester:
+      // a corner of the view always glowing).
+      const calm = this.input.device === 'touch' && this.time - this.manualLookAt < 0.3
+      this.chargeFx.pose(info, dt, 1, calm)
+      haloMat.opacity = 0
+      // The arm holds it back: it trembles harder as the hum climbs, and is
+      // pressed back a little, so the shot throws it from there.
+      const { k } = chargePace(info)
+      const shiver = (0.003 * k * k + (info.level === 3 ? 0.011 : info.level === 2 ? 0.003 : 0)) * (calm ? 0.5 : 1)
+      vm.rotation.z += Math.sin(this.time * 47) * shiver
+      vm.rotation.x += Math.sin(this.time * 61 + 1) * shiver * 0.5
+      vm.position.z += 0.035 * k
+      if (info.level === 3 && Math.random() < 0.3) {
+        const m = this.muzzle()
+        this.fx.sparks(m[0], m[1], m[2], '#d38bff', 2, 3, 0.08)
       }
     } else {
       coreMat.color.copy(this.vm.coreColor)
@@ -8490,13 +8644,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const lvl = info.level
     // 0..1 across the whole charge: the first level a third, the second two thirds, the Overload all.
     const k = lvl === 0 ? info.toL1 * 0.33 : lvl === 1 ? 0.33 + info.toL2 * 0.34 : lvl === 2 ? 0.67 : 0.8 + info.toL3 * 0.2
-    const color = lvl >= 3 ? '#d38bff' : lvl === 2 ? '#7ff4ff' : lvl === 1 ? '#c8ff7a' : '#9dffb0'
+    const color = info.perfect ? '#ffd84a' : lvl >= 3 ? '#d38bff' : lvl === 2 ? '#7ff4ff' : lvl === 1 ? '#c8ff7a' : '#9dffb0'
     const m = this.muzzle()
     const n = (3 + k * 14) * dt * 60 * 0.5
     for (let i = 0; i < Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i++) {
       const a = Math.random() * Math.PI * 2
       const b = (Math.random() - 0.5) * Math.PI
-      const rad = 0.18 + k * 0.28
+      const rad = 0.24 + k * 0.3
       const dx = Math.cos(a) * Math.cos(b)
       const dy = Math.sin(b)
       const dz = Math.sin(a) * Math.cos(b)
@@ -8504,14 +8658,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         x: m[0] + dx * rad, y: m[1] + dy * rad, z: m[2] + dz * rad,
         // Drawn into the cannon's mouth, a little swirl on top
         vx: -dx * (1.4 + k * 2) + dz * 0.8, vy: -dy * (1.4 + k * 2), vz: -dz * (1.4 + k * 2) - dx * 0.8,
-        color, size: 0.05 + k * 0.07, sizeEnd: 0.01, life: 0.16 + k * 0.1
+        color, size: 0.03 + k * 0.03, sizeEnd: 0.008, life: 0.16 + k * 0.08
       })
     }
     if (lvl > this.chargeLevelSeen) {
-      // A level reached: a flash and a ring of shock at the muzzle.
-      this.fx.flash(m[0], m[1], m[2], color, 0.5 + lvl * 0.3, 0.12)
+      // A level reached: sparks thrown out by its pulse (`fx/plasma.ts`), and
+      // the view feels the full charge and the Overload lock in.
       this.fx.sparks(m[0], m[1], m[2], color, 6 + lvl * 4, 4, 0.1)
-      if (lvl >= 2) this.shocks.spawn(m[0], m[1], m[2], 0.8 + lvl * 0.3, color, 0.2)
+      if (lvl >= 2) this.shake(lvl === 3 ? 0.16 : 0.07)
       this.chargeLevelSeen = lvl
     }
   }

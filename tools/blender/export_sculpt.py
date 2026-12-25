@@ -7,6 +7,9 @@ Packs a sculpted boss's scene for the game (runs inside Blender):
     LITE = 0.3   # optional: the light version for weak devices, to
                  # <repo>/src/assets/models/lite/blaze-master.bin
 
+    SCALE = 5    # optional: made this many times smaller than it is (the Grand
+                 # Master Bot): the file holds its real size
+
     ORDER, THICK, SEEN, EXTRA   # optional: a model on another skeleton
                  # (scrap_pup.py leaves them behind): its bones, its line's
                  # width, and the poses it is seen in. With SEEN, a triangle no
@@ -106,7 +109,7 @@ for o in objs:
     V = [g3(mw @ v.co) for v in me.vertices]
     N3 = mw.to_3x3().inverted().transposed()
     me.calc_loop_triangles()
-    CN = [g3((N3 @ n.vector).normalized()) for n in me.corner_normals]
+    CN = [g3((N3 @ n.vector).normalized() if n.vector.length > 1e-6 else UP) for n in me.corner_normals]
     C = [tuple(srgb(x) for x in d.color[:3]) for d in me.color_attributes['Col'].data]
     T = [(tuple(t.vertices), tuple(t.loops)) for t in me.loop_triangles]
     ed = {}
@@ -293,11 +296,12 @@ def unseen():
 if SEEN:
     unseen()
 
+BIG = globals().get('SCALE') or 1
 R = max(max(abs(x) for x in p) for s in sec.values() for p in s['p'])
 Q = max(sec['hull']['q'])
 pad = lambda b: b + b'\0' * (-len(b) % 4)  # noqa: E731
 i8 = lambda x: max(-127, min(127, round(x * 127)))  # noqa: E731
-body, head = b'', dict(bones=[[b, *(round(x, 5) for x in REST[b])] for b in ORDER], scale=R / 32767, pull=Q / 255, outline=THICK, extra=globals().get('EXTRA') or {}, meshes={})
+body, head = b'', dict(bones=[[b, *(round(x * BIG, 5) for x in REST[b])] for b in ORDER], scale=R * BIG / 32767, pull=Q * BIG / 255, outline=round(THICK * BIG, 5), extra=globals().get('EXTRA') or {}, meshes={})
 for k, s in sec.items():
     n = len(s['p'])
     assert n < 65536

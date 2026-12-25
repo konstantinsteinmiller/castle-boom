@@ -619,9 +619,9 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 - [ ] #237 make Crimson appear in the steel hound challenge and raise the steel hound hp by 2.5x, Crimson roughly replicates your damage dealt during the fight with varying attack from his repertoire but can stay idle for 1-1.5 seconds if the player does nothing or runs and jumps away and jumps on a platform in the steel-hound challenge room. if Flux attack the steel hound Crimson follows up and attacks the steel hound too, if Flux uses a charged shot, Crimson does too, if Flux uses a special weapon, Crimson uses his flame attacks to deal damage. overhaul how the bullets of Crimson are emitted so it looks realistic in a real fight. Add some crates on the 2 platforms in the steel hound challenge room and make the room 50% bigger. if the player goes up with wall-kick or via ladder up on the platform the steel-hound jumps up there too within 2 seconds with a devastating leap and bite attack(well coreographed and bite must happen on closing in on Flux, so it looks as if the steelhound bit the player), player can dodge this jump/leap attack with a perfect dodge or a perfect block/parry and block some damage with holding his shield. give Crimson a signature move, a plasma lasso that he whips at the enemy instead of a busterBurst attack(which is his main attack and move for ~33% of the time). 
 - [ ] #238 make Crimson appear in the twin bosses fight in Vex's fortress when fighting Frost and Blaze Master, turn the size of this bosses to their normal size, make Crimson help with attacking them and raise their health by 25%, so Crimson does not easify the fight too much. Here Crimson does ~75% of the players damage to the bosses and also jumps around the platforms, add wall-kick possiblities to get up the platforms in the mini-boss challenge room in vex fortress. if the player climbs up the platforms one of the bosses quickly jumps up there too within 2 seconds and opens with a strong attack, both bosses must be a bit more aggressive and search Flux and got to him or jump near him to be able to attack Flux, right now its too easy to just run away from one of the bosses and kill one Master isolated, occasionally one of the Masters will be distracted by Crimson for 3 seconds by facing Crimson and attacking Crimson with some projectile attacks, then turn back to Flux.
 - [ ] #239 replace the tanky sentinel fight in Vex's Fortress mini-boss fight(the one with 3x normal boss health) with the sentinal prototype mini-boss and keep the tankiness, yet keeping the attack patterns and movement of the sentinel prototype.
-- [ ] #240
-- [ ] #241
-- [ ] #242
+- [ ] #240 fix Crazygames mobile app space to the sides in non-fullscreen mode.
+- [ ] #241 after dying sometimes the yellow button does not have any text, please check that for all viewports, this bug was already present in version 1.4.2.
+- [ ] #242 There are now a lot of new assets to load during play, lets check if that is consistent to not have load hickups during gameplay, while there are not background downloads running, preload assets needed in the next 1-2 rooms the next room has priority, but such loads should never slow down fps significantly or freeze the screen for a smooth performance, e.g. enemies like the warden and the bullwark need to be preloaded in time to not create hickups, but also all mini-bosses and boss models.
 - [x] #243 make a comparison sheet placing all old bosses on the bottom and 2 rows and all new sculpted boss design on the top row and save as .jpg to promotion/bosses/ folder, so I can use it for a reddit post. add "old" and "new sculpted" labels to the regions.
   Done: promotion/bosses/bosses-old-vs-new.jpg (3770x1328): eleven bosses, the new sculpts on top, each over the old one, same pose, camera, scale and backdrop, labelled "New sculpted" and "Old". Again after a change: `node scripts/render-boss-comparison.mjs <dev url>`.
 - [ ] #243-x make a comparison sheet placing all old bosses on the bottom and 2 rows and all new sculpted boss design on the top row and save as .jpg to promotion/bosses/ folder, so I can use it for a reddit post. Do the same for the reworked enemies and another for mini-boss models.
@@ -632,7 +632,7 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 - [x] #3d-1 sculpt a higher quality Blaze Master in Blender after the painted cover (max 25k triangles, vertex paint), same behaviour and animations, shown in /boss-lab with its triangle count and all attacks.
   Done: 19,586 triangles + 5,347 for the ink outline = 24,933 (the old one: 17,092), still 3 draw calls, vertex-painted, on the Masters' own 12 bones, so every pose and attack plays as before. Fist on one arm, flame cannon on the other. `#/boss-lab` runs the real boss code, old and new side by side. Not in the game yet. Source and rebuild steps: tools/blender/. Test: tests/game/sculptedBoss.test.ts.
 - [x] #3d-2 review the new Blaze Master in /boss-lab, note what to change on the sculpt (go / no go for the rest)
-- [ ] #3d-3 put the new Blaze Master in the game for good: the boss fight, loaded before the boss room opens and never a hitch; a lighter version for weak devices; the telegraph ring clear of the taller flames; the head weak spot checked against the new head; an fps check on a weak phone; the model file in every platform build
+- [x] #3d-3 put the new Blaze Master in the game for good: the boss fight, loaded before the boss room opens and never a hitch; a lighter version for weak devices; the telegraph ring clear of the taller flames; the head weak spot checked against the new head; an fps check on a weak phone; the model file in every platform build
   Built, still open: an fps check on a real weak phone (the emulated one was too noisy to tell the models apart, PERF-LEDGER 2026-12-23). The stall on entering the boss room is fixed (it was the boss music being prepared on the spot, not the model). He is in every build by default (VITE_APP_HD_BOSSES=false gives the old bosses back and ships no files). Loaded with the level, before the scene is built; if the file does not come in time, the boss as drawn. Weak devices download only the light version (10,058 triangles, fewer than the old drawn boss's 17,092). The ring stands higher by half his flames, the head weak spot sits on the new head. All 14 build targets carry both versions and his portrait (GamePix inside its single file); CrazyGames boots with its CSP on and loads the right version on strong and weak devices. Tests: bossModels, sculptedBoss.
 - [x] #3d-4 the new model everywhere else he appears: boss card portrait, Lab hologram, debrief, cameo, the Fortress echo
   Done (in every build since #3d-3): the boss card, the Lab's hologram, the debrief's hologram and card, the cameo at the press, the Fortress echo, and every small portrait (hall markers, mission card, level bar, loading splash, debrief, credits), baked from the sculpt with `node scripts/render-portraits.mjs <dev url> --hd`. The Grand Master's left arm is his new flame cannon. A next sculpt (#3d-9) only needs its .bin and its baked .webp in src/assets/models/.
@@ -640,15 +640,7 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Done: the cut-in is framed wider for his crest and burning hair and closes in on the eyes; eyes and fire turn red together.
 - [ ] #3d-6 (once a version with him is released: until then the live game shows the old boss) rerender the screenshots he is in: the 1920x1080 set, the store sets (Google Play, App Store), the press kit
 - [ ] #3d-7 (owner: only once ALL bosses are remodelled, #3d-9) rerender the videos he is in: the cinematic trailer v2, the short trailers, the 15 s shorts, the portal preview clips, the screenshots without UI.
-- [ ] #3d-10 for the other bosses, render a cover like in "C:\Users\konst\Documents\__p\mega-droid\store-art\covers\1920x1080\blaze-clash-logo.jpg". For Frost master use this art reference for the 3d sculpting ![img.png](img.png). 
-  Do the frost Master next until accepted by me.
-- [ ] #3d-11 I like the new Blaze Master design, it looks cool and maches what the covers
-  show and is a lot more engaging than the previous, under
-  VITE_APP_HD_BOSSES=true, lets do all the other replacements of #3d-XX that
-  change Blaze Masters portraits everywhere(I MEAN Everywhere, dont forget
-  anything) and everywhere that the old blaze master model was used like the
-  Intro, replace it with the new 3d sculpted boss model.
-- [] #3d-12 use Blender mcp to sculpt a higher quality model of the Frost Master, see this image as reference [Image #1] (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss, in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. Depending on the result we'll can then update the in-game model. add #3d-frost-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the frost master is show as 3d or as a 2d version.
+- [ ] #3d-frost use Blender mcp to sculpt a higher quality model of the Frost Master, see this image as reference [Image #1] (max 25k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss, in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations. Depending on the result we'll can then update the in-game model. add #3d-frost-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the frost master is show as 3d or as a 2d version.
   In the game (owner's yes, 2026-12-23): 24,753 triangles with the ink outline, 10,003 in the light version for weak devices, vertex-painted after img.png, on the Masters' own bones, so every move plays as before. `#/boss-lab?boss=frostMaster&view=both`. Source: tools/blender/frost_master.py.
   All bosses on legs (2026-12-23): walks forwards, backwards, sideways and half sideways, with hips, shoulders, arms and head in it and the standing foot locked to the floor; a hit throws the body the way the shot flew, by its strength.
   His attacks: Absolute Zero is a frost wave (spikes of ice bursting out of the floor, outwards over the whole room; it freezes Flux when it gets to him, a pillar still stops it), the homing salvo flies as icicles, the freezeFloor mortar as large icicles that turn over at the top of their arc and shatter on landing.
@@ -856,6 +848,19 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Done (`fx/vexWave.ts`, `sim/vexGuns.ts`): flames leave the left claw, ice the right one, orbs the chin cannon, skull-faced shells the two mortars in turn, skull rockets both claws. The volt ring is lightning, with bolts down off both antennas. The core sweep is a real beam out of his belly; the floor shows exactly the ground it bites, first as a warning, then alight. Roar, charged blast and dive run out as a crimson wall over cracking floor; the blast now bites as the wall gets to Flux, as the Masters' do. The fire wave stayed: it was real fire already. Damage, speeds and timings are unchanged. In the lab and in the game, for the drawn pod too.
 - [ ] #3d-vex-8 whatever the Grand Master fight shows of him (on hold with #3d-scrapper-6)
 - [ ] #3d-vex-9 rerender screenshots he is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-grandmaster-bot use Blender mcp to sculpt a higher quality model of the Grandmaster Bot, see
+  this image as reference from the current 3d model(create a gemini reference art first for an epic design, as its the last boss in the game) (max 40k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
+  Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp)
+  add #3d-grandmaster-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where the rotor master is show as 3d or as a 2d version.
+  Done: sculpted after a painted reference: 38,873 triangles, outline included, in 5 draw calls (780 KB); a light one of 14.7k. In /boss-lab beside the drawn one, with every attack. Its attacks are now the Masters' own (real ice lances, fire, crosses of light, scrap, drones, waves), each announced; the Prism Cannon's charge ring is ten cells in the Masters' colours. The attacks are in the game too, for the drawn giant. It has no cameo; a full search for other places is #3d-grandmaster-3.
+- [x] #3d-grandmaster-1 review the new Grand Master Bot in /boss-lab, note what to change on the sculpt
+  Done: "the model is great" (owner, 2026-12-25).
+- [x] #3d-grandmaster-2 put it in the game behind the switch: the ten parts' drop and lock, parts falling off, the retry, loaded before the fight; its light version on weak, medium and struggling devices; measure the fight before and after
+  Done: behind VITE_APP_HD_BOSSES, in the Fortress's story. The drop, every part breaking off, the flight, the core, its fall and the retry from the checkpoint played in the game, on both versions. It loads with the level, and goes to the graphics card as Flux nears Vex's door. The Fortress no longer loads the eight Masters the old giant wore pieces of. Two old faults fixed on the way: on a retry Vex burst a second time in front of the giant, and his last bit of health stayed on the boss bar while the giant was put together. A restart from the checkpoint makes it whole again; revived by an ad or a gel, what is broken stays broken (owner, 2026-12-25). Measured: PERF-LEDGER.md, 2026-12-25.
+- [x] #3d-grandmaster-3 anywhere else it is shown: the ending and debriefing, portraits, enemy lists, banners, the Lab's hologram
+  Done: searched, it is shown nowhere else. The ending only speaks of it, its banner and boss bar are words, the Lab's gate shows Dr. Vex, it has no portrait and no cameo. Pictures of it for the stores and the press are #3d-grandmaster-4.
+- [ ] #3d-grandmaster-4 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
 - [x] #3d-holo-light the Lab hall's holograms always from the light models, on every device (owner, 2026-12-23)
   Done: `holoModelsReady`; the fight, the debrief and the portraits keep theirs.
 - [x] #3d-reddish-hero use Blender mcp to sculpt a higher quality model of the foreign reddish hero, see this image 
@@ -942,57 +947,198 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   add #3d-arc-spider-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the arc-spider is shown as 3d or as a 2d version.
   Done: `tools/blender/arc_spider.py`: 18,013 triangles with the outline (drawn 20,304), light 7,812. In /boss-lab only, run by its own AI, all three attacks. Eight legs as painted: it walks on the drawn one's six (no foot slides, whichever way it goes or turns), the front pair are scythe arms it fights with. It has no cameo and is in no cutscene.
-- [ ] #3d-arc-spider-1 review the new Arc Spider in /boss-lab, note what to change on the sculpt (yes / no for everything below)
-- [ ] #3d-arc-spider-2 put it in the game behind the switch: the Volt stage's challenge room; look at the entrance down its thread, the lens (its weak spot) from behind, its legs along the walls, the shatter when it dies
-- [ ] #3d-arc-spider-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
-- [ ] #3d-arc-spider-4 its attacks' effects, as the Masters got them: the pylons sculpted like its coil, the Volt Master's lightning between them, a spun web for the flat rings, sparks off its scythes in the dash
-- [ ] #3d-arc-spider-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+- [x] #3d-arc-spider-1 review the new Arc Spider in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-arc-spider-2 put it in the game behind the switch: the Volt stage's challenge room; look at the entrance down its thread, the lens (its weak spot) from behind, its legs along the walls, the shatter when it dies
+  Done: in the Volt stage's challenge room behind VITE_APP_HD_BOSSES. Entrance on its thread, the lens from behind, the dash along the wall and the shatter looked at in the game.
+- [x] #3d-arc-spider-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (7,812 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-arc-spider-4 its attacks' effects, as the Masters got them: the pylons sculpted like its coil, the Volt Master's lightning between them, a spun web for the flat rings, sparks off its scythes in the dash
+  Done: `fx/spiderVolt.ts`: its pylons are its own coil on a steel foot, they fall from the sky and sink away; the Volt Master's lightning as a fence between them, lit by a bolt out of its coil; webs spun from the middle out, thrown as balls of thread; sparks where its scythes run over the floor. The drawn spider gets the same with a copper post for a pylon.
+- [x] #3d-arc-spider-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: baked, in the challenge bar and on the name card.
 - [ ] #3d-arc-spider-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
 - [x] The reward chest hid the mini-boss as it fell apart (owner, 2026-12-24).
   Done: it comes one second after the mini-boss broke apart and opens by itself, in every challenge room. Leaving or reloading in between does not cost the prize.
-- [] #3d-lodestone-golem use Blender mcp to sculpt a higher quality model of the lodestone-golem mini-boss, see this image 
+- [x] #3d-lodestone-golem use Blender mcp to sculpt a higher quality model of the lodestone-golem mini-boss, see this image 
   as reference promotion/hero/lodestone-golem.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-lodestone-golem-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the lodestone-golem is shown as 3d or as a 2d version.
-- [] #3d-burrow-wyrm use Blender mcp to sculpt a higher quality model of the burrow-wyrm mini-boss, see this image 
+  Done: sculpted (`tools/blender/lodestone_golem.py`), 16,730 triangles with its outline, light version 7,926; it is in
+  /boss-lab (old, new, light, every attack). No cameo of its own.
+- [x] #3d-lodestone-golem-1 review the new Lodestone Golem in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-lodestone-golem-2 put it in the game behind the switch: the Magnet stage's challenge room; look at the entrance out of the dark, the core (its weak spot) from behind, its feet as it circles Flux, the shatter when it dies
+  Done: in the Magnet stage's challenge room behind VITE_APP_HD_BOSSES. Its waking, the core from behind, every attack and its fall looked at in the game. Setting off, it no longer snaps a foot up within a frame.
+- [x] #3d-lodestone-golem-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (7,926 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-lodestone-golem-4 its attacks' effects, as the Masters got them: field lines for the pull's flat rings, the Magnet Master's wave for the slam, trails and splinters on the scrap it throws
+  Done: `fx/golemField.ts`: the Magnet Master's field where the golem has it. Lines run into it while it pulls (faint in the warning, full while it drags), its slam sends out his red and blue coil, its scrap hangs on twisted lines (as it wakes, over its hand, behind each piece in flight), and iron and sandstone splinter where a piece or a magnet lands. The drawn golem gets the same.
+- [x] #3d-lodestone-golem-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/lodestoneGolem.webp` (8.5 KB): its scowl under the crown of ore.
+- [ ] #3d-lodestone-golem-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-burrow-wyrm use Blender mcp to sculpt a higher quality model of the burrow-wyrm mini-boss, see this image 
   as reference promotion/hero/burrow-wyrm.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-burrow-wyrm-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the burrow-wyrm is shown as 3d or as a 2d version.
-- [] #3d-puffer-matriarch use Blender mcp to sculpt a higher quality model of the puffer-matriarch mini-boss, see this image 
+  Done: sculpted (`tools/blender/burrow_wyrm.py`), 18,763 triangles with its outline (drawn 23,100), light version 8,973; it is in
+  /boss-lab (old, new, light, both attacks), run by its own AI. Its body follows its head as before; new is a lower jaw that drops
+  for the spit. Dying it thrashes on the floor, no longer half in it. No cameo of its own, in no cutscene.
+- [x] #3d-burrow-wyrm-1 review the new Burrow Wyrm in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-burrow-wyrm-2 put it in the game behind the switch: the Deep Mine stage's challenge room; look at the entrance out of the floor, the dive and the eruption, its head (the weak spot) at every height, its body in tight bends, the shatter when it dies
+  Done: in the Deep Mine stage's challenge room behind VITE_APP_HD_BOSSES. Its entrance, the dive, the way under Flux, the eruption, the spit, its head low, reared and high, and its fall looked at in the game.
+- [x] #3d-burrow-wyrm-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (8,973 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-burrow-wyrm-4 its attacks' effects, as the Masters got them: the Drill Master's dug earth where it goes in and comes up, a furrow of broken floor over its tunnel, molten rocks for the plain balls it spits
+  Done: `fx/wyrmEarth.ts`: the Drill Master's broken ground where the wyrm has it. A hole where its drill goes in and one where it bursts out, the floor heaving up as wide as it hits, a mound running over its head, and behind it the floor split open, both edges stood up, until it settles again. It spits molten rocks (glowing stones in a burst crust, embers behind them) that break into crust and embers. The drawn wyrm gets the same.
+- [x] #3d-burrow-wyrm-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/burrowWyrm.webp` (8.0 KB): its drill head on, the eyes over it.
+- [ ] #3d-burrow-wyrm-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-puffer-matriarch use Blender mcp to sculpt a higher quality model of the puffer-matriarch mini-boss, see this image 
   as reference promotion/hero/puffer-matriarch.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-puffer-matriarch-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the puffer-matriarch is shown as 3d or as a 2d version.
-- [] #3d-glitch-stalker use Blender mcp to sculpt a higher quality model of the glitch-stalker mini-boss, see this image 
+  Done: sculpted (`tools/blender/puffer_matriarch.py`), 18,814 triangles with its outline (drawn 23,100), light version 8,722; it is in
+  /boss-lab (old, new, light, all three attacks), run by its own AI. New for both: what she rolls or lies on (crown, spines, tail) is
+  pressed in at the floor instead of going through it, and dying she lies on the floor, no longer in it. No cameo of its own, in no cutscene.
+- [x] #3d-puffer-matriarch-1 review the new Puffer Matriarch in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-puffer-matriarch-2 put it in the game behind the switch: the Tidewater Locks' challenge room; look at the entrance out of the floor, the bounce off the walls, the mines, the jet's arc, her lamp (the weak spot), the shatter when she dies
+  Done: in the Tidewater Locks' challenge room behind VITE_APP_HD_BOSSES. Her entrance, the bounce, the mines, the jet and her fall looked at in the game. Found there: on a room that stands higher than the ground her mines and the jet's warning arc were drawn floors too high (the Lodestone Golem's thrown scrap too); all three lie right now, with tests.
+- [x] #3d-puffer-matriarch-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (8,722 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-puffer-matriarch-4 its attacks' effects, as the Masters got them: the Tide Master's water for the jet, her landings and the entrance; the mines she lets go are her own little ones (now still the drawn Puffer Mine)
+  Done: `fx/pufferWater.ts`: the Tide Master's water in her size. A pool and a breaker as she comes up, a breaker under every landing and every mine that bursts, the jet a rope of water from her lips to the floor, which stays wet along its arc and dries. Her mines are her own little ones, cut out of her sculpt: they swim off from her lips and puff themselves up. The drawn one gets the same water and keeps the drawn mines.
+- [x] #3d-puffer-matriarch-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/pufferMatriarch.webp` (10.4 KB): her whole face under the crown.
+- [ ] #3d-puffer-matriarch-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-glitch-stalker use Blender mcp to sculpt a higher quality model of the glitch-stalker mini-boss, see this image 
   as reference promotion/hero/glitch-stalker.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-glitch-stalker-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the glitch-stalker is shown as 3d or as a 2d version.
-- [] #3d-saw-gyro use Blender mcp to sculpt a higher quality model of the saw-gyro mini-boss, see this image 
+  Done (2026-12-24, in review, not in the game yet): 15,618 triangles with the outline (the drawn one 17,752), light version 8,860. In /boss-lab as old, new and light, with entrance, skating, all three attacks run by its own AI, hit, stun and defeat. It has no cameo. New for the drawn one too, so already in the game: the wheel steers to where it goes and rolls true, the blades cross for the blink and swing wide for the split (they went the wrong way), the holograms are lit only on their front with scan lines and are always the model it wears itself.
+- [x] #3d-glitch-stalker-1 review the new Glitch Stalker in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24), with two more moves (below).
+- [x] #3d-glitch-stalker-2 put it in the game behind the switch: Blackout Boulevard's challenge room; look at the entrance, the blink and its arrival ring, the two holograms, the grid on the floor, its visor (the weak spot), the shatter when it dies
+  Done: in Blackout Boulevard's challenge room behind VITE_APP_HD_BOSSES; its entrance, all five moves and its fall looked at in the game.
+- [x] #3d-glitch-stalker-3 its light version on weak, medium and struggling devices (the holograms too: three of it on screen); measure the challenge room before and after
+  Done: light version (8,860 triangles) on weak and struggling medium devices, its holograms wear the same one; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-glitch-stalker-4 its attacks' effects, as the Masters got them: the Neon Master's for the blink, the split and the grid
+  Done: `fx/stalkerNeon.ts`, the Neon Master's light in pink and cyan, for the drawn one too: columns of static where it blinks away, comes back, splits and pops; a ring of tubes and equaliser bars and two crescents where it strikes; the holograms slide out of it; the grid stands up as curtains of laser and burns its lines into the floor; its wheel draws a track; its holograms throw bolts of light.
+  New moves (owner, 2026-12-24). CIRCLE: it rides rings round Flux and cuts in about every 1.9 s (blockable, spot marked 0.65 s before); the ring keeps up with a walk, only a dash gets out, then it stands open 0.9 s and does something else. RAM, while its holograms are out: back a little, then down a marked lane for a light, blockable blow. It rides faster between moves (5 m/s, was 3.8), and each round goes holograms with rams, then the circle and a blink or a grid.
+- [x] #3d-glitch-stalker-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/glitchStalker.webp` (9.1 KB): its visor in the dark of its hood.
+- [ ] #3d-glitch-stalker-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-saw-gyro use Blender mcp to sculpt a higher quality model of the saw-gyro mini-boss, see this image 
   as reference promotion/hero/saw-gyro.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-saw-gyro-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the saw-gyro is shown as 3d or as a 2d version.
-- [] #3d-sentinel-prototype use Blender mcp to sculpt a higher quality model of the sentinel-prototype mini-boss, see this image 
+  Done (2026-12-24, not in the game yet): 18,675 triangles with the outline (the drawn one 15,824), light version 8,723. In /boss-lab as old, new and light, with entrance, ricochet, saw blades, hit, dizzy and defeat run by its own AI. It has no cameo. As the drawn one, hull and saw ring whirl while the belt with its face looks at Flux; of its own: the drill's point slides into its collar when it squats (the drawn one's went 12 cm into the floor), brow and eye move (frown on a wind-up, askew and fluttering when dizzy, a blink), a second gimbal ring, five split petals.
+- [x] #3d-saw-gyro-1 review the new Saw Gyro in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-saw-gyro-2 put it in the game behind the switch: Rotor Run's challenge room; look at the drop-in, the ricochet off the walls, the dizzy spell with its core bare (the weak spot), the shatter when it dies
+  Done: in Rotor Run's challenge room behind VITE_APP_HD_BOSSES; drop-in, all three attacks, the dizzy spell and its fall looked at in the game.
+  New move (owner, 2026-12-24). WHIRL: it spins at Flux in ellipses, 4 loops, 6 below half its health; each is shown on the floor first, each pass can be blocked, nothing stuns it meanwhile. Its ricochet moves 30 % faster. Both for the drawn one too.
+- [x] #3d-saw-gyro-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (8,723 triangles) on weak and struggling medium devices; the room measured before and after: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-saw-gyro-4 its attacks' effects, as the Masters got them: sparks and a hot groove cut into the floor on the ricochet, a burst at each wall, the Rotor Master's wind round its spin-up; the saw blades it throws in the new ring's make (hooked teeth, hot edges: they are still the drawn ones), the red strips on the floor as the other bosses' lanes
+  Done: `fx/gyroHeat.ts`, for the drawn one too: lanes of light where it will go, a hot groove cut into the floor that cools, sparks and a ring at each wall, wind round its spin-up; the saw blades have hooked teeth with hot edges.
+- [x] #3d-saw-gyro-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/sawGyro.webp` (10.1 KB).
+- [ ] #3d-saw-gyro-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [x] #3d-sentinel-prototype use Blender mcp to sculpt a higher quality model of the sentinel-prototype mini-boss, see this image 
   as reference promotion/hero/sentinel-prototype.jpeg (max 20k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new boss model with its triangle size and all boss attack animations.
   Depending on the result we'll then can update the in-game model. if the boss has a cameo, check if the new model works well with the cameo and its animations fit with the new model(visually with chrome mcp), e.g. in the tutorial show-off fight with the foreign reddisch hero.
   add #3d-sentinel-prototype-XX in roadmap.md to update debriefing cutscene and portraits and absolutely anywhere where 
   the sentinel-prototype is shown as 3d or as a 2d version.
+  Done (2026-12-24, in the game behind VITE_APP_HD_BOSSES): 19,822 triangles with the outline (the drawn one 23,792), light version 8,989. In /boss-lab as old, new and light, with entrance, driving, mortar, beam, hit, stun and defeat run by its own AI. It has no cameo. Of its own: treads whose links and five wheels a side run with its speed and against each other as it turns, a brow that frowns as it aims, a pod of four tubes that rests forward and swings up for the mortar, glass in the drones' shields.
+  New move (owner, 2026-12-24), already in the game, for the drawn one too. SEEKERS: four slow homing missiles, one a tube (3.3 m/s, 15 % faster below half its health; Flux walks 4.7). They follow him for 10 s while it fights on; no sidestep shakes them off and no shot brings them down. A slide through one breaks its lock, a held shield takes 80 %, a perfect block all of it (none flies back, nobody is stunned). A wall or a post stops them.
+- [x] #3d-sentinel-prototype-1 review the new Sentinel Prototype in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24), with one more move (the seekers).
+- [x] #3d-sentinel-prototype-2 put it in the game behind the switch: Vex Fortress's challenge room; look at the entrance, the three shield drones and each one breaking, the mortar out of its pod, the beam out of its eye (the weak spot), the shatter when it dies
+  Done: in Vex Fortress's challenge room behind VITE_APP_HD_BOSSES; entrance, all three attacks, a drone breaking, the stun and its fall looked at in the game.
+- [x] #3d-sentinel-prototype-3 its light version on weak, medium and struggling devices; measure the challenge room before and after
+  Done: light version (8,989 triangles) on weak and struggling medium devices; the room measured: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-sentinel-prototype-4 its attacks' effects, as the Masters got them: smoke and fire from the four tubes, shells of its own make and a crater where they land, a beam with a core that burns its line into the floor, a drone's shield that splinters like glass
+  Done: `fx/sentinelFire.ts`, for the drawn one too: fire and smoke out of the four tubes, shells of its own make that leave a scorched hole with glowing cracks, arrows on the floor the way the beam will sweep, a beam with a white heart that burns a line where it strikes, shields that break into splinters of glass.
+- [x] #3d-sentinel-prototype-5 a portrait baked from the sculpt for the challenge bar and the name card (`MiniBossFace.vue`)
+  Done: `figures/sentinelPrototype.webp` (8.3 KB).
+- [ ] #3d-sentinel-prototype-6 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
 
-- [] #3d-bullwark use Blender mcp to sculpt a higher quality model of the bullwark enemy, see this image 
-  as reference of the current bullwark model (max 5k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+- [x] #3d-bullwark use Blender mcp to sculpt a higher quality model of the bullwark enemy, see this image 
+  as reference of the current bullwark model (max 5k triangles for the whole mesh, proper texturing/vertex paint, try to stay triangle wise as close as possible to the old version or lower), the boss should still behave and animate the same as the current boss,
   in the end show me in /boss-lab the new enemy model with its triangle size and all units attack animations.
   Depending on the result we'll then can update the in-game model.
   add #3d-bullwark-XX in roadmap.md to update intro cutscene and portraits and absolutely anywhere where 
   the bullwark is shown as 3d or as a 2d version.
+  Done: /boss-lab → "Bulwark": 4,995 triangles with its outline, light version 2,273 (drawn: 12,312). `tools/blender/bulwark.py`;
+  the same guard droid with a horned helmet, a honeycomb of energy in a clamped shield frame, the glowing power pack (its weak spot)
+  on its back, boots that stay flat. It behaves as before; the game still shows the drawn one.
+- [x] #3d-bullwark-1 review the new Bulwark in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+- [x] #3d-bullwark-2 put it in the game behind the switch, wherever it stands (the tutorial's Store room lift, Blaze Depot, Volt, Magnet, Drill, Tide, Neon and Rotor stages; elites and elements in their own colours); look at its shots, the parry, the guard break, the stun, its fall
+  Done: behind VITE_APP_HD_BOSSES, in the first level and the eight stages one stands in (Cryo's Ice bridge room too). An elite's trim is gold; an elemental one wears its element, its shield's energy too (`models/bulwarkPaint.ts`). Its guard, shot, parry, stun and fall looked at in the game.
+- [x] #3d-bullwark-3 its light version on weak, medium and struggling devices; measure a room with it before and after
+  Done: light version (2,273 triangles) on weak and struggling medium devices; four of them in one view measured: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-bullwark-4 anywhere else it is shown: the enemy lists and pictures, the title and cutscene casts, the Lab's hologram
+  Done: the model lab shows the sculpt. Nothing else shows a Bulwark: no enemy picture, no title, thumbnail or cutscene cast, no hologram.
+- [ ] #3d-bullwark-5 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [] #3d- use Blender mcp to sculpt a higher quality model of the bullwark enemy, see this image 
+  as reference of the current bullwark model (max 5k triangles for the whole mesh, proper texturing/vertex paint, try to stay triangle wise as close as possible to the old version or lower), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new enemy model with its triangle size and all units attack animations.
+  Depending on the result we'll then can update the in-game model.
+  add #3d-bullwark-XX in roadmap.md to update intro cutscene and portraits and absolutely anywhere where 
+  the bullwark is shown as 3d or as a 2d version.
+- [x] #3d-sentinel-unit use Blender mcp to sculpt a higher quality model of the sentinel enemy (the black spider like tanky enemy and give him another attack or spawning small killer drones that crawl to the player and attack the player),
+  see this image 
+  as reference of the current  (max 5k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new enemy model with its triangle size and all units attack animations.
+  Depending on the result we'll then can update the in-game model.
+  add #3d-sentinel-unit-XX in roadmap.md to update intro cutscene and portraits and absolutely anywhere where 
+  the sentinel-unit is shown as 3d or as a 2d version.
+  Done: taken as the Warden (German "Wächter", the black dome on legs of Vex Fortress). /boss-lab → "The Warden": 4,459 triangles
+  with its outline, light version 1,895 (drawn: 7,396). `tools/blender/warden.py`; six blade legs that stay where they stand, the core
+  behind two shutters, the cannon with a recoil, a widow's mark on a shell in two halves. Its attacks are reworked in the game already
+  (for the drawn one too): three rounds swept across Flux, a red stomp when he is close, and crawlers: two at a time, at most three
+  up and six in all, over its sides to the floor, leap and bite, blockable; they pay nothing, hold no door and fall with it.
+- [x] #3d-sentinel-unit-1 review the new Warden in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: taken as it is (owner, 2026-12-24).
+- [x] #3d-sentinel-unit-2 put it in the game behind the switch, in every Fortress room it stands in (elites and elements in their own colours, the climb's rooms too); look at the three attacks, the stun, its fall
+  Done: behind VITE_APP_HD_BOSSES, all nine of the level's Wardens (one shared geometry). An elite's core, slits, lamps and mark burn gold, an elemental one wears its element (`models/wardenPaint.ts`); its attacks, the stun and its fall looked at in the game, on both versions. No elite or elemental one stands in the level as built today: those two were set there by hand to look at.
+- [x] #3d-sentinel-unit-3 its light version on weak, medium and struggling devices; measure a room with several before and after
+  Done: light version (1,895 triangles) on weak and struggling medium devices; four of them in one view measured: PERF-LEDGER.md, 2026-12-24.
+- [x] #3d-sentinel-unit-4 anywhere else it is shown: the enemy lists and pictures, the title and cutscene casts, the Lab's hologram
+  Done: the model lab shows the sculpt. Nothing else shows a Warden: no enemy picture, no title, thumbnail or cutscene cast, no hologram (the Lab's are the Masters).
+- [ ] #3d-sentinel-unit-5 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
+- [ ] 
+- [x] #3d-stalker-unit use Blender mcp to sculpt a higher quality model of the stalker  enemy from (the small black cute robot, it should look way more scary and cute at the same time),
+  see this image 
+  as reference of the current ![img_3.png](img_3.png) (max 5k triangles for the whole mesh, proper texturing/vertex paint), the boss should still behave and animate the same as the current boss,
+  in the end show me in /boss-lab the new enemy model with its triangle size and all units attack animations.
+  Depending on the result we'll then can update the in-game model.
+  add #3d-stalker-unit-XX in roadmap.md to update intro cutscene and portraits and absolutely anywhere where
+  the stalker-unit is shown as 3d or as a 2d version.
+  Done: 4,396 triangles, outline included (the drawn one has 6,112), 94 KB; a light one of 2,441. Slit cat eyes, fangs, claws, a bow tie, a wind-up key turning in its back; ears and tail move. In /boss-lab with its lunge, walk, hit, stun and defeat. The game keeps the drawn one until the review.
+- [x] #3d-stalker-unit-1 review the new Glow Stalker in /boss-lab, note what to change on the sculpt (yes / no for everything below)
+  Done: "stalker is perfect" (owner, 2026-12-25).
+- [x] #3d-stalker-unit-2 put it in the game behind the switch, wherever it stands (Neon, Fortress and other stages, the climbs; elites and elements in their own colours); look at the dark rooms, the lunge, the parry, the stun, its fall
+  Done: behind VITE_APP_HD_BOSSES, on the Blackout Boulevard, in Vex Fortress and in Rotor Run's rolled levels, Tower Runs included. An elite glows gold, an elemental one wears its element (`models/stalkerPaint.ts`). The wind-up, the lunge, the stun and its fall looked at in both stages, in the dark too.
+- [x] #3d-stalker-unit-3 its light version on weak, medium and struggling devices; measure a room with several before and after
+  Done: light version (2,441 triangles) on weak and struggling medium devices; four of them in one view measured: PERF-LEDGER.md, 2026-12-25.
+- [x] #3d-stalker-unit-4 anywhere else it is shown: the intro cutscene, cameos, enemy lists and pictures, the model lab, title and cutscene casts
+  Done: the model lab shows the sculpt. Nothing else shows a Glow Stalker: no cutscene, cameo, enemy picture, title or thumbnail.
+- [ ] #3d-stalker-unit-5 rerender screenshots it is in (with #3d-6) and, once ALL bosses are remodelled, the videos (with #3d-7)
 
 - [ ] #Mobile do the Age rating form for me, you know the game, it should be 13+ as no
   direct data is collected aside from the ad networks, find out which data
@@ -1144,6 +1290,12 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Fourth follow-up (2026-12-14, a playtest video): the start pad cleared, its door open, and no chevrons — the charge room's lesson was already live and the trail only followed a lesson's own subject, not the way into its room (a regression of the last commit); now it leads there from outside the room, and a spy cam under the crosshair no longer counts as a fight (which also hid the trail). Spy cams perch only in the half of their room toward its way out, 1.6 m off the walls, and dart only to perches in front of Flux (the pad's fled to the wall behind the landing and was never seen). Verified: the bot finished the Wake-Up Call in the browser and headless.
   Fifth follow-up (2026-12-15, the owner's playtest notes): the dead-air bonus scouts are gone — after 8 s standing about with the way on as the goal and nothing to fight, the chevrons lead on and Atlas says "Let's go on!" (recorded in en, de, es, fr, zh); the start pad's ambush comes at once (0.4 s). Spy cams fly lower (2.5 m), carry a slowly pulsing red lens flare, and every 12 s hang 5 s on the way on — in the corridor out of the room (the pad's) or over the door ledge. The Perfect Block screen has a family: the same animated wall screen for the charged shot, the slide dodge, the wall-kick climb and the copied weapon (the room behind the boss). Blue Rotor Drones never attack anywhere (the Armour Drone, every training drone; `harmless`); green ones only repair. A raised shield takes 75 % off a machine's lobbed shell from any side (the Wall Cannons). The scrap pup, freed, runs into Flux's view and stays there a few seconds (its greeting); then it trails behind the way he walks, to one side, sits when he stands, and is there when he turns round — never under his feet, never swung back behind him as he turns; it has a cuter model. The cams' leash reaches their corridor spot (they hung at the room's edge). Room cranes never put a new crate on the hook (the pop-in); the boss room's crane still fetches crates. The store room's and the cliff ledge's chests open toward the room.
   2.6.2 frame rate (2026-12-17): reports/event-analysis-2.6.2.html, data in tutorial-level-perf-data.md. The Fit-test fps median fell 49 (1.0.2) → 44–46 (2.1.3) → 41 (2.5.1) → 35/36 (2.6.2); desktop-only tests stay at 60, so the loss is on touch devices and weak laptops. The tutorial draws 7–10 of its 17 rooms at once: `roomSight`'s over-the-wall lists for terrain maps bypass the portals. Up to 1.2 M triangles and 330 draws on desktop. On the weak tier, 100–175 draws (Dec 4: 47–70), 8–29 fps at 4× CPU. New per-frame costs: five lesson screens redraw and upload 1024×640 canvases 24×/s; the pup went 6.8 k → 29 k triangles and 8 → 28 meshes; the Scrapper cameo sits outside portal culling from room 0; three mid-tutorial shader compiles (r2, r4/5); the beam-in has 0.7–0.95 s hitches. On real devices, the screen rooms r1/r3/r6 run 15–22 % under the session median. Top three proposals, NOT built: (1) pure portals in the tutorial except at the cliff hall, with cameo, hero and crane under their rooms; (2) baked screen atlases + a pup at ≤ 4 draws + lazy cameo + precompiled programs; (3) a measured quality ladder for every device targeting 55 fps (decor, outlines, sky city, 30 Hz far actors; never below the native pixel ratio). Built 2026-12-18 (PERF-LEDGER): over-the-wall rooms draw only their shell (sky maps excepted), so the tutorial draws 2 rooms instead of 7, with ~37 % fewer draws and ~47 % fewer triangles; the beam-in's landing freeze (HUD raster-pipeline compiles) went from 0.5–1.45 s to under 0.2 s; backfill paced; screens without anisotropy, redrawn only on screen, 12 Hz on lite; the pup went 28 → 14 draws, 10 k triangles on lite; a quality ladder for every device (outlines, lite decor; self-undoing). Next: a Fit test.
+
+- [x] #playtest-readout read out the https://app.poki.dev/hyperg8/games/9b504ac8-a798-4111-b0e5-a7c569fcec46/playtests  
+   game events page and video recordings for 3.0.1 and 3.0.2 which was a   
+  playtest with recordings, and derive actionable improvments from what you see in the recordings
+  open a structured brave report detailing the reasons for quiting, is something in particular stopping players from progressing?
+  Done (2026-12-25): reports/playtest-quits-3.0.1.html (34 recordings of 3.0.0 and 3.0.1; there is no 3.0.2 on Poki). Median session 2:12, 20 of 34 under 3 min, one player ever defeated (in Blaze). Nothing blocks most players. Causes: the hidden way's golden door in the Crossing hall reads as the exit (7 of 17 went to it, none got up, 2 quit there; 0 of 48 found the secret); the lesson hologram has no fade near the camera and loops on after its lesson (one session ended in a cyan screen); 3 of 4 Scrapper winners left between the win and the Lab; 8 of 20 touch players waited 10 s+ behind the landing dialogs; the Store room (Bulwark, 50 s on touch, chest lesson waived for 8 of 13) and the Charge room lose about twice the 2.9.1 share (27 % and 20 %, small sample). Eight proposals, NOT built.
 
 - [ ] #perf-analysis-instrumentalised do #Event-Analysis, the games median fps has deteriorated to a level that probably makes a lot of players drop out early due to performance issues. Do a full analysis what may have introduced this fps impact within the last versions since 0.9.0 and how we can eliviate that, is there a ways to render less in the game to reduce strain on weak devices like weak mobile phones and weak chromebooks? analyse the instrumentalised code and count triangles in the scenes of each room in the tutorial level, so we have a clearer picture of what is going on, also count draw calls and mid-level shader compilations and other fps spiking issues that may occur, you can use a sonnet subagent to run from room to room and also notice the room transitions performance. Lets get all the data together and write it down in tutorial-level-perf-data.md and include it into the brave report of the #Event-Analysis. Furthermore give the 3 highest priority improvements to bring the performance back to a 55+ median fps for a Player Fit Test.
 

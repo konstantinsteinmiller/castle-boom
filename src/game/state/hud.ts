@@ -133,6 +133,8 @@ export const hud = shallowReactive({
   /** The slide lesson holds the Stomper's leap until a slide: three yellow
    *  arrows point at the slide input. */
   slideCue: false,
+  /** The last slide cue ended with the press it asked for (its ring goes green). */
+  slideCueHit: false,
   /** The beam-out is refused now (`Mission.beamRefused`): the button hides. */
   beamBlocked: true,
   /** The touch slide button pulses (no dimming, unlike `slideCue`): after a
@@ -149,6 +151,8 @@ export const hud = shallowReactive({
   /** Flux stands before a lesson board, his controls held (`sim/boardShow.ts`):
    *  the crosshair and the input glyphs keep off the board. */
   boardShow: false,
+  /** Somebody here can freeze Flux: the ice for the screen's edge is made ready (`FrostVignette`). */
+  frosty: false,
   /** Atlas's current line is a lesson intro: the gold bubble. */
   atlasGold: false,
   /** The tutorial checklist (mission 1): each lesson, done or not. */
@@ -211,7 +215,9 @@ export const hudLive = {
   holoOn: false,
   /** Flux in a Searchlight Drone's light: 0 dark, 0.5 lit, 1 locked on
    *  (`sim/enemies.ts` `spotWarning`); ScreenFx glows the screen's edge. */
-  spotLit: 0
+  spotLit: 0,
+  /** Flux is frozen solid (`sim/mission.ts` `freezePlayer`). */
+  frozen: false
 }
 
 /** Tickers that MEASURE the DOM run first, while the styles the last frame

@@ -1,5 +1,6 @@
 <template lang="pug">
   ScreenFx
+  FrostVignette(v-if="hud.frosty")
   TrainingFrame
   DamageMarkers
   HudLayout
@@ -33,6 +34,7 @@
 <script setup lang="ts">
 import { hud } from '@/game/state/hud'
 import ScreenFx from '@/components/hud/ScreenFx.vue'
+import FrostVignette from '@/components/hud/FrostVignette.vue'
 import TrainingFrame from '@/components/hud/TrainingFrame.vue'
 import DamageMarkers from '@/components/hud/DamageMarkers.vue'
 import HudLayout from '@/components/hud/HudLayout.vue'

@@ -57,6 +57,7 @@ const seedRandom = (seed: number): void => {
 
 import { Vector3 } from 'three'
 import { OPENING_LEAD, AMBUSH_AT, AWAY_LEN, DROP_HOLD, OVER_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
+import { BEAM_IN_LAND } from '@/game/sim/beamIn'
 import { CELL } from '@/game/world/levelGen'
 
 describe("Vex's ship drops the ambush, then flies off over the way on", () => {
@@ -72,11 +73,9 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
     const run = (until: number, each?: () => void) => {
       for (; t < until; t += STEP) { each?.(); m.update(STEP, true); consumeEdges(input) }
     }
-    // The opening's own clock starts OPENING_LEAD before control (owner,
-    // 2026-12-21: 2 s sooner, so a player who runs straight on still sees it).
-    run(STEP)
+    // The opening's own clock starts with the beam-in (owner, 2026-12-25).
     const op = m.opening
-    while (op.t <= 0) run(t + STEP)
+    run(STEP)
     expect(hud.phase).toBe('beamIn')
     // 10 % smaller than the model: it filled the sky over the pad.
     expect(SHIP_SCALE).toBeCloseTo(0.9)
@@ -87,13 +86,31 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ambush = m.enemies.filter((e: any) => e.ambush)
     expect(ambush).toHaveLength(2)
-    // Hanging at its drop spot, in front of him and up over the pad's walls.
+    // Still offstage while the dropped ones fly down…
+    runOp(AMBUSH_AT - 0.1)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(ambush.every((e: any) => e.offstage)).toBe(true)
+    // …then in, awake, the moment he lands, exactly where the dropped ones
+    // did, and they hold still there until he has control.
+    runOp(AMBUSH_AT + 0.05)
+    expect(hud.phase).toBe('beamIn')
+    const stand = (): void => {
+      for (let n = 0; n < 2; n++) {
+        const e = ambush[n]
+        expect(e.offstage).toBe(false)
+        expect(e.awake).toBe(true)
+        expect(Math.hypot(e.x - m.ambushDrop[n][0], e.z - m.ambushDrop[n][2])).toBeLessThan(0.01)
+      }
+    }
+    stand()
+    // Hanging at its drop spot, in front of him and up over the pad's walls,
+    // and the drones in view under it, the moment he has control.
     let dropSeen = false
-    // (It sweeps in behind the beam-in's opening shot, which faces Flux; the
-    // check is the moment he has control: hanging in front of him, dropping.)
-    runOp(AMBUSH_AT - 0.1, () => {
-      if (op.flight !== 'hold' || dropSeen || hud.phase !== 'play') return
+    runOp(OPENING_LEAD + 0.2, () => {
+      if (dropSeen || hud.phase !== 'play') return
       dropSeen = true
+      expect(op.flight).toBe('hold')
+      stand()
       m.render(1, STEP)
       const ship = op.ship.position as Vector3
       const ndc = ship.clone().project(m.camera)
@@ -101,21 +118,14 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
       expect(ndc.y).toBeLessThan(1)
       expect(ndc.y).toBeGreaterThan(0)
       expect(ndc.z).toBeLessThan(1)
+      for (const e of ambush) {
+        const at = new Vector3(e.x, e.y, e.z).project(m.camera)
+        expect(Math.abs(at.x)).toBeLessThan(1)
+        expect(Math.abs(at.y)).toBeLessThan(1)
+        expect(at.z).toBeLessThan(1)
+      }
     })
     expect(dropSeen).toBe(true)
-    // The drones are down within half a second of control.
-    expect(AMBUSH_AT - OPENING_LEAD).toBeLessThan(0.5)
-    // Still offstage while the dropped ones fly down…
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect(ambush.every((e: any) => e.offstage)).toBe(true)
-    runOp(AMBUSH_AT + 0.4)
-    // …then in, awake, exactly where the dropped ones landed.
-    for (let n = 0; n < 2; n++) {
-      const e = ambush[n]
-      expect(e.offstage).toBe(false)
-      expect(e.awake).toBe(true)
-      expect(Math.hypot(e.x - m.ambushDrop[n][0], e.z - m.ambushDrop[n][2])).toBeLessThan(0.01)
-    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(op.drops.every((d: any) => !d.root.visible)).toBe(true)
     // Still hanging there, DROP_HOLD after they landed…
@@ -147,5 +157,42 @@ describe("Vex's ship drops the ambush, then flies off over the way on", () => {
     runOp(AMBUSH_AT + DROP_HOLD + AWAY_LEN + 5)
     expect(op.flight).toBe('gone')
     expect(op.ship.visible).toBe(false)
+  }, 120_000)
+
+  // Players ran at the shut door with nothing to shoot, and quit: a press
+  // skips the beam-in but the drones' clock ran on (2.3 s more), and it only
+  // ran once a frame (three times slower at 20 fps).
+  it.each([['skipped', 1, true], ['at 20 fps', 3, false]] as const)('beam-in %s: the drones are there with control', async (_n, perFrame, skip) => {
+    seedRandom(11)
+    profile.level = 1
+    const input = createInput()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const m = (await Mission.create(setupFromQuest(tutorialQuest(), null), input)) as any
+    m.enter()
+    const STEP = 1 / 60
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ambush = m.enemies.filter((e: any) => e.ambush)
+    let landed = false
+    for (let k = 0; k < 400 && hud.phase !== 'play'; k++) {
+      if (skip && k * STEP * perFrame > 0.4) input.anyPressed = true
+      for (let n = 0; n < perFrame && hud.phase !== 'play'; n++) {
+        m.update(STEP, n === 0)
+        if (hud.phase === 'beamIn' && m.phaseT > BEAM_IN_LAND + 0.06) {
+          landed = true
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          expect(ambush.every((e: any) => !e.offstage)).toBe(true)
+        }
+      }
+      consumeEdges(input)
+    }
+    expect(hud.phase).toBe('play')
+    expect(landed).toBe(!skip)
+    for (let n = 0; n < 2; n++) {
+      expect(ambush[n].offstage).toBe(false)
+      expect(ambush[n].awake).toBe(true)
+      expect(Math.hypot(ambush[n].x - m.ambushDrop[n][0], ambush[n].z - m.ambushDrop[n][2])).toBeLessThan(0.01)
+    }
+    expect(m.opening.ship.visible).toBe(true)
+    expect(m.opening.flight).toBe('hold')
   }, 120_000)
 })

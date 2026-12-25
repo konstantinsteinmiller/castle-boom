@@ -177,6 +177,22 @@ describe('the magnet\'s field', () => {
     expect(drawn(w)).toBe(0)
   })
 
+  it('comes up only as far as it is told, and is gone at once when it is stopped', () => {
+    const w = new MagnetWave(false)
+    const emit = vi.fn()
+    for (let i = 0; i < 30; i++) { w.pull(0, 0, 0, 5, 0.4); w.update(DT, { emit }) }
+    expect(w.pulling).toBeCloseTo(0.4, 5)
+    // Lines alone: this one has no lumps to hold
+    w.tether(0, 0, 1, 0, 0, 2, 3)
+    w.hold(1, 0, 1, 0, 0, 2, 3, 1, 0)
+    expect(w.holding).toBe(1)
+    w.cast(0, 0, 6, 8)
+    expect(drawn(w)).toBe(3)
+    w.halt()
+    expect([drawn(w), w.holding, w.pulling]).toEqual([0, 0, 0])
+    expect(w.front).toBeLessThan(0)
+  })
+
   it('a lump of scrap hangs where it is said to be, on its lines, until he lets go', () => {
     const w = new MagnetWave()
     const emit = vi.fn()
@@ -280,6 +296,19 @@ describe('the tide', () => {
     w.waterline = 0
     w.update(DT, { emit })
     expect(w.root.position.y).toBe(0)
+  })
+
+  it('the Puffer Matriarch\'s own: the rings and a small whirlpool, none of his walls or his flood', () => {
+    const his = new TideWave()
+    const w = new TideWave({ round: 24, pool: 0.45 })
+    const tris = (t: TideWave): number => { let n = 0; t.root.traverse((c) => { n += (c as Mesh).geometry?.index?.count ?? 0 }); return n }
+    expect(tris(w)).toBeLessThan(tris(his) / 2)
+    for (let i = 0; i < 40; i++) { w.swirl(5, 6); w.update(DT, { emit }) }
+    const pool = w.root.children.filter(c => c.visible)
+    expect(pool.length).toBeGreaterThan(0)
+    expect(Math.max(...pool.map(c => c.scale.x))).toBeCloseTo(0.45, 5)
+    for (let i = 0; i < 40; i++) w.update(DT, { emit })
+    expect(drawn(w)).toBe(0)
   })
 
   it('the whirlpool turns while he turns it, and is gone after', () => {

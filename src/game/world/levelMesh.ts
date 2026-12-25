@@ -11,6 +11,8 @@ import { mulberry32 } from './rng'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { noSlice, type Slice } from '../engine/slicer'
 import { liteDecor } from '../engine/sceneTier'
+import { trimFits } from '../engine/trimWatch'
+import { showTrimRange, trimPick, trimRange, wallTrim, type TrimRange } from './wallTrim'
 
 /**
  * ─── Static level geometry ───────────────────────────────────────────────────
@@ -53,6 +55,9 @@ export interface LevelMeshes {
   /** Take a set-dressing prop (by `planDecor(...).props` index) out of its
    *  room's meshes: it was shot to bits (#169). */
   breakDecor?: (n: number) => void
+  /** Draw a light build's wall trim, or not (`wallTrim.ts`; rooms built later
+   *  follow). Absent on a full build. */
+  showTrim?: (on: boolean) => void
   /** A staged build (`buildClimbLevel`'s `hot`): the rooms not built yet. */
   pending?: Set<number>
   /** Build these rooms' meshes into their (empty) groups, time-sliced. */
@@ -232,6 +237,8 @@ export const buildLevel = async (
   const rng = mulberry32(map.seed ^ 0x5eed)
   /** Lighter scenes (`engine/sceneTier.ts`): no purely decorative parts. */
   const LITE = liteDecor()
+  /** …but for the share of the walls' it has above 25 fps (`wallTrim.ts`). */
+  const TRIM = LITE && trimFits()
   // The same rounded pieces (wall caps, baseboards, pilasters…) repeat
   // hundreds of times. Generate each shape once, painted, and clone it per
   // placement: a copy of a few arrays instead of a fresh lathe every time.
@@ -251,6 +258,12 @@ export const buildLevel = async (
   const glows: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
   /** A light build's walls: their ink lines alone (`wallInk.ts`). */
   const inkWalls: InkWall[] = []
+  const trim: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+  const trimGlow: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
+  const hung = new Array<number>(nRooms).fill(0)
+  /** Where a pipe or a light strip of room `o` goes: a light build keeps some. */
+  const some = (o: number, to: BufferGeometry[][], lite: BufferGeometry[][]): BufferGeometry[] | null =>
+    !LITE ? to[o]! : TRIM && trimPick(hung[o]!++) ? lite[o]! : null
 
   const cFloor = new Color(theme.floor)
   const cFloorAlt = new Color(theme.floorAlt)
@@ -323,11 +336,11 @@ export const buildLevel = async (
         if (!LITE) decor[o]!.push(xform(piece('baseboard', () => paint(baseboardGeo(), theme.wallLow)), [mx + ox, 0.14, mz + oz], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
         // Light strips in rooms, pipes now and then.
         if (c === Cell.Room && rng() < 0.45) {
-          if (!LITE) glows[o]!.push(xform(piece('strip', () => paint(cap(0.07, 1.1, 8, 2), theme.accent)), [mx + e.n[0] * 0.12, 2.95, mz + e.n[2] * 0.12], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
+          some(o, glows, trimGlow)?.push(xform(piece('strip', () => paint(cap(0.07, 1.1, 8, 2), theme.accent)), [mx + e.n[0] * 0.12, 2.95, mz + e.n[2] * 0.12], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
         } else if (rng() < 0.25) {
           // Over head height, both ends back in the wall (`wallPipe.ts`).
           const py = wallPipeY(0, WALL_H, rng())
-          if (py !== null && !LITE) decor[o]!.push(...wallPipe(mx, mz, e.n, py, alongX, theme.pipe, theme.pilaster))
+          if (py !== null) some(o, decor, trim)?.push(...wallPipe(mx, mz, e.n, py, alongX, theme.pipe, theme.pilaster))
         }
       }
       await slice()
@@ -382,6 +395,8 @@ export const buildLevel = async (
   const bounds: LevelMeshes['bounds'] = []
   const floorMat = toonVCMap(levelAtlas())
   const ink = wallInk(inkWalls, () => true)
+  if (TRIM) for (const [o, gs] of wallTrim(inkWalls, () => true, theme)) trim[o]!.push(...gs)
+  const trims: TrimRange[] = []
   for (let r = 0; r < nRooms; r++) {
     const g = new Group()
     const geo = batches[r]!.build()
@@ -394,8 +409,9 @@ export const buildLevel = async (
       bounds.push({ x: 0, z: 0, r: 0 })
     }
     await slice()
-    if (decor[r]!.length) {
-      const dg = merge(decor[r]!)
+    if (decor[r]!.length + trim[r]!.length) {
+      const dg = merge([...decor[r]!, ...trim[r]!])
+      if (trim[r]!.length) trims.push(trimRange(dg, decor[r]!))
       dg.computeBoundingSphere()
       g.add(new Mesh(dg, toonVC()))
       const ol = new Mesh(dg, outlineMat(0.035))
@@ -403,8 +419,9 @@ export const buildLevel = async (
       g.add(ol)
     }
     await slice()
-    if (glows[r]!.length) {
-      const gg = merge(glows[r]!)
+    if (glows[r]!.length + trimGlow[r]!.length) {
+      const gg = merge([...glows[r]!, ...trimGlow[r]!])
+      if (trimGlow[r]!.length) trims.push(trimRange(gg, glows[r]!))
       g.add(new Mesh(gg, glowVC()))
     }
     const lines = ink.get(r)
@@ -428,7 +445,9 @@ export const buildLevel = async (
   }
 
   const sky = buildSky(theme)
-  return { root, rooms, sky, bounds, owner }
+  const out: LevelMeshes = { root, rooms, sky, bounds, owner }
+  if (LITE) out.showTrim = (on) => { for (const x of trims) showTrimRange(x, on) }
+  return out
 }
 
 /** World position of a door's frame: on the child room's wall line. */

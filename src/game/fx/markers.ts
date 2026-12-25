@@ -1,98 +1,106 @@
-import {
-  Sprite, SpriteMaterial, Mesh, RingGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide, Color, Group,
-  CircleGeometry, NormalBlending
-} from 'three'
-import { ringTexture, glowTexture } from '../world/textures'
+import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, NormalBlending } from 'three'
+import { glowTexture } from '../world/textures'
+import { FloorRing, FloorTell, type TellKind } from './floorTell'
+import { TELE_ORANGE, TELE_RED } from './teleRing'
 
 /**
- * Telegraph rings (billboards over an attacking enemy), floor markers (where
+ * Telegraph rings (over an attacking enemy: `teleRing.ts`), floor markers (where
  * a leap / shell will land), shock rings (a landing's shockwave) and the
  * enemies' blob shadows. All pooled.
  */
 
-export const TELE_ORANGE = new Color('#ffa21f')
-export const TELE_RED = new Color('#ff2d3f')
-export const TELE_WHITE = new Color('#ffffff')
-
-/** A shrinking ring above an enemy. Scale 1 = closed. */
-export const makeTeleRing = (): Sprite => {
-  const m = new SpriteMaterial({
-    map: ringTexture(), color: TELE_ORANGE.clone(), transparent: true, blending: AdditiveBlending,
-    depthTest: false, depthWrite: false, toneMapped: false
-  })
-  const s = new Sprite(m)
-  s.renderOrder = 20
-  s.visible = false
-  return s
-}
-
-/** Update a telegraph ring: `k` = 0 at start … 1 at impact. */
-export const setTeleRing = (s: Sprite, k: number, red: boolean, parryWindow01: number, size: number): void => {
-  const m = s.material as SpriteMaterial
-  const closing = Math.min(1, Math.max(0, k))
-  const r = size * (1 + (1 - closing) * 1.8)
-  s.scale.set(r, r, 1)
-  const inParry = !red && closing >= 1 - parryWindow01
-  m.color.copy(inParry ? TELE_WHITE : red ? TELE_RED : TELE_ORANGE)
-  m.opacity = 0.35 + 0.65 * closing
-  s.visible = true
-}
+export { TELE_ORANGE, TELE_RED, TELE_WHITE, makeTeleRing, setTeleRing } from './teleRing'
 
 /** A cancelled marker's fade-out (s): gone promptly, but not in a snap. */
 export const MARKER_FADE = 0.18
 
+interface Mark {
+  tell: FloorTell
+  t: number
+  dur: number
+  hold: number
+  active: boolean
+  owner: object | null
+  fade: number
+  /** The floor under it (m). */
+  floor: number
+}
+/** `kind`: what the mark says (orange: `block`, else `danger`). `hold`: the
+ *  strike lasts this long (s) at the end of `dur`: the mark is full by then.
+ *  `blast`: a disc with arrows out of its middle. */
+export interface MarkOpts { kind?: TellKind; hold?: number; blast?: boolean }
+
+/** A mark's place in the drawing order while it lies on water. */
+const AFLOAT = 6
+
+/** The marks where something will strike (`floorTell.ts`): discs and lanes. */
 export class FloorMarkers {
   readonly root = new Group()
   /** `owner`: the machine whose wind-up it marks, while the strike is still
    *  its to cancel (null once launched, or for a hazard nobody owns).
    *  `fade` > 0: cancelled, fading out over that many seconds. */
-  private pool: Array<{ mesh: Mesh; fill: Mesh; t: number; dur: number; r: number; active: boolean; owner: object | null; fade: number }> = []
+  private pool: Mark[] = []
   /** The climb: the floor height under a marker (a ledge, a walkway). Null
    *  on a flat map, where every marker lies at y = 0. */
   floorY: ((x: number, z: number) => number) | null = null
 
-  /** `owner`: the machine winding up the strike it marks. If it dies or is
-   *  stunned before the strike leaves (`cancelIf`), the marker fades out;
-   *  `release` hands it over to the shell in flight, which still lands. */
-  spawn(x: number, z: number, r: number, dur: number, owner: object | null = null, color: Color = TELE_RED): void {
-    let m = this.pool.find(p => !p.active)
-    if (!m) {
-      const mat = new MeshBasicMaterial({ color: TELE_RED.clone(), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-      const mesh = new Mesh(new RingGeometry(0.86, 1, 40), mat)
-      mesh.rotation.x = -Math.PI / 2
-      const fillMat = new MeshBasicMaterial({ color: TELE_RED.clone(), transparent: true, opacity: 0.18, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-      const fill = new Mesh(new CircleGeometry(1, 40), fillMat)
-      fill.rotation.x = -Math.PI / 2
-      this.root.add(mesh, fill)
-      m = { mesh, fill, t: 0, dur, r, active: true, owner, fade: 0 }
-      this.pool.push(m)
-    }
+  /** How deep water stands on the floor (height `y`) at (x, z) (m; 0: dry): a mark lies on it. */
+  water: ((x: number, y: number, z: number) => number) | null = null
+
+  constructor() {
+    // One from the start: its shader is built behind the loading screen.
+    this.grow()
+  }
+
+  private grow(): Mark {
+    const m: Mark = { tell: new FloorTell(), t: 0, dur: 1, hold: 0, active: false, owner: null, fade: 0, floor: 0 }
+    this.root.add(m.tell.mesh)
+    this.pool.push(m)
+    return m
+  }
+
+  private start(x: number, z: number, yaw: number, dur: number, owner: object | null, color: Color, o?: MarkOpts): FloorTell {
+    const m = this.pool.find(p => !p.active) ?? this.grow()
     m.active = true
     m.owner = owner
     m.fade = 0
-    // A Master's charged blast (#188) wears its element; every other, red.
-    ;(m.mesh.material as MeshBasicMaterial).color.copy(color)
-    ;(m.fill.material as MeshBasicMaterial).color.copy(color)
-    ;(m.fill.material as MeshBasicMaterial).opacity = 0.18
     m.t = 0
     m.dur = dur
-    m.r = r
-    const fy = this.floorY ? Math.max(-60, this.floorY(x, z)) : 0
-    m.mesh.position.set(x, fy + 0.03, z)
-    m.fill.position.set(x, fy + 0.025, z)
-    m.mesh.scale.setScalar(r)
-    m.fill.scale.setScalar(0.01)
-    m.mesh.visible = m.fill.visible = true
+    m.hold = o?.hold ?? 0
+    // A Master's charged blast (#188) wears its element; every other, red.
+    m.tell.look(o?.kind ?? (color === TELE_ORANGE ? 'block' : 'danger'), color)
+    m.floor = this.floorY ? Math.max(-60, this.floorY(x, z)) : 0
+    m.tell.mesh.position.set(x, m.floor + 0.03, z)
+    this.lift(m)
+    m.tell.mesh.rotation.y = yaw
+    m.tell.set(0, 0)
+    return m.tell
+  }
+
+  /** `owner`: the machine winding up the strike it marks. If it dies or is
+   *  stunned before the strike leaves (`cancelIf`), the marker fades out;
+   *  `release` hands it over to the shell in flight, which still lands. */
+  spawn(x: number, z: number, r: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts): void {
+    this.start(x, z, 0, dur, owner, color, o).disc(r, o?.blast)
+  }
+
+  /** A lane from (x0, z0) to (x1, z1), `half` m to each side (`halfEnd` at its end). */
+  lane(x0: number, z0: number, x1: number, z1: number, half: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts & { halfEnd?: number }): void {
+    const mark = this.start((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), dur, owner, color, o).lane(Math.max(0.3, Math.hypot(x1 - x0, z1 - z0)), half, o?.halfEnd)
+    // (It lies as high as the floor half way down it)
+    mark.mesh.position.x = x0
+    mark.mesh.position.z = z0
   }
 
   /** The strike at (x, z) has left its owner (a shell launched): its marker
    *  is no longer the owner's to cancel. The owned marker nearest the spot. */
   release(owner: object, x: number, z: number): void {
-    let best: (typeof this.pool)[number] | null = null
+    let best: Mark | null = null
     let bd = 1
     for (const m of this.pool) {
       if (!m.active || m.owner !== owner) continue
-      const d = Math.hypot(m.mesh.position.x - x, m.mesh.position.z - z)
+      const p = m.tell.mesh.position
+      const d = Math.hypot(p.x - x, p.z - z)
       if (d < bd) { bd = d; best = m }
     }
     if (best) best.owner = null
@@ -113,72 +121,78 @@ export class FloorMarkers {
     return this.pool.filter(m => m.active).length
   }
 
+  /** On the water, over the water (which hides nothing by depth). */
+  private lift(m: Mark): void {
+    if (!this.water) return
+    const p = m.tell.mesh.position
+    const deep = this.water(p.x, m.floor, p.z)
+    p.y = m.floor + (deep > 0.01 ? deep + 0.06 : 0.03)
+    m.tell.mesh.renderOrder = deep > 0.01 ? AFLOAT : 1
+  }
+
   update(dt: number, time: number): void {
     for (const m of this.pool) {
       if (!m.active) continue
-      if (m.fade > 0) {
-        m.fade -= dt
-        const a = Math.max(0, m.fade / MARKER_FADE)
-        ;(m.mesh.material as MeshBasicMaterial).opacity = 0.55 * a
-        ;(m.fill.material as MeshBasicMaterial).opacity = 0.18 * a
-        if (m.fade <= 0) {
-          m.active = false
-          m.mesh.visible = m.fill.visible = false
-        }
+      this.lift(m)
+      if (m.fade > 0) m.fade -= dt
+      else m.t += dt
+      const faded = m.owner === null && m.fade < 0
+      if (faded || m.t >= m.dur) {
+        this.end(m)
         continue
       }
-      m.t += dt
-      const k = m.t / m.dur
-      if (k >= 1) {
-        m.active = false
-        m.mesh.visible = m.fill.visible = false
-        continue
-      }
-      m.fill.scale.setScalar(Math.max(0.01, m.r * k))
-      ;(m.mesh.material as MeshBasicMaterial).opacity = 0.55 + Math.sin(time * 20) * 0.3
+      // It opens in a blink, not in a snap
+      const show = m.fade > 0 ? m.fade / MARKER_FADE : Math.min(1, 0.35 + m.t * 8)
+      m.tell.set(m.t / Math.max(0.05, m.dur - m.hold), time, show)
     }
   }
 
+  private end(m: Mark): void {
+    m.active = false
+    m.owner = null
+    m.fade = 0
+    m.tell.hide()
+  }
+
   clear(): void {
-    for (const m of this.pool) {
-      m.active = false
-      m.owner = null
-      m.fade = 0
-      m.mesh.visible = m.fill.visible = false
-    }
+    for (const m of this.pool) this.end(m)
   }
 }
 
 export class ShockRings {
   readonly root = new Group()
-  private pool: Array<{ mesh: Mesh; t: number; dur: number; r: number; active: boolean; linear: boolean }> = []
+  private pool: Array<{ ring: FloorRing; t: number; dur: number; r: number; active: boolean; linear: boolean }> = []
 
-  spawn(x: number, y: number, z: number, r: number, color: string, dur = 0.45): void {
-    let m = this.pool.find(p => !p.active)
-    if (!m) {
-      const mat = new MeshBasicMaterial({ color: new Color(color), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-      const mesh = new Mesh(new RingGeometry(0.8, 1, 48), mat)
-      mesh.rotation.x = -Math.PI / 2
-      this.root.add(mesh)
-      m = { mesh, t: 0, dur, r, active: true, linear: false }
-      this.pool.push(m)
-    }
-    ;(m.mesh.material as MeshBasicMaterial).color.set(color)
+  constructor() {
+    // One from the start: its shader is built behind the loading screen, not
+    // by the first ring of a fight.
+    this.grow()
+  }
+
+  private grow(): (typeof this.pool)[number] {
+    const m = { ring: new FloorRing(), t: 0, dur: 0, r: 0, active: false, linear: false }
+    this.root.add(m.ring.mesh)
+    this.pool.push(m)
+    return m
+  }
+
+  spawn(x: number, y: number, z: number, r: number, color: string, dur = 0.45, linear = false): void {
+    const m = this.pool.find(p => !p.active) ?? this.grow()
+    m.ring.look(color, linear)
     m.active = true
-    m.linear = false
+    m.linear = linear
     m.t = 0
     m.dur = dur
     m.r = r
-    m.mesh.position.set(x, y, z)
-    m.mesh.visible = true
+    m.ring.mesh.position.set(x, y, z)
+    m.ring.set(0.2, 0)
+    m.ring.mesh.visible = true
   }
 
   /** A ring that expands at a CONSTANT speed — drawn exactly where the boss
    *  hazard it represents is, so dodging reads truthfully. */
   spawnLinear(x: number, z: number, speed: number, maxR: number, color: string): void {
-    this.spawn(x, 0.06, z, maxR, color, maxR / speed)
-    const m = this.pool.find(p => p.active && p.t === 0 && p.r === maxR)
-    if (m) m.linear = true
+    this.spawn(x, 0.06, z, maxR, color, maxR / speed, true)
   }
 
   update(dt: number): void {
@@ -188,12 +202,10 @@ export class ShockRings {
       const k = m.t / m.dur
       if (k >= 1) {
         m.active = false
-        m.mesh.visible = false
+        m.ring.mesh.visible = false
         continue
       }
-      const e = m.linear ? k : 1 - Math.pow(1 - k, 2)
-      m.mesh.scale.setScalar(0.2 + m.r * e)
-      ;(m.mesh.material as MeshBasicMaterial).opacity = m.linear ? 0.9 - k * 0.5 : 1 - k
+      m.ring.set(m.r * (m.linear ? k : 1 - Math.pow(1 - k, 2)) + (m.linear ? 0 : 0.2), k)
     }
   }
 }

@@ -99,7 +99,7 @@ describe('themed weapon shots', () => {
   })
 
   it('the Rotor Master\'s drones and bombs, and the Drill Master\'s bombs and rocks, stay cheap: up to two dozen of them fly at once', () => {
-    for (const [id, most] of [['swarmDrone', 5500], ['finBomb', 1400], ['boreBomb', 3500], ['mineRock', 700]] as const) {
+    for (const [id, most] of [['swarmDrone', 5500], ['finBomb', 1400], ['boreBomb', 3500], ['mineRock', 700], ['moltenRock', 400], ['seeker', 2500], ['podShell', 2500], ['coreSlug', 2500]] as const) {
       let n = 0
       buildShotProp(id).root.traverse(o => { const g = (o as Mesh).geometry; if (g) n += (g.index?.count ?? g.attributes.position!.count) / 3 })
       expect(n, id).toBeGreaterThan(100)

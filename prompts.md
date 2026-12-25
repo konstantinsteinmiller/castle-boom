@@ -1144,3 +1144,61 @@ pasted image.)
 - 09:03 can you make Beam clash with the two colored areas like in Face-off and with beam class colliding in the middle, try to pose the characters in and jumping motion with cool action movement similar to blaze clashes character poses.
 - 09:03 add also to the comparison report and open in brave
 - 09:04 do #3d-arc-spider-1...5
+- 09:37 do #3d-lodestone-golem next. no need to explain Crimson and Shade(shade is a copy of Flux that Vex assembled quickly, but Shade has no own AI, vex is "he"), the grand Master Bot is built from copies of the real Masters designs.
+- 09:41 redo the Power clash version with the blaze Master 10% smaller and using the latest 3d sculpted Blaze Master model for the cover
+- 09:54 Please do another new version of Power Clash with the blue and yellow backgrounds switching places, I think its better for character recognition, add it to the comparison report too when done and open in brave
+- 10:09 lets go with the latest Power Clash gold, paint the other formats
+- 10:13 update the neon covers with the bigger logo C:\Users\konst\Documents\__p\mega-droid\promotion\neon
+- 10:15 also rate the new updated neon covers on the comparison report
+- 10:16 do #3d-lodestone-golem-1...5. no keep the spoken lines( change to it)
+- 10:20 yes, update the press kit and the zip too
+- 10:23 add Power clash gold to the press kit and zip too
+- 10:57 do #3d-burrow-wyrm next
+- 11:32 do #3d-burrow-wyrm-1...5
+- 11:46 do #3d-puffer-matriarch next
+- 12:38 do #3d-puffer-matriarch-1...5
+- 13:03 do #3d-glitch-stalker after that.
+- 14:19 do #3d-glitch-stalker-1...5
+- 14:23 the glitch stalker is a night unit on a mono wheel, but barely moves on it, add a circling around the player attack while it attacks the player periodically with its blades and continues circling to avoid getting hit, only dashing out should give relieve and change glitch stalkers attack pattern to another attack, during the decoy, the mini-boss does nothing, let him drive back a bit, then drive forward quickly for lightweight forward drive hit.
+- 14:45 do #3d-saw-gyro when finished
+- 14:58 saw-gyro looks good
+- 15:02 give saw gyro a new attack that spins him in eliptical traces towards the player, cannot be stunned during that attack, make his ricochet attack move 30% faster
+- 15:02 do #3d-saw-gyro-1...5
+- 15:02 do #3d-sentinel-prototype when your done.
+- 15:50 give the sentinel prototype another attack that are slow homing missiles aiming at the player and can only be dodged or blocked (perfect block just negates all damage).
+- 16:01 do #3d-sentinel-prototype-1...5, after that wire in all sculpted mini-bosses under VITE_APP_HD_BOSSES=true with its weak tier models for weak devices.
+- 16:15 do #3d-sentinel-unit afterwards and rework his attacks directly.
+- 20:06 do #3d-sentinel-unit-1...4
+- 20:20 do #3d-bullwark next
+- 20:25 preload the Bosses new sculpted Mesh as soon as the player gets close to the Boss door the first time in the background, so there is no loading hickup upon entering the Boss room.
+- 21:10 improve the plasma shot of the player, especially the charged shot and the perfect charged shot look more impactful with cooler vfx(while not going completely overboard with the fps)[Image #23], make it look like a super cool shot, especially the perfect charged goldish shot and the violet shot.
+- 21:13 improve the charge animation of the charged shot along with it so it matches the epic charge up sound we have for it.
+- 21:35 /btw what is the estimated time left?
+- 21:35 the sentinel prototype and Bullwark sculpts look good, lets keep them. how can we improve that indicator ring[Image #24] into something artistically pleasing while keeping the cleanliness of the tell moment the white to reddish cicles give the player during play for what is coming their way? The ring itself looks low-effort nowadays. adjust all plasma shots of enemies to the flux short burst plasma shot design, so the game is consistent. Check other attacks of all enemies and bosses and mini-bosses that look like white orbs and weather they need a redesign in its quality similar to Fluxs shot or charged shot?
+- 22:46 please also update the other circles that are use e.g. for the  attack area indicators[Image #28] [Image #30] and other indicators in all of the game like we did similarly for the white enemy attack indicator to make it visually pleasing(try to avoid blurs and glows and performance heavy effects for weak devices) (I mean every attack or damage indicator for a very consistent art look and looking professional), also update the charge shoot indicator[Image #25] [Image #26] to be more estetically pleasing. and also these indicators[Image #27]. in this rooms[Image #29] add a Bullwark enemy infront of the 3 bolts platform.
+- 22:53 I meant to check all damage indicators, all traps, all enemies that use damage/attack indicators on the ground
+- 23:15 /btw what is the estimated time left?
+- 23:23 do #3d-bullwark-2...4
+- 23:44 yes, give it a time limit of 8 seconds, or then the player dogdes or perfectly blocks his attack.
+- 23:53 lets harvest the learnings of our indicators rework into a user-level skill called indicator polish, that automatically is liked as a phase in the new-web-game-playbook and tells claude how polished he should created the indicators in the game, so I dont have to always tell claude to polish up UI indicators and damage and attack and other indicators myself, but get a high quality version from the get go.
+- 23:56 it feels like most indirect attacks e.g. the mortar attacks of bosses and wall cannons are still not corrently normally blocked(the incoming damage should be a reduced damage from the normal damage by 75%, so only 25% of the original damage passes through if the player holds up the shield and not perfectly blocks the projectiles, indirect fire cant be perfectly blocked for a returned projectiles still.)
+
+## 2026-12-25
+
+- 00:38 when the player is frozen show a low performance impact freeze vinette(yet astetically pleasant) on the player HUD (it should also work for low-tier devices and is only needed on the Frost Masters level and on Vex Fortress, so a precompile of shaders is not realy needed until then). these falling slaps look very low-effort[Image #31](make them estetically very pleasant please), same for all other switching planes, but check all with a similar mechanic and rework them to be more consistent with the UI and indicator design. Also rework this circle[Image #32]. rework all[Image #33] special weapon icon designs and make the look estetically pleasing please. Move the magnet master in the debriefing a bit higher, so he does not clip into the building[Image #34]. Can you make the cyber city model more estetically pleasing(without going overboard with triangle size, right now it looks low-effort, to not to increase triangle size more than 50%, but just use more efficient geometries and avoiding too many high faces spheres[Image #35]). this boss also clips into a tower[Image #36] during debriefing. improve also the chargeBlast attacks shield design and the indicator growing on the ground[Image #37]. I think all debriefing holograms are clipping into a tower or something[Image #38]. projectiles should also be reduced by 75% of the original damage when the hit a shield(not perfect block) e.g. I just got hit by a saw giro saw projectile and it did full damage even though I had a shield up, do it for all projectiles, plasma, special weapon or whatever, especially if they are parriable. here the sightcone is visibly not ending on the circle on the ground, which looks very cheap and low-effort[Image #39].
+- 00:52 /btw what is the estimated time left?
+- 01:23 I mean the shield only blocks 75% and the final damage is 25% of the original attacks damage if an attack is blocked with a shield, otherwise the shield is pretty useless and players will only ever dodge. keep the boss door smear, give the red dot a small blink(low perf impact) in the middle of the boss door. yes harvest the indicator-polish skill.yes add to global instructions
+- 01:25 /btw what is the estimated time left?
+- 01:35 yes reword the red ring text. keep he freeze on a blocked absolute Zero attack, tahts intended
+- 01:46 enemies can get stunned mid-air and then float instead of falling down due to gravity, this is super buggy, fix it, reproduced it with a stomper being hit mid air.
+- 01:53 make the 2 small red rotor drones spawn the moment the player lands in the tutorial level room0, otherwise the player runs at the door and it does not open and the players quit.
+- 02:08 /color blue
+- 02:08 do #3d-grandmaster-bot and #3d-stalker-unit
+- 02:36 please bring back ~40% of wall decorations(show less decorations with toon outlines) for weak devices tier (if they have more than 25fps).
+- 02:56 the grandmaster bot has and round indicator that was not updated in the last pass[Image #40], also the lanze attack shoots a plasma but should shoot an icicle lance like the Frost Master does, check all other attacks of the Grandmaster bot, the model him is great.
+- 03:05 these tutorial lightbox dont go away [Image #41] even after directly pressing it. improve the visual quality of the ring and the arrows(astetically pleasing please). when the objective in [Image #42] changes, make the "Target" blink in orangish/greensish color to take attention to the new target and make the objective card turn green for 2 seconds than transition back to its normal color over 2 seconds.
+- 03:09 the crate golem in the tutorial level should be dropped from a scrapyard crane[Image #43](if the crane is rendered at all on the device tier, otherwise keep the current crate position location but remove the spawn and make the crate golem be in that room from the beginning)
+- 03:34 do #3d-grandmaster-1...3 and #3d-stalker-unit-1...4, yes stalker is perfect. yes put Grandmaster into the game behind the VITE_APP_HD_BOSSES=true flag
+- 03:40 do #playtest-readout
+- 04:25 no, when restarting from checkpoints ,the grandmaster bot is complete again and not broken, except if revived with an ad or gel usage brought the player back.
+- 04:25 commit and push and deploy quick to poki afterwards

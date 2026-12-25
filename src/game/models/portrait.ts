@@ -3,7 +3,7 @@ import {
   type WebGLRenderer
 } from 'three'
 import { buildBossRig, isHdBoss, poseBoss, type BossId } from './bosses'
-import type { Rig } from './kit'
+import { dropGeometry, type Rig } from './kit'
 import { getRenderer, hasRenderer } from '../engine/renderer'
 
 /**
@@ -147,11 +147,11 @@ export const renderPortrait = async (id: BossId, size = PORTRAIT_SIZE, who?: Sit
   }
 }
 
-/** Everything the rig owns. The outline material is NOT the rig's: `outlineMat`
+/** Everything the rig owns. (Not a sculpt's geometry: the boss waiting in his
+ *  room is drawn from the same one.) The outline material is NOT the rig's: `outlineMat`
  *  shares one per thickness with every machine on screen. */
 const disposeRig = (rig: Rig): void => {
-  rig.mesh.geometry.dispose()
-  if (rig.outline && rig.outline.geometry !== rig.mesh.geometry) rig.outline.geometry.dispose()
+  dropGeometry(rig.root)
   rig.material.dispose()
   rig.glowMaterial.dispose()
   rig.mesh.skeleton.dispose()

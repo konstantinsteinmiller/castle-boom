@@ -63,6 +63,15 @@ export const inRoom = (room: Room, x: number, z: number, pad: number): [number, 
   return [Math.min(x1, Math.max(x0, x)), Math.min(z1, Math.max(z0, z))]
 }
 
+/** How far a straight way from (x, z) along (ax, az) runs before it leaves the
+ *  room (`pad` m in from the walls), `len` m at most: a lane's mark ends there. */
+export const runIn = (room: Room, x: number, z: number, ax: number, az: number, len: number, pad: number): number => {
+  const [x0, z0, x1, z1] = roomBox(room, pad)
+  const out = (at: number, way: number, lo: number, hi: number): number =>
+    Math.abs(way) < 1e-6 ? len : Math.max(0, ((way > 0 ? hi : lo) - at) / way)
+  return Math.min(len, out(x, ax, x0, x1), out(z, az, z0, z1))
+}
+
 /** The telegraph ring over it: `k` 0 → 1 across the wind-up; red = no
  *  block, orange = block (white at the end: the parry window). */
 export const teleRing = (e: Enemy, k: number, red: boolean, size: number): void => {

@@ -116,7 +116,7 @@ const hostFor = (map: MapData, spy: Spy = { said: [], hits: [], marks: 0, sfx: [
     nav: createNav(map), map, theme: THEMES.cryo,
     combat: { maxHp: 100 } as ClimbHost['combat'],
     fx: { sparks: noop, riseRing: noop, emit: noop } as unknown as ClimbHost['fx'],
-    markers: { spawn: () => { spy.marks++ } } as unknown as ClimbHost['markers'],
+    markers: { spawn: () => { spy.marks++ }, lane: () => { spy.marks++ } } as unknown as ClimbHost['markers'],
     shocks: { spawn: noop } as unknown as ClimbHost['shocks'],
     hitPlayer: (_e, dmg, o) => { spy.hits.push({ dmg, kind: o.kind, blockable: o.blockable }); return 'hit' },
     sfx: (n) => { spy.sfx.push(n) }, shake: noop, onPickup: noop, propParent: () => scene,
@@ -165,6 +165,25 @@ describe('generateGlacier', () => {
     expect(mirrored.size).toBe(2)
     expect(cracked.size).toBeGreaterThan(1)
     expect(kinds.size).toBe(3)
+  })
+
+  it('a Bulwark guards the bolts beside the ice bridge: on the walkway side of them, on standable ice', () => {
+    for (const seed of SEEDS) {
+      const m = generateGlacier(seed)
+      const foes = m.terrain!.foes.filter(f => f.kind === 'bulwark')
+      expect(foes, `seed ${seed}`).toHaveLength(1)
+      const f = foes[0]!
+      expect(f.room).toBe(1)
+      expect(standable(m, idx(m, f.x, f.z))).toBe(true)
+      const bolts = m.terrain!.rewards.filter(r => r.room === 1 && r.kind === 'bolts')
+      expect(bolts).toHaveLength(1)
+      // The next cell to the bolts.
+      expect(Math.abs(f.x - bolts[0]!.x)).toBeLessThan(0.01)
+      expect(Math.abs(Math.abs(f.z - bolts[0]!.z) - CELL)).toBeLessThan(0.01)
+      // Its post never takes it off the ice into the spikes.
+      const [x0, z0, x1, z1] = f.leash
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]] as const) expect(standable(m, idx(m, x, z)), `seed ${seed} leash`).toBe(true)
+    }
   })
 
   it('ends at a 7 × 7 arena at y = 0 behind the boss door', () => {

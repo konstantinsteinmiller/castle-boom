@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { SENTINEL_BEND, SENTINEL_LINK, SENTINEL_WHEEL_R } from '../figureBones'
 import { RigBuilder, sph, ell, cap, torus, rcyl, rbox, pose, nudge, scaleBone, type Rig } from '../kit'
 
 /**
@@ -38,8 +39,10 @@ export interface SentinelPose {
   ring: number
   /** Each drone there (1) or broken (0). */
   drones: [number, number, number]
-  /** The treads' roll (radians). */
+  /** The treads' roll (radians), and how far the left one is ahead of it (the
+   *  right one behind) from turning on the spot. */
   roll: number
+  skid: number
   mortar: number
   /** A volley's kick (decays). */
   kick: number
@@ -51,7 +54,7 @@ export interface SentinelPose {
 }
 
 export const newSentinelPose = (): SentinelPose => ({
-  turret: 0, ring: 0, drones: [1, 1, 1], roll: 0, mortar: 0, kick: 0, charge: 0, beam: 0, heat: 1, dying: 0, time: 0
+  turret: 0, ring: 0, drones: [1, 1, 1], roll: 0, skid: 0, mortar: 0, kick: 0, charge: 0, beam: 0, heat: 1, dying: 0, time: 0
 })
 
 export const SENTINEL_SCALE = 1.1
@@ -140,26 +143,46 @@ export const sentinelParts = (c = SENTINEL_COLORS): RigBuilder => {
   return b
 }
 
+/** How big a wheel the treads' roll is counted by (m). */
+export const COG_R = 0.22
 const _heat = new Color()
 
 export const poseSentinel = (rig: Rig, p: SentinelPose): void => {
   const T = p.time
-  // The hull: rocked back for the mortar, a kick per volley, sagging dead.
-  nudge(rig, 'hull', 0, Math.sin(T * 1.8) * 0.015 - 0.06 * p.kick - 0.25 * p.dying, -0.05 * p.kick)
+  const sculpt = !!rig.bones.beltFL
+  // The hull: rocked back for the mortar, a kick per volley, sagging dead
+  // (the sculpt's between its treads, its nose not into the floor).
+  nudge(rig, 'hull', 0, Math.sin(T * 1.8) * 0.015 - 0.06 * p.kick - (sculpt ? 0.16 : 0.25) * p.dying, -0.05 * p.kick)
   pose(rig, 'hull', -0.12 * p.mortar - 0.08 * p.kick + 0.1 * p.charge + 0.25 * p.dying, 0, Math.sin(T * 30) * 0.03 * p.dying)
   // The turret: turned to its aim, leaning in for the beam.
   pose(rig, 'turret', 0.18 * p.charge + 0.1 * p.beam - 0.15 * p.mortar + 0.3 * p.dying, p.turret, 0)
-  scaleBone(rig, 'eye', 1 + 0.45 * p.charge + 0.15 * p.beam * Math.sin(T * 50))
-  // The pod lies stowed back; it swings up to fire.
-  pose(rig, 'mortar', -0.9 * (1 - p.mortar), 0, 0)
+  scaleBone(rig, 'eye', 1 + (sculpt ? 0.28 : 0.45) * p.charge + 0.15 * p.beam * Math.sin(T * 50))
+  // The pod lies stowed back; it swings up to fire (the sculpt's rests with
+  // its mouths forward, over the turret).
+  pose(rig, 'mortar', (sculpt ? 1.15 : -0.9) * (1 - p.mortar), 0, 0)
   pose(rig, 'ring', 0, p.ring, 0)
   for (let k = 0; k < 3; k++) {
     const s = Math.max(0.001, p.drones[k]! * (1 - p.dying))
     scaleBone(rig, `drone${k}`, s)
     nudge(rig, `drone${k}`, 0, Math.sin(T * 2.4 + k * 2.1) * 0.07, 0)
   }
-  pose(rig, 'cogL', p.roll, 0, 0)
-  pose(rig, 'cogR', p.roll, 0, 0)
+  for (const [t, roll] of [['L', p.roll + p.skid], ['R', p.roll - p.skid]] as const) {
+    pose(rig, `cog${t}`, roll, 0, 0)
+    if (!sculpt) continue
+    // Its wheels, and the links: on by what is left over of a whole one
+    const run = roll * COG_R
+    SENTINEL_WHEEL_R.forEach((r, i) => pose(rig, `wheel${t}${i}`, run / r, 0, 0))
+    const on = run - Math.floor(run / SENTINEL_LINK) * SENTINEL_LINK
+    pose(rig, `beltF${t}`, on / SENTINEL_BEND, 0, 0)
+    pose(rig, `beltR${t}`, on / SENTINEL_BEND, 0, 0)
+    nudge(rig, `beltB${t}`, 0, 0, -on)
+  }
+  if (sculpt) {
+    // It frowns as it takes aim, its brow jumps with a volley, and hangs when it is done for
+    const cross = Math.min(1, Math.max(p.charge, p.beam, p.mortar * 0.5))
+    nudge(rig, 'brow', 0, -0.035 * cross + 0.03 * p.kick - 0.05 * p.dying + 0.006 * Math.sin(T * 1.8), 0)
+    pose(rig, 'brow', 0.1 * cross + 0.12 * p.dying, 0, 0.09 * p.dying)
+  }
   const flick = 1 + 0.15 * Math.sin(T * 27) * Math.min(1, p.heat - 1)
   const k = Math.max(0.25, p.heat * flick * (1 - 0.7 * p.dying))
   _heat.setRGB(k, k, k)

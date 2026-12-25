@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The shield's one rule (#136, playtest 2026-10-08): a held block takes 80%
-// off every machine's bullet and blow, 30% off a blast (a named exception:
+// The shield's one rule (#136, playtest 2026-10-08): a held block takes 75%
+// off everything that flies (owner, 2026-12-25), 80% off a blow, 30% off a blast (a named exception:
 // the red ring says "get out of the way"), and nothing off a level's own
 // hazard. Every bullet that flies AT Flux is blockable and a perfect block
 // sends it back; only a lobbed shell is not. The Polarity Works' violet
@@ -31,7 +31,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 import { Scene } from 'three'
 import { createEnemy, updateEnemy, parryWindow, PARRY_WINDOW, PARRY_TOUCH_MUL } from '@/game/sim/enemies'
 import { createBoss, startBossIntro, updateBoss } from '@/game/sim/bosses'
-import { CombatSystem, blockCut, shotBlockable, BLOCK_CUT, AOE_BLOCK_CUT, SHELL_BLOCK_CUT, LIGHT_BLOCK_CUT, type CombatHost } from '@/game/sim/combat'
+import { CombatSystem, blockCut, shotBlockable, BLOCK_CUT, LIGHT_BLOCK_CUT, type CombatHost } from '@/game/sim/combat'
 import { Mission, type MissionSetup } from '@/game/sim/mission'
 import { baseStats } from '@/game/sim/stats'
 import { createInput, consumeEdges, type Input } from '@/game/engine/input'
@@ -49,21 +49,19 @@ const DT = 1 / 60
 const noop = (): void => {}
 
 describe('the rule', () => {
-  it('80% off a blockable hit, 30% off a machine\'s blast, nothing off a hazard', () => {
-    expect(BLOCK_CUT).toBe(0.8)
-    expect(AOE_BLOCK_CUT).toBe(0.3)
-    expect(blockCut({ blockable: true }, true)).toBe(BLOCK_CUT)
-    expect(blockCut({ blockable: false }, true)).toBe(AOE_BLOCK_CUT)
+  // The owner, 2026-12-25: a quarter gets through, whatever it is, "otherwise
+  // the shield is pretty useless and players will only ever dodge".
+  it('75% off every attack, a machine\'s or a Master\'s; nothing off the level\'s own hazards', () => {
+    expect(BLOCK_CUT).toBe(0.75)
+    for (const blockable of [true, false]) {
+      for (const kind of ['melee', 'aoe', 'shot'] as const) expect(blockCut({ blockable, kind }, true), `${kind} ${blockable}`).toBe(BLOCK_CUT)
+    }
+    // What flies, whoever sent it (a crane's crate, scrap from the sky: no machine is said behind it)
+    expect(blockCut({ blockable: false, kind: 'shot' }, false)).toBe(BLOCK_CUT)
+    expect(blockCut({ blockable: false, lob: true }, false)).toBe(BLOCK_CUT)
+    // A flame jet, a crusher, the cold
     expect(blockCut({ blockable: false }, false)).toBe(0)
-    // #188 A Core Master's charged blast: the named exception, no cut at all
-    expect(blockCut({ blockable: false, blast: true }, true)).toBe(0)
-  })
-
-  // The owner, 2026-12-15: the Wall Cannons' shells seemed unblockable.
-  it('75% off a machine\'s lobbed shell (it drops from above: any facing), never a trap\'s', () => {
-    expect(SHELL_BLOCK_CUT).toBe(0.75)
-    expect(blockCut({ blockable: shotBlockable('shell'), lob: true }, true)).toBe(SHELL_BLOCK_CUT)
-    expect(blockCut({ blockable: false, lob: true }, false)).toBe(0)
+    expect(blockCut({ blockable: false, kind: 'aoe' }, false)).toBe(0)
   })
 
   it('every shot that flies at Flux is blockable; only a lobbed shell is not', () => {
@@ -95,25 +93,26 @@ const field = (): MapData => {
 const recorder = (e: Enemy, dist: number) => {
   const map = field()
   const out: Attack[] = []
-  const hit = (src: Enemy | null, _d: number, o: { blockable: boolean; kind: string; blast?: boolean }) => {
+  const hit = (src: Enemy | null, _d: number, o: { blockable: boolean; kind: 'shot' | 'melee' | 'aoe'; blast?: boolean; proj?: boolean; lob?: boolean }) => {
     expect(src, `${e.kind}: an attack with no machine behind it`).toBe(e)
     out.push({ what: `${o.kind}${o.blast ? ' (charged blast)' : o.blockable ? '' : ' (blast)'}`, cut: blockCut(o, !!src) })
     return 'hit'
   }
   // A machine's shot becomes a pooled shot; its kind decides (`shotBlockable`).
-  const shot = () => { out.push({ what: 'shot', cut: blockCut({ blockable: shotBlockable('enemy') }, true) }) }
-  const shell = () => { out.push({ what: 'shell', cut: blockCut({ blockable: shotBlockable('shell') }, true) }) }
-  const blast = () => { out.push({ what: 'wave/ring', cut: blockCut({ blockable: false }, true) }) }
+  const shot = () => { out.push({ what: 'shot', cut: blockCut({ blockable: shotBlockable('enemy'), kind: 'shot' }, true) }) }
+  const shell = () => { out.push({ what: 'shell', cut: blockCut({ blockable: shotBlockable('shell'), lob: true }, true) }) }
+  const wave = () => { out.push({ what: 'wave', cut: blockCut({ blockable: false, kind: 'aoe', proj: true }, true) }) }
+  const blast = () => { out.push({ what: 'ring', cut: blockCut({ blockable: false }, true) }) }
   const w = {
     scene: new Scene(), map, nav: createNav(map), time: 0,
     player: { x: 60, z: 30 + dist, yaw: Math.PI, pitch: 0, y: 0 },
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { chargeTimeMul: 1 },
     hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
-    fireEnemyShot: shot, fireOrb: shot, fireMissile: shot, lobShell: shell, spawnWave: blast, spawnRing: blast,
+    fireEnemyShot: shot, fireOrb: shot, fireMissile: shot, lobShell: shell, spawnWave: wave, spawnRing: blast,
     hitPlayer: hit
   } as unknown as World
   return { w, out }
@@ -140,7 +139,7 @@ describe('every machine\'s every attack follows the rule', () => {
         seen.push(...out)
       }
       // (The Shade's landing is the one light blow: 90 %, owner 2026-12-23.)
-      for (const a of seen) expect(kind === 'shade' ? [BLOCK_CUT, LIGHT_BLOCK_CUT] : [BLOCK_CUT, AOE_BLOCK_CUT], `${kind} ${a.what}`).toContain(a.cut)
+      for (const a of seen) expect(kind === 'shade' ? [BLOCK_CUT, LIGHT_BLOCK_CUT] : [BLOCK_CUT], `${kind} ${a.what}`).toContain(a.cut)
     })
   }
 
@@ -160,9 +159,7 @@ describe('every machine\'s every attack follows the rule', () => {
         seen.push(...out)
       }
       expect(seen.length, `${id}: attacked at all`).toBeGreaterThan(0)
-      // The one named exception (#188): the charged blast, only escaped by
-      // running out of its ring — the shield takes none of it.
-      for (const a of seen) expect(a.what.endsWith('(charged blast)') ? [0] : [BLOCK_CUT, AOE_BLOCK_CUT], `${id} ${a.what}`).toContain(a.cut)
+      for (const a of seen) expect(a.cut, `${id} ${a.what}`).toBe(BLOCK_CUT)
     })
   }
 })
@@ -206,18 +203,19 @@ const rig = (device: Input['device'] = 'mouse') => {
   }
   // A machine straight ahead (yaw 0 faces −z).
   const drone = { x: mid, z: mid - 6, state: 'act', st: 0, stunT: 0, ring: { visible: true }, flash: 0 } as unknown as Enemy
-  const hit = (o: { blockable: boolean; kind: 'shot' | 'melee' | 'aoe' }, e: Enemy | null = drone) =>
+  const hit = (o: { blockable: boolean; kind: 'shot' | 'melee' | 'aoe'; lob?: boolean; proj?: boolean }, e: Enemy | null = drone) =>
     m.hitPlayer(e, 50, { ...o, fromX: drone.x, fromZ: drone.z })
   return { m, input, step, block, hit, drone }
 }
 
 describe('the mission\'s shield', () => {
-  it('a held block takes 80% off a shot or a blow, 30% off a machine\'s blast, nothing off a hazard', () => {
+  it('a held block takes 75% off every attack: a shot, a blow, a rush, a stomp; nothing off a hazard', () => {
     for (const [o, e, taken] of [
-      [{ blockable: true, kind: 'shot' }, true, 10],
-      [{ blockable: true, kind: 'melee' }, true, 10],
-      [{ blockable: false, kind: 'aoe' }, true, 35],
-      [{ blockable: false, kind: 'melee' }, true, 35],
+      [{ blockable: true, kind: 'shot' }, true, 13],
+      [{ blockable: false, kind: 'aoe', proj: true }, true, 13],
+      [{ blockable: true, kind: 'melee' }, true, 13],
+      [{ blockable: false, kind: 'aoe' }, true, 13],
+      [{ blockable: false, kind: 'melee' }, true, 13],
       [{ blockable: false, kind: 'aoe' }, false, 50]
     ] as const) {
       const r = rig()
@@ -226,6 +224,43 @@ describe('the mission\'s shield', () => {
       const res = r.hit(o, e ? r.drone : null)
       expect(res, `${o.kind} ${o.blockable}`).toBe(taken === 50 ? 'hit' : 'block')
       expect(hp - r.m.combat.hp, `${o.kind} ${o.blockable} ${e}`).toBe(taken)
+    }
+  })
+
+  it('takes its share off what the hit would have cost: armour never makes blocking worse than being hit', () => {
+    for (const mul of [1, 0.5, 0.25]) {
+      for (const [o, share] of [
+        [{ blockable: true, kind: 'shot' }, 0.25], [{ blockable: true, kind: 'melee' }, 0.25], [{ blockable: false, kind: 'aoe', lob: true }, 0.25], [{ blockable: false, kind: 'aoe' }, 0.25]
+      ] as const) {
+        const cost = (shield: boolean): number => {
+          const r = rig()
+          r.m.stats.damageTakenMul = mul
+          r.m.combat.hp = r.m.combat.maxHp = 5000
+          if (shield) r.block(1)
+          const hp = r.m.combat.hp
+          r.m.hitPlayer(r.drone, 1000, { ...o, fromX: r.drone.x, fromZ: r.drone.z })
+          return hp - r.m.combat.hp
+        }
+        expect(cost(true) / cost(false), `${o.kind} at ${mul}`).toBeCloseTo(share, 2)
+      }
+    }
+  })
+
+  it('indirect fire: a quarter gets through a held shield, from behind too, a Master\'s as a machine\'s; a fresh press sends nothing back', () => {
+    const land = (press: number | null, behind: boolean, boss: boolean): number => {
+      const { m, block, drone } = rig()
+      const e = { ...drone, boss } as unknown as Enemy
+      if (press !== null) block(press)
+      const hp = m.combat.hp
+      const res = m.hitPlayer(e, 40, { blockable: shotBlockable('shell'), fromX: drone.x, fromZ: drone.z + (behind ? 12 : 0), kind: 'aoe', lob: true })
+      expect(res).toBe(press === null ? 'hit' : 'block')
+      return hp - m.combat.hp
+    }
+    for (const boss of [true, false]) {
+      expect(land(null, false, boss)).toBe(40)
+      expect(land(1, false, boss)).toBe(10)
+      expect(land(1, true, boss)).toBe(10)
+      expect(land(0, false, boss)).toBe(10)
     }
   })
 
@@ -278,7 +313,7 @@ describe('a Polar Drone\'s orb volley', () => {
       combat: { iframes: 0, charging: false, charge: 0 } as unknown as World['combat'],
       enemies: [e],
       fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-      markers: { spawn: noop }, shocks: { spawn: noop, spawnLinear: noop },
+      markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
       stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
       hitStop: 0, onEnemyKilled: noop, onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop, spawnWave: noop, spawnRing: noop,
       hitPlayer: () => { hits.push(t); return 'hit' },

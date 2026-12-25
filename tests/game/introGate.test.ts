@@ -7,12 +7,13 @@
 // first-person camera, `fx/chargedShot.ts`), not stand-ins.
 
 import { describe, expect, it, vi } from 'vitest'
-import { Texture } from 'three'
+import { Color, Texture } from 'three'
 
 vi.mock('@/game/world/textures', () => ({ glowTexture: () => new Texture() }))
 
 const { cine, openGate, resetCine, setGateHandler } = await import('@/game/story/cine')
-const { buildChargedShot, CHARGE_AURA, SHOT_LOOK } = await import('@/game/fx/chargedShot')
+const { buildChargedShot, SHOT_LOOK } = await import('@/game/fx/chargedShot')
+const { plasmaLook } = await import('@/game/fx/plasma')
 const { buildBarrier } = await import('@/game/models/barrier')
 const locales = import.meta.glob('@/i18n/locales/*.ts', { eager: true }) as Record<string, { default: { ui: Record<string, string> } }>
 
@@ -46,21 +47,20 @@ describe('the start gate', () => {
 })
 
 describe('the intro uses the game\'s own looks', () => {
-  it('a charged shot for a scene: hidden until it flies, then glow, core, tail and the full charge\'s rings', () => {
+  it('a charged shot for a scene: hidden until it flies, then the full charge\'s plasma', () => {
     const fx = buildChargedShot('charge2')
     expect(fx.root.visible).toBe(false)
     fx.fly(1, 2, 3, 0, 0, -1, 0.2, 0.75)
     expect(fx.root.visible).toBe(true)
     expect(fx.root.position.toArray()).toEqual([1, 2, 3])
     expect(fx.root.scale.x).toBeCloseTo(0.75)
-    const [glow, core, aura] = fx.root.children
-    expect((glow as unknown as { isSprite: boolean }).isSprite).toBe(true)
-    expect(glow!.scale.x).toBeCloseTo(SHOT_LOOK.charge2!.g)
-    // The core throbs round its radius.
-    expect(core!.scale.x).toBeGreaterThan(SHOT_LOOK.charge2!.r * 0.8)
-    expect(core!.scale.x).toBeLessThan(SHOT_LOOK.charge2!.r * 1.2)
-    const rings = aura!.children.slice(2)
-    expect(rings.filter(r => r.visible)).toHaveLength(CHARGE_AURA.charge2.rings)
+    type Drawn = import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>
+    const [ball, flare, wake] = fx.root.children[0]!.children as Drawn[]
+    // The ball throbs round its radius.
+    expect(ball!.scale.x).toBeGreaterThan(SHOT_LOOK.charge2!.r * 0.8)
+    expect(ball!.scale.x).toBeLessThan(SHOT_LOOK.charge2!.r * 1.2)
+    expect(ball!.material.uniforms.uGlow!.value.getStyle()).toBe(new Color(plasmaLook('charge2').glow).getStyle())
+    expect(flare!.visible && wake!.visible).toBe(true)
     fx.hide()
     expect(fx.root.visible).toBe(false)
   })

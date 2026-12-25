@@ -1,4 +1,5 @@
 import { Vector3, type Group } from 'three'
+import { TELE_RED } from '../../fx/teleRing'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
 import { firstInReach, ANYWHERE } from '../attackReach'
@@ -249,14 +250,20 @@ export const beginSpider = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: R
     m.ran = 0
     m.pathLen = 0
     for (let k = 2; k < m.path.length; k += 2) m.pathLen += Math.hypot(m.path[k]! - m.path[k - 2]!, m.path[k + 1]! - m.path[k - 1]!)
-    // Its lane: rings along the path.
-    let acc = 0
+    // Its lane, a straight at a time.
+    const at = (k: number): [number, number] => [m.path[k]!, m.path[k + 1]!]
+    let from = 0
     for (let k = 2; k < m.path.length; k += 2) {
-      acc += Math.hypot(m.path[k]! - m.path[k - 2]!, m.path[k + 1]! - m.path[k - 1]!)
-      if (acc >= 1.4) {
-        acc = 0
-        w.markers.spawn(m.path[k]!, m.path[k + 1]!, 0.9, e.teleDur + 0.2 + (k / m.path.length) * (len / DASH_SPEED), e)
-      }
+      const [ax, az] = at(k - 2)
+      const [bx, bz] = at(k)
+      const [cx, cz] = k + 2 < m.path.length ? at(k + 2) : [NaN, NaN]
+      const turn = Math.abs((bx - ax) * (cz - bz) - (bz - az) * (cx - bx))
+      if (turn < 1e-3) continue
+      const [fx, fz] = at(from)
+      from = k
+      if (Math.hypot(bx - fx, bz - fz) < 0.6) continue
+      const run = 0.2 + (k / m.path.length) * (len / DASH_SPEED)
+      w.markers.lane(fx, fz, bx, bz, 0.9, e.teleDur + run, e, TELE_RED, { hold: run })
     }
     w.sfx('trapClick', e.x, e.z)
   }
@@ -283,8 +290,10 @@ const drawPylons = (w: World, e: Enemy, m: SpiderMem, down: number, sunk: number
 }
 
 /** Its attack is over (or broken off): the lines die, the pylons sink away. */
-const dropPylons = (m: SpiderMem): void => {
-  if (m.up && m.going < 0) m.going = 0
+const dropPylons = (w: World, e: Enemy, m: SpiderMem): void => {
+  if (!m.up || m.going >= 0) return
+  m.going = 0
+  drawPylons(w, e, m, 1, 0, 'none')
 }
 const sinkPylons = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
   if (m.going < 0) return
@@ -331,7 +340,7 @@ const tickHazards = (w: World, e: Enemy, m: SpiderMem, dt: number): void => {
     w.fx.sparks(b.x, y0 + 0.2, b.z, '#bff4ff', 12, 4, 0.18)
     w.sfx('lob', b.x, b.z)
     if (e.state !== 'dead' && near(w, b.x, b.z, WEB_HIT_R)) {
-      w.hitPlayer(e, Math.round(e.dmg * 0.4), { blockable: true, fromX: b.x, fromZ: b.z, kind: 'aoe' })
+      w.hitPlayer(e, Math.round(e.dmg * 0.4), { blockable: false, fromX: b.x, fromZ: b.z, kind: 'aoe', lob: true })
     }
     // The web it leaves.
     if (m.webs.length >= WEBS) m.webs.shift()
@@ -505,12 +514,11 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
               w.shocks.spawn(x, y0 + 0.06, z, 1, SPIDER_COLORS.coil, 0.3)
               w.fx.sparks(x, y0 + 0.2, z, SPIDER_COLORS.coil, 10, 5, 0.15)
             }
-            // The lines on the floor: rings along each, for the warning.
+            // The lines on the floor, for the warning.
             for (const [i, j] of m.lines) {
               const [ax, az] = m.pylons[i]!
               const [bx, bz] = m.pylons[j]!
-              const len = Math.hypot(bx - ax, bz - az)
-              for (let s = 0.9; s < len - 0.5; s += 1) w.markers.spawn(ax + ((bx - ax) * s) / len, az + ((bz - az) * s) / len, 0.5, ARC_WARN)
+              w.markers.lane(ax, az, bx, bz, ARC_R + 0.05, ARC_WARN)
             }
             w.sfx('beamIn', e.x, e.z)
           } else if (m.attack === 'web') {
@@ -555,7 +563,7 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
             }
           }
           if (e.st >= ARC_WARN + ARC_LIVE) {
-            dropPylons(m)
+            dropPylons(w, e, m)
             e.state = 'recover'
             e.st = 0
           }
@@ -650,8 +658,8 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
     sinkPylons(w, e, m, dt)
   },
 
-  clear(_w, e, m) {
-    dropPylons(m)
+  clear(w, e, m) {
+    dropPylons(w, e, m)
     // A blob still in the air when it is stunned falls short: none lands.
     m.blobs.length = 0
     for (let k = 0; k < BALLS; k++) m.volt?.ball(k, null)

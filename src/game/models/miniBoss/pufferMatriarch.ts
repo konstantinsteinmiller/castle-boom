@@ -1,7 +1,9 @@
 import { Color, Euler, Quaternion, Vector3 } from 'three'
 import { RigBuilder, sph, ell, torus, rcone, pose, nudge, scaleBone, type Rig } from '../kit'
-import { buildPuffer, type EnemyColors } from '../enemies'
+import { buildPuffer, posePuffer, type EnemyColors } from '../enemies'
+import { cutRig } from '../carve'
 import { newPhase, phaseAt, type Phase } from '../spring'
+import { MATRIARCH_ESCORTS, MATRIARCH_R, PUFFER_SPINES as SPINES, SPINE_ROOT, spineDir, type BoneList } from '../figureBones'
 
 /**
  * ─── The Puffer Matriarch (the Tidewater Locks' challenge mini-boss) ─────────
@@ -36,11 +38,7 @@ export const MATRIARCH_COLORS = {
   eye: '#1e2a44'
 }
 
-/** The little puffers that swim round her. */
-export const MATRIARCH_ESCORTS = 3
-
-/** Her body's radius at build size (m). */
-export const MATRIARCH_R = 0.95
+export { MATRIARCH_ESCORTS, MATRIARCH_R, spineDir }
 
 export interface EscortPose { x: number; y: number; z: number; s: number; yaw: number }
 
@@ -62,11 +60,13 @@ export interface PufferPose {
   heat: number
   dying: number
   time: number
+  /** Her middle over the floor (m): what would go into it is pressed in. */
+  up: number
   escorts: EscortPose[]
 }
 
 export const newPufferPose = (): PufferPose => ({
-  fin: newPhase(), swell: 0, pucker: 0, jet: 0, cough: 0, roll: 0, heat: 1, dying: 0, time: 0,
+  fin: newPhase(), swell: 0, pucker: 0, jet: 0, cough: 0, roll: 0, heat: 1, dying: 0, time: 0, up: Infinity,
   escorts: Array.from({ length: MATRIARCH_ESCORTS }, () => ({ x: 0, y: 0, z: 0, s: 1, yaw: 0 }))
 })
 
@@ -82,32 +82,36 @@ export const buildPufferMatriarch = (c = MATRIARCH_COLORS): Rig => {
 /** A mine she has let go: a little puffer in her colours. */
 export const matriarchMineColors = (c = MATRIARCH_COLORS): EnemyColors =>
   ({ main: c.main, deep: c.deep, accent: c.spike, eye: c.eye, metal: c.gold })
-export const buildMatriarchMine = (): Rig => buildPuffer(matriarchMineColors())
-
-/** Her spines: rings of them round the body, clear of the crown and the face. */
-const SPINES: Array<[number, number]> = []
-for (const [pitch, n] of [[-0.75, 9], [-0.25, 13], [0.25, 13], [0.7, 10]] as const) {
-  for (let k = 0; k < n; k++) {
-    const yaw = (k / n) * Math.PI * 2 + pitch * 0.7
-    // Not over her face (the eyes and the lips).
-    if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) < 0.75 && pitch > -0.5) continue
-    SPINES.push([yaw, pitch])
-  }
+const LITTLE_BONES: BoneList = [['body', null, [0, 0, 0]], ['finL', 'body', [-0.205, -0.01, -0.03]], ['finR', 'body', [0.205, -0.01, -0.03]], ['tail', 'body', [0, 0.01, -0.205]]]
+/** …of hers (a sculpted one's little ones are cut out of her: they ARE what swam round her). */
+export const buildMatriarchMine = (her?: Rig): Rig => {
+  const rig = her && cutRig(her, 'esc0', LITTLE_BONES, n => /(finL|finR|tail)/.exec(n)?.[1] ?? 'body', 0.8)
+  if (!rig) return buildPuffer(matriarchMineColors())
+  // (As large as the drawn one: the shots that pop it, the ring it bursts in)
+  rig.root.userData.grown = MINE_BODY / 0.22
+  return rig
 }
+/** A mine's body radius at build size (m): the drawn Puffer Mine's. */
+const MINE_BODY = 0.36
+/** The share of its size a mine has while it still swims round her. */
+export const MINE_SMALL = (0.22 * MATRIARCH_SCALE) / (MINE_BODY * 1.15)
 
-/** A spine's outward direction (unit, in the body's frame): the normal of
- *  her skin where it is rooted. */
-export const spineDir = (yaw: number, pitch: number): [number, number, number] =>
-  [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
+/** `swell` 0..1: about to burst. */
+export const poseMatriarchMine = (rig: Rig, swell: number, t: number): void => {
+  posePuffer(rig, swell, t)
+  pose(rig, 'tail', 0, Math.sin(t * 9) * 0.5, 0)
+}
 
 /** How many spines ring her (each sits on a bone of its own: `sp<i>`). */
 export const MATRIARCH_SPINES = SPINES.length
 
-/** The spine's length at build size (m) and how deep its root sits in the skin. */
+/** The spine's length at build size (m). */
 const SPINE_H = 0.3
-const SPINE_ROOT = 0.06
 /** How far each spine grows with the swell (its length's share added at 1). */
 const SPINE_GROW = 0.35
+/** Her crown's foot over her middle and how tall it stands (build size, m). */
+const CROWN_AT = MATRIARCH_R * 0.86
+const CROWN_TALL = 0.75
 /** Her spines' tips from her middle at full swell, in the body's frame at
  *  build size (the body bone's own swell scale goes on top). */
 export const MATRIARCH_SPINE_TIP = MATRIARCH_R - SPINE_ROOT + SPINE_H * (1 + SPINE_GROW)
@@ -210,12 +214,31 @@ export const posePufferMatriarch = (rig: Rig, p: PufferPose): void => {
   scaleBone(rig, 'body', (1 + 0.5 * swell) * sq + shiver, (1 + 0.5 * swell) * (1 + 0.05 * p.pucker) - shiver, (1 + 0.5 * swell) * (1 + 0.08 * p.pucker))
   // Each spine grows out of its own root (uniformly, so it keeps pointing
   // straight out of the skin): with the body's swell, about twice as long.
-  for (let i = 0; i < MATRIARCH_SPINES; i++) scaleBone(rig, `sp${i}`, 1 + SPINE_GROW * swell)
   nudge(rig, 'body', 0, 0.06 * Math.sin(T * 1.7) * (1 - p.dying), -0.18 * p.jet)
   pose(rig, 'body',
     p.roll - 0.35 * p.cough + 0.15 * p.pucker + 0.5 * p.dying,
     0,
     0.07 * Math.sin(T * 1.3) + Math.sin(T * 25) * 0.08 * p.dying)
+  // What she lands or rolls on is pressed into her, never through the floor.
+  const turn = rig.bones.body!.quaternion
+  const size = MATRIARCH_SCALE * (1 + 0.5 * swell)
+  /** The share left of a thing `len` long and `wide` to every side, `root` out
+   *  from her middle, pointing along `_dir`. */
+  const pressed = (root: number, len: number, wide = 0): number => {
+    const down = -_dir.applyQuaternion(turn).y
+    if (down <= 0.05) return 1
+    return Math.min(1, Math.max(0.08, ((p.up / size - wide * Math.sqrt(Math.max(0, 1 - down * down))) / down - root) / len))
+  }
+  for (let i = 0; i < MATRIARCH_SPINES; i++) {
+    const [yaw, pitch] = SPINES[i]!
+    _dir.set(...spineDir(yaw, pitch))
+    const grown = 1 + SPINE_GROW * swell
+    scaleBone(rig, `sp${i}`, grown * pressed(MATRIARCH_R - SPINE_ROOT, SPINE_H * grown))
+  }
+  _dir.set(0, 1, 0)
+  scaleBone(rig, 'crown', 1, pressed(CROWN_AT, CROWN_TALL, 0.55), 1)
+  _dir.set(0, 0, -1)
+  scaleBone(rig, 'tail', 1, 1, pressed(MATRIARCH_R * 0.95, 0.66, 0.6))
   // The lips: puckered to a point, then blown wide.
   scaleBone(rig, 'lips', 1 - 0.35 * p.pucker + 0.6 * p.jet + 0.5 * p.cough, 1 - 0.35 * p.pucker + 0.6 * p.jet + 0.8 * p.cough, 1 + 1.2 * p.pucker)
   nudge(rig, 'lips', 0, 0, 0.12 * p.pucker)

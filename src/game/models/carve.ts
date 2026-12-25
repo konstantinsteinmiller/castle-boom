@@ -1,5 +1,7 @@
-import { BufferAttribute, BufferGeometry, Vector3, type Mesh } from 'three'
+import { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh, Vector3, type Mesh } from 'three'
 import type { Rig } from './kit'
+import type { BoneList } from './figureBones'
+import { rigGlow, rigToon } from './toon'
 import type { SculptData } from './sculpted'
 
 /**
@@ -75,6 +77,121 @@ export const carve = (rig: Rig, bone: string, cuts: readonly RegExp[]): Chunk[] 
     }
     return { toon: cut(body, b.toon), glow: cut(body, b.glow), hull: cut(hull, b.hull), at: c.clone().applyMatrix4(inverse) }
   })
+}
+
+interface Own { body: BufferGeometry; hull: BufferGeometry }
+const cutOut = new WeakMap<BufferGeometry, Map<string, Own>>()
+
+/**
+ * What a sculpt carries on one bone as a figure of its own (the Puffer
+ * Matriarch's little ones, let go), on the skeleton `bones`: `of` says which of
+ * them each piece hangs on, by its name; the ink goes with the piece it lies
+ * on. Its middle is the bone's. Null for one drawn in code.
+ */
+export const cutRig = (rig: Rig, bone: string, bones: BoneList, of: (piece: string) => string, height: number): Rig | null => {
+  const parts = rig.mesh.userData.parts as SculptData['parts'] | undefined
+  if (!parts || !rig.outline) return null
+  let cuts = cutOut.get(rig.mesh.geometry)
+  if (!cuts) cutOut.set(rig.mesh.geometry, cuts = new Map())
+  let own = cuts.get(bone)
+  if (!own) cuts.set(bone, own = cutGeometry(rig, bone, bones.map(b => b[0]), of, parts))
+
+  const list: Bone[] = []
+  const byName: Record<string, Bone> = {}
+  const rest: Rig['rest'] = {}
+  for (const [name, parent, p] of bones) {
+    const b = new Bone()
+    b.name = name
+    b.position.set(p[0], p[1], p[2])
+    if (parent) byName[parent]!.add(b)
+    byName[name] = b
+    rest[name] = { p: b.position.clone(), q: b.quaternion.clone() }
+    list.push(b)
+  }
+  list[0]!.updateMatrixWorld(true)
+  const skeleton = new Skeleton(list)
+  const material = rigToon()
+  material.color.copy(rig.material.color)
+  const glowMaterial = rigGlow()
+  const mesh = new SkinnedMesh(own.body, [material, glowMaterial])
+  mesh.add(list[0]!)
+  mesh.bind(skeleton)
+  const outline = new SkinnedMesh(own.hull, rig.outline.material)
+  outline.bind(skeleton, mesh.bindMatrix)
+  outline.renderOrder = -1
+  mesh.frustumCulled = outline.frustumCulled = false
+  const root = new Group()
+  root.add(mesh, outline)
+  return { root, mesh, outline, bones: byName, rest, material, glowMaterial, height }
+}
+
+const cutGeometry = (rig: Rig, bone: string, names: string[], of: (piece: string) => string, parts: SculptData['parts']): Own => {
+  const sk = rig.mesh.skeleton
+  const k = sk.bones.findIndex(b => b.name === bone)
+  const inverse = sk.boneInverses[k]!
+  const body = rig.mesh.geometry
+  const hull = rig.outline!.geometry
+  const glowFrom = body.groups[1]?.start ?? Infinity
+  /** Corners by group, and which of its bones each vertex hangs on. */
+  const tris: [number[], number[]] = [[], []]
+  const hangs = new Map<number, number>()
+  let at = 0
+  for (const [name, n] of parts) {
+    if (body.attributes.skinIndex!.getX(body.index!.getX(at)) === k) {
+      const on = Math.max(0, names.indexOf(of(name)))
+      for (let i = at; i < at + n * 3; i++) {
+        const v = body.index!.getX(i)
+        tris[at >= glowFrom ? 1 : 0].push(v)
+        hangs.set(v, on)
+      }
+    }
+    at += n * 3
+  }
+  const pick = (geo: BufferGeometry, groups: number[][], on: (v: number) => number): BufferGeometry => {
+    const to = new Map<number, number>()
+    const idx = groups.flat().map((v) => { if (!to.has(v)) to.set(v, to.size); return to.get(v)! })
+    const g = new BufferGeometry()
+    for (const name of ['position', 'normal', 'color', 'outlinePull']) {
+      const a = geo.attributes[name]
+      if (!a) continue
+      const out = new Float32Array(to.size * a.itemSize)
+      for (const [v, j] of to) for (let q = 0; q < a.itemSize; q++) out[j * a.itemSize + q] = a.getComponent(v, q)
+      g.setAttribute(name, new BufferAttribute(out, a.itemSize))
+    }
+    const skin = new Uint8Array(to.size * 4)
+    const weight = new Uint8Array(to.size * 4)
+    for (const [v, j] of to) { skin[j * 4] = on(v); weight[j * 4] = 255 }
+    g.setAttribute('skinIndex', new BufferAttribute(skin, 4))
+    g.setAttribute('skinWeight', new BufferAttribute(weight, 4, true))
+    g.setIndex(new BufferAttribute(new Uint16Array(idx), 1))
+    if (groups.length > 1) {
+      let o = 0
+      groups.forEach((q, m) => { g.addGroup(o, q.length, m); o += q.length })
+    }
+    ;(g.attributes.position as BufferAttribute).applyMatrix4(inverse)
+    return g
+  }
+  // The ink, a hull at a time, with the vertex it lies nearest to
+  const ink: number[] = []
+  for (let i = 0; i < hull.index!.count; i++) if (hull.attributes.skinIndex!.getX(hull.index!.getX(i)) === k) ink.push(hull.index!.getX(i))
+  const inked = new Map<number, number>()
+  const near = new Vector3()
+  for (const shell of islands(hull, ink)) {
+    const votes = new Map<number, number>()
+    for (let i = 0; i < shell.length; i += Math.max(1, Math.floor(shell.length / 9))) {
+      _v.fromBufferAttribute(hull.attributes.position!, shell[i]!)
+      let best = Infinity
+      let on = 0
+      for (const [v, b] of hangs) {
+        const d = near.fromBufferAttribute(body.attributes.position!, v).distanceToSquared(_v)
+        if (d < best) { best = d; on = b }
+      }
+      votes.set(on, (votes.get(on) ?? 0) + 1)
+    }
+    const on = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+    for (const v of shell) inked.set(v, on)
+  }
+  return { body: pick(body, tris, v => hangs.get(v)!), hull: pick(hull, [ink], v => inked.get(v)!) }
 }
 
 /** The triangles `tris` (corner indices), by what hangs together. */

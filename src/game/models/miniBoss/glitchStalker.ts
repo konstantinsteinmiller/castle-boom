@@ -1,5 +1,8 @@
-import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial } from 'three'
-import { RigBuilder, sph, ell, cap, torus, rbox, rcone, pose, nudge, scaleBone, type Rig } from '../kit'
+import { Color, FrontSide, Quaternion, Vector3 } from 'three'
+import { RigBuilder, sph, ell, cap, torus, rbox, rcone, pose, nudge, scaleBone, twinRig, type Rig } from '../kit'
+import { STALKER_WHEEL } from '../figureBones'
+import { sceneQuality } from '../../engine/quality'
+import { HoloMaterial, holoFrontOnly } from '../../fx/holoMaterial'
 
 /**
  * ─── The Glitch Stalker (the Blackout Boulevard's challenge mini-boss) ───────
@@ -17,10 +20,12 @@ import { RigBuilder, sph, ell, cap, torus, rbox, rcone, pose, nudge, scaleBone, 
  *  - SPLIT (the decoys): blades flung wide, cape flaring, the body jittering
  *    side to side (`split`);
  *  - GRID: both blades raised over its head, the visor blazing (`grid`);
- *  - SLASH: the blades swept forward and down (`slash`).
+ *  - SLASH: the blades swept forward and down (`slash`);
+ *  - RAM: leaning back as it rolls away, then both blades out ahead (`ram`).
+ * Riding a ring it leans into it, wheel and all (`bank`).
  * The glow follows `heat`; `glitch` jitters the whole body and the visor.
  *
- * Its decoys are this rig again under hologram materials (`holoStalker`):
+ * Its decoys are this rig again under hologram materials (`twinStalker`):
  * see-through, flickering, no outline and no shadow — the real one is the
  * one with a solid black outline and a shadow under it.
  *
@@ -37,9 +42,10 @@ export const STALKER_COLORS = {
 }
 
 export interface StalkerPose {
-  /** Skating: 0..1, and its wheel's turn (radians). */
+  /** Skating: 0..1, its wheel's turn (radians) and which way that points (rad, from straight ahead). */
   glide: number
   wheel: number
+  steer: number
   /** The blink's wind-up: blades crossed, crouched; past 1 it thins away. */
   blink: number
   /** The split's wind-up (the decoys coming out of it). */
@@ -50,6 +56,10 @@ export interface StalkerPose {
   grid: number
   /** The blink's arrival: the blades swept through. */
   slash: number
+  /** The ram: −1 rolling back for it, 1 driving through. */
+  ram: number
+  /** Leant into the ring it rides, towards whom it faces (0..1). */
+  bank: number
   /** Glitch jitter 0..1. */
   glitch: number
   /** Glow strength: 1 at rest, ~2.4 at a tell's peak. */
@@ -61,8 +71,31 @@ export interface StalkerPose {
 }
 
 export const newStalkerPose = (seed = 0): StalkerPose => ({
-  glide: 0, wheel: 0, blink: 0, split: 0, aim: 0, grid: 0, slash: 0, glitch: 0, heat: 1, dying: 0, time: 0, seed
+  glide: 0, wheel: 0, steer: 0, blink: 0, split: 0, aim: 0, grid: 0, slash: 0, ram: 0, bank: 0, glitch: 0, heat: 1, dying: 0, time: 0, seed
 })
+
+/** It has gone `dx`, `dz` in the world, facing `yaw`: its wheel turns to where it
+ *  goes (forward or backward, whichever is nearer to how it stands) and rolls
+ *  as far; standing, it comes round to the front again. */
+export const rollStalker = (p: StalkerPose, dx: number, dz: number, yaw: number, dt: number): void => {
+  const far = Math.hypot(dx, dz)
+  let want = 0
+  let way = 1
+  if (far > 0.4 * dt) {
+    const go = Math.atan2(dx, dz) - yaw
+    const ahead = Math.atan2(Math.sin(go), Math.cos(go))
+    let best = Infinity
+    for (const [a, w] of [[ahead, 1], [ahead - Math.PI, -1], [ahead + Math.PI, -1]] as const) {
+      const off = Math.abs(a - p.steer)
+      if (Math.abs(a) < 1.95 && off < best) { best = off; want = a; way = w }
+    }
+  }
+  p.steer += (want - p.steer) * (1 - Math.exp(-dt * (far > 0.4 * dt ? 9 : 2.5)))
+  p.wheel += way * far / STALKER_WHEEL
+}
+
+/** The tip of a blade, on its forearm (the drawn one's and the sculpt's). */
+export const BLADE_TIP: readonly [number, number, number] = [0, -0.8, 0.14]
 
 /** Drawn this much over its build size (the weak spot and the hit volume in
  *  `sim/miniBoss/glitchStalker.ts` are measured at this size). */
@@ -148,23 +181,30 @@ export const glitchStalkerParts = (c = STALKER_COLORS): RigBuilder => {
   return b
 }
 
-/**
- * A decoy: the same rig in hologram light — see-through, additive, no
- * outline (`sim/miniBoss/glitchStalker.ts` gives it no shadow either).
- */
-export const holoStalker = (rig: Rig): MeshBasicMaterial => {
-  const holo = new MeshBasicMaterial({
-    color: new Color('#5fe8ff'), transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-  })
-  const edge = new MeshBasicMaterial({
-    color: new Color('#ff7ae6'), transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, toneMapped: false
-  })
-  rig.mesh.material = [holo, edge]
-  if (rig.outline) rig.outline.visible = false
-  return holo
+/** A decoy: another of it in hologram light, whichever model it wears. See-through,
+ *  only its nearest surface lit, no ink (`sim/miniBoss/glitchStalker.ts` gives it no
+ *  shadow either): `mats` is what it shines with, the body and its lights. */
+export const twinStalker = (of: Rig): { rig: Rig; mats: [HoloMaterial, HoloMaterial] } => {
+  const rig = twinRig(of)
+  const mats: [HoloMaterial, HoloMaterial] = [new HoloMaterial('#3fd8ff'), new HoloMaterial('#ff6ae0')]
+  rig.mesh.material = mats
+  // (The drawn one is a few smooth shells: nothing in it adds up)
+  if (!rig.bones.hips) return { rig, mats }
+  if (sceneQuality() !== 'low') holoFrontOnly(rig.mesh)
+  // A weak device draws it once: what is behind what it has drawn already stays
+  // dark, the rest adds up (so it shines less)
+  else {
+    for (const q of mats) Object.assign(q, { depthWrite: true, side: FrontSide })
+    mats[0].tint.multiplyScalar(0.62)
+  }
+  return { rig, mats }
 }
 
 const _heat = new Color()
+const Y = new Vector3(0, 1, 0)
+const [_a, _b] = [new Vector3(), new Vector3()]
+const _q = new Quaternion()
+const WAIST = [['waist0', 0.33], ['waist1', 0.72]] as const
 
 /** A hash in −1..1 that jumps a few times a second (the glitch's jitter). */
 const jit = (t: number, k: number): number => {
@@ -179,24 +219,46 @@ export const poseGlitchStalker = (rig: Rig, p: StalkerPose): void => {
   const g = p.glitch
   // The glitch: the whole body slips sideways a few times a second.
   nudge(rig, 'root', jit(T, 1) * 0.12 * g, 0, jit(T, 2) * 0.06 * g)
+  // Leant into its ring about where the wheel stands
+  pose(rig, 'root', 0.2 * p.bank, 0, 0)
   // Thinning away to a sliver of light: flat across, tall.
   scaleBone(rig, 'root', Math.max(0.04, 1 - thin), 1 + 0.4 * thin, Math.max(0.04, 1 - thin))
   const bob = Math.sin(T * 2.2) * 0.04 * (1 - p.glide)
   nudge(rig, 'body', 0, bob - 0.32 * crouch - 0.2 * p.dying, 0)
-  pose(rig, 'body', 0.12 + 0.22 * p.glide + 0.3 * crouch - 0.25 * p.grid + 0.35 * p.slash + 0.3 * p.dying,
-    0.25 * Math.sin(T * 1.1) * (1 - p.glide) * (1 - p.split), 0.5 * p.split * jit(T, 3) * 0.3 + Math.sin(T * 25) * 0.08 * p.dying)
-  pose(rig, 'head', -0.15 * p.glide + 0.25 * crouch - 0.35 * p.grid + 0.2 * p.dying, 0, 0)
+  // It leans the way it goes
+  const [ahead, aside] = [Math.cos(p.steer), Math.sin(p.steer)]
+  const lean = 0.12 + 0.22 * p.glide * Math.max(0.3, Math.abs(ahead)) + 0.3 * crouch - 0.25 * p.grid + 0.35 * p.slash + 0.3 * p.dying + (p.ram > 0 ? 0.3 : 0.38) * p.ram
+  const turn = 0.25 * Math.sin(T * 1.1) * (1 - p.glide) * (1 - p.split)
+  pose(rig, 'body', lean, turn, 0.5 * p.split * jit(T, 3) * 0.3 + Math.sin(T * 25) * 0.08 * p.dying - 0.12 * p.glide * aside * Math.sign(ahead || 1))
+  pose(rig, 'head', -0.15 * p.glide - 0.25 * p.ram - 0.12 * p.bank + 0.25 * crouch - 0.35 * p.grid + 0.2 * p.dying, 0, 0)
   // The visor's scanlines roll: it squashes and jumps, worse in a glitch.
   scaleBone(rig, 'visor', 1, 1 + 0.25 * Math.sin(T * 31) * (0.3 + g) - 0.4 * p.dying, 1)
   pose(rig, 'wheel', p.wheel, 0, 0)
+  rig.bones.wheel!.quaternion.premultiply(_q.setFromAxisAngle(Y, p.steer))
+  // The sculpted one's hips stay on the wheel, its waist bends between them and the chest
+  pose(rig, 'hips', 0, p.steer + turn * 0.3 * (1 - p.glide), 0)
+  const { hips, body } = rig.bones
+  if (hips && body) {
+    hips.quaternion.premultiply(_q.setFromAxisAngle(_a.set(1, 0, 0), lean * 0.28))
+    _a.set(0, 0.6, 0).applyQuaternion(hips.quaternion).add(hips.position)
+    _b.set(0, 0.44, 0.01).applyQuaternion(body.quaternion).add(body.position)
+    for (const [name, u] of WAIST) {
+      const w = rig.bones[name]!
+      w.position.lerpVectors(_a, _b, u)
+      w.quaternion.slerpQuaternions(hips.quaternion, body.quaternion, u)
+    }
+  }
   // Arms: a skater's swing, crossed for the blink, flung wide for the split,
   // one raised to fire, both overhead for the grid, swept for the slash.
   for (const [t, s] of [['L', -1], ['R', 1]] as const) {
     const swing = Math.sin(T * 2 + (s > 0 ? 1 : 0)) * 0.2 * (1 - p.glide) + 0.6 * p.glide
     const aim = t === 'R' ? p.aim : 0
-    const x = swing - 0.9 * Math.min(1, p.blink) - 0.6 * p.split - 1.6 * aim - 2.6 * p.grid - 1.4 * p.slash + 0.4 * p.dying
-    const z = s * (-0.25 - 0.9 * p.split - 0.25 * p.grid + 0.5 * Math.min(1, p.blink) + 0.35 * p.slash)
-    pose(rig, `arm${t}`, x, s * 0.4 * Math.min(1, p.blink), z)
+    const x = swing - 0.9 * Math.min(1, p.blink) - 0.6 * p.split - 1.6 * aim - 2.6 * p.grid - 1.4 * p.slash + 0.4 * p.dying - (p.ram > 0 ? 1.7 : 0.7) * p.ram
+    // (out from the body: + for the right, − for the left)
+    const z = s * (0.25 + 0.9 * p.split + 0.25 * p.grid - 0.4 * Math.min(1, p.blink) - 0.35 * p.slash)
+    pose(rig, `arm${t}`, x, -s * 0.85 * Math.min(1, p.blink), z)
+    const pad = rig.bones[`pad${t}`]
+    if (pad) pad.quaternion.identity().slerp(rig.bones[`arm${t}`]!.quaternion, 0.42)
     pose(rig, `fore${t}`, -0.5 - 0.6 * Math.min(1, p.blink) + 0.4 * p.split + 0.5 * p.grid + 0.6 * p.slash, 0, 0)
   }
   // The cape streams out behind at speed and flares up for the split.
@@ -204,6 +266,9 @@ export const poseGlitchStalker = (rig: Rig, p: StalkerPose): void => {
   pose(rig, 'cape0', 0.15 + 0.6 * p.glide + 0.7 * p.split + 0.3 * p.grid + sway, 0, jit(T, 4) * 0.15 * g)
   pose(rig, 'cape1', 0.1 + 0.3 * p.glide + 0.3 * p.split + sway * 1.2, 0, jit(T, 5) * 0.2 * g)
   pose(rig, 'cape2', 0.1 + 0.25 * p.glide + 0.2 * p.split + sway * 1.4, 0, jit(T, 6) * 0.25 * g)
+  // Its loose pixels jump about, further out the worse the glitch
+  nudge(rig, 'bits', jit(T * 0.5, 8) * 0.07, jit(T * 0.5, 9) * 0.09, jit(T * 0.5, 10) * 0.05)
+  scaleBone(rig, 'bits', 1 + 0.1 * jit(T, 11) + 0.35 * g)
   // The glow: brighter with `heat`, stuttering in a glitch, dying out.
   const flick = 1 - 0.35 * g * (jit(T, 7) > 0.3 ? 1 : 0) + 0.12 * Math.sin(T * 23) * Math.min(1, p.heat - 1)
   const k = Math.max(0.2, p.heat * flick * (1 - 0.75 * p.dying))

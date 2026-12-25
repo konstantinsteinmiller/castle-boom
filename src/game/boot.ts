@@ -14,6 +14,8 @@ import { exposeAnalytics } from '@/use/useAnalytics'
 import { isLocalhost } from '@/utils/isLocalhost'
 import { registerModeFactories, createBootMode, ensureJobs, bootTarget, INTRO_ENABLED, flow } from './flow'
 import { installSynth, loadSfxOverrides } from './audio/synth'
+import { BOSS_WARM_LEGACY } from './engine/compileAhead'
+import { onePass, TWOPASS_LEGACY } from './engine/visibleMatrices'
 import { bossModelsReady, figuresIn, figuresReady, mastersIn, projectionReady, pupReady } from './models/bossModels'
 import { loadDebriefModule, loadEndingModule, loadIntroModule, loadMissionModule, preloadUiChunks } from './lazy'
 
@@ -83,6 +85,10 @@ const precompile = async (
 ): Promise<void> => {
   try {
     const renderer = getRenderer()
+    // A mission and the hub draw see-through double-sided things in one pass,
+    // set as each is first SEEN (`onePass`): what is hidden now would be
+    // compiled for the two passes it never gets, and link mid-play.
+    if (!TWOPASS_LEGACY && !BOSS_WARM_LEGACY && (isMission(mode) || mode instanceof HubMode)) for (const s of [mode.scene, overlay?.scene]) s?.traverse(onePass)
     const seen = new Set<string>()
     const reps: Object3D[] = []
     mode.scene.traverse((o) => {
@@ -234,7 +240,7 @@ export const primeGame = (onProgress: (p01: number) => void): Promise<void> => {
     const lesson = first.kind === 'intro' || (first.kind === 'mission' && first.quest.template === 'tutorial')
     if (lesson) void pupReady()
     if (first.kind === 'hub') void figuresReady(['flux', 'fluxArm'])
-    else void figuresReady(figuresIn(first.kind === 'mission' ? first.quest.sector : 'scrapyard', lesson, fightShowOn()))
+    else void figuresReady(figuresIn(first.kind === 'mission' ? first.quest.sector : 'scrapyard', lesson, fightShowOn(), lesson || (first.kind === 'mission' && first.quest.kind === 'story')))
     onProgress(0.03)
     await yieldToBrowser()
     getRenderer()

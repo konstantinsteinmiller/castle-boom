@@ -22,7 +22,7 @@ const trisOf = (root: Object3D): number => {
 }
 
 describe('bare levels', () => {
-  it('keep the level (same map) and its cranes, drop the props, and draw far fewer triangles', async () => {
+  it('keep the level (same map) and its cranes, drop the floor props, and draw far fewer triangles', async () => {
     const map = generateWakeUpCall(1)
     setLiteDecor(false)
     const full = await buildClimbLevel(map, THEMES.scrapyard)
@@ -32,7 +32,7 @@ describe('bare levels', () => {
     const { planDecor } = await import('@/game/world/decor')
     const litePlan = planDecor(generateStage('blaze', 0), 'blaze')
     setLiteDecor(null)
-    expect(litePlan.props).toEqual([])
+    expect(litePlan.props.filter(p => !p.face)).toEqual([])
     expect(full.rooms.length).toBe(lite.rooms.length)
     expect(trisOf(lite.root)).toBeLessThan(trisOf(full.root) * 0.7)
   })

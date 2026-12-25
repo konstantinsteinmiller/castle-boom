@@ -14,6 +14,8 @@ import type { Rig } from './kit'
 export interface Sole { down: number; toe: number; heel: number; side: number; knee: number }
 export const SCRAPPER_SOLE: Sole = { down: 0.18, toe: 0.405, heel: -0.235, side: 0.2, knee: 0.15 }
 export const MASTER_SOLE: Sole = { down: 0.11, toe: 0.228, heel: -0.12, side: 0.108, knee: 0.09 }
+/** The Bulwark's: hip to ankle 0.55. */
+export const BULWARK_SOLE: Sole = { down: 0.11, toe: 0.205, heel: -0.125, side: 0.115, knee: 0.1 }
 /** The furthest an ankle bends (rad): past it the boot tips with the shin. */
 export const ANKLE_MAX = 1.05
 
@@ -31,7 +33,7 @@ export const plantFeet = (rig: Rig, ground = 1, lift = 0): void => {
   const hips = rig.bones.hips
   if (!hips || !rig.bones.footL) return
   // (The Scrapper is a barrel: no waist.)
-  const sole = rig.bones.spine ? MASTER_SOLE : SCRAPPER_SOLE
+  const sole = rig.bones.pane ? BULWARK_SOLE : rig.bones.spine ? MASTER_SOLE : SCRAPPER_SOLE
   let low = 0
   for (const t of ['L', 'R'] as const) {
     const hip = rig.bones[`hip${t}`]!

@@ -1,9 +1,9 @@
 import {
-  CircleGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, type BufferGeometry, type Color, type MeshToonMaterial
+  BufferAttribute, CircleGeometry, Group, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, type BufferGeometry, type Color, type MeshToonMaterial
 } from 'three'
 import { sceneQuality } from '../engine/quality'
 import { carve } from '../models/carve'
-import { merge, paint, rcyl, sph, staticProp, type Rig } from '../models/kit'
+import { merge, paint, rcyl, sph, staticProp, tagOutlinePull, type Rig } from '../models/kit'
 import { glowVC, outlineMat, toonVC } from '../models/toon'
 import { arcGeometry, arcMaterial, arcTime, buildArcs } from './arcs'
 
@@ -253,7 +253,17 @@ const foot = (r: number): BufferGeometry[] => {
   return [base, band, neck]
 }
 
-/** Its own coil on end, its lens on top; null: it is drawn in code. */
+/** `g` with just what `ref` carries, to be one with it. */
+const like = (ref: BufferGeometry, g: BufferGeometry): BufferGeometry => {
+  const out = g.index ? g.toNonIndexed() : g.clone()
+  for (const name of Object.keys(out.attributes)) if (!ref.attributes[name]) out.deleteAttribute(name)
+  for (const [name, a] of Object.entries(ref.attributes)) {
+    if (!out.attributes[name]) out.setAttribute(name, new BufferAttribute(new Float32Array(out.attributes.position!.count * a.itemSize), a.itemSize))
+  }
+  return out
+}
+
+/** Its own coil on end, its lens on top, on that foot: three draws; null: it is drawn in code. */
 const coilOf = (rig: Rig): Group | null => {
   const c = carve(rig, 'abdomen', COIL)?.[0]
   if (!c) return null
@@ -269,31 +279,29 @@ const coilOf = (rig: Rig): Group | null => {
   const wide = c.toon.boundingBox!.max.x
   const [sx, sy] = [(PYLON_R - 0.05) / wide, (PYLON_TOP - 0.06 - FOOT) / (hi - lo)]
   const g = new Group()
-  for (const [geo, mat] of [[c.toon, toonVC()], [c.glow, glowVC()], [c.hull, outlineMat(inkOf(rig))]] as const) {
+  const ink = inkOf(rig)
+  const base = foot(PYLON_R - 0.02)
+  for (const b of base) tagOutlinePull(b, ink)
+  for (const [geo, mat] of [[c.toon, toonVC()], [c.glow, glowVC()], [c.hull, outlineMat(ink)]] as const) {
     geo.translate(0, -lo, 0).scale(sx, sy, sx).translate(0, FOOT, 0)
-    if (geo.attributes.position!.count) g.add(new Mesh(geo, mat))
+    g.add(new Mesh(geo === c.glow ? geo : merge([geo, ...base.map(b => like(geo, b))]), mat))
   }
-  g.children.at(-1)!.renderOrder = -1
+  g.children[g.children.length - 1]!.renderOrder = -1
   return g
 }
 
 const makePylons = (rig: Rig): Group[] => {
-  const coil = coilOf(rig)
-  const base = foot(PYLON_R - 0.02)
-  let one: Group
-  if (coil) {
-    one = staticProp(base, [], toonVC(), glowVC(), 0.02)
-    one.add(...coil.children)
-  } else {
+  let one = coilOf(rig)
+  if (!one) {
     const post = paint(rcyl(0.11, 0.8, 0.03, 10), '#c9772f')
     post.translate(0, 0.62, 0)
     const top = paint(sph(0.17, 12, 8), '#86ecff')
     top.translate(0, PYLON_TOP - 0.17, 0)
-    one = staticProp([...base, post], [top], toonVC(), glowVC(), 0.02)
+    one = staticProp([...foot(PYLON_R - 0.02), post], [top], toonVC(), glowVC(), 0.02)
   }
   // (Its first draw is out of sight: `warmUp`)
   for (const m of one.children) m.frustumCulled = false
-  return Array.from({ length: PYLONS }, (_, k) => (k ? one.clone() : one))
+  return [one, ...Array.from({ length: PYLONS - 1 }, () => one.clone())]
 }
 
 export class SpiderVolt {

@@ -55,7 +55,7 @@ const setup = ([px, pz]: [number, number]) => {
   const w = {
     scene: new Scene(), map, nav: createNav(map), time: 0, player: { x: px, z: pz, yaw: Math.PI, pitch: 0, y: 0 },
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 }, enemies: [e], stats: { chargeTimeMul: 1 }, hitStop: 0,
-    fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop }, markers: { spawn: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop }, markers: { spawn: noop, lane: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
     shake: noop, sfx: noop, hitPlayer: () => { hits.push(e.st); return 'hit' }, spawnRing: vi.fn(), lobShell: noop, spawnWave: noop,
     fireEnemyShot: (_e: unknown, x: number, y: number, z: number, dx: number, dy: number, dz: number) => shot(x, y, z, dx, dy, dz),
     fireOrb: (_e: unknown, x: number, y: number, z: number) => shot(x, y, z, px - x, EYE_H - 0.45 - y, pz - z),
