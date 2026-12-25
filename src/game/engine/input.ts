@@ -297,6 +297,19 @@ const askPointerLock = (input: Input): void => {
  *  platform's onPause halts the game. */
 const VISIBILITY_API = import.meta.env.VITE_APP_PLAYGAMA !== 'true' && import.meta.env.VITE_APP_GAMESNACKS !== 'true'
 
+/** A held key that has been auto-repeating and then goes silent this long (ms),
+ *  with no other key event, is not down any more. */
+const REPEAT_SILENCE_MS = 1000
+const REPEAT_TICK_MS = 100
+/** How often held keys are checked against the page's focus (ms). */
+const FOCUS_CHECK_MS = 1000
+
+let releaseHeld: (() => void) | null = null
+/** Let go of everything held (keys, buttons, the stick): play was interrupted
+ *  by something that may eat the releases (an ad, a platform pause). A key
+ *  that really is still down comes back with its next auto-repeat. */
+export const releaseHeldInput = (): void => { releaseHeld?.() }
+
 const MOVE_ACTIONS = new Set<Action>(['forward', 'back', 'left', 'right', 'turnLeft', 'turnRight'])
 export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptions): (() => void) => {
   const keys = new Set<string>()
@@ -305,6 +318,19 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
   const pressSeq = new Map<string, number>()
   let seq = 0
   let lastCtrlAt = -1e9
+  /** The page has lost the keyboard (another window or tab). */
+  let away = false
+  /** The page had the focus when the newest key went down (some embeds send
+   *  keys and still say no: there the check below proves nothing). */
+  let keyedInFocus = false
+  /** The key the OS is repeating now: how often it came, how long it has been
+   *  silent, and its longest gap so far. */
+  let repCode = ''
+  let repCount = 0
+  let repQuiet = 0
+  let repGap = 0
+  let repTickAt = 0
+  let repTimer: ReturnType<typeof setInterval> | null = null
   const joyR = opts.joyRadius ?? 56
   let joyId: number | null = null
   let lookId: number | null = null
@@ -634,16 +660,13 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
       return
     }
     lastUnlockAt = performance.now()
-    // A held charge dies with the capture; the shield drops.
-    if (input.fireHeld) {
-      input.fireHeld = false
-      input.fireCancelled = true
-    }
-    input.blockHeld = false
-    blockButtons = 0
     // Ctrl+Esc (Strg+Esc): the player only wants the mouse back, no pause.
     const asked = releasing || ctrlHeld()
     releasing = false
+    // A held charge dies with the capture, the shield drops, and so does the
+    // walk: what took the mouse (a dialog, a menu, another window) often takes
+    // the key releases too.
+    letGoOfAll()
     opts.onLockChange?.(false, asked)
     if (!asked) opts.onLockLost?.()
   }
@@ -658,6 +681,14 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
   const onKeyDown = (e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement | null)?.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    // The endless walk (Firefox, 3.0.2): the page is hidden or loses the focus,
+    // every key is let go, and THEN one more auto-repeat of the held key
+    // arrives. It pressed the key again, and the release went to the other
+    // window. A repeat never presses a key while the page is away.
+    if (e.repeat && away) return
+    away = false
+    keyedInFocus = document.hasFocus()
+    watchRepeat(e)
     input.touched = true
     input.keyed = true
     if (!touchOnly) input.device = 'mouse'
@@ -761,14 +792,52 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     updateKeysMove()
   }
 
+  const stopRepeatWatch = () => {
+    repCode = ''
+    if (repTimer !== null) clearInterval(repTimer)
+    repTimer = null
+  }
+  /** The browser cannot be asked which keys are down, but the OS repeats the
+   *  key pressed last for as long as it is. So a key that WAS repeating and
+   *  falls silent, with no other key event, has been let go somewhere we could
+   *  not see. Only a key that has shown its rhythm is judged: macOS does not
+   *  repeat every letter, and a repeat may be switched off. */
+  const watchRepeat = (e: KeyboardEvent) => {
+    if (!e.repeat) { stopRepeatWatch(); return }
+    if (repCode !== e.code) {
+      stopRepeatWatch()
+      repCode = e.code
+      repCount = 0
+      repGap = 0
+      repTickAt = performance.now()
+      repTimer = setInterval(onRepeatTick, REPEAT_TICK_MS)
+    } else repGap = Math.max(repGap, repQuiet)
+    repCount++
+    repQuiet = 0
+  }
+  const onRepeatTick = () => {
+    const now = performance.now()
+    // (A stalled page counts as one tick: its key events are still in the queue)
+    repQuiet += Math.min(now - repTickAt, REPEAT_TICK_MS * 1.5)
+    repTickAt = now
+    if (repCount < 3 || repQuiet < Math.max(REPEAT_SILENCE_MS, repGap * 3)) return
+    const code = repCode
+    stopRepeatWatch()
+    letGo(code)
+  }
+
   const onKeyUp = (e: KeyboardEvent) => {
-    keys.delete(e.code)
-    pressSeq.delete(e.code)
+    stopRepeatWatch()
+    letGo(e.code)
+  }
+  const letGo = (code: string) => {
+    keys.delete(code)
+    pressSeq.delete(code)
     // macOS never sends the keyup of a key released while Command is down:
     // letting go of Command is the moment to forget every held key.
-    if (e.code === 'MetaLeft' || e.code === 'MetaRight') { keys.clear(); pressSeq.clear() }
-    if (actionForCode(e.code) === 'block' && !held('block')) input.blockHeld = false
-    if (fireKeys && actionForCode(e.code) === 'fire' && !held('fire')) {
+    if (code === 'MetaLeft' || code === 'MetaRight') { keys.clear(); pressSeq.clear() }
+    if (actionForCode(code) === 'block' && !held('block')) input.blockHeld = false
+    if (fireKeys && actionForCode(code) === 'fire' && !held('fire')) {
       fireKeys = false
       if (input.fireHeld) {
         input.fireHeld = false
@@ -778,10 +847,21 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     updateKeysMove()
   }
 
-  const onVisibility = () => { if (document.hidden) onBlur() }
+  // Leaving lets go of everything, coming back of every key: whatever was
+  // released in between was released where the page could not see it.
+  const onVisibility = () => { if (document.hidden) onBlur(); else onFocus() }
+  const onBlur = () => { away = true; letGoOfAll() }
+  // (Only the keys on the way back: in a portal's frame the focus arrives in
+  // the middle of the first press, whose finger or button is really down)
+  const onFocus = () => {
+    away = false
+    stopRepeatWatch()
+    for (const code of [...keys]) letGo(code)
+  }
   const onLostCapture = (e: PointerEvent) => { if (e.pointerId === joyId || e.pointerId === lookId) onUp(e) }
 
-  const onBlur = () => {
+  const letGoOfAll = () => {
+    stopRepeatWatch()
     keys.clear()
     pressSeq.clear()
     input.moveX = 0
@@ -800,6 +880,12 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     mouseDrag = false
   }
 
+  // The backstop for a `blur` that never came: while something is held, the
+  // page is asked every second whether it still has the keyboard at all.
+  const focusTimer = setInterval(() => {
+    if (keys.size > 0 && keyedInFocus && !document.hasFocus()) onBlur()
+  }, FOCUS_CHECK_MS)
+
   const onContext = (e: Event) => e.preventDefault()
 
   surface.addEventListener('pointerdown', onDown, { passive: false })
@@ -815,7 +901,10 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
+  window.addEventListener('focus', onFocus)
+  document.addEventListener('fullscreenchange', letGoOfAll)
   if (VISIBILITY_API) document.addEventListener('visibilitychange', onVisibility)
+  releaseHeld = letGoOfAll
   surface.addEventListener('lostpointercapture', onLostCapture)
 
   return () => {
@@ -834,6 +923,11 @@ export const attachInput = (surface: HTMLElement, input: Input, opts: InputOptio
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('keyup', onKeyUp)
     window.removeEventListener('blur', onBlur)
+    window.removeEventListener('focus', onFocus)
+    document.removeEventListener('fullscreenchange', letGoOfAll)
+    stopRepeatWatch()
+    clearInterval(focusTimer)
+    if (releaseHeld === letGoOfAll) releaseHeld = null
     if (VISIBILITY_API) document.removeEventListener('visibilitychange', onVisibility)
     surface.removeEventListener('lostpointercapture', onLostCapture)
   }

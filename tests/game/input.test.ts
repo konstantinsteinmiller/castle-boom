@@ -6,8 +6,9 @@
 // capture is refused. jsdom has no pointer lock, so the captured state is
 // entered by hand where a test needs it.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { attachInput, consumeEdges, createInput, type Input } from '@/game/engine/input'
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { attachInput, consumeEdges, createInput, releaseHeldInput, type Input } from '@/game/engine/input'
 
 let surface: HTMLDivElement
 let input: Input
@@ -182,6 +183,116 @@ describe('movement keys never deadlock (#195)', () => {
   })
 })
 
+// The endless walk (3.0.2, Firefox): Flux ran on by himself after the page had
+// lost the keyboard, and WASD only covered it for as long as it was pressed.
+describe('no key stays held after its release got lost', () => {
+  const still = () => [input.moveX, input.moveY, input.turn]
+  const hide = (hidden: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  afterEach(() => { hide(false); vi.useRealTimers() })
+
+  for (const [name, leave, back] of [
+    ['the window loses the focus', () => window.dispatchEvent(new Event('blur')), () => window.dispatchEvent(new Event('focus'))],
+    ['the tab is hidden', () => hide(true), () => hide(false)]
+  ] as const) {
+    it(`${name}: a late auto-repeat does not press the key again`, () => {
+      key('keydown', 'KeyA')
+      leave()
+      key('keydown', 'KeyA', true) // still in the queue; the release goes to the other window
+      expect(still()).toEqual([0, 0, 0])
+      back()
+      expect(still()).toEqual([0, 0, 0])
+      // A tap of the other direction does not fall back into the old one
+      key('keydown', 'KeyD')
+      expect(input.moveX).toBe(1)
+      key('keyup', 'KeyD')
+      expect(still()).toEqual([0, 0, 0])
+    })
+  }
+
+  it('a key really held on the way back walks on with its next repeat', () => {
+    key('keydown', 'KeyW')
+    window.dispatchEvent(new Event('blur'))
+    window.dispatchEvent(new Event('focus'))
+    expect(input.moveY).toBe(0)
+    key('keydown', 'KeyW', true)
+    expect(input.moveY).toBe(1)
+    key('keyup', 'KeyW')
+    expect(input.moveY).toBe(0)
+  })
+
+  it('an interruption (an ad, a platform pause) and a fullscreen change let go of everything', () => {
+    key('keydown', 'KeyW')
+    key('keydown', 'KeyE')
+    releaseHeldInput()
+    expect(still()).toEqual([0, 0, 0])
+    expect(input.fireHeld).toBe(false)
+    key('keydown', 'KeyA')
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(still()).toEqual([0, 0, 0])
+  })
+
+  it('the focus arriving in the middle of a touch keeps the thumb on the stick', () => {
+    input.joyActive = true
+    input.moveY = 1
+    window.dispatchEvent(new Event('focus'))
+    expect(input.joyActive).toBe(true)
+    expect(input.moveY).toBe(1)
+  })
+
+  it('a key that was repeating and falls silent is let go, whatever ate its release', () => {
+    vi.useFakeTimers()
+    key('keydown', 'KeyA')
+    vi.advanceTimersByTime(500)
+    for (let i = 0; i < 10; i++) { key('keydown', 'KeyA', true); vi.advanceTimersByTime(33) }
+    vi.advanceTimersByTime(700)
+    expect(input.moveX).toBe(-1)
+    vi.advanceTimersByTime(600)
+    expect(still()).toEqual([0, 0, 0])
+  })
+
+  it('every second a held key is checked against the focus, for a blur that never came', () => {
+    vi.useFakeTimers()
+    detach()
+    detach = attachInput(surface, input, { fireMode: () => false })
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    key('keydown', 'KeyA')
+    vi.advanceTimersByTime(5000)
+    expect(input.moveX).toBe(-1)
+    focus.mockReturnValue(false)
+    vi.advanceTimersByTime(1000)
+    expect(still()).toEqual([0, 0, 0])
+    focus.mockRestore()
+  })
+
+  it('a true hold is never cut: slow repeats, no repeats at all, or another key on top', () => {
+    vi.useFakeTimers()
+    key('keydown', 'KeyW')
+    for (let i = 0; i < 20; i++) { key('keydown', 'KeyW', true); vi.advanceTimersByTime(500) }
+    expect(input.moveY).toBe(1)
+    // Another key takes the repeat over: W is down and silent for good
+    key('keydown', 'KeyA')
+    vi.advanceTimersByTime(20000)
+    key('keyup', 'KeyA')
+    vi.advanceTimersByTime(20000)
+    expect(still()).toEqual([0, 1, 0])
+    key('keyup', 'KeyW')
+    // macOS repeats no letter with accents
+    key('keydown', 'KeyA')
+    vi.advanceTimersByTime(20000)
+    expect(input.moveX).toBe(-1)
+  })
+})
+
+it('a pause filters presses, never releases (App.vue)', () => {
+  const app = readFileSync('src/App.vue', 'utf8')
+  const list = app.match(/const SWALLOWED = \[(.*)\]/)?.[1] ?? ''
+  expect(list).toContain("'keydown'")
+  expect(list).not.toMatch(/keyup|pointerup/)
+})
+
 describe('captured mouse', () => {
   beforeEach(() => { input.locked = true })
 
@@ -353,5 +464,23 @@ describe('a refused capture on a desktop browser', () => {
     input = createInput()
     detach = attachInput(surface, input, { fireMode: () => fireMode, canLock: () => true })
     expect(input.lockBlocked).toBe(input.lockRefused)
+  })
+})
+
+// (Last: a capture that has just ended starts the browsers' re-capture cooldown,
+// which the refusal tests above must not meet)
+describe('the capture ends', () => {
+  const still = () => [input.moveX, input.moveY, input.turn]
+  it('losing the captured mouse lets go of the walk', () => {
+    let el: Element | null = surface
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => el })
+    document.dispatchEvent(new Event('pointerlockchange'))
+    expect(input.locked).toBe(true)
+    key('keydown', 'KeyA')
+    el = null
+    document.dispatchEvent(new Event('pointerlockchange'))
+    expect(input.locked).toBe(false)
+    expect(still()).toEqual([0, 0, 0])
+    delete (document as unknown as Record<string, unknown>).pointerLockElement
   })
 })

@@ -122,6 +122,9 @@ onUnmounted(() => {
 // button inactive and swallows keyboard input until the resume: the render loop
 // and audio already follow `isGamePaused`; this is the interaction half. The
 // capture-phase listeners run before the game's own window handlers.
+// Never the RELEASES (`keyup`, `pointerup`): swallowed, a key let go during the
+// pause stayed held in the game and Flux walked on by himself after it.
+const SWALLOWED = ['keydown', 'pointerdown', 'click', 'touchstart', 'wheel']
 const swallowWhilePaused = (e: Event): void => {
   if (!isPlatformPaused.value) return
   if (e.type === 'keydown' && (e as KeyboardEvent).code.startsWith('Enter')) forceResumeGame()
@@ -136,12 +139,12 @@ const swallowWhilePaused = (e: Event): void => {
   if (e.cancelable && e.type !== 'pointerdown' && e.type !== 'touchstart') e.preventDefault()
 }
 onMounted(() => {
-  for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) {
+  for (const type of SWALLOWED) {
     window.addEventListener(type, swallowWhilePaused, { capture: true, passive: false })
   }
 })
 onUnmounted(() => {
-  for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart', 'wheel']) {
+  for (const type of SWALLOWED) {
     window.removeEventListener(type, swallowWhilePaused, { capture: true })
   }
 })

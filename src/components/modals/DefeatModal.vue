@@ -27,7 +27,7 @@
           :label="t('defeat.freeReboot')"
           @click="rebootFree"
         )
-          span.ad-label
+          span.offer-label
             span.free-badge {{ t('defeat.freeBadge') }}
             span {{ t('defeat.freeReboot') }}
         //- The Fortress: back to the last checkpoint, free, at full health.
@@ -51,7 +51,7 @@
         FButton(v-if="freeFirst && canRetreat" type="danger" icon="back" @click="retreat")
           span.free-label
             span {{ t('defeat.retreat') }}
-            span.sizer.ad-label(v-if="offerReboot" aria-hidden="true")
+            span.sizer.offer-label(v-if="offerReboot" aria-hidden="true")
               RewardAdBadge
               span {{ t('defeat.rebootAd') }}
         //- The rewarded mark every video button carries (`RewardAdBadge`).
@@ -62,7 +62,7 @@
           :label="t('defeat.rebootAd')"
           @click="rebootAd"
         )
-          span.ad-label
+          span.offer-label
             RewardAdBadge
             span {{ t('defeat.rebootAd') }}
         FButton(v-if="!freeFirst && canRetreat" type="danger" icon="back" :label="t('defeat.retreat')" @click="retreat")
@@ -260,7 +260,9 @@ onUnmounted(stopTimer)
   justify-items: center
   > *
     grid-area: 1 / 1
-.ad-label
+// (Never named after ads: a blocker's list hides the class of that name, and the
+// yellow buttons stood there without a label: `tests/ui/adBlockNames.test.ts`.)
+.offer-label
   display: inline-flex
   align-items: center
   gap: 0.4em

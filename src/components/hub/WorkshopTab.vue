@@ -25,7 +25,7 @@
         div.tank-info
           div.tn {{ t('workshop.upgradeAdName') }}
           div.td {{ t('workshop.upgradeAdDesc') }}
-        button.buy.ad(
+        button.buy.offer(
           type="button"
           :disabled="adInFlight"
           :aria-label="t('workshop.dropAria', { n: upgradeAdAmount })"
@@ -41,7 +41,7 @@
           div.tn {{ t('workshop.dropName') }}
           div.td {{ t('workshop.dropDesc') }}
           div.tc(v-if="dropLeft > 0") {{ t('workshop.dropCooldown', { t: mmss(dropLeft) }) }}
-        button.buy.ad(
+        button.buy.offer(
           type="button"
           :disabled="dropLeft > 0 || adInFlight"
           :aria-label="t('workshop.dropAria', { n: dropAmount })"
@@ -196,7 +196,7 @@ const upgrade = () => {
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 26%), 0.5rem, var(--ui-edge), false)
   &:disabled
     filter: grayscale(0.8) brightness(0.7)
-  &.ad
+  &.offer
     --plate-edge: var(--ui-cyan)
     --plate-fill: #{tech-fill(var(--ui-cyan), 26%)}
     color: var(--ui-cyan-hi)

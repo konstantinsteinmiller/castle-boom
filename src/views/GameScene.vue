@@ -48,7 +48,7 @@ import { app } from '@/game/engine/app'
 import { deviceClass } from '@/use/deviceProfile'
 import { smallPlayfieldEnabled, measureInsets, playfieldOffset, type PlayfieldInsets } from '@/game/engine/smallPlayfield'
 import {
-  attachInput, isPointerLocked, releasePointerLock, requestPointerLock, unlockedRecently
+  attachInput, isPointerLocked, releaseHeldInput, releasePointerLock, requestPointerLock, unlockedRecently
 } from '@/game/engine/input'
 import { loadKeyboardLayout } from '@/game/engine/keyLabels'
 import { actionForCode } from '@/game/engine/keyBindings'
@@ -388,6 +388,9 @@ const afterLanding = () => {
 watch(() => hud.phase, afterLanding)
 watch(() => flow.modal, (now, before) => { if (before === 'englishVoice' && !now) afterLanding() })
 
+// An ad or a platform's pause takes the keyboard with it: nothing held before
+// it may still be held after it (a key really down repeats itself back in).
+watch([isAdShowing, isPlatformPaused], releaseHeldInput, { flush: 'sync' })
 watch(isGamePaused, (p) => {
   app.setSuspended(p)
   // The sim is frozen, so nothing re-pitches the buster's charge hum: silence

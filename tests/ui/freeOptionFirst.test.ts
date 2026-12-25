@@ -85,7 +85,7 @@ const order = (w: Awaited<ReturnType<typeof mountResults>>) =>
   // A rewarded button reads as 'video': the ×3 offer, or any button signed
   // with the rewarded badge (the Reboot) — its sizer copy aside.
   w.findAll('button.fb').map((b) => (
-    b.classes().includes('offer') || b.find(':scope > .ad-label .reward-ad-badge').exists() ? 'video' : b.attributes('data-icon')
+    b.classes().includes('offer') || b.find(':scope > .offer-label .reward-ad-badge').exists() ? 'video' : b.attributes('data-icon')
   ))
 
 describe('result screen', () => {
