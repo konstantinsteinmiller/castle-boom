@@ -1208,3 +1208,5 @@ pasted image.)
 - 21:00 if timing is an issue do that keyboard press check every 1 second periodically whenever the game has focus.
 - 21:03 commit and push and deploy 3.0.3 to poki
 - 21:23 fix the "Lv. -1" bug in the tutorial. For "if you hold two keys, such as W and D, while the game is interrupted, only the last one pressed resumes by itself. The other needs a new press." well all keys need to be reset even without the player pressing the keys again on regaining focus, as I said before use a periodic check like ever 0.5 seconds or 1 second to check if there is a jammed button and fix it for all browsers that way, or am I thinking wrongly? feel free to evaluate my solution or find a more reliable one.
+- 22:26 commit and push and deploy 3.0.4 to poki
+- 22:28 fix Vex's radio message covering the fight. in the cliff room in the tutorial level its enough to kill the hard hat and the big guard droid to spawn the middle bridge, remove the blue rotor drone with the big yellow arrow above it.
