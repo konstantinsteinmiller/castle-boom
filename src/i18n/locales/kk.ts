@@ -229,7 +229,8 @@ export default {
     'practice': 'Жаттығу қабырғасы',
     'climbN': 'Өрмелеу {n} ({h} м)',
     'shortcutStart': 'Төте жолдың басы',
-    'battleRoom': 'Шайқас бөлмесі'
+    'battleRoom': 'Шайқас бөлмесі',
+    'slidePuzzle': 'Мұзда сырғанау жұмбағы'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Ашық есіктен өтіңіз',
       'next': 'Келесі бөлме'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Көпірлерді шығару үшін шыңырау үстіндегі көк дронды ат',
-      'kick': 'Қабырғадан серпіліп мұнараға шық: қабырғаға қарап сырған'
+      'bridge': 'Көпірді шығару үшін екі жауды да жең'
     },
     'boss': 'Басты жауды жеңіңіз: {boss}',
     'kill': '{target} жою: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Көпірлер құлыптаулы. Шатқалдың арғы жағындағы көк дронды ат!',
+        'bridge': 'Көпір құлыптаулы. Екі машинаны да жой!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Аяз атқыш. Алдымен жарқырап, ысылдайды. Тынғанда өт.',
         'icicles': 'Еденде көлеңке ме? Сүңгілер. Шеңберден шық!',
         'pillar': 'Ана бағана жарылған. Атсаң, қысқа жол ашылады.',
+        'slide': 'Тайғақ мұз! Бірдеңеге соғылғанда ғана тоқтайсың. Не айналып, шайқасып өт.',
       },
       'volt': {
         // Rail Rush (volt stage)

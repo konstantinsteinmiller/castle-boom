@@ -1,3 +1,4 @@
+import { marksOf, type Marker } from './cryo-marks'
 import type { Ctx } from '../ctx'
 import { CELL } from '../../world/levelGen'
 import { walkableLine } from '../../world/nav'
@@ -10,7 +11,6 @@ import { hazardIn, safeFor } from './cryo-hazard'
  * the air, step out of a red ring on the floor (a slide when it is about to
  * land). `react` returns true when it took the hands.
  */
-interface Marker { mesh: { position: { x: number; y: number; z: number } }; t: number; dur: number; r: number; active: boolean; fade: number }
 
 const RUSH = new Set(['rush', 'charge'])
 const dashed = new WeakMap<object, number>()
@@ -87,7 +87,7 @@ const guardShots = (c: Ctx): boolean => {
 
 /** Out of every red ring he stands in, by the nearest open spot that is clear of all of them. */
 const leaveRings = (c: Ctx): boolean => {
-  const pool = (c.m as unknown as { markers?: { pool: Marker[] } }).markers?.pool ?? []
+  const pool = marksOf(c)
   const p = c.p
   // (The frost lanes' and the icicles' rings are the hazards' own, timed: `leaveHazard`.)
   const live = pool.filter(k => k.active && k.fade <= 0 && k.t < k.dur && Math.abs(k.mesh.position.y - p.y) < 2 &&
@@ -163,6 +163,8 @@ const parryMelee = (c: Ctx): boolean => {
 }
 
 export const react = (c: Ctx): boolean => {
+  // A retry starts the clock again: the old times would lie in the future.
+  if (lastPress > c.m.time || ringsOffUntil > c.m.time + 30 || epiAt > c.m.time) { lastPress = ringsOffUntil = epiAt = -9 }
   if (parryMelee(c)) return true
   if (dodgeRush(c)) return true
   if (leaveRings(c)) return true

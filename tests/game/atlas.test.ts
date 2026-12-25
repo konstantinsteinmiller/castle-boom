@@ -68,6 +68,20 @@ describe('Atlas: what it says, and when', () => {
     expect(run(b, 40)).toEqual(['story.cryo'])
   })
 
+  it('falls silent as Dr. Vex cuts in, starts nothing while he talks, and speaks again after', () => {
+    const a = director()
+    a.event('play')
+    run(a, 1)
+    expect(a.line).not.toBeNull()
+    a.hold(true)
+    a.hush()
+    expect(a.line).toBeNull()
+    a.event('bossAhead')
+    expect(run(a, 5)).toEqual([])
+    a.hold(false)
+    expect(run(a, 5)).toContain('bossAhead')
+  })
+
   it('a job, a climb and the tutorial get their own briefing; a job says "Touchdown!" by turns', () => {
     for (const [i, line] of [
       [info({ kind: 'job' }), 'brief.job'], [info({ kind: 'job', variant: 3 }), 'landed'],

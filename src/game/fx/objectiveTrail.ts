@@ -606,7 +606,9 @@ export class ObjectiveTrail {
     this.fromZ = pz
     this.toX = tx
     this.toZ = tz
-    this.pathOk = buildTrailPath(this.nav, px, pz, tx, tz, this.next)
+    // (On the slide puzzle's plates there is no straight walk to show: it would only mislead.)
+    const slide = this.nav.map.terrain?.slide
+    this.pathOk = !slide?.[Math.floor(pz / CELL) * this.nav.w + Math.floor(px / CELL)] && buildTrailPath(this.nav, px, pz, tx, tz, this.next)
     if (!this.pathOk) return
     // The same destination swaps in place; another one waits for a fade-out.
     const elsewhere = sq(this.next.tx - this.path.tx, this.next.tz - this.path.tz) > SWITCH_DIST * SWITCH_DIST

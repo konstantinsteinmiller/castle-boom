@@ -110,7 +110,19 @@ describe('generateRotorRun', () => {
         ['dock', 'islands', 'shuttle', 'hall', 'lift', 'cart', 'rail', 'wind', 'hall', 'islands', 'descent', 'hall', 'hall', 'arena'])
       expect(t.sections.length - 1 - ((m.beam ? 1 : 0) + (m.exit ? 1 : 0) + (m.challenge ? 1 : 0) + shortcuts(m))).toBe(STAGE_LENGTH.rotor)
       expect(t.clouds).toBe(true)
-      expect(t.waves!.every(w => w.kind === 'hornet')).toBe(true)
+      // The flight's halves (owner, 2026-12-24): hornets and turrets, then
+      // Burst Drones and walkers on freight decks; all of them frailer and softer.
+      expect(t.waves!.map(w => w.burst ? 'burst' : w.kind)).toEqual(['hornet', 'burst'])
+      expect(t.waves![0]!.span![1]).toBe(t.waves![1]!.span![0])
+      expect(t.rails![0]!.calm!.from).toBe(t.waves![1]!.span![0])
+      expect(t.rails![0]!.calm!.from).toBeGreaterThan(0.35)
+      expect(t.rails![0]!.calm!.from).toBeLessThan(0.6)
+      const span = t.foes.filter(f => t.sections[f.room] === 'rail')
+      expect(span.map(f => f.kind ?? f.role).sort()).toEqual(['hardhat', 'hardhat', 'trooper', 'trooper', 'turret', 'turret'])
+      for (const x of [...span, ...t.waves!]) {
+        expect(x.hpMul!).toBeLessThanOrEqual(0.6)
+        expect(x.dmgMul!).toBeLessThanOrEqual(0.6)
+      }
       mirrored.add(m.start.x > m.w * CELL / 2)
       pace.add(Math.round(t.rails![0]!.speed * 100))
       const arena = m.rooms.find(r => r.role === 'boss')!

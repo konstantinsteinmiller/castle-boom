@@ -358,11 +358,10 @@ export const ambushSpots = (
 const quietStep = (s: WalkStep): boolean => s !== 'charge' && s !== 'chest' && s !== 'block' && s !== 'slide'
 
 /** None of the room's own machines is standing (a boss never counts, nor a
- *  puzzle's fixture: the cliff hall's blue drone stays up once its Hardhat
- *  has lowered the bridges, Event-Analysis 2.1.3).
+ *  fixture: a drone held in the air as a target).
  *
- *  A room with KEY machines (`opensBridge`: the cliff hall's Hardhat and its
- *  blue drone; the start pad's two ambush drones) is quiet as soon as any one
+ *  A room with KEY machines (`opensBridge`: the cliff hall's Hardhat; the
+ *  start pad's two ambush drones) is quiet as soon as any one
  *  key is down: the bridges are out and the shutter opens; the rest of its
  *  cast (the Guardroid, the other drone) is optional. */
 export const roomEmpty = (enemies: readonly Enemy[], room: number): boolean => {

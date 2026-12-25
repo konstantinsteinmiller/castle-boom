@@ -19,8 +19,9 @@ import { placeClimbs } from '../climbFeature'
  *                       the checkpoint for the whole ride
  *   5 Rail span A       the ride: a climb, a long dip over the void, turrets
  *                       on pylon islands, flyers coming in ahead
- *   6 Rail span B       through a gate into a second span: a climb, a steep
- *                       drop, more flyers
+ *   6 Rail span B       through a gate into the freight loop, calmer: low past
+ *                       loading decks with Hardhats and Shield Troopers, up and
+ *                       round, back OVER the way in, a last drop; Burst Drones
  *   7 Exit station      the cart stops, Flux steps off; a secret alcove
  *   8 Drop descent      terraces down to the floor; a dash leap over a
  *                       one-cell gap to a ledge with a borrowed weapon
@@ -50,6 +51,30 @@ const RAIL_TURN = 3.4
 const RAIL_STEP = 1.5
 /** A shock panel's pulse: live this long (s) of each period. */
 const SHOCK_ON = 1.05
+
+/**
+ * A ride's machines (Volt's cart, the Rotor Run's quadcopter): Flux passes each
+ * once and cannot step aside, so all of them have 40 % less health (owner,
+ * 2026-12-24) and hit softer, the second half's softest, its walkers behind
+ * their guards frailer still. `tests/bot/ride.test.ts` (RIDE=volt) measures how
+ * many a modest player brings down in time.
+ */
+export const RIDE_FOE = { hpMul: 0.6, dmgMul: 0.6 }
+export const LOOP_FLYER = { hpMul: 0.6, dmgMul: 0.5 }
+export const LOOP_WALKER = { hpMul: 0.5, dmgMul: 0.5 }
+
+/** How far along a course (0..1 of its length) it passes cell (i, j). */
+export const shareAt = (points: RailSpec['points'], i: number, j: number): number => {
+  let sum = 0
+  let at = 0
+  let best = Infinity
+  points.forEach((p, n) => {
+    if (n) sum += Math.hypot(p.x - points[n - 1]!.x, p.y - points[n - 1]!.y, p.z - points[n - 1]!.z)
+    const d = Math.hypot(p.x - cellCenter(i), p.z - cellCenter(j))
+    if (d < best - 1e-6) { best = d; at = sum }
+  })
+  return sum > 0 ? at / sum : 0
+}
 
 const ease = (k: number) => k * k * (3 - 2 * k)
 
@@ -228,9 +253,9 @@ export const generateRailRush = (seed: number): MapData => {
   island(32, 8, 16)
   island(18, 11, 11)
   island(22, 15, L(1))
-  b.foe('turret', 32, 8, YAW_PZ, [32, 8, 32, 8])
-  b.foe('turret', 18, 11, YAW_PZ, [18, 11, 18, 11])
-  b.foe('turret', 22, 15, YAW_NZ, [22, 15, 22, 15])
+  b.foe('turret', 32, 8, YAW_PZ, [32, 8, 32, 8], undefined, undefined, undefined, undefined, RIDE_FOE)
+  b.foe('turret', 18, 11, YAW_PZ, [18, 11, 18, 11], undefined, undefined, undefined, undefined, RIDE_FOE)
+  b.foe('turret', 22, 15, YAW_NZ, [22, 15, 22, 15], undefined, undefined, undefined, undefined, RIDE_FOE)
   b.corridor(13, 16, 0, 1, 2, L(3))
 
   // ── 6 Rail span B ─────────────────────────────────────────────────────────
@@ -238,25 +263,34 @@ export const generateRailRush = (seed: number): MapData => {
   b.pits(3, 18, 26, 25)
   island(13, 18, L(3))
   island(6, 25, L(2))
-  island(20, 19, 14)
-  island(10, 25, 2)
-  b.foe('turret', 20, 19, YAW_PZ, [20, 19, 20, 19])
-  b.foe('turret', 10, 25, YAW_NZ, [10, 25, 10, 25])
+  // The loading decks stand inside the loop, in sight from both its legs: two
+  // low ones by the way out, one by the way back, a tower where it drops.
+  const deck = (i: number, j: number, y: number, kind: 'hardhat' | 'trooper', yaw: number) => {
+    island(i, j, y)
+    island(i + 1, j, y)
+    b.foe('ground', i, j, yaw, [i, j, i + 1, j], undefined, kind, undefined, undefined, LOOP_WALKER)
+  }
+  deck(16, 22, 6, 'hardhat', YAW_PZ)
+  deck(20, 22, 7.5, 'trooper', YAW_PZ)
+  deck(17, 21, 11.5, 'trooper', YAW_NZ)
+  deck(9, 21, 15, 'hardhat', YAW_NZ)
   b.corridor(6, 26, 0, 1, 2, L(2))
 
   // The ride: out of the station south, east up a climb, round and down the
-  // long dip, up again and through the gate; in span B up a second climb,
-  // round and down a steep drop, and into the exit station.
+  // long dip, up again and through the gate. Span B is another ride (owner,
+  // 2026-12-24: it was the same track twice): slower, down past the loading
+  // decks, a rising bend, back over the way it came in on (5 m above it) and
+  // down round the tower into the exit station.
   const points = railCourse([
     [28, 4, L(4)], [28, 10, L(4)], [35, 10, 16], [35, 13, 16], [22, 13, 6], [13, 13, L(3)],
-    [13, 20, L(3)], [24, 20, 14], [24, 23, 14], [16, 23, 8], [6, 23, L(2)], [6, 29, L(2)]
+    [13, 18, L(3)], [13, 24, L(2)], [19, 24, L(2)], [24, 24, 9], [24, 19, 12.5], [18, 19, 14.5], [10, 19, 14.5], [6, 19, 11.5], [6, 25, L(2)], [6, 29, L(2)]
   ])
-  b.rails.push({ points, speed: 7.2 + rng() * 0.6, room: 3, boardAt: { i: 28, j: 4 }, exitAt: { i: 6, j: 29 } })
+  b.rails.push({ points, speed: 6.2 + rng() * 0.6, room: 3, boardAt: { i: 28, j: 4 }, exitAt: { i: 6, j: 29 }, calm: { from: shareAt(points, 13, 18), speed: 5.6 } })
   b.link([28, 4], [6, 29], 'rail')
-  // Waves of flyers while the cart crosses each span: a first taste in A,
-  // a heavier one in B.
-  b.waves.push({ room: 4, trigger: 'rail', kind: 'heli', count: 2, every: 5.5, total: 3 })
-  b.waves.push({ room: 5, trigger: 'rail', kind: 'heli', count: rng() < 0.5 ? 2 : 3, every: 5, total: 3 })
+  // Waves of flyers while the cart crosses each span: red Rotor Drones in A,
+  // violet Burst Drones in B, between the decks' walkers.
+  b.waves.push({ room: 4, trigger: 'rail', kind: 'heli', count: 2, every: 4.4, total: 3, ...RIDE_FOE })
+  b.waves.push({ room: 5, trigger: 'rail', kind: 'heli', burst: true, count: rng() < 0.5 ? 1 : 2, every: 7, total: 3, ...LOOP_FLYER })
 
   // ── 7 Exit station ────────────────────────────────────────────────────────
   // The cart stops in its slot; the way on east. A secret alcove behind the

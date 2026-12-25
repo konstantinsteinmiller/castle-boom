@@ -23,7 +23,7 @@ vi.mock('@/game/fx/markers', async () => {
   return { makeBlobShadow: () => new Mesh(), makeTeleRing: () => new Group(), setTeleRing: () => {} }
 })
 
-import { Group, Scene } from 'three'
+import { Group, Scene, type Mesh } from 'three'
 import { CELL, Cell, cellCenter, type MapData } from '@/game/world/levelGen'
 import { createNav, edgeHeight, findPath, groundAt, STEP_UP, type Nav } from '@/game/world/nav'
 import { generateRailRush, railCourse } from '@/game/world/stages/volt'
@@ -33,6 +33,8 @@ import { SECTOR_BY_ID } from '@/game/data/regions'
 import { ClimbRun, type ClimbBody, type ClimbHost } from '@/game/sim/climb'
 import { RailFeature, BOARD_BEAT, type RailPoint } from '@/game/sim/stages/rail'
 import { WaveFeature } from '@/game/sim/stages/waves'
+import { buildRail } from '@/game/models/stageProps/rail'
+import { createEnemy } from '@/game/sim/enemies'
 import { ShockFeature, SHOCK_COST } from '@/game/sim/stages/shock'
 import type { AtlasLine } from '@/game/sim/atlas'
 import type { Enemy } from '@/game/sim/world'
@@ -280,7 +282,7 @@ describe('generateRailRush', () => {
       expect(t.rewards.length).toBeGreaterThanOrEqual(3)
       expect(t.secrets).toHaveLength(1)
       expect(t.foes.length).toBeGreaterThanOrEqual(16)
-      expect(t.foes.length).toBeLessThanOrEqual(20)
+      expect(t.foes.length).toBeLessThanOrEqual(22)
       for (const f of t.foes) {
         expect(standable(m, idx(m, f.x, f.z))).toBe(true)
         expect(groundAt(m, f.x, f.z)).toBe(f.y)
@@ -496,6 +498,70 @@ describe('the rail cart', () => {
 
 // ─── The waves ───────────────────────────────────────────────────────────────
 
+describe('the two halves of the ride (owner, 2026-12-24)', () => {
+  it('every machine on it has 40 % less health and hits softer; the second half has walkers and Burst Drones of its own', () => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const m = generateRailRush(seed)
+      const t = m.terrain!
+      const [a, b] = m.rooms.filter(r => t.sections[r.id] === 'rail').map(r => r.id)
+      const foes = (room: number) => t.foes.filter(f => f.room === room)
+      expect(foes(a!).every(f => f.role === 'turret')).toBe(true)
+      expect(new Set(foes(b!).map(f => f.kind))).toEqual(new Set(['hardhat', 'trooper']))
+      for (const f of [...foes(a!), ...foes(b!)]) {
+        expect(f.hpMul!).toBeLessThanOrEqual(0.6)
+        expect(f.dmgMul!).toBeLessThanOrEqual(0.6)
+      }
+      for (const w of t.waves!) {
+        expect(!!w.burst).toBe(w.room === b)
+        expect(w.hpMul!).toBeLessThanOrEqual(0.6)
+        expect(w.dmgMul!).toBeLessThanOrEqual(w.room === b ? 0.5 : 0.6)
+      }
+      // Nothing off the ride is any weaker.
+      for (const f of t.foes) if (f.room !== a && f.room !== b) expect(f.hpMul).toBeUndefined()
+    }
+    const plain = createEnemy('trooper', 10, 0, 0, 0)
+    const ride = createEnemy('trooper', 10, 0, 0, 0, { hpMul: 0.6, dmgMul: 0.5 })
+    expect(ride.maxHp / plain.maxHp).toBeCloseTo(0.6, 1)
+    expect(ride.dmg / plain.dmg).toBeCloseTo(0.5, 1)
+  })
+
+  it('the second span is another track: it goes over its own way in with room for Flux, and no pylon stands on it', () => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const m = generateRailRush(seed)
+      const P = m.terrain!.rails![0]!.points
+      let gap = Infinity
+      for (let i = 0; i < P.length; i++) {
+        for (let j = i + 12; j < P.length; j++) {
+          if (Math.hypot(P[i]!.x - P[j]!.x, P[i]!.z - P[j]!.z) < 2) gap = Math.min(gap, Math.abs(P[i]!.y - P[j]!.y))
+        }
+      }
+      // It does cross itself, the beam (0.8 m under the deck) well over his head.
+      expect(gap, `seed ${seed}`).toBeLessThan(8)
+      expect(gap, `seed ${seed}`).toBeGreaterThan(3.5)
+      const { root } = buildRail(THEMES.volt, P, () => 0)
+      const pos = (root.children[0] as Mesh).geometry.getAttribute('position')
+      // No part of the track in the space the cart and its rider pass through.
+      let inWay = 0
+      for (let v = 0; v < pos.count; v++) {
+        const [x, y, z] = [pos.getX(v), pos.getY(v), pos.getZ(v)]
+        if (P.some(q => Math.hypot(q.x - x, q.z - z) < 1.3 && y > q.y + 0.75 && y < q.y + 2.2)) inWay++
+      }
+      expect(inWay, `seed ${seed}`).toBe(0)
+    }
+  })
+
+  it('the second half is ridden slower, and eased into', () => {
+    const map = generateRailRush(SEEDS[1]!)
+    const def = map.terrain!.rails![0]!
+    const rail = railOf(new ClimbRun(hostFor(map), 10))
+    expect(def.calm!.from).toBeGreaterThan(0.35)
+    expect(def.calm!.from).toBeLessThan(0.6)
+    expect(rail.maxSpeedAt(rail.length * (def.calm!.from + 0.05))).toBeCloseTo(def.calm!.speed)
+    expect(rail.maxSpeedAt(rail.length * 0.2)).toBeCloseTo(def.speed)
+    for (let s = 1; s < rail.length; s++) expect(rail.maxSpeedAt(s - 1) - rail.maxSpeedAt(s)).toBeLessThan(0.8)
+  })
+})
+
 describe('waves of drones on the ride', () => {
   it('come only while the cart rides, at its height, and never beyond their total', () => {
     for (const seed of SEEDS.slice(0, 4)) {
@@ -529,6 +595,12 @@ describe('waves of drones on the ride', () => {
         expect(e.hover).toBeDefined()
         expect(e.leash).toBeDefined()
         expect(specs.some(w => w.room === e.room)).toBe(true)
+        // They drift along with the cart, never out of their room.
+        const r = map.rooms[e.room]!
+        expect(e.leash![0]).toBeGreaterThanOrEqual(r.x0 * CELL)
+        expect(e.leash![1]).toBeGreaterThanOrEqual(r.z0 * CELL)
+        expect(e.leash![2]).toBeLessThanOrEqual((r.x0 + r.w) * CELL)
+        expect(e.leash![3]).toBeLessThanOrEqual((r.z0 + r.h) * CELL)
       }
       // Left behind by the cart, they went quietly (no kill, no wreck).
       expect(host.added.some(e => e.offstage && e.state === 'dead')).toBe(true)

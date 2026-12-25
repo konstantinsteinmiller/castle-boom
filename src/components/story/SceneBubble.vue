@@ -2,8 +2,9 @@
   div.scene-say(aria-live="polite")
     div.bubble(
       v-if="sceneUi.key"
+      ref="el"
       :key="sceneUi.seq"
-      :class="[sceneUi.speaker, sceneUi.place]"
+      :class="[sceneUi.speaker, aside ? 'aside' : sceneUi.place]"
     )
       //- His face with his words (#112: Vex spoke with no face on screen).
       img.face(v-if="sceneUi.speaker === 'vex' && vexFace" :src="vexFace" alt="" aria-hidden="true")
@@ -16,21 +17,52 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { sceneUi, setSceneTextLookup } from '@/game/story/vexScene'
 import { loadStreetModule } from '@/game/lazy'
+import { flow } from '@/game/flow'
+import { addHudTicker, hud, hudView } from '@/game/state/hud'
+import { placePlate, stage, zones } from '@/components/hud/hudLayout'
 
 /**
  * The voiced story scenes' bubble (`story/vexScene.ts`): Dr. Vex's ornate red
  * transmission (the intro's style), or Atlas's cyan one where Atlas has no
  * bubble of its own (the hub). Placed by the scene: beside the boss's title
  * card, top centre, or centre. Read to screen readers as it changes.
+ *
+ * While Flux can fight, Vex's plate stands aside: small, under the objective
+ * card (`placePlate`), never over the machine in front of him, its warning
+ * ring or its health bar (playtest 3.0.2: it covered all three).
  */
 const { t } = useI18n()
 const fill = (params: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(params).map(([k, v]) => [k, t(v)]))
 const text = computed(() => (sceneUi.key ? t(sceneUi.key, fill(sceneUi.params)) : ''))
 
+/** Flux has the controls: no cutscene, and no boss's name card up. */
+const aside = computed(() => flow.screen === 'mission' && hud.phase === 'play' && !hud.introCine && !stage.titleUp)
+const el = ref<HTMLElement | null>(null)
+let off: (() => void) | null = null
+/** The plate last placed, and the zones it was placed against: measured
+ *  again only for a new line or a new HUD layout (4 a second), not a frame. */
+let doneFor: HTMLElement | null = null
+let doneAt: object | null = null
+const place = (): void => {
+  const b = el.value
+  if (!b || !aside.value) {
+    if (b && doneFor === b) b.style.translate = ''
+    doneFor = null
+    return
+  }
+  // (Still under the name card's class for this one frame: the next places it.)
+  if ((b === doneFor && zones.rects === doneAt) || !b.classList.contains('aside')) return
+  doneFor = b
+  doneAt = zones.rects
+  const at = placePlate({ w: b.offsetWidth, h: b.offsetHeight }, zones.rects, hudView)
+  b.style.translate = `${at.x.toFixed(0)}px ${at.y.toFixed(0)}px`
+}
+
 /** Dr. Vex's red skull face, the same picture as his holograms (once). */
 const vexFace = ref('')
 onMounted(async () => {
+  off = addHudTicker(place)
   setSceneTextLookup((key, params) => t(key, fill(params)))
   try {
     const { vexFaceTexture } = await loadStreetModule()
@@ -38,7 +70,10 @@ onMounted(async () => {
     vexFace.value = img?.toDataURL?.('image/png') ?? ''
   } catch { vexFace.value = '' }
 })
-onUnmounted(() => setSceneTextLookup(null))
+onUnmounted(() => {
+  off?.()
+  setSceneTextLookup(null)
+})
 </script>
 
 <style scoped lang="sass">
@@ -82,6 +117,36 @@ onUnmounted(() => setSceneTextLookup(null))
   &.low
     top: auto
     bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(64px, 14vh, 120px))
+  // Flux can fight: out of the way, at a spot from `place` (`translate`; the
+  // pop keeps `transform`).
+  &.aside
+    left: 0
+    top: 0
+    flex-direction: row
+    gap: 0.6em
+    max-width: min(58vw, 300px)
+    padding: 0.4em 1.1em 0.45em 0.7em
+    font-size: clamp(12px, 2.3vmin, 17px)
+    line-height: 1.15
+    // A phone held sideways: narrow enough to stay beside the middle.
+    @media (min-aspect-ratio: 1/1)
+      max-width: clamp(132px, 21.8vw, 300px)
+    text-align: left
+    transform: none
+    animation-name: scene-pop-aside
+    .face
+      float: none
+      flex: none
+      width: clamp(34px, 6vmin, 48px)
+      margin: 0
+    // A small phone held sideways: every pixel to the words, or the plate
+    // grows so tall that nothing left of the fight holds it.
+    @media (min-aspect-ratio: 1/1) and (max-height: 420px)
+      gap: 0.4em
+      padding: 0.3em 0.7em 0.35em 0.45em
+      font-size: 11.5px
+      .face
+        width: 24px
 // Every speaker is a tech plate in a tone of its own.
 .bubble
   color: var(--ui-text)
@@ -118,6 +183,15 @@ onUnmounted(() => setSceneTextLookup(null))
     opacity: 1
   100%
     transform: translateX(-50%) scale(1)
+@keyframes scene-pop-aside
+  0%
+    transform: scale(0.4)
+    opacity: 0
+  60%
+    transform: scale(1.06)
+    opacity: 1
+  100%
+    transform: scale(1)
 @media (prefers-reduced-motion: reduce)
   .bubble
     animation: none

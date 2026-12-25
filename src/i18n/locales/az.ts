@@ -229,7 +229,8 @@ export default {
     'practice': 'Məşq divarı',
     'climbN': 'Dırmanma {n} ({h} m)',
     'shortcutStart': 'Qısa yolun başlanğıcı',
-    'battleRoom': 'Döyüş otağı'
+    'battleRoom': 'Döyüş otağı',
+    'slidePuzzle': 'Buz sürüşmə tapmacası'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Açıq qapıdan keç',
       'next': 'Növbəti otaq'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Körpüləri açmaq üçün boşluğun üstündəki mavi dronu vur',
-      'kick': 'Divardan təpiklə qülləyə qalx: divara üz tut və sürüş'
+      'bridge': 'Körpünü açmaq üçün hər iki düşməni məğlub et'
     },
     'boss': 'Bossu məğlub et: {boss}',
     'kill': 'Məhv edilən {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Körpülər bağlıdır. Boşluğun o tayındakı mavi dronu vur!',
+        'bridge': 'Körpü bağlıdır. Hər iki maşını məhv et!',
       },
       'blaze': {
         'lava': 'Aşağıda lava var. Metalın üstündə qal.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Şaxta atıcısı. Əvvəl parlayır və fısıldayır. Susanda keç.',
         'icicles': 'Yerdə kölgələr? Buz sırsıraları. Halqadan çıx!',
         'pillar': 'O sütun çatlayıb. Vur onu — budur sənə qısa yol.',
+        'slide': 'Sürüşkən buz! Yalnız nəyəsə dəyəndə dayanırsan. Ya da döyüşə-döyüşə dolan.',
       },
       'volt': {
         'panels': 'O panellər döyünür. Qaranlıq cərgədə gözlə, sonra addımla.',

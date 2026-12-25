@@ -229,7 +229,8 @@ export default {
     'practice': 'Ścianka treningowa',
     'climbN': 'Wspinaczka {n} ({h} m)',
     'shortcutStart': 'Początek skrótu',
-    'battleRoom': 'Sala bitwy'
+    'battleRoom': 'Sala bitwy',
+    'slidePuzzle': 'Lodowa łamigłówka'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Przejdź przez otwarte drzwi',
       'next': 'Następne pomieszczenie'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Zestrzel niebieskiego drona nad przepaścią, by wysunąć mosty',
-      'kick': 'Odbij się od ściany na wieżę: patrz na ścianę i wykonaj ślizg'
+      'bridge': 'Pokonaj obu wrogów, by wysunąć most'
     },
     'boss': 'Pokonaj bossa: {boss}',
     'kill': 'Zniszcz {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Mosty są zablokowane. Zestrzel niebieskiego drona po drugiej stronie przepaści!',
+        'bridge': 'Most jest zablokowany. Zniszcz obie maszyny!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Miotacz mrozu. Najpierw świeci i syczy. Przechodź, gdy ucichnie.',
         'icicles': 'Cienie na podłodze? Sople. Wyjdź z kręgu!',
         'pillar': 'Ten filar jest pęknięty. Strzel w niego i masz skrót.',
+        'slide': 'Śliski lód! Zatrzymasz się dopiero na przeszkodzie. Albo przebij się naokoło.',
       },
       'volt': {
         // Rail Rush (volt stage)

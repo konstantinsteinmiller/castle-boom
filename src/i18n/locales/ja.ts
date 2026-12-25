@@ -229,7 +229,8 @@ export default {
     'practice': '練習用の壁',
     'climbN': 'クライム {n}（{h} m）',
     'shortcutStart': '近道のスタート',
-    'battleRoom': 'バトルルーム'
+    'battleRoom': 'バトルルーム',
+    'slidePuzzle': '氷すべりパズル'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': '開いたドアを通れ',
       'next': '次の部屋へ'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': '谷の上の青いドローンを撃って橋を出そう',
-      'kick': '壁キックで塔を登ろう：壁を向いてスライド'
+      'bridge': '敵を2体とも倒して橋を出そう'
     },
     'boss': '{boss}を倒せ',
     'kill': '{target}を破壊：{n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': '橋はロックされている。崖の向こうの青いドローンを撃て！',
+        'bridge': '橋はロックされている。マシンを2体とも倒せ！',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': '冷凍放射器。光ってシューッと鳴ってから噴くよ。静かな時に渡って。',
         'icicles': '床に影？つららだ。輪から出て！',
         'pillar': 'あの柱、ひびが入ってる。撃てば近道になるよ。',
+        'slide': 'すべる氷だ！何かに当たるまで止まれない。戦って回り道もできるよ。',
       },
       'volt': {
         // Rail Rush (volt stage)

@@ -170,6 +170,23 @@ describe('door jumps on every story map', () => {
   })
 })
 
+describe('the jump to the slide puzzle (#245)', () => {
+  it('is offered for the Frost level alone, and lands on the ledge over the rink, facing it', async () => {
+    const cp = await import('@/game/cheatPanel')
+    expect(SECTORS.filter(s => cp.hasSlidePuzzle(s.id)).map(s => s.id)).toEqual(['cryo'])
+    const map = levelMap(cp.storyQuestFor('cryo'))
+    const nav = createNav(map)
+    const p = cp.puzzleSpot(map, nav)!
+    const k = Math.floor(p.z / CELL) * map.w + Math.floor(p.x / CELL)
+    expect(map.terrain!.sections[map.room[k]!]).toBe('slide')
+    expect(map.terrain!.slide![k]).toBe(0)
+    expect(p.y).toBeCloseTo(map.terrain!.floor[k]!)
+    // Two cells ahead of him, down the stairs, is the first plate.
+    const ahead = (Math.floor(p.z / CELL) - Math.round(Math.cos(p.yaw)) * 2) * map.w + Math.floor(p.x / CELL)
+    expect(map.terrain!.slide![ahead]).toBe(1)
+  })
+})
+
 describe('climb jumps on every story map (#Climb1)', () => {
   it('lists each climb and each shortcut (start + battle room); each warp stands on walkable floor facing its wall', async () => {
     const cp = await import('@/game/cheatPanel')

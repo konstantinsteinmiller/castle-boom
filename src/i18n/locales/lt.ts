@@ -229,7 +229,8 @@ export default {
     'practice': 'Treniruočių siena',
     'climbN': 'Laipiojimas {n} ({h} m)',
     'shortcutStart': 'Trumpinio pradžia',
-    'battleRoom': 'Kovos kambarys'
+    'battleRoom': 'Kovos kambarys',
+    'slidePuzzle': 'Ledo galvosūkis'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Eik pro atviras duris',
       'next': 'Kitas kambarys'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Numušk mėlyną droną virš prarajos, kad išsiskleistų tiltai',
-      'kick': 'Atsispirk nuo sienos į bokštą: atsisuk į sieną ir slysk'
+      'bridge': 'Nugalėk abu priešus, kad išsiskleistų tiltas'
     },
     'boss': 'Nugalėk: {boss}',
     'kill': 'Sunaikink {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Tiltai užrakinti. Nušauk mėlyną droną kitoje bedugnės pusėje!',
+        'bridge': 'Tiltas užrakintas. Sunaikink abi mašinas!',
       },
       'blaze': {
         'lava': 'Ten apačioje lava. Laikykis ant metalo.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Šalčio svaidyklė. Pirma ji švyti ir šnypščia. Pereik, kai nutils.',
         'icicles': 'Šešėliai ant grindų? Varvekliai. Išeik iš žiedo!',
         'pillar': 'Ta kolona įskilusi. Šauk į ją – štai ir trumpesnis kelias.',
+        'slide': 'Slidus ledas! Sustosi tik į ką nors atsitrenkęs. Arba prasimušk aplinkui.',
       },
       'volt': {
         'panels': 'Tos plokštės pulsuoja. Palauk ant tamsios eilės, tada ženk.',

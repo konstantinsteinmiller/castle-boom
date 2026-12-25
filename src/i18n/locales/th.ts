@@ -229,7 +229,8 @@ export default {
     'practice': 'กำแพงฝึก',
     'climbN': 'จุดปีน {n} ({h} ม.)',
     'shortcutStart': 'จุดเริ่มทางลัด',
-    'battleRoom': 'ห้องต่อสู้'
+    'battleRoom': 'ห้องต่อสู้',
+    'slidePuzzle': 'ปริศนาไถลน้ำแข็ง'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'เดินผ่านประตูที่เปิดอยู่',
       'next': 'ห้องถัดไป'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'ยิงโดรนสีน้ำเงินเหนือช่องว่างให้สะพานยื่นออกมา',
-      'kick': 'ถีบกำแพงขึ้นหอคอย: หันหน้าเข้ากำแพงแล้วสไลด์'
+      'bridge': 'ปราบศัตรูทั้งสองให้สะพานยื่นออกมา'
     },
     'boss': 'โค่น{boss}',
     'kill': 'ทำลาย {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'สะพานถูกล็อกอยู่ ยิงโดรนสีน้ำเงินที่อยู่อีกฝั่งของหุบเหว!',
+        'bridge': 'สะพานถูกล็อกอยู่ จัดการเครื่องจักรทั้งสองตัวเลย!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'เครื่องพ่นน้ำแข็ง มันจะเรืองแสงและฟู่ก่อน ข้ามตอนมันเงียบ',
         'icicles': 'มีเงาบนพื้นเหรอ? หินย้อยน้ำแข็ง! ออกจากวงเร็ว!',
         'pillar': 'เสาต้นนั้นร้าวแล้ว ยิงมันสิ ได้ทางลัดเลย',
+        'slide': 'น้ำแข็งลื่น! จะหยุดก็ต่อเมื่อชนอะไรสักอย่าง หรือสู้ฝ่าทางอ้อมไป',
       },
       'volt': {
         // Rail Rush (volt stage)

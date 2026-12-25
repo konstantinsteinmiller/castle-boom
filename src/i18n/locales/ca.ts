@@ -229,7 +229,8 @@ export default {
     'practice': 'Paret de pràctica',
     'climbN': 'Escalada {n} ({h} m)',
     'shortcutStart': 'Inici de la drecera',
-    'battleRoom': 'Sala de combat'
+    'battleRoom': 'Sala de combat',
+    'slidePuzzle': 'Trencaclosques de gel'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Passa per la porta oberta',
       'next': 'Sala següent'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Abat el dron blau sobre el buit per treure els ponts',
-      'kick': 'Puja a una torre rebotant a la paret: mira la paret i llisca'
+      'bridge': 'Derrota els dos enemics per treure el pont'
     },
     'boss': 'Derrota {boss}',
     'kill': 'Destrueix {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': "Els ponts estan bloquejats. Dispara al dron blau de l'altra banda!",
+        'bridge': 'El pont està bloquejat. Acaba amb les dues màquines!',
       },
       'blaze': {
         'lava': 'Allò de baix és lava. Queda\'t al metall.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Llançagebre. Primer brilla i xiula. Creua quan calli.',
         'icicles': 'Ombres a terra? Caramells. Surt del cercle!',
         'pillar': 'Aquest pilar està esquerdat. Dispara-hi i tindràs una drecera.',
+        'slide': 'Gel relliscós! Només t\'atures quan xoques amb alguna cosa. O fes la volta lluitant.',
       },
       'volt': {
         'panels': 'Aquests panells bateguen. Espera en una fila apagada i avança.',

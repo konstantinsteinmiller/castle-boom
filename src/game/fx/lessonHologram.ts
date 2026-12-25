@@ -1023,7 +1023,7 @@ export class TargetArrow {
   private clock = Math.random() * 3
   private shown = 0
 
-  /** `size`: bigger for a target read from far off (the cliff hall's drone). */
+  /** `size`: bigger for a target read from far off (the cliff hall's kick shaft). */
   constructor(private readonly size = 1) {
     // Point down: a cone head under a short shaft, with a soft halo.
     const head = new Mesh(new ConeGeometry(0.42, 0.62, 20), this.mat)

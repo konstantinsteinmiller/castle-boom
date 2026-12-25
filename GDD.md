@@ -611,8 +611,13 @@ Hardhats for Vex.
 **Level.** A guided walk, one lesson per room: move and look, the charged shot, the
 Hardhat, the shield, a fight of its own, a chest, the slide, four special drones, a wheel
 and a trooper, a crate that turns out to be alive, the Repair Gel, a wall puzzle, a
-cliff with two drawbridges. No lesson can hold a player for good. A **hidden way**, reached by
+cliff with drawbridges. No lesson can hold a player for good. A **hidden way**, reached by
 kicking up a wall nobody mentions, skips most of it.
+
+The cliff asks for its two guards and nothing else: with the Hardhat on the near side and
+the Guardroid across the pit both down, a bridge slides out in the middle, at floor level.
+The Hardhat alone brings out two more, up on the towers: a short cut for whoever tries the
+wall-kick or the ladder.
 
 **Boss: the Scrapper.** Charges, tosses scrap, stomps, sends two small copies of itself.
 At half health the yard's magnet crane wakes and drops crates on Flux. A crate that lands
@@ -672,6 +677,17 @@ because whatever Vex is building there runs hot.
 throwers sweep the lanes, icicles fall where a shadow grows, cracked ice pillars open
 shortcuts. Beside the ice bridge a Bulwark stands guard before a heap of bolts.
 
+**The slide puzzle.** Past the cliff top lies a rink of slide plates: deep blue glass in a
+bright frame, with an arrow head on each side, unlike any other ice in the game. One step
+onto it and Flux slides until a block of ice or a wall stops him, and only then picks the
+next way. Shooting still works on the way. Six pushes lead to the far stairs, on one of three boards,
+and no plate is a dead end. Across the gap stands the prize in plain sight: a **prototype
+cannon five levels above the rest of the level** (once per save).
+
+Whoever would rather fight takes the side door on the ledge: three rooms round the rink, each
+shut until its guard falls. A champion Guardroid, an elite Bulwark, a champion Glow Stalker.
+That way round comes out below the prize's ledge, so the cannon is for those who slid.
+
 **Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice.
 
 **Boss: Frost Master.** Ice volleys, freezing floors, dash slashes; at half health
@@ -699,6 +715,11 @@ Signal, so the signal is strongest here.
 
 **Level.** A power yard with floor panels that pulse with current, a climb up a coil
 tower, then a long ride on a maglev cart over the void. Atlas drives, Flux shoots.
+
+The ride has two halves that never look alike. First a climb and a long dip under Wall
+Cannons and red Rotor Drones. Then, slower, a freight loop: low past loading decks with
+Hardhats and Shield Troopers, round and back over its own track, and down past a last tower,
+with violet Burst Drones in between.
 
 **The hack**, on landing. The view flashes red, then amber.
 
@@ -860,7 +881,14 @@ time and again, until he dashes out, dodges a cut or blocks one perfectly, eight
 **Story.** A sky airfield, and the last supply line.
 
 **Level.** Leaps in a crosswind, drones as stepping stones, and a flight on a cargo
-quadcopter through waves of Hornet Rotors: "All aboard! I fly, you shoot."
+quadcopter: "All aboard! I fly, you shoot." The first half is a wide climb and dive among
+Hornet Rotors and Wall Cannons; the second a slow zigzag between freight decks with Hardhats,
+Shield Troopers and Burst Drones.
+
+**The rule for a ride** (Volt Tower and Rotor Run). Flux passes every machine once and cannot
+step aside, so all of them have 40 % less health (the second half's walkers half) and hit for
+60 % at most, 50 % in the second half. Flyers drift along at half the ride's speed. A
+modest player who never blocks can shoot nearly all of them down in time.
 
 **Boss: Rotor Master.** Drone swarms, a downdraft, dives; at half health a carpet of
 bombs. Weak to Neon Blade.

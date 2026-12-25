@@ -134,7 +134,7 @@ export interface MapData {
     hpMul?: number
     /** Holds its spot (`Enemy.rooted`). */
     rooted?: boolean
-    /** Its fall works the room's drawbridges too (`Enemy.opensBridge`). */
+    /** Its fall works the room's drawbridges (`Enemy.opensBridge`). */
     opensBridge?: boolean
   }>>
   /** A built tutorial's optional Perfect Block training room (Event-Analysis
@@ -316,6 +316,10 @@ export interface FoePost {
   drop?: 'ship'
   /** A Bulwark's parried shots hit this hard (× what they would; absent 1). */
   returnMul?: number
+  /** Its health and its damage, × what its kind has (a ride's machines: Flux
+   *  passes them once; absent 1). */
+  hpMul?: number
+  dmgMul?: number
   x: number
   z: number
   y: number
@@ -328,7 +332,7 @@ export interface FoePost {
 /** What a section of a terrain map is (a label: the lab draws it, the arena's
  *  wall height keys on it). The climb's seven, then the platform stages'. */
 export type SectionKind = 'hall' | 'ladder' | 'rolling' | 'lift' | 'crusher' | 'descent' | 'arena'
-  | 'drop' | 'vents' | 'hammer' | 'lava' | 'ice' | 'spikes' | 'frost' | 'icicles' | 'rail' | 'cart' | 'islands' | 'shuttle' | 'wind' | 'dock'
+  | 'drop' | 'vents' | 'hammer' | 'lava' | 'ice' | 'spikes' | 'frost' | 'icicles' | 'slide' | 'rail' | 'cart' | 'islands' | 'shuttle' | 'wind' | 'dock'
   | 'magnet' | 'conveyor' | 'water'
 
 // ─── Terrain extensions (the platform stages, `world/stages/`) ──────────────
@@ -357,6 +361,8 @@ export interface ChestLoot {
   rarity: Rarity
   slot: Slot
   key: string
+  /** Item levels over what the level's own chests give (#245's slide puzzle). */
+  up?: number
 }
 
 /** What lies at the bottom of a room's pits: a plain drop, a bed of spikes,
@@ -386,8 +392,8 @@ export interface CrumbleSpec {
  * A drawbridge over a pit (#215, `sim/stages/drawbridge.ts`): a deck of `n`
  * cells that slides out of a tower's side, from the hinge cell (i, j) along
  * the unit axis (di, dj), its top at `y`; until it is out the cells are pit.
- * Shooting the blue drone hovering at `drone` (world x, z, and the floor under it)
- * lowers it; bridges sharing a drone come out together.
+ * The fall of its room's key machine (`Enemy.opensBridge`) lowers it; the
+ * bridges of one room come out together.
  */
 export interface DrawbridgeSpec {
   i: number
@@ -397,10 +403,9 @@ export interface DrawbridgeSpec {
   n: number
   y: number
   room: number
-  drone: { x: number; y: number; z: number }
-  /** Not worked by the drone: it comes out once every machine of its room is
-   *  down (the tutorial cliff hall's middle deck, at floor level: the way
-   *  over for a player who cannot kick up a tower). */
+  /** Not worked by the room's key machine: it comes out once the room's own
+   *  machines are all down (the tutorial cliff hall's middle deck, at floor
+   *  level: the plain way over). */
   clear?: boolean
 }
 
@@ -542,6 +547,9 @@ export interface RailSpec {
   room: number
   boardAt: { i: number; j: number }
   exitAt: { i: number; j: number }
+  /** From this share of the way (0..1) on, no faster than `speed` (m/s): the
+   *  second half of a ride, past machines that need a steadier aim. */
+  calm?: { from: number; speed: number }
 }
 
 /** A wave of flyers that beams in on a trigger (standing on a cell, or the
@@ -550,6 +558,14 @@ export interface WaveSpec {
   room: number
   trigger: { i: number; j: number } | 'rail'
   kind: 'heli' | 'hornet'
+  /** Violet Burst Drones instead of plain ones (kind 'heli'). */
+  burst?: boolean
+  /** × the kind's health and damage (absent 1). */
+  hpMul?: number
+  dmgMul?: number
+  /** Rail only: sent while the cart is between these shares of the way (a ride
+   *  through one big room has its halves). */
+  span?: [number, number]
   count: number
   every: number
   total: number
@@ -586,6 +602,9 @@ export interface IcePillar {
   cracked: boolean
   room: number
 }
+
+/** A block of the slide puzzle, filling cell (i, j) chest high. */
+export interface SlideBlock { i: number; j: number; room: number }
 
 /** An icicle over cell (i, j), whose floor is `y`: every `period` s (offset
  *  by `phase`) a shadow ring grows under it, then it drops and shatters,
@@ -740,6 +759,16 @@ export interface Terrain {
   secrets?: SecretSpec[]
   /** 1 = an ice cell: low friction, momentum carries (per cell). */
   ice?: Uint8Array
+  /** 1 = a slide plate (#245): no walking, a push glides to the next obstacle
+   *  (`sim/stages/slideIce.ts`, which also draws them: no other floor lies there). */
+  slide?: Uint8Array
+  /** The slide puzzle's blocks (their cells are in `navBlock`). */
+  slideBlocks?: SlideBlock[]
+  /** The first plate below the way in, and the stair cell the puzzle is solved at. */
+  slideFoot?: [number, number]
+  slideGoal?: [number, number]
+  /** Rooms of a way round (#245): walkable from pad to boss, but not the route. */
+  detours?: number[]
   /** Per room: what its pits hold (unset: the rule, `pitKindOf`). */
   pitKind?: Array<PitKind | undefined>
   /** Crumbling platforms over pits (`sim/stages/crumble.ts`). */

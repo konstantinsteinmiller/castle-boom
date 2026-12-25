@@ -229,7 +229,8 @@ export default {
     'practice': 'Tường tập',
     'climbN': 'Điểm leo {n} ({h} m)',
     'shortcutStart': 'Đầu lối tắt',
-    'battleRoom': 'Phòng chiến đấu'
+    'battleRoom': 'Phòng chiến đấu',
+    'slidePuzzle': 'Câu đố trượt băng'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Đi qua cánh cửa đang mở',
       'next': 'Phòng tiếp theo'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Bắn hạ drone xanh trên khe vực để cầu mở ra',
-      'kick': 'Đạp tường leo lên tháp: quay mặt vào tường rồi trượt'
+      'bridge': 'Hạ cả hai kẻ địch để cầu mở ra'
     },
     'boss': 'Đánh bại {boss}',
     'kill': 'Phá hủy {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Các cây cầu đang khóa. Hãy bắn chiếc drone xanh bên kia vực!',
+        'bridge': 'Cây cầu đang khóa. Hãy hạ cả hai cỗ máy!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Máy phun băng. Nó sáng lên và xì xì trước. Qua khi nó im.',
         'icicles': 'Bóng trên sàn à? Nhũ băng đấy. Ra khỏi vòng tròn!',
         'pillar': 'Cột đó nứt rồi. Bắn nó là có đường tắt.',
+        'slide': 'Băng trơn! Chỉ dừng khi đụng thứ gì đó. Hoặc đánh vòng qua bên ngoài.',
       },
       'volt': {
         // Rail Rush (volt stage)

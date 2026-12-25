@@ -229,7 +229,8 @@ export default {
     'practice': 'Treniņu siena',
     'climbN': 'Kāpiens {n} ({h} m)',
     'shortcutStart': 'Īsceļa sākums',
-    'battleRoom': 'Kaujas telpa'
+    'battleRoom': 'Kaujas telpa',
+    'slidePuzzle': 'Ledus mīkla'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Ej cauri atvērtajām durvīm',
       'next': 'Nākamā telpa'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Notriec zilo dronu virs aizas, lai izbīdītos tilti',
-      'kick': 'Atsperies pret sienu tornī: pagriezies pret sienu un slīdi'
+      'bridge': 'Uzveic abus ienaidniekus, lai izbīdītos tilts'
     },
     'boss': 'Uzveic bosu: {boss}',
     'kill': 'Iznīcini {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Tilti ir aizslēgti. Nošauj zilo dronu bezdibeņa otrā pusē!',
+        'bridge': 'Tilts ir aizslēgts. Iznīcini abas mašīnas!',
       },
       'blaze': {
         'lava': 'Tur lejā ir lava. Paliec uz metāla.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Sala metējs. Vispirms tas spīd un šņāc. Šķērso, kad tas apklust.',
         'icicles': 'Ēnas uz grīdas? Lāstekas. Izej no apļa!',
         'pillar': 'Tā kolonna ir ieplaisājusi. Šauj tajā, un tev ir īsceļš.',
+        'slide': 'Slidens ledus! Apstāsies tikai pret šķērsli. Vai izcīni ceļu apkārt.',
       },
       'volt': {
         'panels': 'Tās plāksnes pulsē. Gaidi uz tumšās rindas, tad sper soli.',

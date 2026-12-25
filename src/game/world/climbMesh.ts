@@ -366,7 +366,8 @@ export const buildClimbLevel = async (
           const y = t.floor[k]!
           const fc0 = c === Cell.Corridor ? cCorr : ((i + j) & 1 ? cFloor : cFloorAlt)
           const fc = t.ice?.[k] ? fc0.clone().lerp(cIce, 0.7) : fc0
-          b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0], FLOOR_UV, fc, fc, fc, fc)
+          // (A slide plate is its own floor: `models/stageProps/slideIce.ts`.)
+          if (!t.slide?.[k]) b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0], FLOOR_UV, fc, fc, fc, fc)
           if (t.ice?.[k]) {
             const off = ((i + j) % 3 - 1) * 0.6
             glows[o]!.push(xform(piece('iceGlint', () => paint(rbox(0.12, 0.02, 1.7, 0.5, 4, 2), '#e9f9ff')), [x0 + CELL / 2 + off, y + 0.015, z0 + CELL / 2 - off * 0.5], [0, Math.PI / 4, 0]))

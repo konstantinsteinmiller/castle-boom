@@ -229,7 +229,8 @@ export default {
     'practice': 'Zid za vježbu',
     'climbN': 'Penjanje {n} ({h} m)',
     'shortcutStart': 'Početak prečaca',
-    'battleRoom': 'Borbena soba'
+    'battleRoom': 'Borbena soba',
+    'slidePuzzle': 'Ledena zagonetka'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Prođi kroz otvorena vrata',
       'next': 'Sljedeća soba'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Obori plavi dron iznad ponora da izvučeš mostove',
-      'kick': 'Odrazom od zida na toranj: okreni se zidu i kliži'
+      'bridge': 'Pobijedi oba neprijatelja da izvučeš most'
     },
     'boss': 'Pobijedi bossa: {boss}',
     'kill': 'Uništeno {n}/{total} {target}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Mostovi su zaključani. Pogodi plavi dron s druge strane ponora!',
+        'bridge': 'Most je zaključan. Uništi oba stroja!',
       },
       'blaze': {
         'lava': 'Ono dolje je lava. Ostani na metalu.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Bacač mraza. Prvo zasja i zašišti. Prijeđi kad utihne.',
         'icicles': 'Sjene na podu? Ledenice. Izađi iz kruga!',
         'pillar': 'Taj stup je napukao. Pucaj u njega i eto prečaca.',
+        'slide': 'Klizavi led! Staješ tek kad u nešto udariš. Ili se probij okolo.',
       },
       'volt': {
         'panels': 'Te ploče pulsiraju. Čekaj na tamnom redu, pa zakorači.',

@@ -98,14 +98,16 @@ describe('the cliff hall, made easier to stay in', () => {
     const host = { ...hostFor(map, 'scrapyard'), say: (l: string) => { said.push(l) } }
     const f = new DrawbridgeFeature(host as never, t)
     expect(f.kicks).toHaveLength(1)
-    // (The drone itself is not made here: a machine wants a DOM for its shadow.)
-    ;(f as unknown as { spawned: boolean }).spawned = true
+    // The hall's Guardroid still stands (or the middle deck is the way).
+    const room = t.drawbridges![0]!.room
+    const hat = { room, state: 'idle', opensBridge: true }
+    ;(host as unknown as { enemies: object[] }).enemies = [hat, { room, state: 'idle' }]
     // On the hall floor, on the near side.
     const p = body(cellCenter(32), cellCenter(21 + S), 0, 0)
     const step = (s: number) => { for (let n = 0; n < s * 60; n++) f.update(1 / 60, 0, p, true) }
     step(1)
     expect(f.kicks.every(k => !k.arrow.root.visible)).toBe(true)
-    f.drones[0]!.down = true
+    hat.state = 'dead'
     step(OUT_TIME + 0.5)
     expect(f.kicks.every(k => k.arrow.root.visible)).toBe(true)
     expect(said).not.toContain('hint.neon.kick')

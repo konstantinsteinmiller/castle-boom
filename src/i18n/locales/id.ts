@@ -229,7 +229,8 @@ export default {
     'practice': 'Dinding latihan',
     'climbN': 'Panjatan {n} ({h} m)',
     'shortcutStart': 'Awal jalan pintas',
-    'battleRoom': 'Ruang pertempuran'
+    'battleRoom': 'Ruang pertempuran',
+    'slidePuzzle': 'Teka-teki es licin'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Masuk lewat pintu yang terbuka',
       'next': 'Ruangan berikutnya'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Tembak drone biru di atas celah agar jembatan keluar',
-      'kick': 'Tendang dinding naik ke menara: hadap dinding lalu meluncur'
+      'bridge': 'Kalahkan kedua musuh agar jembatan keluar'
     },
     'boss': 'Kalahkan {boss}',
     'kill': 'Hancurkan {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Jembatan terkunci. Tembak drone biru di seberang jurang!',
+        'bridge': 'Jembatan terkunci. Hancurkan kedua mesin!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Penyembur beku. Ia menyala dan mendesis dulu. Lewat saat ia diam.',
         'icicles': 'Bayangan di lantai? Es runcing. Keluar dari lingkaran!',
         'pillar': 'Pilar itu retak. Tembak, dan itulah jalan pintasmu.',
+        'slide': 'Es licin! Kamu baru berhenti saat menabrak sesuatu. Atau bertarung lewat jalan memutar.',
       },
       'volt': {
         // Rail Rush (volt stage)

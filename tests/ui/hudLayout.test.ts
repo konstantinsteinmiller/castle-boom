@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  BUBBLE_FLOOR, ZONE_GAP, bossBarShown, callOutY, coachHushed, intersects, placeBubble, stackColumn, type Rect
+  BUBBLE_FLOOR, FIGHT_FROM, ZONE_GAP, bossBarShown, callOutY, coachHushed, intersects, placeBubble, placePlate, stackColumn, type Rect
 } from '@/components/hud/hudLayout'
 import { compassLabelsShown } from '@/components/hud/compassLabels'
 import { TOAST_MS, TOAST_SHOWN, pushToast, toasts, toastsWaiting } from '@/game/state/screenFx'
@@ -51,6 +51,30 @@ describe('Atlas\'s bubble', () => {
   it('waits while nowhere above the thumbs is free', () => {
     const wall: Rect = { x: 0, y: 0, w: 1280, h: 720 * BUBBLE_FLOOR }
     expect(placeBubble({ x: 300, y: 200 }, size, [wall], view)).toBeNull()
+  })
+})
+
+describe("Dr. Vex's plate while Flux can fight (playtest 3.0.2: it lay over the machine)", () => {
+  const hud = (w: number): Partial<Record<'vitals' | 'objective' | 'compass' | 'target' | 'status', Rect>> => ({
+    // (Vitals as measured: a desktop's, a phone's.)
+    vitals: w > 1000 ? { x: 16, y: 16, w: 50, h: 200 } : { x: 8, y: 8, w: 44, h: 126 }, objective: { x: 76, y: 16, w: Math.min(240, w * 0.4), h: 82 },
+    compass: { x: w / 2 - 170, y: 12, w: 340, h: 24 }, target: { x: w / 2 - 150, y: 42, w: 300, h: 60 }
+  })
+  it.each([[1280, 720, 279, 70], [1920, 1080, 300, 70], [844, 390, 184, 60], [640, 360, 139, 78]])('%i×%i: left of the fight, off the HUD', (w, h, bw, bh) => {
+    const r = hud(w)
+    const at = placePlate({ w: bw, h: bh }, r, { w, h })
+    const box = { ...at, w: bw, h: bh }
+    for (const [id, o] of Object.entries(r)) expect(intersects(box, o!), id).toBe(false)
+    // Left of the fight, always: the right belongs to the thumb's buttons.
+    expect(at.x + bw).toBeLessThanOrEqual(w * FIGHT_FROM)
+  })
+  it('an upright phone: no room beside the middle, so under the HUD, high up', () => {
+    const r: Partial<Record<'vitals' | 'objective' | 'target', Rect>> = {
+      vitals: { x: 10, y: 10, w: 40, h: 150 }, objective: { x: 60, y: 60, w: 200, h: 60 }, target: { x: 95, y: 130, w: 200, h: 40 }
+    }
+    const at = placePlate({ w: 226, h: 60 }, r, { w: 390, h: 844 })
+    for (const o of Object.values(r)) expect(intersects({ ...at, w: 226, h: 60 }, o!)).toBe(false)
+    expect(at.y + 60).toBeLessThan(844 * 0.4)
   })
 })
 

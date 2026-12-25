@@ -76,7 +76,7 @@ const TOUCHING = new Set<string>([
 ])
 
 /** Floor inlays: a thing may stand on them (a pickup on a magnet rail). */
-const INLAYS = new Set(['shock panel', 'magnet rail', 'floor plate'])
+const INLAYS = new Set(['shock panel', 'magnet rail', 'floor plate', 'slide plates'])
 
 // ─── Collecting a level's objects ────────────────────────────────────────────
 
@@ -119,6 +119,7 @@ const KIND: Array<[RegExp, string]> = [
   [/^SecretsFeature\.list\.lamp/, 'beam lamp'],
   [/^SecretsFeature\.list\.mirrors/, 'beam mirror'],
   [/^SecretsFeature\.list\.plates/, 'floor plate'],
+  [/^SlideIce.*plates/, 'slide plates'],
   [/^NeonFeature\.switches/, 'neon switch'],
   [/^NeonFeature\.bridges/, 'light bridge'],
   [/^DrawbridgeFeature\.bridges/, 'drawbridge'],

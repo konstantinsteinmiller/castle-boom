@@ -229,7 +229,8 @@ export default {
     'practice': 'Mashq devori',
     'climbN': 'Tirmanish {n} ({h} m)',
     'shortcutStart': 'Qisqa yo‘l boshi',
-    'battleRoom': 'Jang xonasi'
+    'battleRoom': 'Jang xonasi',
+    'slidePuzzle': 'Muzda sirpanish jumbogʻi'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Ochiq eshikdan oʻting',
       'next': 'Keyingi xona'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Koʻpriklarni chiqarish uchun jar ustidagi koʻk dronni ur',
-      'kick': 'Devordan sakrab minoraga chiq: devorga qarab sirpan'
+      'bridge': 'Koʻprikni chiqarish uchun ikkala dushmanni yeng'
     },
     'boss': 'Asosiy dushmanni yenging: {boss}',
     'kill': '{target}: {n}/{total} yoʻq qilindi',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': "Ko'priklar qulflangan. Jarlikning narigi tomonidagi ko'k dronni ur!",
+        'bridge': "Ko'prik qulflangan. Ikkala mashinani ham yo'q qil!",
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Sovuq purkagich. Avval yonib, vishillaydi. Tinchiganda oʻt.',
         'icicles': 'Polda soyalar? Muz sumalaklari. Doiradan chiq!',
         'pillar': 'Anavi ustun yorilgan. Otib tashla — mana senga qisqa yoʻl.',
+        'slide': 'Sirpanchiq muz! Faqat biror narsaga urilganda toʻxtaysan. Yoki jang qilib aylanib oʻt.',
       },
       'volt': {
         // Rail Rush (volt stage)

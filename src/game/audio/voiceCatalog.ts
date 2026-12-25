@@ -568,7 +568,7 @@ const ATLAS_HINT_BLAZE: VoiceLine[] = ([
 const ATLAS_HINT_SCRAPYARD: VoiceLine[] = [
   ship('atlas.hint.scrapyard.bridge', 'atlas', 'act1', 3, {
     when: ['Wake-Up Call: the cliff hall, at the foot of the first tower', 'Weckruf: die Klippenhalle, am Fuß des ersten Turms'],
-    draft: ['Bridges locked. Shoot the blue drone across the gap!', 'Die Brücken sind gesperrt. Schieß die blaue Drohne auf der anderen Seite ab!'],
+    draft: ['Bridge locked. Take down both machines!', 'Die Brücke ist gesperrt. Schalte beide Maschinen aus!'],
     direction: ["A coach's tip, upbeat.", 'Ein Trainer-Tipp, gut gelaunt.']
   })
 ]
@@ -598,6 +598,11 @@ const ATLAS_HINT_CRYO: VoiceLine[] = [
     when: ['Glacier Run: a cracked ice pillar in sight', 'Gletscherlauf: eine rissige Eissäule in Sicht'],
     draft: ['That pillar\'s cracked. Shoot it, and there\'s your shortcut.', 'Die Säule hat Risse. Schieß drauf – schon hast du eine Abkürzung.'],
     direction: ['Sly, pointing out a trick.', 'Schlau, verrät einen Trick.']
+  }),
+  ship('atlas.hint.cryo.slide', 'atlas', 'fieldWarn', 3.4, {
+    when: ['Glacier Run: the ledge over the slide puzzle, a side door to the way round', 'Gletscherlauf: der Vorsprung über dem Rutschrätsel, eine Seitentür zum Umweg'],
+    draft: ['Slide ice! You only stop when you hit something. Or fight your way round.', 'Achtung, Glatteis! Du hältst erst an, wenn dich was stoppt. Oder kämpf dich außen herum.'],
+    direction: ['Delighted, then a sly offer.', 'Begeistert, dann ein schlaues Angebot.']
   })
 ]
 

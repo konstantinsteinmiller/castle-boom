@@ -26,6 +26,7 @@
               :label="r.challenge > 1 ? t('cheat.challengeN', { n: k }) : t('cheat.challenge')"
               @click="jump(r.id, 'challenge', k - 1)"
             )
+            FButton(v-if="r.puzzle" size="sm" type="primary" :label="t('cheat.slidePuzzle')" @click="puzzle(r.id)")
       div.d-title {{ t('cheat.climbs') }}
       div.rows
         div.row(v-for="r in climbRows" :key="r.id")
@@ -51,7 +52,7 @@ import { formatCount, formatTenths } from '@/utils/localeNumber'
 import { SECTORS } from '@/game/data/regions'
 import {
   CHEAT_BOLTS, CHEAT_CHIPS, unlockAllStory, grantBolts, grantChips, grantEpicBlaster, fillGels,
-  storyDoors, jumpToDoor, playCelebration, storyClimbs, jumpToClimb, type DoorKind, type ClimbWarp
+  storyDoors, jumpToDoor, playCelebration, storyClimbs, jumpToClimb, hasSlidePuzzle, jumpToPuzzle, type DoorKind, type ClimbWarp
 } from '@/game/cheatPanel'
 import type { CelebrationKind } from '@/game/state/celebrate'
 import { flow } from '@/game/flow'
@@ -68,7 +69,7 @@ const boltsText = computed(() => formatCount(CHEAT_BOLTS, locale.value))
 const done = ref(false)
 
 /** Each sector's story map, counted once per opening. */
-const rows = SECTORS.map(s => ({ id: s.id, ...storyDoors(s.id) }))
+const rows = SECTORS.map(s => ({ id: s.id, puzzle: hasSlidePuzzle(s.id), ...storyDoors(s.id) }))
 
 /** Each story map's climbs (#Climb1); the tutorial has none. Flux is
  *  deployed first unless he is already in that mission. */
@@ -83,6 +84,11 @@ const climbLabel = (c: Omit<ClimbWarp, 'spot'>): string =>
 const climb = (sector: SectorId, index: number) => {
   close()
   void jumpToClimb(sector, index)
+}
+
+const puzzle = (sector: SectorId) => {
+  close()
+  void jumpToPuzzle(sector)
 }
 
 const close = () => { cheatUi.open = false }

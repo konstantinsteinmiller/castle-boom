@@ -229,7 +229,8 @@ export default {
     'practice': 'Тренировъчна стена',
     'climbN': 'Катерене {n} ({h} м)',
     'shortcutStart': 'Начало на прекия път',
-    'battleRoom': 'Бойна зала'
+    'battleRoom': 'Бойна зала',
+    'slidePuzzle': 'Ледена загадка'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Мини през отворената врата',
       'next': 'Следваща стая'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Свали синия дрон над пропастта, за да излязат мостовете',
-      'kick': 'Отскок от стената нагоре по кулата: обърни се към стената и се плъзни'
+      'bridge': 'Победи и двамата врагове, за да излезе мостът'
     },
     'boss': 'Победи {boss}',
     'kill': 'Унищожи {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Мостовете са заключени. Простреляй синия дрон отвъд пропастта!',
+        'bridge': 'Мостът е заключен. Унищожи и двете машини!',
       },
       'blaze': {
         'lava': 'Това долу е лава. Стой на метала.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Ледохвъргачка. Първо свети и съска. Мини, когато утихне.',
         'icicles': 'Сенки на пода? Висулки. Излез от кръга!',
         'pillar': 'Тази колона е напукана. Стреляй по нея – и ето ти пряк път.',
+        'slide': 'Хлъзгав лед! Спираш чак когато се удариш в нещо. Или си пробий път наоколо.',
       },
       'volt': {
         'panels': 'Тези панели пулсират. Чакай на тъмен ред, после стъпвай.',

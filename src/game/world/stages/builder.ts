@@ -2,7 +2,7 @@ import {
   CELL, Cell, Ramp, cellCenter, type MapData, type Room, type RoomRole, type Door, type Terrain, type SectionKind,
   type Ladder, type Lift, type Crusher, type RollerLane, type Checkpoint, type RewardSpot, type FoePost,
   type ChestSpot, type SecretSpec, type PitKind, type WindZone, type RailSpec, type WaveSpec, type VentSpec, type NavLink,
-  type IcePillar, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type NeonBridge, type NeonSwitch, type LeverSpec, type WindowSpec, type BlackoutSpec, type ChestLoot,
+  type IcePillar, type SlideBlock, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type NeonBridge, type NeonSwitch, type LeverSpec, type WindowSpec, type BlackoutSpec, type ChestLoot,
   type Pillar, type ClimbSpot, type CameoSpec, challengeSpot
 } from '../levelGen'
 
@@ -62,6 +62,13 @@ export class Builder {
   pit: Uint8Array
   /** Created by the first `ice` call (absent from the terrain otherwise). */
   iceMask: Uint8Array | null = null
+  /** The slide puzzle (`slide`): its plates, blocks, way in and way out. */
+  slideMask: Uint8Array | null = null
+  slideBlocks: SlideBlock[] = []
+  slideFoot: [number, number] | null = null
+  slideGoal: [number, number] | null = null
+  /** Rooms of a way round (`Terrain.detours`). */
+  detours: number[] = []
   rooms: Room[] = []
   doors: Door[] = []
   sections: SectionKind[] = []
@@ -214,7 +221,7 @@ export class Builder {
    * old way (the next stage's beam-in room teaches). Call it last, after
    * `beamRoom`: it is a room of its own, not on the chain.
    */
-  exitRoom(): boolean {
+  exitRoom(side?: readonly [number, number]): boolean {
     const arena = [...this.rooms].reverse().find(r => this.sections[r.id] === 'arena')
     if (!arena) return false
     const voidAt = (i: number, j: number) => i >= 1 && j >= 1 && i < this.W - 1 && j < this.H - 1 && this.cell[this.k(i, j)] === Cell.Void
@@ -225,6 +232,8 @@ export class Builder {
       const back: [number, number] = inDoor.axis === 'x' ? [inDoor.dir, 0] : [0, inDoor.dir]
       sides.sort((a, b) => (b[0] === back[0] && b[1] === back[1] ? 1 : 0) - (a[0] === back[0] && a[1] === back[1] ? 1 : 0))
     }
+    // (`side`: the stage says which wall, where another room is still to come.)
+    if (side) sides.splice(0, sides.length, [side[0], side[1]])
     const N = 2
     for (const [w, h] of [[6, 6], [6, 5], [5, 5], [5, 4], [4, 4]] as const) {
       for (const [di, dj] of sides) {
@@ -424,15 +433,13 @@ export class Builder {
 
   /**
    * A drawbridge (#215): `n` cells of pit from (i, j) along (di, dj) that a
-   * deck slides out over (its top `y`), once the blue drone hovering over
-   * cell `drone` (it hovers over that cell's floor) is shot down.
+   * deck slides out over (its top `y`), once its room's key machine falls
+   * (`Enemy.opensBridge`), or with `clear` once the whole room is down.
    */
-  drawbridge(i: number, j: number, di: number, dj: number, n: number, y: number, drone: { i: number; j: number }, opts: { clear?: boolean } = {}): void {
+  drawbridge(i: number, j: number, di: number, dj: number, n: number, y: number, opts: { clear?: boolean } = {}): void {
     this.pits(i, j, i + di * (n - 1), j + dj * (n - 1))
-    const k = this.k(drone.i, drone.j)
     this.drawbridges.push({
       i, j, di, dj, n, y, room: this.room[this.k(i - di, j - dj)]!,
-      drone: { x: cellCenter(drone.i), y: this.floor[k]!, z: cellCenter(drone.j) },
       ...(opts.clear ? { clear: true } : {})
     })
   }
@@ -446,6 +453,12 @@ export class Builder {
   ice(i0: number, j0: number, i1: number, j1: number): void {
     if (!this.iceMask) this.iceMask = new Uint8Array(this.W * this.H)
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.iceMask[this.k(i, j)] = 1
+  }
+
+  /** Slide plates over a rectangle of cells (inclusive): `sim/stages/slideIce.ts`. */
+  slide(i0: number, j0: number, i1: number, j1: number): void {
+    if (!this.slideMask) this.slideMask = new Uint8Array(this.W * this.H)
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.slideMask[this.k(i, j)] = 1
   }
 
   stair(i: number, j: number, dir: Ramp, lo: number, rise: number): void {
@@ -497,7 +510,7 @@ export class Builder {
   }
 
   /** A machine's post, leashed to a rectangle of cells (inclusive). */
-  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop' | 'returnMul'>): void {
+  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop' | 'returnMul' | 'hpMul' | 'dmgMul'>): void {
     const [i0, j0, i1, j1] = box
     const pad = 0.75
     this.foes.push({
@@ -508,7 +521,9 @@ export class Builder {
       ...(elite ? { elite } : {}),
       ...(more?.champion ? { champion: true } : {}),
       ...(more?.drop ? { drop: more.drop } : {}),
-      ...(more?.returnMul !== undefined ? { returnMul: more.returnMul } : {})
+      ...(more?.returnMul !== undefined ? { returnMul: more.returnMul } : {}),
+      ...(more?.hpMul !== undefined ? { hpMul: more.hpMul } : {}),
+      ...(more?.dmgMul !== undefined ? { dmgMul: more.dmgMul } : {})
     })
   }
 
@@ -542,7 +557,7 @@ export class Builder {
     const lonely: Array<[string, number]> = [
       ['ladders', o.ladders.length], ['wind', o.wind.length], ['magnets', o.magnets.length], ['water', o.water.length], ['neon', o.neon.length],
       ['neonSwitches', o.neonSwitches.length], ['levers', o.levers.length], ['rails', o.rails.length], ['waves', o.waves.length], ['icePillars', o.icePillars.length],
-      ['icicles', o.icicles.length], ['climbs', o.climbs.length], ['bossStages', o.bossStages.length], ['iceMask', o.iceMask ? 1 : 0],
+      ['icicles', o.icicles.length], ['climbs', o.climbs.length], ['bossStages', o.bossStages.length], ['iceMask', o.iceMask ? 1 : 0], ['slideMask', o.slideMask ? 1 : 0],
       ['beam', o.beam ? 1 : 0], ['exit', o.exit ? 1 : 0], ['challenge', o.challenge ? 1 : 0], ['blackout', o.blackout ? 1 : 0]
     ]
     for (const [name, n] of lonely) if (n) throw new Error(`[builder] absorb: ${name} is not carried over`)
@@ -598,7 +613,7 @@ export class Builder {
     for (const v of o.vents) this.vents.push({ ...v, j: v.j + dj, room: v.room + base })
     for (const l of o.links) this.links.push({ ...l, from: [l.from[0], l.from[1] + dj], to: [l.to[0], l.to[1] + dj] })
     for (const c of o.crumbles) this.crumbles.push({ ...c, j: c.j + dj })
-    for (const d of o.drawbridges) this.drawbridges.push({ ...d, j: d.j + dj, room: d.room + base, drone: { ...d.drone, z: d.drone.z + dz } })
+    for (const d of o.drawbridges) this.drawbridges.push({ ...d, j: d.j + dj, room: d.room + base })
     for (const p of o.pillars) this.pillars.push({ ...p, z: p.z + dz })
     for (const g of o.guards) this.guards.push(g + base)
     if (o.skyShoot) this.skyShoot = { ...o.skyShoot, room: o.skyShoot.room + base, z: o.skyShoot.z + dz }
@@ -773,6 +788,11 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
   if (b.chests.length) terrain.chests = b.chests
   if (b.secrets.length) terrain.secrets = b.secrets
   if (b.iceMask) terrain.ice = b.iceMask
+  if (b.slideMask) terrain.slide = b.slideMask
+  if (b.slideBlocks.length) terrain.slideBlocks = b.slideBlocks
+  if (b.slideFoot) terrain.slideFoot = b.slideFoot
+  if (b.slideGoal) terrain.slideGoal = b.slideGoal
+  if (b.detours.length) terrain.detours = b.detours
   // A room with no kind of its own keeps the rule (`pitKindOf`: spikes, or
   // the open sky's void). It used to be written out as 'void' here, so one
   // lava room turned every other pit of its stage into a bottomless dark
@@ -802,6 +822,7 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
     terrain.icePillars = b.icePillars
     for (const p of b.icePillars) navBlock[b.k(p.i, p.j)] = 1
   }
+  for (const p of b.slideBlocks) navBlock[b.k(p.i, p.j)] = 1
   for (const p of b.pillars) navBlock[b.k(Math.floor(p.x / CELL), Math.floor(p.z / CELL))] = 1
   if (b.icicles.length) terrain.icicles = b.icicles
   if (b.crumbles.length) terrain.crumbles = b.crumbles
@@ -867,6 +888,10 @@ export const mirrorX = (m: MapData): MapData => {
     }))
   }
   if (t.ice) terrain.ice = flip(t.ice)
+  if (t.slide) terrain.slide = flip(t.slide)
+  if (t.slideBlocks) terrain.slideBlocks = t.slideBlocks.map(p => ({ ...p, i: mi(p.i) }))
+  if (t.slideFoot) terrain.slideFoot = [mi(t.slideFoot[0]), t.slideFoot[1]]
+  if (t.slideGoal) terrain.slideGoal = [mi(t.slideGoal[0]), t.slideGoal[1]]
   if (t.pitKind) terrain.pitKind = t.pitKind.slice()
   if (t.wind) terrain.wind = t.wind.map(w => ({ ...w, i0: mi(w.i1), i1: mi(w.i0), dx: -w.dx }))
   if (t.magnets) {
@@ -922,7 +947,7 @@ export const mirrorX = (m: MapData): MapData => {
   if (t.icePillars) terrain.icePillars = t.icePillars.map(p => ({ ...p, i: mi(p.i) }))
   if (t.icicles) terrain.icicles = t.icicles.map(c => ({ ...c, i: mi(c.i) }))
   if (t.crumbles) terrain.crumbles = t.crumbles.map(c => ({ ...c, i: mi(c.i + (c.w ?? 1) - 1) }))
-  if (t.drawbridges) terrain.drawbridges = t.drawbridges.map(d => ({ ...d, i: mi(d.i), di: -d.di, drone: { ...d.drone, x: X - d.drone.x } }))
+  if (t.drawbridges) terrain.drawbridges = t.drawbridges.map(d => ({ ...d, i: mi(d.i), di: -d.di }))
   if (t.climbs) {
     terrain.climbs = t.climbs.map(c => ({
       ...c, cells: c.cells.map(mk), ladders: c.ladders.slice(), top: { ...c.top, i: mi(c.top.i) },

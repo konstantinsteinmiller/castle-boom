@@ -229,7 +229,8 @@ export default {
     'practice': 'Øvingsvegg',
     'climbN': 'Klatring {n} ({h} m)',
     'shortcutStart': 'Snarveiens start',
-    'battleRoom': 'Kamprom'
+    'battleRoom': 'Kamprom',
+    'slidePuzzle': 'Isgliingsoppgave'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Gå gjennom den åpne døren',
       'next': 'Neste rom'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Skyt ned den blå dronen over kløfta for å kjøre ut broene',
-      'kick': 'Veggspark opp i et tårn: snu deg mot veggen og skli'
+      'bridge': 'Beseir begge fiendene for å kjøre ut broen'
     },
     'boss': 'Beseir {boss}',
     'kill': 'Ødelegg {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Broene er låst. Skyt den blå dronen på den andre siden av juvet!',
+        'bridge': 'Broen er låst. Ta ut begge maskinene!',
       },
       'blaze': {
         'lava': 'Det er lava der nede. Hold deg på metallet.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Frostkaster. Den gløder og hveser først. Kryss når den er stille.',
         'icicles': 'Skygger på gulvet? Istapper. Gå ut av ringen!',
         'pillar': 'Søylen har sprekker. Skyt den, så har du en snarvei.',
+        'slide': 'Skliis! Du stopper først når du treffer noe. Eller kjemp deg rundt.',
       },
       'volt': {
         'panels': 'Platene pulserer. Vent på en mørk rad, og gå.',

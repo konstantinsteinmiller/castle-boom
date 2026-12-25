@@ -402,6 +402,6 @@ describe('a blue Rotor Drone never attacks', () => {
         expect(line, f).toMatch(/harmless: true/)
       }
     }
-    expect(n).toBeGreaterThanOrEqual(4)
+    expect(n).toBeGreaterThanOrEqual(3)
   })
 })

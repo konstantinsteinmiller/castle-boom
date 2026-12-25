@@ -229,7 +229,8 @@ export default {
     'practice': "Mur d'entraînement",
     'climbN': 'Escalade {n} ({h} m)',
     'shortcutStart': 'Début du raccourci',
-    'battleRoom': 'Salle de combat'
+    'battleRoom': 'Salle de combat',
+    'slidePuzzle': 'Énigme de glace'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Passe la porte ouverte',
       'next': 'Salle suivante'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Abats le drone bleu au-dessus du vide pour sortir les ponts',
-      'kick': 'Rebondis contre un mur de la tour : face au mur, glisse'
+      'bridge': 'Bats les deux ennemis pour sortir le pont'
     },
     'boss': 'Bats {boss}',
     'kill': 'Détruis des {target} : {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': "Les ponts sont verrouillés. Tire sur le drone bleu de l'autre côté du gouffre !",
+        'bridge': 'Pont verrouillé. Élimine les deux machines !',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': "Lance-givre. Il brille et siffle d'abord. Passe quand il se tait.",
         'icicles': 'Des ombres au sol ? Des stalactites. Sors du cercle !',
         'pillar': 'Ce pilier est fissuré. Tire dessus : voilà ton raccourci.',
+        'slide': 'Glace glissante ! Tu ne t\'arrêtes qu\'en heurtant un obstacle. Ou fais le tour en combattant.',
       },
       'volt': {
         // Rail Rush (volt stage)

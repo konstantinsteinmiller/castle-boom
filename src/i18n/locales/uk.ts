@@ -229,7 +229,8 @@ export default {
     'practice': 'Тренувальна стіна',
     'climbN': 'Підйом {n} ({h} м)',
     'shortcutStart': 'Початок короткого шляху',
-    'battleRoom': 'Бойова зала'
+    'battleRoom': 'Бойова зала',
+    'slidePuzzle': 'Крижана головоломка'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Пройдіть у відчинені двері',
       'next': 'Наступна кімната'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Збий синього дрона над прірвою, щоб висунути мости',
-      'kick': 'Відскоком від стіни на вежу: дивись на стіну і роби підкат'
+      'bridge': 'Здолай обох ворогів, щоб висунути міст'
     },
     'boss': 'Здолайте боса: {boss}',
     'kill': 'Знищено {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Мости заблоковані. Збий синій дрон на іншому боці прірви!',
+        'bridge': 'Міст заблоковано. Знищ обидві машини!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Морозомет. Спершу світиться й шипить. Іди, коли стихне.',
         'icicles': 'Тіні на підлозі? Бурульки. Вийди з кола!',
         'pillar': 'Ця колона тріснула. Стріляй — і ось тобі коротший шлях.',
+        'slide': 'Слизький лід! Зупинить лише перешкода. Або пробивайся в обхід.',
       },
       'volt': {
         // Rail Rush (volt stage)

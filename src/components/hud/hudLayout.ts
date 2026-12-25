@@ -26,7 +26,7 @@ import { reactive } from 'vue'
 export interface Rect { x: number; y: number; w: number; h: number }
 
 /** The zones a piece of the HUD marks itself with (`data-zone`). */
-export type ZoneId = 'vitals' | 'objective' | 'status' | 'compass' | 'boss' | 'loot' | 'toasts' | 'door' | 'title' | 'banner' | 'celebrate'
+export type ZoneId = 'vitals' | 'objective' | 'status' | 'compass' | 'boss' | 'loot' | 'toasts' | 'door' | 'title' | 'banner' | 'celebrate' | 'target' | 'level-track'
 
 /** The top-centre column, top to bottom. The first two never move. */
 export const COLUMN: readonly ZoneId[] = ['compass', 'boss', 'loot', 'toasts', 'door']
@@ -34,6 +34,10 @@ export const COLUMN: readonly ZoneId[] = ['compass', 'boss', 'loot', 'toasts', '
  *  draws above it and cut a line in half: the bubble keeps off its band too,
  *  and off the Hard Hat's level-up act under the compass. */
 export const BUBBLE_AVOID: readonly ZoneId[] = ['vitals', 'objective', 'status', 'compass', 'boss', 'loot', 'toasts', 'door', 'title', 'banner', 'celebrate']
+
+/** What Dr. Vex's plate must never cover while Flux can fight: the same, and
+ *  the target's name and health, and the level's track (playtest 3.0.2). */
+export const PLATE_AVOID: readonly ZoneId[] = [...BUBBLE_AVOID, 'target', 'level-track']
 
 /** Space kept between two pieces, px. */
 export const ZONE_GAP = 8
@@ -157,6 +161,31 @@ export const placeBubble = (
     }
   }
   return best
+}
+
+/** From here to the right edge the view is the fight's: the crosshair, the
+ *  machine in front of Flux and the warning ring over it, then the thumb's
+ *  fire, slide and shield buttons (a share of the view's width). */
+export const FIGHT_FROM = 0.32
+
+/**
+ * Where Dr. Vex's plate goes while Flux can fight: under the objective card,
+ * right of the vitals (Atlas's own dock: she is quiet while he talks), clear
+ * of the HUD and of the fight. An upright phone has no room
+ * beside the middle: there it only keeps off the HUD, as high as it can.
+ */
+export const placePlate = (
+  size: { w: number; h: number }, rects: Partial<Record<ZoneId, Rect>>, view: View, gap = ZONE_GAP
+): { x: number; y: number } => {
+  const { vitals, objective } = rects
+  const dock = {
+    x: vitals ? vitals.x + vitals.w + gap : Math.max(16, view.w * 0.02),
+    y: objective ? objective.y + objective.h + gap : Math.max(96, view.h * 0.2)
+  }
+  const hudRects = PLATE_AVOID.flatMap(id => (rects[id] ? [rects[id]!] : []))
+  const fight = { x: FIGHT_FROM * view.w, y: 0, w: (1 - FIGHT_FROM) * view.w, h: view.h }
+  return placeBubble(dock, size, [...hudRects, fight], view, [dock], gap) ??
+    placeBubble(dock, size, hudRects, view, [dock], gap) ?? dock
 }
 
 /**

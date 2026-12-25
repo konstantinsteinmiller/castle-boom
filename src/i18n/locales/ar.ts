@@ -229,7 +229,8 @@ export default {
     'practice': 'جدار التدريب',
     'climbN': 'تسلّق {n} ({h} م)',
     'shortcutStart': 'بداية الطريق المختصر',
-    'battleRoom': 'غرفة المعركة'
+    'battleRoom': 'غرفة المعركة',
+    'slidePuzzle': 'لغز الانزلاق على الجليد'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'ادخل من الباب المفتوح',
       'next': 'الغرفة التالية'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'أسقط الطائرة الزرقاء فوق الفجوة لتمتد الجسور',
-      'kick': 'اقفز على الجدار لتصعد البرج: واجه الجدار وانزلق'
+      'bridge': 'اهزم العدوَّين ليمتد الجسر'
     },
     'boss': 'اهزم {boss}',
     'kill': 'دمّر {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'الجسور مقفلة. أطلق النار على المسيّرة الزرقاء عبر الفجوة!',
+        'bridge': 'الجسر مقفل. دمّر الآلتين!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'قاذف صقيع. يتوهج ويفحّ أولًا. اعبر حين يهدأ.',
         'icicles': 'ظلال على الأرض؟ إنها رقاقات جليد. اخرج من الدائرة!',
         'pillar': 'ذلك العمود متشقق. أطلق عليه النار وها هو طريق مختصر.',
+        'slide': 'جليد زلق! لن تتوقف إلا عند الاصطدام بشيء. أو التفّ حوله مقاتلًا.',
       },
       'volt': {
         // Rail Rush (volt stage)

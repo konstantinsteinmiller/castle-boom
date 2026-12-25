@@ -17,14 +17,20 @@ import type { RailFeature, RailPoint } from './rail'
  * off to alternate sides at the cart's height (`floor` on the rail, a
  * `hover` band round it, a `leash` round where they came in), swoop at Flux
  * as he passes (the drone's own attack) and zap at him on a rhythm of their
- * own — slow, blockable shots. The cart outruns them: one left far enough
- * behind it goes quietly. After the ride nothing new comes, and whoever is
+ * own — slow, blockable shots. They fly along with the cart at half its
+ * speed (`PACE`: hanging in place, they were past after four seconds, too short
+ * to shoot them all); it still outruns them: one left far enough behind it goes
+ * quietly. After the ride nothing new comes, and whoever is
  * still flying stays.
  *
  * An `atOnce` run (the Meltdown's lorry: its rooms are crossed in a few
  * seconds, too short for timed waves) has no rhythm: all of it beams in at
  * once as the cart reaches the room, spread along the room's length, so the
  * drones are there to be shot from the first moment inside.
+ *
+ * A run may be Burst Drones (`burst`: they fire their own bursts, no zap), be
+ * frailer and hit softer than their kind (`hpMul`, `dmgMul`), and belong to one
+ * stretch of the way (`span`: the Rotor Run's two halves are one room).
  *
  * Each new ride (after a restart on the boarding platform) runs the waves
  * again from the first; a finished ride keeps them spent.
@@ -42,6 +48,8 @@ const FIRST = 1.2
 const LEAD = 6
 const FROM = 0.18
 const TO = 0.68
+/** A timed wave's drones drift along with the cart at this share of its speed. */
+const PACE = 0.5
 /** Drones left this far behind the cart (m, along its heading) go. */
 const BEHIND = 12
 const GONE = 34
@@ -69,6 +77,8 @@ export class WaveFeature implements StageFeature {
   /** The drones sent so far and each one's zap clock. */
   readonly flyers: Enemy[] = []
   private zap: number[] = []
+  /** The room each drifts along in, with the cart (null: it keeps its place). */
+  private drift: Array<[number, number, number, number] | null> = []
   private ride = 0
   private readonly q: RailPoint = { x: 0, y: 0, z: 0, dx: 0, dz: 1, pitch: 0 }
   private readonly low: boolean
@@ -110,6 +120,8 @@ export class WaveFeature implements StageFeature {
           continue
         }
         if (w.def.room !== room || w.fired >= w.def.total) continue
+        const span = w.def.span
+        if (span && (rail.s < span[0] * rail.length || rail.s > span[1] * rail.length)) continue
         if (!w.started) { w.started = true; w.next = FIRST }
         w.next -= dt
         if (w.next > 0) continue
@@ -181,7 +193,9 @@ export class WaveFeature implements StageFeature {
     let z = q.z + q.dx * side
     if (isSolidAt(host.nav, x, z)) { x = q.x - q.dz * side * 0.4; z = q.z + q.dx * side * 0.4 }
     if (isSolidAt(host.nav, x, z)) { x = q.x; z = q.z }
-    const e = createEnemy(def.kind, host.enemyLevel, x, z, def.room, { element: host.encounters.element })
+    const e = createEnemy(def.kind, host.enemyLevel, x, z, def.room, {
+      element: host.encounters.element, burst: def.burst, hpMul: def.hpMul, dmgMul: def.dmgMul
+    })
     e.floor = q.y
     e.hover = [q.y - 4, q.y + 4]
     const x0 = r ? r.x0 * CELL + 0.75 : x - 10
@@ -197,6 +211,7 @@ export class WaveFeature implements StageFeature {
     host.addEnemy(e)
     this.flyers.push(e)
     this.zap.push(ZAP_FIRST + n * 0.35)
+    this.drift.push(def.atOnce ? null : [x0, z0, x1, z1])
     host.fx.riseRing(x, q.y + 1.2, z, '#ffe13d', 0.8, 12)
   }
 
@@ -216,8 +231,22 @@ export class WaveFeature implements StageFeature {
           this.despawn(e)
           continue
         }
+        const box = this.drift[n]
+        if (box && e.leash) {
+          // Its own patch of air moves along, never out of the room.
+          const l = e.leash
+          const step = rail.v * PACE * dt
+          const mx = Math.max(box[0] - l[0], Math.min(box[2] - l[2], rail.dirX * step))
+          const mz = Math.max(box[1] - l[1], Math.min(box[3] - l[3], rail.dirZ * step))
+          l[0] += mx
+          l[2] += mx
+          l[1] += mz
+          l[3] += mz
+          e.x = Math.max(l[0], Math.min(l[2], e.x + mx))
+          e.z = Math.max(l[1], Math.min(l[3], e.z + mz))
+        }
       }
-      if (!riding || !host.fireEnemyShot) continue
+      if (!riding || !host.fireEnemyShot || e.burst) continue
       this.zap[n]! -= dt
       if (this.zap[n]! > 0) continue
       const dx = p.x - e.x

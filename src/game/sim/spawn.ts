@@ -186,7 +186,7 @@ export const spawnTutorial = async (
     // A room off the path (the hidden way, #220; the Perfect Block room) casts
     // its machines at cells of its own; a path room may name a few at cells
     // of their own besides its cast (the cliff hall's far-side Guardroid and
-    // its Hardhat that works the bridges, Event-Analysis 2.1.3).
+    // its Hardhat that works the towers' bridges, Event-Analysis 2.1.3).
     const side = map.sideCast?.[room.id]
     if (side) {
       for (const s of side) {

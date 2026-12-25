@@ -1,3 +1,4 @@
+import { marksOf } from './cryo-marks'
 import type { Ctx, Task } from '../ctx'
 import { BotStuck } from '../ctx'
 import { CELL } from '../../world/levelGen'
@@ -219,7 +220,6 @@ export function* hopLift(c: Ctx, step: Step): Task {
   c.stop()
 }
 
-interface Marker { mesh: { position: { x: number; y: number; z: number } }; t: number; dur: number; r: number; active: boolean; fade: number }
 
 /** Open floor in the heading that gets farthest from (ax, az), `reach` m on, or null. */
 export const awayFrom = (c: Ctx, ax: number, az: number, reach: number, hazardDwell = 1.2): { x: number; z: number } | null => {
@@ -246,7 +246,7 @@ export const awayFrom = (c: Ctx, ax: number, az: number, reach: number, hazardDw
 
 /** A red ring on the floor Flux stands in (a shell, a stomp): step out of it. True when it took the stick. */
 export const dodgeMarkers = (c: Ctx, margin = 0.8): boolean => {
-  const pool = (c.m as unknown as { markers?: { pool: Marker[] } }).markers?.pool ?? []
+  const pool = marksOf(c)
   const p = c.p
   for (const k of pool) {
     if (!k.active || k.fade > 0 || k.t >= k.dur) continue

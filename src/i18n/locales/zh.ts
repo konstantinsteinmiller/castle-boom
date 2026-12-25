@@ -229,7 +229,8 @@ export default {
     'practice': '练习墙',
     'climbN': '攀爬 {n}（{h} 米）',
     'shortcutStart': '捷径起点',
-    'battleRoom': '战斗室'
+    'battleRoom': '战斗室',
+    'slidePuzzle': '滑冰谜题'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': '穿过打开的门',
       'next': '下一个房间'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': '击落缺口上方的蓝色无人机，让桥伸出来',
-      'kick': '蹬墙登上塔楼：面对墙壁滑铲'
+      'bridge': '击败两个敌人，让桥伸出来'
     },
     'boss': '击败{boss}',
     'kill': '摧毁{target}：{n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': '桥被锁住了。射击悬崖对面的蓝色无人机！',
+        'bridge': '桥被锁住了。打倒那两台机器！',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': '冰霜喷射器。它会先发光、嘶嘶作响。等它安静了再过去。',
         'icicles': '地上有影子？是冰锥。快离开圆圈！',
         'pillar': '那根柱子裂了。打碎它，就有捷径了。',
+        'slide': '滑冰地板！撞到东西才会停。或者一路打过去绕行。',
       },
       'volt': {
         // Rail Rush (volt stage)

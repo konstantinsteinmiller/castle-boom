@@ -42,7 +42,7 @@ describe('Wake-Up Call (the built tutorial)', () => {
     expect(TUTORIAL_STEPS.flat()).not.toContain('gap')
   })
 
-  it('the cliff hall: a pit nine metres wide, two drawbridges across it, a drone to shoot, a tuned buster in a chest (#215)', () => {
+  it('the cliff hall: a pit nine metres wide, two drawbridges across it and one in the middle, a tuned buster in a chest (#215)', () => {
     const t = map.terrain!
     expect(map.rooms[12]!.role).toBe('boss')
     expect(map.doors[map.rooms[12]!.door]!.boss).toBe(true)
@@ -56,8 +56,6 @@ describe('Wake-Up Call (the built tutorial)', () => {
       for (let n = 0; n < d.n; n++) expect(t.pit[(d.j + d.dj * n) * map.w + d.i + d.di * n]).toBe(1)
       expect(d.y).toBeGreaterThan(1)
     }
-    // One drone for both; it hovers across the cliff from the towers.
-    expect(new Set(t.drawbridges!.map(d => d.drone.x)).size).toBe(1)
     // The third deck, across the middle at floor level, opens on a cleared hall.
     const mid = t.drawbridges![2]!
     expect(mid.clear).toBe(true)
@@ -69,7 +67,9 @@ describe('Wake-Up Call (the built tutorial)', () => {
     // Floor on both of its ends.
     expect(t.pit[mid.j * map.w + mid.i - 1]).toBeFalsy()
     expect(t.pit[mid.j * map.w + mid.i + mid.n]).toBeFalsy()
-    expect(t.drawbridges![0]!.drone.x).toBeGreaterThan(cellCenter(t.drawbridges![0]!.i + 2))
+    // Its two machines: the Hardhat on the near side, the Guardroid across.
+    const cast = map.sideCast![11]!
+    expect(cast.map(c => [c.kind, c.i < mid.i, !!c.opensBridge])).toEqual([['hardhat', true, true], ['brute', false, false]])
     // Both towers are a tier-0 climb: the first is the kick (it teaches it),
     // the second has a short ladder.
     expect(t.climbs!.filter(c => !c.extra).map(c => c.tier)).toEqual([0, 0])

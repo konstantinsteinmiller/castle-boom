@@ -229,7 +229,8 @@ export default {
     'practice': '練習牆',
     'climbN': '攀爬 {n}（{h} 公尺）',
     'shortcutStart': '捷徑起點',
-    'battleRoom': '戰鬥室'
+    'battleRoom': '戰鬥室',
+    'slidePuzzle': '滑冰謎題'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': '穿過打開的門',
       'next': '下一個房間'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': '擊落缺口上方的藍色無人機，讓橋伸出來',
-      'kick': '蹬牆登上塔樓：面對牆壁滑鏟'
+      'bridge': '擊敗兩個敵人，讓橋伸出來'
     },
     'boss': '擊敗{boss}',
     'kill': '摧毀{target}：{n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': '橋被鎖住了。射擊懸崖對面的藍色無人機！',
+        'bridge': '橋被鎖住了。打倒那兩台機器！',
       },
       'blaze': {
         'lava': '下面是岩漿。待在金屬上。',
@@ -1000,6 +1000,7 @@ export default {
         'frost': '冰霜噴射器。它會先發光、嘶嘶作響。等它安靜了再過去。',
         'icicles': '地上有影子？是冰柱。快離開圓圈！',
         'pillar': '那根柱子裂了。打碎它，就有捷徑了。',
+        'slide': '滑冰地板！撞到東西才會停。或者一路打過去繞行。',
       },
       'volt': {
         'panels': '這些面板在脈衝放電。在暗的那排等著，再往前走。',

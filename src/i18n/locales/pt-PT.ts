@@ -229,7 +229,8 @@ export default {
     'practice': 'Parede de treino',
     'climbN': 'Escalada {n} ({h} m)',
     'shortcutStart': 'Início do atalho',
-    'battleRoom': 'Sala de combate'
+    'battleRoom': 'Sala de combate',
+    'slidePuzzle': 'Quebra-cabeças de gelo'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Passa pela porta aberta',
       'next': 'Sala seguinte'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Abate o drone azul sobre o vão para estender as pontes',
-      'kick': 'Sobe a uma torre com o salto na parede: vira-te para a parede e desliza'
+      'bridge': 'Derrota os dois inimigos para estender a ponte'
     },
     'boss': 'Derrota o {boss}',
     'kill': 'Destrói {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'As pontes estão bloqueadas. Dispara ao drone azul do outro lado do precipício!',
+        'bridge': 'A ponte está bloqueada. Acaba com as duas máquinas!',
       },
       'blaze': {
         'lava': 'Aquilo lá em baixo é lava. Fica no metal.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Lança-gelo. Primeiro brilha e sibila. Passa quando estiver calado.',
         'icicles': 'Sombras no chão? Pingentes de gelo. Sai do círculo!',
         'pillar': 'Esse pilar está rachado. Dispara contra ele e tens um atalho.',
+        'slide': 'Gelo escorregadio! Só paras quando bates em algo. Ou dá a volta a lutar.',
       },
       'volt': {
         'panels': 'Esses painéis pulsam. Espera numa fila apagada e avança.',

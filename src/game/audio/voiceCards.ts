@@ -342,6 +342,7 @@ export const TONES: Readonly<Record<string, Tone>> = {
   'atlas.hint.cryo.frost': 'neutral',
   'atlas.hint.cryo.icicles': 'urgent',
   'atlas.hint.cryo.pillar': 'cheeky',
+  'atlas.hint.cryo.slide': 'cheeky',
   'atlas.hint.volt.panels': 'calm',
   'atlas.hint.volt.board': 'excited',
   'atlas.hint.gale.leap': 'neutral',

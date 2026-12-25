@@ -229,7 +229,8 @@ export default {
     'practice': 'Oefenwand',
     'climbN': 'Klimwand {n} ({h} m)',
     'shortcutStart': 'Begin van de kortere weg',
-    'battleRoom': 'Gevechtsruimte'
+    'battleRoom': 'Gevechtsruimte',
+    'slidePuzzle': 'IJsglijpuzzel'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Ga door de open deur',
       'next': 'Volgende kamer'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Schiet de blauwe drone boven de kloof neer om de bruggen uit te schuiven',
-      'kick': 'Muursprong een toren op: kijk naar de muur en glij'
+      'bridge': 'Versla beide vijanden om de brug uit te schuiven'
     },
     'boss': 'Versla {boss}',
     'kill': 'Vernietig {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'De bruggen zitten op slot. Schiet de blauwe drone aan de overkant van de kloof neer!',
+        'bridge': 'De brug zit op slot. Schakel beide machines uit!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Vorstwerper. Eerst gloeit en sist hij. Ga als hij stil is.',
         'icicles': 'Schaduwen op de vloer? IJspegels. Stap uit de ring!',
         'pillar': 'Die pilaar is gebarsten. Schiet erop en je hebt een kortere weg.',
+        'slide': 'Glijijs! Je stopt pas als je ergens tegenaan knalt. Of vecht je eromheen.',
       },
       'volt': {
         // Rail Rush (volt stage)

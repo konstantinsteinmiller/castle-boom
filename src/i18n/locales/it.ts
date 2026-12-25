@@ -229,7 +229,8 @@ export default {
     'practice': 'Parete di prova',
     'climbN': 'Scalata {n} ({h} m)',
     'shortcutStart': 'Inizio scorciatoia',
-    'battleRoom': 'Sala di battaglia'
+    'battleRoom': 'Sala di battaglia',
+    'slidePuzzle': 'Rompicapo sul ghiaccio'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Passa dalla porta aperta',
       'next': 'Stanza successiva'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Abbatti il drone blu sopra il vuoto per far uscire i ponti',
-      'kick': 'Sali su una torre col salto a muro: guarda il muro e scivola'
+      'bridge': 'Sconfiggi entrambi i nemici per far uscire il ponte'
     },
     'boss': 'Sconfiggi il {boss}',
     'kill': 'Distruggi {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': "I ponti sono bloccati. Spara al drone blu dall'altra parte del baratro!",
+        'bridge': 'Il ponte è bloccato. Abbatti entrambe le macchine!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Lanciagelo. Prima brilla e sibila. Passa quando tace.',
         'icicles': 'Ombre sul pavimento? Ghiaccioli. Esci dal cerchio!',
         'pillar': 'Quel pilastro è crepato. Sparagli ed ecco la scorciatoia.',
+        'slide': 'Ghiaccio scivoloso! Ti fermi solo contro un ostacolo. Oppure fai il giro combattendo.',
       },
       'volt': {
         // Rail Rush (volt stage)

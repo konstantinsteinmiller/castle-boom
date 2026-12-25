@@ -229,7 +229,8 @@ export default {
     'practice': 'अभ्यास दीवार',
     'climbN': 'चढ़ाई {n} ({h} मी)',
     'shortcutStart': 'शॉर्टकट की शुरुआत',
-    'battleRoom': 'युद्ध कक्ष'
+    'battleRoom': 'युद्ध कक्ष',
+    'slidePuzzle': 'बर्फ़ फिसलन पहेली'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'खुले दरवाज़े से जाएँ',
       'next': 'अगला कमरा'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'पुल निकालने के लिए खाई के ऊपर नीला ड्रोन गिराओ',
-      'kick': 'दीवार से उछलकर मीनार पर चढ़ो: दीवार की ओर मुड़ो और स्लाइड करो'
+      'bridge': 'पुल निकालने के लिए दोनों दुश्मनों को हराओ'
     },
     'boss': '{boss} को हराएँ',
     'kill': '{target} नष्ट करें: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'पुल बंद हैं। खाई के पार वाले नीले ड्रोन पर गोली चलाओ!',
+        'bridge': 'पुल बंद है। दोनों मशीनों को गिराओ!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'फ्रॉस्ट थ्रोअर। पहले चमकता है और सिसकारता है। शांत हो तब निकलो।',
         'icicles': 'फ़र्श पर परछाइयाँ? हिमलंब! घेरे से बाहर निकलो!',
         'pillar': 'उस खंभे में दरार है। गोली मारो, और शॉर्टकट तैयार।',
+        'slide': 'फिसलन वाली बर्फ़! किसी चीज़ से टकराकर ही रुकोगे। या लड़ते हुए घूमकर जाओ।',
       },
       'volt': {
         // Rail Rush (volt stage)

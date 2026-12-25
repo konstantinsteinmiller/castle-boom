@@ -1,6 +1,6 @@
 <template lang="pug">
   Transition(name="tf")
-    div.target(v-if="hud.targetName" :class="{ elite: hud.targetElite, champion: hud.targetChampion && !hud.targetElite, lost: hud.targetHidden, 'under-track': underTrack }")
+    div.target(v-if="hud.targetName" data-zone="target" :class="{ elite: hud.targetElite, champion: hud.targetChampion && !hud.targetElite, lost: hud.targetHidden, 'under-track': underTrack }")
       div.row
         span.lv {{ t('enemy.level', { n: hud.targetLevel }) }}
         span.name

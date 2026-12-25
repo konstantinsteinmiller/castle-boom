@@ -2871,7 +2871,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const itemChance = loot ? 1 : rarity === 'standard' ? 0.45 : 1
     const seed = (this.map.seed ^ (0x9e37 * (c.id + 1))) >>> 0
     if (Math.random() < itemChance) {
-      const it = rollItem(seed, lvl, loot ? { rarity, slot: loot.slot } : { rarity })
+      const it = rollItem(seed, lvl + (loot?.up ?? 0), loot ? { rarity, slot: loot.slot } : { rarity })
       profile.inv.items.push(it)
       profile.inv.fresh.push(it.id)
       this.itemsFound.push(it)
@@ -3420,7 +3420,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private placeStageProps(): void {
     const t = this.map.terrain
     if (!t) return
-    const posts = t.foes.filter(f => f.role !== 'turret' && f.role !== 'flyer')
+    // (Not on a ride's little decks: a crate there hides the machine from the cart.)
+    const posts = t.foes.filter(f => f.role !== 'turret' && f.role !== 'flyer' && t.sections[f.room] !== 'rail')
     const rng = mulberry32(this.map.seed ^ 0xb4a1)
     const want = 2 + Math.floor(rng() * 3)
     let n = 0
@@ -7825,7 +7826,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const ob = this.objects.objective
     // The tutorial: the walkthrough's step of the moment, not the boss.
     const step = this.walk?.objective() ?? null
-    // The cliff hall between two gates: its drone, then its kick (not the boss beyond).
+    // The cliff hall between two gates: its two machines (not the boss beyond).
     const hall = !step && this.setup.tutorial ? this.climb?.objective(this.player) ?? null : null
     hud.objectiveKey = step ? `objective.walk.${step}` : hall ? `objective.hall.${hall}` : `objective.${objectiveLine(ob.template)}`
     let objParams: Record<string, string | number> = {
@@ -8201,6 +8202,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.atlas?.hold(true)
     this.storyScene = new StoryScene(beats, place, {
       atlas: (key) => this.atlas?.sayNow(key.replace(/^atlas\./, '') as AtlasLine) ?? 0,
+      vex: () => this.atlas?.hush(),
       onEnd: () => { this.atlas?.hold(false); onEnd?.() }
     })
   }

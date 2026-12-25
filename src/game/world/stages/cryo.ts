@@ -1,4 +1,4 @@
-import { CELL, Ramp, cellCenter, type MapData, type SecretSpec } from '../levelGen'
+import { CELL, Cell, Ramp, cellCenter, type MapData, type SecretSpec } from '../levelGen'
 import { mulberry32, shuffle } from '../rng'
 import { STOREY } from '../climbGen'
 import { Builder, finish, mirrorX, YAW_PX, YAW_NX, YAW_PZ, YAW_NZ } from './builder'
@@ -25,8 +25,14 @@ import { placeClimbs } from '../climbFeature'
  *   7 Snowdrift cliff   a ladder up; a ledge across a spike gap holds the
  *                       borrowed weapon (a dash leap), a side ladder to a
  *                       capsule
- *   8 Descent           terraces down to the boss shutter at y = 0
- *   9 Arena             the Frost Master
+ *   8 Slide puzzle      a sunken rink of slide plates (#245,
+ *                       `sim/stages/slideIce.ts`): no steering, a push glides
+ *                       to the next block; out at the far ledge, an epic cannon
+ *                       five levels up in its chest. The way round: three
+ *                       guard rooms, a champion Guardroid, an elite Bulwark, a
+ *                       champion Glow Stalker, back in past the far ledge
+ *   9 Descent           terraces down to the boss shutter at y = 0
+ *  10 Arena             the Frost Master
  *
  * Fair ice: nothing on the route asks for a turn on ice over a pit. The ice
  * runs straight at its spikes (the bridge, the stairs), every ice patch ends
@@ -40,7 +46,21 @@ import { placeClimbs } from '../climbFeature'
  */
 
 const GRID_W = 42
-const GRID_H = 24
+const GRID_H = 40
+
+/**
+ * The slide puzzle's boards (blocks, in cells of its 9 × 9 room), found by
+ * search and held to the rule by `tests/game/slideIce.test.ts`: six pushes from
+ * the stairs, no shorter way from any ledge, one last push that gets out, and
+ * from every plate Flux can stop on both stairs are still in reach.
+ */
+export const SLIDE_BOARDS: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
+  [[4, 1], [5, 4], [3, 5], [5, 5], [8, 5], [0, 6], [4, 7], [6, 8]],
+  [[2, 4], [8, 4], [0, 5], [3, 6], [3, 7], [1, 8], [3, 8], [6, 8]],
+  [[5, 3], [5, 4], [8, 4], [0, 5], [2, 5], [2, 7], [6, 7], [0, 8], [6, 8]]
+]
+/** The puzzle's prize: this many item levels over the level's own chests. */
+export const SLIDE_PRIZE_UP = 5
 
 export const generateGlacier = (seed: number): MapData => {
   const rng = mulberry32(seed ^ 0xc7e0)
@@ -192,9 +212,12 @@ export const generateGlacier = (seed: number): MapData => {
   b.foe('flyer', 19, 18, YAW_PX, [18, 15, 23, 20], [MID, TOP])
   b.foe('turret', 23, 20, YAW_NX, [23, 20, 23, 20])
   b.foe('ground', 19, 17, YAW_PX, [18, 16, 20, 18])
-  b.corridor(24, 19, 1, 0, 2, TOP)
+  b.corridor(22, 21, 0, 1, 4, TOP)
 
-  // ── 8 Descent ─────────────────────────────────────────────────────────────
+  // ── 8 Slide puzzle ────────────────────────────────────────────────────────
+  slidePuzzle(b, seed, TOP, half)
+
+  // ── 9 Descent ─────────────────────────────────────────────────────────────
   // Terraces a storey apart down to the floor in front of the boss shutter.
   b.addRoom(26, 15, 6, 6, 'combat', 'descent', TOP)
   b.level(27, 15, 27, 20, L(2))
@@ -209,7 +232,7 @@ export const generateGlacier = (seed: number): MapData => {
   ])
   b.corridor(32, 17, 1, 0, 2, L(0), true)
 
-  // ── 9 Arena ───────────────────────────────────────────────────────────────
+  // ── 10 Arena ──────────────────────────────────────────────────────────────
   b.addRoom(34, 14, 7, 7, 'boss', 'arena', L(0))
   // The Frost Master's arena: two sheets of slick ice and two frost
   // throwers on the walls (they chill Flux, never their master).
@@ -226,7 +249,8 @@ export const generateGlacier = (seed: number): MapData => {
   // Start: in the beam-in room, facing its door.
   const start = { x: cellCenter(4) + CELL / 2, z: cellCenter(9), yaw: YAW_NZ }
   // The weapon lesson room behind the boss, where the grid has room for it.
-  b.exitRoom()
+  // (North of the arena: the way round the slide puzzle runs south of it.)
+  b.exitRoom([0, -1])
   // In the lobby secret's alcove, beside the Repair Tank and against its end
   // wall: the puzzle's legendary chassis (#115: it was the Blaze level's
   // first chest). Last of the chests, so the others keep their ids.
@@ -235,10 +259,92 @@ export const generateGlacier = (seed: number): MapData => {
   // slippery stairs, its door at the end of the landing Flux steps onto
   // from the icicle hall — in view before he turns down the ice.
   b.challengeRoom(5, { mouth: { i: 9, j: 15, di: -1, dj: 0 } })
+  slideDetour(b, TOP)
   // The wall climbs (`world/climbFeature.ts`), last: nothing above moves.
   placeClimbs(b, 'cryo', seed)
   const map = finish(b, start, seed)
   return rng() < 0.5 ? mirrorX(map) : map
+}
+
+/** The slide puzzle's room: its top left cell. Nine cells each way. */
+const SX = 20
+const SZ = 25
+
+/**
+ * The slide puzzle (#245). A ledge at the way in looks down on a rink a half
+ * storey deep, stairs lead onto it; across a gap no leap carries, in plain
+ * sight, the far ledge with the chest, half a storey higher. From there the way
+ * on drops back down: nobody who took the way round climbs up to the chest.
+ */
+const slidePuzzle = (b: Builder, seed: number, top: number, half: number): void => {
+  const low = top - half
+  const high = top + half
+  const room = b.addRoom(SX, SZ, 9, 9, 'combat', 'slide', top).id
+  b.level(SX, SZ + 3, SX + 8, SZ + 8, low)
+  b.level(SX + 3, SZ, SX + 5, SZ + 2, low)
+  b.slide(SX, SZ + 3, SX + 8, SZ + 8)
+  b.slide(SX + 3, SZ, SX + 5, SZ + 2)
+  b.level(SX + 6, SZ, SX + 8, SZ + 2, high)
+  b.stair(SX + 1, SZ + 2, Ramp.NZ, low, half)
+  b.stair(SX + 7, SZ + 2, Ramp.NZ, low, half)
+  b.stair(SX + 7, SZ + 1, Ramp.NZ, top, half)
+  // (A roll of its own: the rest of the level keeps its dice.)
+  const board = SLIDE_BOARDS[Math.floor(mulberry32((seed ^ 0x51de) >>> 0)() * SLIDE_BOARDS.length)]!
+  for (const [i, j] of board) b.slideBlocks.push({ i: SX + i, j: SZ + j, room })
+  b.slideFoot = [SX + 1, SZ + 3]
+  b.slideGoal = [SX + 7, SZ + 2]
+  b.checkpoint(SX + 1, SZ + 1, YAW_PZ, [[SX, SZ], [SX + 1, SZ], [SX + 2, SZ], [SX, SZ + 1], [SX + 1, SZ + 1], [SX + 2, SZ + 1]])
+  b.checkpoint(SX + 7, SZ, YAW_NZ, [[SX + 6, SZ], [SX + 7, SZ], [SX + 8, SZ]])
+  b.chest(SX + 8, SZ, YAW_NZ, { rarity: 'prototype', slot: 'buster', key: 'cryo.slide', up: SLIDE_PRIZE_UP })
+  // Out: down a lip in the passage (the room's own cells: the way round ends
+  // in them), to the Descent's door.
+  for (let j = SZ - 3; j < SZ; j++) {
+    const k = b.k(SX + 6, j)
+    b.cell[k] = Cell.Room
+    b.room[k] = room
+    b.floor[k] = j === SZ - 3 ? top : high
+  }
+  b.corridor(SX + 6, SZ - 4, 0, -1, 1, top)
+}
+
+/**
+ * The way round it: west off the first ledge, three rooms one after the other
+ * under and past the rink, each shut until its machine is down, back in below
+ * the far ledge. After every other room, so no room's number moves.
+ */
+const slideDetour = (b: Builder, top: number): void => {
+  const from = b.rooms.findIndex((_, id) => b.sections[id] === 'slide')
+  const way = (cells: Array<[number, number]>, from: number, to: number, second = false): void => {
+    for (const [i, j] of cells) {
+      const k = b.k(i, j)
+      b.cell[k] = Cell.Corridor
+      b.floor[k] = top
+    }
+    const [i, j] = cells[cells.length - 1]!
+    const [pi, pj] = cells[cells.length - 2]!
+    b.doors.push({
+      id: b.doors.length, i, j, axis: i !== pi ? 'x' : 'z', dir: (i !== pi ? i - pi : j - pj) as 1 | -1, from, to, boss: false,
+      ...(second ? { shortcut: true } : {})
+    })
+  }
+  const brute = b.sideRoom(12, 23, 6, 7, 'hall', top)
+  const bulwark = b.sideRoom(15, 35, 17, 4, 'hall', top)
+  const stalker = b.sideRoom(30, 22, 6, 7, 'hall', top)
+  way([[19, 25], [18, 25]], from, brute)
+  way([[16, 30], [16, 31], [16, 32], [16, 33], [16, 34]], brute, bulwark)
+  way([[31, 34], [31, 33], [31, 32], [31, 31], [31, 30], [31, 29]], bulwark, stalker)
+  way([[29, 22], [28, 22], [27, 22]], stalker, from, true)
+  b.guards.push(brute, bulwark, stalker)
+  b.detours.push(brute, bulwark, stalker)
+  b.checkpoint(17, 25, YAW_NX, [[16, 24], [16, 25], [16, 26], [17, 24], [17, 25], [17, 26]])
+  b.checkpoint(16, 35, YAW_PZ, [[15, 35], [16, 35], [17, 35]])
+  b.checkpoint(31, 28, YAW_NZ, [[30, 28], [31, 28], [32, 28]])
+  b.foe('ground', 14, 27, YAW_PX, [12, 23, 17, 29], undefined, 'brute', undefined, undefined, { champion: true })
+  b.foe('ground', 25, 36, YAW_NX, [18, 35, 31, 38], undefined, 'bulwark', undefined, true)
+  b.foe('ground', 33, 24, YAW_PZ, [30, 22, 35, 28], undefined, 'stalker', undefined, undefined, { champion: true })
+  b.coverPillar(21, 36, 0.8)
+  b.coverPillar(28, 37, 0.8)
+  b.rewards.push({ x: cellCenter(31), z: cellCenter(37), y: top, room: bulwark, kind: 'hp' })
 }
 
 /**

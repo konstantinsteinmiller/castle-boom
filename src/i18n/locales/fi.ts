@@ -229,7 +229,8 @@ export default {
     'practice': 'Harjoitusseinä',
     'climbN': 'Kiipeily {n} ({h} m)',
     'shortcutStart': 'Oikotien alku',
-    'battleRoom': 'Taisteluhuone'
+    'battleRoom': 'Taisteluhuone',
+    'slidePuzzle': 'Jääliukupulma'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Kulje avoimesta ovesta',
       'next': 'Seuraava huone'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Ammu kuilun yllä oleva sininen lennokki, niin sillat tulevat esiin',
-      'kick': 'Seinäpotkulla torniin: käänny seinää kohti ja liu’u'
+      'bridge': 'Voita molemmat viholliset, niin silta tulee esiin'
     },
     'boss': 'Kukista {boss}',
     'kill': 'Tuhoa {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Sillat ovat lukossa. Ammu sininen drooni rotkon toiselta puolelta!',
+        'bridge': 'Silta on lukossa. Tuhoa molemmat koneet!',
       },
       'blaze': {
         'lava': 'Tuolla alhaalla on laavaa. Pysy metallilla.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Hallasuihku. Se hehkuu ja sihisee ensin. Ylitä, kun on hiljaista.',
         'icicles': 'Varjoja lattialla? Jääpuikkoja. Pois renkaasta!',
         'pillar': 'Tuo pylväs on haljennut. Ammu sitä, niin saat oikotien.',
+        'slide': 'Liukujää! Pysähdyt vasta, kun osut johonkin. Tai taistele tiesi ympäri.',
       },
       'volt': {
         'panels': 'Paneelit sykkivät. Odota pimeällä rivillä ja astu sitten.',

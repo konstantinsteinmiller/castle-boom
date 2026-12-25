@@ -198,6 +198,43 @@ export const climbWarps = (map: MapData, nav: Nav): ClimbWarp[] => {
   return out
 }
 
+// ─── The slide puzzle ────────────────────────────────────────────────────────
+
+/** Where a map's slide puzzle (#245) is looked at from: the ledge at its way
+ *  in, facing the rink. Null where the level has none. */
+export const puzzleSpot = (map: MapData, nav: Nav): DoorSpot | null => {
+  const foot = map.terrain?.slideFoot
+  if (!foot) return null
+  const x = cellCenter(foot[0])
+  const z = cellCenter(foot[1] - 2)
+  return { x, z, y: floorAt(nav, x, z), yaw: Math.PI }
+}
+
+/** Does this sector's story map have a slide puzzle to jump to? */
+export const hasSlidePuzzle = (sector: SectorId): boolean => !!levelMap(storyQuestFor(sector)).terrain?.slideFoot
+
+/** Put Flux on the slide puzzle's first ledge. */
+export const placeAtPuzzle = (): boolean => {
+  const m = currentMission()
+  const s = m && puzzleSpot(m.map, m.nav)
+  if (!s) return false
+  placeAt(s)
+  return true
+}
+
+/** Jump to a sector's slide puzzle, deploying into its story mission first
+ *  unless Flux is already in it. */
+export const jumpToPuzzle = async (sector: SectorId): Promise<boolean> => {
+  markCheated()
+  saveProfile()
+  const q = storyQuestFor(sector)
+  if (!sameMission(q)) {
+    await startMission(q)
+    if (!(await waitForPlay())) return false
+  }
+  return placeAtPuzzle()
+}
+
 /** What a sector's story map offers to climb (labels only, for the panel). */
 export const storyClimbs = (sector: SectorId): Array<Omit<ClimbWarp, 'spot'>> => {
   const map = levelMap(storyQuestFor(sector))

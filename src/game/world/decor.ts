@@ -151,8 +151,8 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
     for (const m of s.mirrors ?? []) cellAt(m.x, m.z)
     for (const p of s.tiles ?? []) cellAt(p.x, p.z)
   }
-  // A drawbridge's deck and the drone that lowers it (#215).
-  for (const d of t.drawbridges ?? []) { box(d.i, d.j, d.i + d.di * (d.n - 1), d.j + d.dj * (d.n - 1)); cellAt(d.drone.x, d.drone.z) }
+  // A drawbridge's deck (#215).
+  for (const d of t.drawbridges ?? []) { box(d.i, d.j, d.i + d.di * (d.n - 1), d.j + d.dj * (d.n - 1)) }
   for (const c of t.crumbles ?? []) box(c.i, c.j, c.i + (c.w ?? 1) - 1, c.j + (c.d ?? 1) - 1)
   for (const z of t.wind ?? []) {
     box(z.i0, z.j0, z.i1, z.j1)
@@ -181,12 +181,16 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
     box(r.boardAt.i, r.boardAt.j, r.boardAt.i, r.boardAt.j, 1)
     box(r.exitAt.i, r.exitAt.j, r.exitAt.i, r.exitAt.j, 1)
   }
+  // A ride's machines have a deck of a cell or two, seen from the cart: nothing on it but them.
+  for (const f of t.foes) if (t.sections[f.room] === 'rail') box(Math.floor(f.leash[0] / CELL), Math.floor(f.leash[1] / CELL), Math.floor(f.leash[2] / CELL), Math.floor(f.leash[3] / CELL))
   for (const w of t.waves ?? []) if (w.trigger !== 'rail') ij(w.trigger.i, w.trigger.j)
   for (const v of t.vents ?? []) for (let s = 0; s <= 3; s++) ij(v.i + Math.round(v.dx) * s, v.j + Math.round(v.dz) * s)
   for (const p of t.icePillars ?? []) box(p.i, p.j, p.i, p.j, 1)
   for (const c of t.icicles ?? []) box(c.i, c.j, c.i, c.j, 1)
   for (const l of t.links ?? []) { ij(l.from[0], l.from[1]); ij(l.to[0], l.to[1]) }
   if (t.ice) for (let k = 0; k < t.ice.length; k++) if (t.ice[k]) out.add(k)
+  // The slide puzzle is read as a whole, its ledges too: nothing in that room.
+  map.rooms.forEach((r, id) => { if (t.sections[id] === 'slide') box(r.x0, r.z0, r.x0 + r.w - 1, r.z0 + r.h - 1) })
   // Doors and the cells either side of them.
   for (const d of map.doors) box(d.i, d.j, d.i, d.j, 1)
   // The start, and a tutorial room's lesson spots.

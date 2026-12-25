@@ -166,49 +166,17 @@ describe('the Burst Drone', () => {
   })
 })
 
-describe("the cliff hall's Hardhat lowers the drawbridges", () => {
-  it('killing it slides the decks out as shooting the blue drone does', () => {
-    const map = generateWakeUpCall(1)
-    const nav = createNav(map)
-    const spawned: Enemy[] = []
-    const hat = { opensBridge: true, room: -1, state: 'idle' } as unknown as Enemy
-    const host = {
-      nav, map, theme: THEMES.scrapyard, enemyLevel: 1,
-      fx: { riseRing: vi.fn(), sparks: vi.fn(), emit: vi.fn() },
-      sfx: vi.fn(), shake: vi.fn(), propParent: () => new Group(),
-      addEnemy: (e: Enemy) => { spawned.push(e) },
-      say: vi.fn(),
-      enemies: [hat]
-    } as unknown as ClimbHost
-    const feat = new DrawbridgeFeature(host, map.terrain!)
-    const body = { x: 0, y: 0, z: 0 } as unknown as ClimbBody
-    const run = (s: number) => { for (let t = 0; t < s; t += 0.05) feat.update(0.05, t, body, true) }
-    run(0.5)
-    hat.room = feat.drones[0]!.room
-    run(1)
-    for (const b of feat.bridges) expect(b.p).toBe(0)
-    hat.state = 'dead'
-    run(OUT_TIME + 1)
-    for (const b of feat.bridges.filter(x => x.group >= 0)) expect(b.p).toBe(1)
-    // The middle deck waits for the whole hall: the drone still hovers.
-    expect(feat.bridges.filter(x => x.group < 0).map(x => x.p)).toEqual([0])
-    // The blue drone is spent with it.
-    expect(feat.drones[0]!.down).toBe(true)
-  })
-})
-
 describe("the cliff hall's shutter", () => {
   const foe = (kind: string, o: Partial<Enemy> = {}) => ({ kind, room: 11, state: 'idle', boss: false, ...o }) as unknown as Enemy
-  it('opens once the Hardhat OR the blue drone is down, the Guardroid optional', () => {
+  it('opens once the Hardhat is down, the Guardroid optional', () => {
     const hat = foe('hardhat', { opensBridge: true })
-    const drone = foe('heli', { opensBridge: true, fixture: true })
     const brute = foe('brute')
-    expect(roomEmpty([hat, drone, brute], 11)).toBe(false)
+    expect(roomEmpty([hat, brute], 11)).toBe(false)
+    brute.state = 'dead'
+    expect(roomEmpty([hat, brute], 11)).toBe(false)
+    brute.state = 'idle'
     hat.state = 'dead'
-    expect(roomEmpty([hat, drone, brute], 11)).toBe(true)
-    hat.state = 'idle'
-    drone.state = 'dead'
-    expect(roomEmpty([hat, drone, brute], 11)).toBe(true)
+    expect(roomEmpty([hat, brute], 11)).toBe(true)
   })
   it('a room with no key still wants every machine down (fixtures aside)', () => {
     const a = foe('trooper')
@@ -216,19 +184,6 @@ describe("the cliff hall's shutter", () => {
     expect(roomEmpty([a, cam], 11)).toBe(false)
     a.state = 'dead'
     expect(roomEmpty([a, cam], 11)).toBe(true)
-  })
-  it('the blue drone is a key of its room', () => {
-    const map = generateWakeUpCall(1)
-    const spawned: Enemy[] = []
-    const host = {
-      nav: createNav(map), map, theme: THEMES.scrapyard, enemyLevel: 1,
-      fx: { riseRing: vi.fn(), sparks: vi.fn(), emit: vi.fn() },
-      sfx: vi.fn(), shake: vi.fn(), propParent: () => new Group(),
-      addEnemy: (e: Enemy) => { spawned.push(e) }, say: vi.fn()
-    } as unknown as ClimbHost
-    const feat = new DrawbridgeFeature(host, map.terrain!)
-    for (let t = 0; t < 1; t += 0.05) feat.update(0.05, t, { x: 0, y: 0, z: 0 } as unknown as ClimbBody, true)
-    expect(spawned[0]!.opensBridge).toBe(true)
   })
 })
 

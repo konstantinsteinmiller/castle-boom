@@ -229,7 +229,8 @@ export default {
     'practice': '연습용 벽',
     'climbN': '클라이밍 {n} ({h} m)',
     'shortcutStart': '지름길 시작',
-    'battleRoom': '전투실'
+    'battleRoom': '전투실',
+    'slidePuzzle': '얼음 미끄럼 퍼즐'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': '열린 문으로 지나가기',
       'next': '다음 방'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': '틈 위의 파란 드론을 쏴서 다리를 펼치세요',
-      'kick': '벽차기로 탑을 오르세요: 벽을 보고 슬라이드'
+      'bridge': '적 둘을 모두 물리쳐 다리를 펼치세요'
     },
     'boss': '{boss} 처치',
     'kill': '{target} 파괴: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': '다리가 잠겨 있어. 절벽 건너편의 파란 드론을 쏴!',
+        'bridge': '다리가 잠겨 있어. 기계 두 대를 모두 쓰러뜨려!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': '냉기 분사기야. 먼저 빛나고 쉭 소리를 내. 조용할 때 건너.',
         'icicles': '바닥에 그림자? 고드름이야. 원 밖으로 피해!',
         'pillar': '저 기둥 금이 갔네. 쏘면 지름길이 열려.',
+        'slide': '미끄럼 얼음이야! 뭔가에 부딪혀야 멈춰. 싸우며 돌아가도 돼.',
       },
       'volt': {
         // Rail Rush (volt stage)

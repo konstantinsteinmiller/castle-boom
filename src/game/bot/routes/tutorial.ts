@@ -15,56 +15,28 @@ import { roomAt } from '../../sim/lessons'
  * chevrons. It works from any state: it reads the goal afresh every turn.
  */
 /**
- * The cliff hall (#215): shoot the blue drone across the pit from the near
- * ledge, wait for the decks to slide out, wall-kick up the first tower (the
- * slide, facing its wall), walk the deck and the ramp down to the far ledge.
- * Does nothing outside the hall, or once the player is across.
+ * The cliff hall (#215): the Hardhat on the near side, then the Guardroid
+ * across the pit from the ledge's edge, and over the middle deck once it has
+ * slid out. Does nothing outside the hall, or once the player is across.
  */
 function* crossCliff(c: Ctx): Task {
   const m = c.m
   const t = m.map.terrain
-  const d = t?.drawbridges?.[0]
+  const d = t?.drawbridges?.find(b => b.clear)
   if (!t || !d) return
   const row = Math.floor(c.p.z / CELL) * m.map.w + Math.floor(c.p.x / CELL)
   if (m.map.room[row] !== d.room || c.p.x > cellCenter(d.i)) return
-  const deckX = cellCenter(d.i + 1)
   const deckZ = cellCenter(d.j)
-  const out = () => floorAt(m.nav, deckX, deckZ) > 1
-  if (!out()) {
-    // From the ledge's edge, level with the drone.
-    const drone = m.enemies.find(e => e.kind === 'heli' && e.hold && e.room === d.room)
-    if (!drone) { yield* c.wait(0.3); return }
-    yield* c.goto(cellCenter(d.i - 1), d.drone.z, { tol: 0.8 })
-    c.log('cliff: shooting the blue drone')
-    for (let n = 0; n < 400 && drone.state !== 'dead'; n++) {
-      c.shootOnce(drone)
-      yield
-      m.input.fireHeld = false
-      m.input.fireReleased = true
-      yield
-      yield
-      yield
-    }
-    yield* c.until(out, 8, 'the deck to slide out')
+  const out = () => floorAt(m.nav, cellCenter(d.i + 1), deckZ) > -1
+  for (const e of m.enemies.filter(x => x.room === d.room && x.state !== 'dead').sort((a, b) => a.x - b.x)) {
+    // The far one is shot over the pit: never walked at.
+    if (e.x > cellCenter(d.i)) yield* c.goto(cellCenter(d.i - 1), deckZ, { tol: 0.8 })
+    c.log(`cliff: ${e.kind}`)
+    yield* c.kill(e, { approach: e.x > cellCenter(d.i) ? 40 : 9, timeout: 60 })
   }
-  // The first tower: the foot of its shaft, facing its wall.
-  const L = t.ladders.find(l => l.kick)!
-  yield* c.goto(cellCenter(L.i), cellCenter(L.j), { tol: 0.4 })
-  // Up against the wall (the kick wants him within a stride of it), facing it.
-  const wallX = L.di > 0 ? (L.i + 1) * CELL : L.di < 0 ? L.i * CELL : cellCenter(L.i)
-  const wallZ = L.dj > 0 ? (L.j + 1) * CELL : L.dj < 0 ? L.j * CELL : cellCenter(L.j)
-  for (let n = 0; n < 120 && Math.abs((c.p.x - wallX) * L.di + (c.p.z - wallZ) * L.dj) > 0.45; n++) {
-    c.p.yaw = Math.atan2(-L.di, -L.dj)
-    c.steer(c.p.x + L.di * 2, c.p.z + L.dj * 2, 0.5)
-    yield
-  }
-  c.stop()
-  c.p.yaw = Math.atan2(-L.di, -L.dj)
-  yield
-  c.log('cliff: wall-kick')
-  c.slide()
-  yield* c.until(() => c.p.ladder < 0 && c.p.ground && c.p.y > L.y1 - 0.3, 6, 'the kick to reach the tower top')
-  // Along the deck and down the ramp, level with the deck.
+  yield* c.until(out, 8, 'the middle deck to slide out')
+  // Straight over it, level with its middle.
+  yield* c.goto(cellCenter(d.i - 1), deckZ, { tol: 0.4 })
   const endX = cellCenter(d.i + d.n + 1)
   c.log('cliff: across')
   for (let n = 0; n < 600 && c.p.x < endX; n++) {
@@ -106,8 +78,8 @@ export function* tutorialRoute(c: Ctx): Task {
         break
       }
       case 'machine': {
-        // (A held drone is the cliff hall's: its own step, `crossCliff`.)
-        // Else the goal room's own machines, then one in sight: the bot chased
+        // (A held drone is a target on the hidden way, never the goal.)
+        // The goal room's own machines, then one in sight: the bot chased
         // a far, unseen bonus drone (and a Hardhat rooms off) for 40 s while
         // the goal's golem walked about (playthroughs, 2026-12-15).
         const gr = roomAt(m.map, g.x, g.z)
@@ -115,10 +87,8 @@ export function* tutorialRoute(c: Ctx): Task {
           c.foes({ room: gr }).find(x => !x.hold && !x.bonus) ??
           c.foes().find(x => !x.hold && !x.bonus && c.sees(x))
         if (!e) {
-          const cliff = m.map.terrain?.drawbridges?.[0]
-          if (cliff && Math.hypot(cliff.drone.x - g.x, cliff.drone.z - g.z) < 3) yield* c.goto(cellCenter(cliff.i - 1), cliff.drone.z, { tol: 0.8 })
           // None in sight: on toward the goal, where its machine is.
-          else if (c.dist(g.x, g.z) > 5) yield* c.goto(g.x, g.z, { tol: 4 })
+          if (c.dist(g.x, g.z) > 5) yield* c.goto(g.x, g.z, { tol: 4 })
           else yield* c.wait(0.2)
           break
         }

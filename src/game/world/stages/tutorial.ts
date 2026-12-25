@@ -59,15 +59,14 @@ import { fightShowOn } from '@/game/engine/sceneTier'
  *  10 Antechamber      a breather before the gate, and the first secret:
  *                      one button to shoot, an alcove with a blue buster
  *  11 Cliff hall       (#215) a pit nine metres wide and two drawbridges, each
- *                      folded into a tower a wall-kick high. A blue Rotor
- *                      Drone hovers over the far lip: shoot it down, or the
- *                      Hardhat on the near side (2.1.3), and both decks slide
- *                      out; the Guardroid from the Crossing hall waits there.
- *                      The wall-kick's hologram stands at
- *                      the foot of the first (north) tower; the south one
- *                      has a short ladder. With every machine of the hall
- *                      down, a third deck slides out across the middle at
- *                      floor level, no climb at all. A chest on the far
+ *                      folded into a tower a wall-kick high. The
+ *                      Hardhat on the near side works them (2.1.3): it falls
+ *                      and both decks slide out. The Guardroid from the
+ *                      Crossing hall waits on the far ledge; with it down
+ *                      too, a third deck slides out across the middle at
+ *                      floor level, no climb at all. The wall-kick's
+ *                      hologram stands at the foot of the first (north)
+ *                      tower; the south one has a short ladder. A chest on the far
  *                      ledge holds a blue (tuned) buster
  *   Arena              the Scrapper, 7 × 7
  *
@@ -273,7 +272,7 @@ export const generateWakeUpCall = (seed: number): MapData => {
   for (const [j, foot, dj, kick] of [[L(18), L(19), -1, true], [L(25), L(24), 1, false]] as const) {
     b.level(33, j, 34, j, TOWER)
     b.stair(38, j, Ramp.NX, 0, TOWER)
-    b.drawbridge(35, j, 1, 0, 3, TOWER, { i: 39, j: L(21) })
+    b.drawbridge(35, j, 1, 0, 3, TOWER)
     b.ladders.push({ i: 33, j: foot, di: 0, dj, y0: y, y1: TOWER, side: true, ...(kick ? { kick: true } : {}) })
     b.climbs.push({
       room: 11, tier: 0, cells: [b.k(33, j), b.k(34, j)], ladders: [b.ladders.length - 1], reward: 'bolts',
@@ -281,10 +280,10 @@ export const generateWakeUpCall = (seed: number): MapData => {
     })
     b.rewards.push({ x: cellCenter(33), z: cellCenter(j), y: TOWER, room: 11, kind: 'bolts' })
   }
-  // The middle deck, at floor level: it comes out once every machine of the
-  // hall is down (the blue drone, the Hardhat, the Guardroid), the way over
-  // with no tower to climb. Last, so the drone's decks stay the first two.
-  b.drawbridge(35, L(22), 1, 0, 3, y, { i: 39, j: L(21) }, { clear: true })
+  // The middle deck, at floor level: it comes out once the hall's two
+  // machines are down (the Hardhat and the Guardroid), the way over with no
+  // tower to climb. Last, so the towers' decks stay the first two.
+  b.drawbridge(35, L(22), 1, 0, 3, y, { clear: true })
   // The trail follows the first tower, then hops the cliff.
   b.link([33, L(19)], [39, L(19)], 'leap')
   // The reward for the puzzle: a chest on the far ledge, backed onto the east
@@ -408,7 +407,7 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // The hidden way's machines, each at a cell of its own (`spawnTutorial`).
   map.sideCast = {
     // The cliff hall (Event-Analysis 2.1.3): a Hardhat on the near side whose
-    // fall lowers the drawbridges too (the blue drone still does), and the
+    // fall lowers the towers' drawbridges, and the
     // Guardroid from the Crossing hall on the far ledge, held to it.
     11: [
       { kind: 'hardhat', i: 34, j: L(21), leash: [32, L(20), 34, L(23)], opensBridge: true },

@@ -229,7 +229,8 @@ export default {
     'practice': 'Muro de práctica',
     'climbN': 'Escalada {n} ({h} m)',
     'shortcutStart': 'Inicio del atajo',
-    'battleRoom': 'Sala de combate'
+    'battleRoom': 'Sala de combate',
+    'slidePuzzle': 'Puzle de hielo'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Cruza la puerta abierta',
       'next': 'Siguiente sala'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Derriba el dron azul sobre el hueco para sacar los puentes',
-      'kick': 'Sube a una torre con un salto de pared: mira al muro y deslízate'
+      'bridge': 'Derrota a los dos enemigos para sacar el puente'
     },
     'boss': 'Derrota a {boss}',
     'kill': 'Destruye {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': '¡Puentes bloqueados! Dispara al dron azul al otro lado del abismo.',
+        'bridge': 'Puente bloqueado. ¡Acaba con las dos máquinas!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Lanzaescarcha. Primero brilla y sisea. Cruza cuando calle.',
         'icicles': '¿Sombras en el suelo? Carámbanos. ¡Sal del círculo!',
         'pillar': 'Ese pilar está agrietado. Dispárale y tendrás un atajo.',
+        'slide': '¡Hielo resbaladizo! Solo paras al chocar con algo. O da un rodeo peleando.',
       },
       'volt': {
         // Rail Rush (volt stage)

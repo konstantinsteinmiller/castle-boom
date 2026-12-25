@@ -229,7 +229,8 @@ export default {
     'practice': 'Cvičná stěna',
     'climbN': 'Šplhání {n} ({h} m)',
     'shortcutStart': 'Začátek zkratky',
-    'battleRoom': 'Bojová místnost'
+    'battleRoom': 'Bojová místnost',
+    'slidePuzzle': 'Ledový hlavolam'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Projdi otevřenými dveřmi',
       'next': 'Další místnost'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Sestřel modrý dron nad propastí a vysuň mosty',
-      'kick': 'Odraz se od zdi na věž: otoč se ke zdi a skluzni'
+      'bridge': 'Poraz oba nepřátele a vysuň most'
     },
     'boss': 'Poraz bosse: {boss}',
     'kill': 'Zničeno {n}/{total} {target}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Mosty jsou zamčené. Sestřel modrý dron na druhé straně propasti!',
+        'bridge': 'Most je zamčený. Znič oba stroje!',
       },
       'blaze': {
         'lava': 'Dole je láva. Drž se na kovu.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Mrazomet. Nejdřív září a syčí. Přejdi, až ztichne.',
         'icicles': 'Stíny na podlaze? Rampouchy. Vyjdi z kruhu!',
         'pillar': 'Ten sloup je popraskaný. Střel do něj a máš zkratku.',
+        'slide': 'Klouzavý led! Zastavíš se až o překážku. Nebo se probij oklikou.',
       },
       'volt': {
         'panels': 'Ty desky pulzují. Počkej na tmavé řadě, pak krok.',

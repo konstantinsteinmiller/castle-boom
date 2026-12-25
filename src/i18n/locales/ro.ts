@@ -229,7 +229,8 @@ export default {
     'practice': 'Perete de exersare',
     'climbN': 'Cățărare {n} ({h} m)',
     'shortcutStart': 'Începutul scurtăturii',
-    'battleRoom': 'Sala de luptă'
+    'battleRoom': 'Sala de luptă',
+    'slidePuzzle': 'Puzzle pe gheață'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Treci prin ușa deschisă',
       'next': 'Camera următoare'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Doboară drona albastră de deasupra prăpastiei ca să iasă podurile',
-      'kick': 'Urcă pe un turn prin săritură de pe zid: privește zidul și alunecă'
+      'bridge': 'Învinge ambii inamici ca să iasă podul'
     },
     'boss': 'Învinge-l pe {boss}',
     'kill': 'Distruge: {n}/{total} {target}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Podurile sunt blocate. Împușcă drona albastră de pe partea cealaltă a prăpastiei!',
+        'bridge': 'Podul este blocat. Distruge ambele mașini!',
       },
       'blaze': {
         'lava': 'Acolo jos e lavă. Stai pe metal.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Aruncător de ger. Întâi strălucește și șuieră. Treci când tace.',
         'icicles': 'Umbre pe podea? Țurțuri. Ieși din cerc!',
         'pillar': 'Stâlpul ăla e crăpat. Trage în el și ai scurtătura.',
+        'slide': 'Gheață alunecoasă! Te oprești doar când lovești ceva. Sau luptă-te pe ocolite.',
       },
       'volt': {
         'panels': 'Panourile alea pulsează. Așteaptă pe un rând stins, apoi pășește.',

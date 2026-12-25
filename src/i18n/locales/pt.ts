@@ -229,7 +229,8 @@ export default {
     'practice': 'Parede de treino',
     'climbN': 'Escalada {n} ({h} m)',
     'shortcutStart': 'Início do atalho',
-    'battleRoom': 'Sala de batalha'
+    'battleRoom': 'Sala de batalha',
+    'slidePuzzle': 'Quebra-cabeça de gelo'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Passe pela porta aberta',
       'next': 'Próxima sala'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Derrube o drone azul sobre o vão para estender as pontes',
-      'kick': 'Suba numa torre com o salto na parede: encare a parede e deslize'
+      'bridge': 'Derrote os dois inimigos para estender a ponte'
     },
     'boss': 'Derrote o {boss}',
     'kill': 'Destrua {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'As pontes estão travadas. Atire no drone azul do outro lado do abismo!',
+        'bridge': 'A ponte está travada. Acabe com as duas máquinas!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Lança-gelo. Primeiro brilha e chia. Passe quando ficar quieto.',
         'icicles': 'Sombras no chão? Pingentes de gelo. Saia do círculo!',
         'pillar': 'Esse pilar está rachado. Atire nele e aí está o atalho.',
+        'slide': 'Gelo escorregadio! Você só para ao bater em algo. Ou dê a volta lutando.',
       },
       'volt': {
         // Rail Rush (volt stage)

@@ -247,7 +247,8 @@ export default {
     'practice': 'Practice wall',
     'climbN': 'Climb {n} ({h} m)',
     'shortcutStart': 'Shortcut start',
-    'battleRoom': 'Battle room'
+    'battleRoom': 'Battle room',
+    'slidePuzzle': 'Ice slide puzzle'
   },
 
   // ─── Missions ─────────────────────────────────────────────────────────────
@@ -298,10 +299,9 @@ export default {
       'go': 'Go through the open door',
       'next': 'Next room'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Shoot the blue drone over the gap to bring out the bridges',
-      'kick': 'Wall-kick up a tower: face the wall and slide'
+      'bridge': 'Defeat both enemies to bring out the bridge'
     },
     'boss': 'Defeat {boss}',
     'kill': 'Destroy {target}: {n}/{total}',
@@ -1069,7 +1069,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Bridges locked. Shoot the blue drone across the gap!',
+        'bridge': 'Bridge locked. Take down both machines!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -1089,6 +1089,7 @@ export default {
         'frost': "Frost thrower. It glows and hisses first. Cross when it's quiet.",
         'icicles': 'Shadows on the floor? Icicles. Step out of the ring!',
         'pillar': "That pillar's cracked. Shoot it, and there's your shortcut.",
+        'slide': 'Slide ice! You only stop when you hit something. Or fight your way round.',
       },
       'volt': {
         // Rail Rush (volt stage)

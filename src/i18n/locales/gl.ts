@@ -229,7 +229,8 @@ export default {
     'practice': 'Muro de práctica',
     'climbN': 'Escalada {n} ({h} m)',
     'shortcutStart': 'Inicio do atallo',
-    'battleRoom': 'Sala de combate'
+    'battleRoom': 'Sala de combate',
+    'slidePuzzle': 'Crebacabezas de xeo'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Cruza a porta aberta',
       'next': 'Seguinte sala'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Derruba o dron azul sobre o oco para sacar as pontes',
-      'kick': 'Sube a unha torre rebotando na parede: mira a parede e esvara'
+      'bridge': 'Derrota os dous inimigos para sacar a ponte'
     },
     'boss': 'Derrota {boss}',
     'kill': 'Destrúe {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Os pontes están bloqueados. Dispara ao dron azul do outro lado do abismo!',
+        'bridge': 'A ponte está bloqueada. Acaba coas dúas máquinas!',
       },
       'blaze': {
         'lava': 'Iso de abaixo é lava. Quédate no metal.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Lanzaxeada. Primeiro brilla e asubía. Cruza cando cale.',
         'icicles': 'Sombras no chan? Carambelos. Sae do círculo!',
         'pillar': 'Ese piar está fendido. Dispáralle e terás un atallo.',
+        'slide': 'Xeo esvaradío! Só paras cando chocas con algo. Ou dá a volta loitando.',
       },
       'volt': {
         'panels': 'Eses paneis laten. Agarda nunha fila apagada e avanza.',

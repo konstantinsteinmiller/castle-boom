@@ -175,6 +175,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_hint_cryo_slide": {
+    "engine": "elevenlabs",
+    "at": "2026-12-25"
+  },
   "de/atlas_hint_cryo_spikes": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -309,7 +313,7 @@
   },
   "de/atlas_hint_scrapyard_bridge": {
     "engine": "elevenlabs",
-    "at": "2026-12-12"
+    "at": "2026-12-25"
   },
   "de/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
@@ -1451,6 +1455,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "en/atlas_hint_cryo_slide": {
+    "engine": "elevenlabs",
+    "at": "2026-12-25"
+  },
   "en/atlas_hint_cryo_spikes": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -1585,7 +1593,7 @@
   },
   "en/atlas_hint_scrapyard_bridge": {
     "engine": "elevenlabs",
-    "at": "2026-12-12"
+    "at": "2026-12-25"
   },
   "en/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
@@ -2895,6 +2903,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_hint_cryo_slide": {
+    "engine": "chatterbox",
+    "at": "2026-12-25"
+  },
   "es/atlas_hint_cryo_spikes": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -3029,7 +3041,7 @@
   },
   "es/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
-    "at": "2026-12-12"
+    "at": "2026-12-25"
   },
   "es/atlas_hint_tide_deep": {
     "engine": "chatterbox",
@@ -4171,6 +4183,10 @@
     "engine": "chatterbox",
     "at": "2026-10-08"
   },
+  "fr/atlas_hint_cryo_slide": {
+    "engine": "chatterbox",
+    "at": "2026-12-25"
+  },
   "fr/atlas_hint_cryo_spikes": {
     "engine": "chatterbox",
     "at": "2026-10-08"
@@ -4305,7 +4321,7 @@
   },
   "fr/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
-    "at": "2026-12-12"
+    "at": "2026-12-25"
   },
   "fr/atlas_hint_tide_deep": {
     "engine": "chatterbox",
@@ -5447,6 +5463,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "zh/atlas_hint_cryo_slide": {
+    "engine": "chatterbox",
+    "at": "2026-12-25"
+  },
   "zh/atlas_hint_cryo_spikes": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -5581,7 +5601,7 @@
   },
   "zh/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
-    "at": "2026-12-12"
+    "at": "2026-12-25"
   },
   "zh/atlas_hint_tide_deep": {
     "engine": "chatterbox",

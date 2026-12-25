@@ -198,6 +198,8 @@ export class RailFeature implements StageFeature {
     // and the turn rate in the turn, braking back from every one of them.
     this.bend = new Float32Array(P.length)
     this.vmax = new Float32Array(P.length).fill(def.speed)
+    const calm = def.calm
+    if (calm) for (let n = 0; n < P.length; n++) if (this.cum[n]! >= calm.from * this.length) this.vmax[n] = Math.min(def.speed, calm.speed)
     if (host.theme.id === 'rotor') {
       const yaw = (n: number) => Math.atan2(-(P[n + 1]!.x - P[n]!.x), -(P[n + 1]!.z - P[n]!.z))
       for (let n = 1; n < P.length - 1; n++) {
@@ -205,12 +207,12 @@ export class RailFeature implements StageFeature {
         const k = ds > 1e-6 ? wrap(yaw(n) - yaw(n - 1)) / ds : 0
         this.bend[n] = k
         const ak = Math.abs(k)
-        if (ak > 1e-4) this.vmax[n] = Math.min(def.speed, Math.sqrt(TURN_PULL / ak), TURN_RATE / ak)
+        if (ak > 1e-4) this.vmax[n] = Math.min(this.vmax[n]!, Math.sqrt(TURN_PULL / ak), TURN_RATE / ak)
       }
-      for (let n = P.length - 2; n >= 0; n--) {
-        const ds = this.cum[n + 1]! - this.cum[n]!
-        this.vmax[n] = Math.min(this.vmax[n]!, Math.sqrt(this.vmax[n + 1]! ** 2 + 2 * BRAKE * ds))
-      }
+    }
+    for (let n = P.length - 2; n >= 0; n--) {
+      const ds = this.cum[n + 1]! - this.cum[n]!
+      this.vmax[n] = Math.min(this.vmax[n]!, Math.sqrt(this.vmax[n + 1]! ** 2 + 2 * BRAKE * ds))
     }
     this.bi = def.boardAt.i
     this.bj = def.boardAt.j
@@ -350,8 +352,8 @@ export class RailFeature implements StageFeature {
     return [n, n1, span > 1e-6 ? Math.max(0, Math.min(1, (s - this.cum[n]!) / span)) : 0]
   }
 
-  /** The fastest the quadcopter may fly at `s` (m/s): its speed profile
-   *  (the rail's own speed on a cart). */
+  /** The fastest the ride may go at `s` (m/s): its speed profile (its calm
+   *  second half, and the quadcopter's turns). */
   maxSpeedAt(s: number): number {
     const [n, n1, k] = this.along(s)
     return this.vmax[n]! + (this.vmax[n1]! - this.vmax[n]!) * k

@@ -90,7 +90,7 @@ describe('the Crimson, the Steel Hound and Flux', () => {
     expect(figuresIn('scrapyard', true, true)).toEqual([...flux, 'fluxHolo', 'crimson', 'steelHound', 'bulwark'])
     expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo', 'bulwark']) // no window on a weak device
     expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'bulwark'])
-    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'bulwark'])
+    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'bulwark', 'stalker'])
     expect(figuresIn('volt', false, true)).toEqual([...flux, 'arcSpider', 'bulwark'])
     expect(figuresIn('magnet', false, true)).toEqual([...flux, 'lodestoneGolem', 'bulwark'])
     expect(figuresIn('drill', false, true)).toEqual([...flux, 'burrowWyrm', 'bulwark'])

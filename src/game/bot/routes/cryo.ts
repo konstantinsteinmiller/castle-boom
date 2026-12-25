@@ -7,6 +7,7 @@ import { profile } from '../../state/profile'
 import { fightFrost } from './cryo-boss'
 import { dangerCells } from './cryo-hazard'
 import { cellOf, cx, cz, plan, type Step } from './cryo-nav'
+import { hopSlide } from './cryo-slide'
 import { fightFoe, hopLadder, hopLeap, hopLift, nextFoe, walkRun } from './cryo-hops'
 
 /**
@@ -116,6 +117,8 @@ function* leavePlatform(c: Ctx): Task {
 
 function* doStep(c: Ctx, route: Step[]): Task {
   const first = route[0]!
+  const slide = c.m.map.terrain!.slide
+  if (slide?.[first.from] || slide?.[first.to]) { yield* hopSlide(c, first); return }
   const foe = nextFoe(c)
   if (foe) { yield* fightFoe(c, foe); return }
   if (first.kind === 'walk') {

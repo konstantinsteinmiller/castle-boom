@@ -543,7 +543,7 @@ export const CHAMPION_HP = 1.5
 
 export const createEnemy = (
   kind: EnemyKind, level: number, x: number, z: number, room: number,
-  opts: { elite?: boolean; weak?: boolean; small?: boolean; champion?: boolean; element?: Element; theme?: Pick<Theme, 'crate' | 'crateTrim' | 'accent'>; echo?: BossId; colors?: EnemyColors; burst?: boolean; armored?: boolean; repair?: boolean; harmless?: boolean } = {}
+  opts: { elite?: boolean; weak?: boolean; small?: boolean; champion?: boolean; element?: Element; theme?: Pick<Theme, 'crate' | 'crateTrim' | 'accent'>; echo?: BossId; colors?: EnemyColors; burst?: boolean; armored?: boolean; repair?: boolean; harmless?: boolean; hpMul?: number; dmgMul?: number } = {}
 ): Enemy => {
   const golem = kind === 'golem'
   const burst = kind === 'heli' && !!opts.burst
@@ -567,13 +567,13 @@ export const createEnemy = (
   // An elite golem sleeps crate-sized and grows as it unfolds (syncEnemyVisual)
   rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : scale)
   const champion = !!opts.champion && !elite && !weak
-  const hp = Math.max(1, Math.round(scaleHp(def.hp, level) * (elite ? 2.5 : weak ? WEAK_HP : champion ? CHAMPION_HP : 1)))
+  const hp = Math.max(1, Math.round(scaleHp(def.hp, level) * (elite ? 2.5 : weak ? WEAK_HP : champion ? CHAMPION_HP : 1) * (opts.hpMul ?? 1)))
   const id = nextId++
   const e: Enemy = {
     id, kind, def, level, elite, boss: false, element,
     nameKey: `enemy.${kind}`,
     x, z, y: def.fly, px: x, pz: z, py: def.fly, yaw: Math.random() * Math.PI * 2, vx: 0, vz: 0,
-    hp, maxHp: hp, dmg: Math.round(scaleDmg(def.dmg, level) * (elite ? 1.3 : 1)),
+    hp, maxHp: hp, dmg: Math.round(scaleDmg(def.dmg, level) * (elite ? 1.3 : 1) * (opts.dmgMul ?? 1)),
     room, awake: false, state: 'idle', st: 0, cd: 0.6 + Math.random() * 1.2, attack: '', step: 0,
     teleDur: def.tele, teleRed: def.unblockable, guard: kind === 'hardhat' ? 1 : kind === 'trooper' ? UNAWARE_TROOPER_GUARD : 0, aim: 0,
     stunT: 0, stunN: 0, stunAge: 99, stunImmune: 0, flash: 0, path: null, pathT: 0, walk: 0, anim: Math.random() * 10, mo: newMotion(id, kind), a: 0, b: 0,

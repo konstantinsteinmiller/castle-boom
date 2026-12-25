@@ -37,7 +37,7 @@ export const bossModelsReady = async (ids: readonly BossId[], capMs = 8000, clon
 /** Where a Bulwark stands (`world/stages/`; the first level's rides the Store room's lift). */
 const BULWARKS: readonly SectorId[] = ['blaze', 'cryo', 'volt', 'magnet', 'drill', 'tide', 'neon', 'rotor']
 /** Where Glow Stalkers stand: by name in the stages, rolled in the other levels (`data/regions.ts`). */
-const STALKERS: readonly SectorId[] = ['neon', 'rotor', 'fortress']
+const STALKERS: readonly SectorId[] = ['cryo', 'neon', 'rotor', 'fortress']
 
 /** Who else is in this mission, sculpted: the two behind the first level's
  *  window (`show`: this device gets the window), Blaze's challenge room's hound,

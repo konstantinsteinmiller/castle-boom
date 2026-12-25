@@ -329,6 +329,14 @@ export class AtlasDirector {
     this.held = on
   }
 
+  /** Dr. Vex cuts in: his line stops this one's voice, so its bubble goes too. */
+  hush(): void {
+    if (!this.line) return
+    this.line = null
+    this.late = null
+    this.quietSince = this.t
+  }
+
   /** One-off moments the mission reports. */
   event(e: 'landed' | 'play' | 'bossAhead' | 'bossDown' | 'vexDown' | 'exit'): void {
     if (e === 'play') return this.brief()

@@ -229,7 +229,8 @@ export default {
     'practice': 'Øvevæg',
     'climbN': 'Klatring {n} ({h} m)',
     'shortcutStart': 'Genvejens start',
-    'battleRoom': 'Kamprum'
+    'battleRoom': 'Kamprum',
+    'slidePuzzle': 'Isglidepuslespil'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Gå gennem den åbne dør',
       'next': 'Næste rum'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Skyd den blå drone over kløften ned for at køre broerne ud',
-      'kick': 'Vægspring op ad et tårn: vend dig mod væggen og glid'
+      'bridge': 'Besejr begge fjender for at køre broen ud'
     },
     'boss': 'Besejr {boss}',
     'kill': 'Ødelæg {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Broerne er låst. Skyd den blå drone på den anden side af kløften!',
+        'bridge': 'Broen er låst. Nedlæg begge maskiner!',
       },
       'blaze': {
         'lava': 'Det er lava dernede. Bliv på metallet.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Frostkaster. Den gløder og hvæser først. Gå over, når den er stille.',
         'icicles': 'Skygger på gulvet? Istapper. Gå ud af ringen!',
         'pillar': 'Søjlen er revnet. Skyd på den, så har du en genvej.',
+        'slide': 'Glideis! Du stopper først, når du rammer noget. Eller kæmp dig udenom.',
       },
       'volt': {
         'panels': 'Pladerne pulserer. Vent på en mørk række, og gå så.',

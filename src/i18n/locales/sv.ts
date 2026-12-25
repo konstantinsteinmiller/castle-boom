@@ -229,7 +229,8 @@ export default {
     'practice': 'Övningsvägg',
     'climbN': 'Klättring {n} ({h} m)',
     'shortcutStart': 'Genvägens start',
-    'battleRoom': 'Stridsrum'
+    'battleRoom': 'Stridsrum',
+    'slidePuzzle': 'Isglidpussel'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Gå genom den öppna dörren',
       'next': 'Nästa rum'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Skjut ner den blå drönaren över klyftan så kommer broarna ut',
-      'kick': 'Väggspark upp i ett torn: vänd dig mot väggen och glid'
+      'bridge': 'Besegra båda fienderna så kommer bron ut'
     },
     'boss': 'Besegra {boss}',
     'kill': 'Förstör {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Broarna är låsta. Skjut den blå drönaren på andra sidan klyftan!',
+        'bridge': 'Bron är låst. Slå ut båda maskinerna!',
       },
       'blaze': {
         'lava': 'Det är lava där nere. Håll dig på metallen.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Frostkastare. Den lyser och väser först. Gå över när den är tyst.',
         'icicles': 'Skuggor på golvet? Istappar. Kliv ut ur ringen!',
         'pillar': 'Pelaren är sprucken. Skjut på den, så har du en genväg.',
+        'slide': 'Glidis! Du stannar först när du träffar något. Eller slåss dig runt.',
       },
       'volt': {
         'panels': 'Plattorna pulserar. Vänta på en mörk rad, kliv sedan.',

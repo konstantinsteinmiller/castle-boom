@@ -47,6 +47,18 @@ describe('a voiced story scene', () => {
     expect(said.at(-1)).toBe('atlas.story.fortress')
   })
 
+  it('silences Atlas\'s bubble as each of Vex\'s lines goes up, not before (never two at once)', () => {
+    const cut: string[] = []
+    const s = new Scene([{ wait: 0.5 }, { vex: 'vex.hub.blaze' }, { atlas: 'atlas.story.fortress' }], 'top', { atlas: () => 1, vex: () => cut.push('cut') })
+    run(s, 0.6)
+    expect(cut).toEqual([])
+    run(s, MOTIF_LEAD)
+    expect(cut).toEqual(['cut'])
+    expect(sceneUi.key).toBe('vex.hub.blaze')
+    run(s, VOICE_LEN + LINE_TAIL + 0.1)
+    expect(cut).toHaveLength(1)
+  })
+
   it('hands Atlas\'s lines to the mission\'s own bubble when it has one', () => {
     const atlas = vi.fn(() => 0.5)
     const s = new Scene([{ atlas: 'atlas.mk1.free' }], 'title', { atlas })

@@ -231,7 +231,8 @@ export default {
     'practice': 'Alıştırma duvarı',
     'climbN': 'Tırmanış {n} ({h} m)',
     'shortcutStart': 'Kestirme başlangıcı',
-    'battleRoom': 'Savaş odası'
+    'battleRoom': 'Savaş odası',
+    'slidePuzzle': 'Buz kayma bulmacası'
   },
 
   'quest': {
@@ -280,10 +281,9 @@ export default {
       'go': 'Açık kapıdan geç',
       'next': 'Sonraki oda'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Köprüleri açmak için boşluğun üstündeki mavi dronu vur',
-      'kick': 'Duvardan sekerek kuleye çık: duvara dön ve kay'
+      'bridge': 'Köprüyü açmak için iki düşmanı da yen'
     },
     'boss': 'Patronu yen: {boss}',
     'kill': 'Yok edilen {target}: {n}/{total}',
@@ -947,7 +947,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Köprüler kilitli. Uçurumun karşısındaki mavi dronu vur!',
+        'bridge': 'Köprü kilitli. İki makineyi de yok et!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -967,6 +967,7 @@ export default {
         'frost': 'Buz püskürtücü. Önce parlar ve tıslar. Sessizleşince geç.',
         'icicles': 'Yerde gölgeler mi? Buz sarkıtları. Halkadan çık!',
         'pillar': 'Şu sütun çatlak. Ateş et, işte sana kestirme.',
+        'slide': 'Kaygan buz! Ancak bir şeye çarpınca durursun. Ya da savaşarak dolan.',
       },
       'volt': {
         // Rail Rush (volt stage)

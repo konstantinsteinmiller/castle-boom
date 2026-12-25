@@ -37,12 +37,16 @@ export interface RailMesh {
 
 /** Pylons stand under the beam about this far apart (m). */
 const PYLON_EVERY = 9
+/** No pylon this near (m) to a stretch of track under it: the cart's half
+ *  width, the pylon's own, and the way between two samples of the course. */
+const PYLON_CLEAR = 2.6
 
 /**
  * The rail along `points` (the cart's floor at each point): a beam just
  * under the deck with two live strips along its top, on pylons down to
  * `bottomAt(x, z)` (a floor under it, or the pit's bottom) where that is
- * more than a metre down.
+ * more than a metre down. Where the track crosses over itself no pylon stands
+ * in the lower stretch's way: it moves on to the next free spot.
  */
 export const buildRail = (theme: Theme, points: ReadonlyArray<{ x: number; y: number; z: number }>, bottomAt: (x: number, z: number) => number, mine = false): RailMesh => {
   const toon: BufferGeometry[] = []
@@ -78,7 +82,7 @@ export const buildRail = (theme: Theme, points: ReadonlyArray<{ x: number; y: nu
       strips.push(xform(rbox(len + 0.1, 0.07, 0.1, 0.6, 6, 4), [mid[0] + sx, mid[1] - 0.43, mid[2] + sz], rot))
     }
     run += len
-    if (run >= PYLON_EVERY) {
+    if (run >= PYLON_EVERY && !points.some(q => q.y < c.y - 2 && Math.hypot(q.x - c.x, q.z - c.z) < PYLON_CLEAR)) {
       run = 0
       const foot = bottomAt(c.x, c.z)
       const top = c.y - 0.75

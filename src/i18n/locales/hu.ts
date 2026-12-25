@@ -229,7 +229,8 @@ export default {
     'practice': 'Gyakorlófal',
     'climbN': 'Mászás {n} ({h} m)',
     'shortcutStart': 'Rövidítés kezdete',
-    'battleRoom': 'Harci terem'
+    'battleRoom': 'Harci terem',
+    'slidePuzzle': 'Jégcsúszós rejtvény'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Menj át a nyitott ajtón',
       'next': 'Következő terem'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Lődd le a szakadék fölötti kék drónt, hogy kijöjjenek a hidak',
-      'kick': 'Falról rugaszkodva fel a toronyra: fordulj a falnak és csússz'
+      'bridge': 'Győzd le mindkét ellenfelet, hogy kijöjjön a híd'
     },
     'boss': 'Győzd le: {boss}',
     'kill': 'Megsemmisítve, {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'A hidak zárva vannak. Lődd le a kék drónt a szakadék túloldalán!',
+        'bridge': 'A híd zárva van. Intézd el mindkét gépet!',
       },
       'blaze': {
         'lava': 'Ott lent láva van. Maradj a fémen.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Fagyszóró. Előbb izzik és sziszeg. Akkor kelj át, ha csend van.',
         'icicles': 'Árnyékok a padlón? Jégcsapok. Lépj ki a körből!',
         'pillar': 'Az az oszlop repedt. Lőj rá, és megvan a rövidítés.',
+        'slide': 'Csúszós jég! Csak akkor állsz meg, ha nekimész valaminek. Vagy küzdd magad körbe.',
       },
       'volt': {
         'panels': 'Azok a panelek lüktetnek. Várj egy sötét soron, aztán lépj.',

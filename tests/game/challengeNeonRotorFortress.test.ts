@@ -438,7 +438,7 @@ describe('the Saw Gyro', () => {
       const said: Array<{ kind: string; blockable: boolean }> = []
       const struck: number[] = []
       let live = 0
-      fight(SAW_GYRO as MiniBossSpec, 60, {
+      fight(SAW_GYRO as MiniBossSpec, 180, {
         each: (e, w) => {
           const m = e.challenge!.mem as GyroMem
           const at = e.attack

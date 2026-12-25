@@ -229,7 +229,8 @@ export default {
     'practice': 'Übungswand',
     'climbN': 'Kletterwand {n} ({h} m)',
     'shortcutStart': 'Abkürzung: Start',
-    'battleRoom': 'Kampfraum'
+    'battleRoom': 'Kampfraum',
+    'slidePuzzle': 'Eisrutsch-Rätsel'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Geh durch die offene Tür',
       'next': 'Nächster Raum'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Schieß die blaue Drohne über der Schlucht ab, um die Brücken auszufahren',
-      'kick': 'Wandsprung einen Turm hoch: Zur Wand drehen und rutschen'
+      'bridge': 'Besiege beide Gegner, um die Brücke auszufahren'
     },
     'boss': 'Besiege {boss}',
     'kill': 'Zerstöre {target}: {n}/{total}',
@@ -945,7 +945,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'Die Brücken sind gesperrt. Schieß die blaue Drohne auf der anderen Seite ab!',
+        'bridge': 'Die Brücke ist gesperrt. Schalte beide Maschinen aus!',
       },
       'blaze': {
         // Meltdown Descent (blaze stage)
@@ -965,6 +965,7 @@ export default {
         'frost': 'Frostwerfer. Erst glüht und zischt er. Geh, wenn er still ist.',
         'icicles': 'Schatten am Boden? Eiszapfen. Raus aus dem Ring!',
         'pillar': 'Die Säule hat Risse. Schieß drauf – schon hast du eine Abkürzung.',
+        'slide': 'Achtung, Glatteis! Du hältst erst an, wenn dich was stoppt. Oder kämpf dich außen herum.',
       },
       'volt': {
         // Rail Rush (volt stage)

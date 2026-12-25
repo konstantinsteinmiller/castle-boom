@@ -24,6 +24,7 @@ import { DummyDrones } from './stages/dummyDrones'
 import { WindowShow } from './stages/windowShow'
 import { MasterCameo } from './stages/masterCameo'
 import { VexDrop } from './stages/vexDrop'
+import { SlideIceFeature } from './stages/slideIce'
 
 /**
  * ─── Stage features: the platform stages' mechanics, one file each ───────────
@@ -66,8 +67,8 @@ export interface StageFeature {
    *  true if something of this feature's stopped it. */
   shotHits?(x: number, y: number, z: number, r: number, charge: number): boolean
   /** The objective card's walkthrough step while Flux is at this feature
-   *  (`objective.hall.<step>`), or null: the cliff hall names the drone,
-   *  then the kick, instead of the boss beyond it (playtest 2026-12-14). */
+   *  (`objective.hall.<step>`), or null: the cliff hall names its two
+   *  machines instead of the boss beyond it (playtest 2026-12-14). */
   objective?(p: ClimbBody): string | null
   /** Something of this feature that hurts is within r (m) of (x, z): a
    *  kill-cam holds off, Flux is in a hurry. */
@@ -160,7 +161,7 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
     if (t.waves) out.push(new WaveFeature(host, t.waves, lorry))
   }
 
-  // ── the Wake-Up Call's cliff hall: drawbridges lowered by a drone (#215), last ──
+  // ── the Wake-Up Call's cliff hall: drawbridges its machines work (#215), last ──
   if (t.drawbridges?.length) out.push(new DrawbridgeFeature(host, t))
 
   // ── blaze (Meltdown Descent): the hidden run's levers that stop the hammers (#219), last ──
@@ -179,6 +180,8 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
   if (t.cameo && typeof document !== 'undefined') out.push(new MasterCameo(host, t.cameo, t))
   // A machine Vex's ship drops (owner, 2026-12-21: the Blaze Yard's Shade). Last: saves go by place.
   if (t.foes.some(f => f.drop === 'ship')) out.push(new VexDrop(host, t))
+  // ── cryo (Glacier Run): the slide puzzle (#245), last ──
+  if (t.slide) out.push(new SlideIceFeature(host, t))
 
 
   return out

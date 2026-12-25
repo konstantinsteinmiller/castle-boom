@@ -62,6 +62,8 @@ export interface SceneHooks {
   /** Speak an Atlas line through the mission's own bubble; returns its hold (s).
    *  Without it, Atlas speaks in the scene bubble (the hub). */
   atlas?: (key: string) => number
+  /** A line of Vex's goes up: whoever speaks outside the scene bubble falls silent. */
+  vex?: () => void
   onEnd?: () => void
 }
 
@@ -155,6 +157,7 @@ export class Scene {
       }
     }
     this.waitSince = -1
+    if ('vex' in b) this.hooks.vex?.()
     Object.assign(sceneUi, { speaker: 'vex' in b ? 'vex' : 'atlas' in b ? 'atlas' : 'pip', key, params, place: this.place })
     sceneUi.seq++
     const voice = playVoice(key)

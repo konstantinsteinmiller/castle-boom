@@ -116,7 +116,7 @@ const SALT = 0xc11b5
  *  `sim/stages/*.ts`): a shortcut never skips that room. */
 export const CUED: Readonly<Record<StageSector, readonly string[]>> = {
   blaze: ['lane', 'crusher', 'vent.', 'link.leap'],
-  cryo: ['vent.', 'ice', 'icePillar', 'icicle'],
+  cryo: ['vent.', 'ice', 'icePillar', 'icicle', 'slide'],
   volt: ['vent.'],
   gale: ['wind', 'link.leap'],
   magnet: ['magnet'],
@@ -213,6 +213,7 @@ const mechanicRooms = (b: Builder): Map<string, number[]> => {
   for (const w of b.waves) add('wave', w.room)
   for (const v of b.vents) add(`vent.${v.kind}`, v.room)
   for (const p of b.icePillars) add('icePillar', p.room)
+  if (b.slideMask) for (let k = 0; k < b.slideMask.length; k++) if (b.slideMask[k]) add('slide', b.room[k]!)
   for (const c of b.icicles) add('icicle', c.room)
   for (const c of b.crumbles) add('crumble', at(c.i, c.j))
   for (const l of b.ladders) add(l.kick ? 'kick' : 'ladder', at(l.i, l.j))
@@ -329,6 +330,7 @@ export const offRouteRooms = (m: MapData): Set<number> => {
   const off = new Set<number>()
   if (m.challenge) off.add(m.challenge.room)
   if (m.exit) off.add(m.exit.room)
+  for (const r of m.terrain?.detours ?? []) off.add(r)
   for (const c of m.terrain?.climbs ?? []) if (c.shortcut) off.add(c.shortcut.room)
   return off
 }
@@ -540,7 +542,7 @@ export const placeClimbs = (b: Builder, sector: StageSector, seed: number, pins:
   const busy = busyCells(b)
   const mech = mechanicRooms(b)
   // Rooms that push or flood Flux, or carry him off: no tower in them.
-  const busyRooms = new Set<number>(['wind', 'water', 'rail', 'wave'].flatMap(k => mech.get(k) ?? []))
+  const busyRooms = new Set<number>(['wind', 'water', 'rail', 'wave', 'slide'].flatMap(k => mech.get(k) ?? []))
   for (const g of b.guards) busyRooms.add(g)
   for (const s of b.bossStages) busyRooms.add(s)
   const chain = chainRooms(b)

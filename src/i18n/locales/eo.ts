@@ -229,7 +229,8 @@ export default {
     'practice': 'Ekzerca muro',
     'climbN': 'Grimpado {n} ({h} m)',
     'shortcutStart': 'Komenco de la ŝparvojo',
-    'battleRoom': 'Batalĉambro'
+    'battleRoom': 'Batalĉambro',
+    'slidePuzzle': 'Glacia enigmo'
   },
 
   'quest': {
@@ -278,10 +279,9 @@ export default {
       'go': 'Iru tra la malfermita pordo',
       'next': 'Sekva ĉambro'
     },
-    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): the drone, then the kick.
+    // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
-      'bridge': 'Faligu la bluan dronon super la breĉo por eligi la pontojn',
-      'kick': 'Murpuŝe supren sur turon: frontu la muron kaj glitu'
+      'bridge': 'Venku ambaŭ malamikojn por eligi la ponton'
     },
     'boss': 'Venku: {boss}',
     'kill': 'Detruu {target}: {n}/{total}',
@@ -982,7 +982,7 @@ export default {
       },
       'scrapyard': {
         // The Wake-Up Call's cliff hall (#215)
-        'bridge': 'La pontoj estas ŝlositaj. Pafu la bluan virabelon trans la abismo!',
+        'bridge': 'La ponto estas ŝlosita. Detruu ambaŭ maŝinojn!',
       },
       'blaze': {
         'lava': 'Tie malsupre estas lafo. Restu sur la metalo.',
@@ -1000,6 +1000,7 @@ export default {
         'frost': 'Frostoĵetilo. Ĝi unue brilas kaj sibilas. Transiru, kiam ĝi silentas.',
         'icicles': 'Ombroj sur la planko? Glacipendaĵoj. Eliru el la ringo!',
         'pillar': 'Tiu kolono estas fendita. Pafu ĝin, kaj jen via ŝparvojo.',
+        'slide': 'Glitglacio! Vi haltas nur, kiam vi trafas ion. Aŭ batalu ĉirkaŭe.',
       },
       'volt': {
         'panels': 'Tiuj paneloj pulsas. Atendu sur malhela vico, poste paŝu.',

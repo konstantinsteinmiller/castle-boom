@@ -8,7 +8,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## English (en)
 
-361 files: 0 approved, 361 not yet approved, 0 rejected.
+362 files: 0 approved, 362 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -56,6 +56,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.cryo.ice` | not yet approved | 267d33d6eb |  |  |
 | `atlas.hint.cryo.icicles` | not yet approved | 78035f3a9b |  |  |
 | `atlas.hint.cryo.pillar` | not yet approved | d8fc557839 |  |  |
+| `atlas.hint.cryo.slide` | not yet approved | 634c3eea89 |  |  |
 | `atlas.hint.cryo.spikes` | not yet approved | 84bd78c83b |  |  |
 | `atlas.hint.done` | not yet approved | 17beabaf53 |  |  |
 | `atlas.hint.drill.board` | not yet approved | 533ed4a9b2 |  |  |
@@ -89,7 +90,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.neon.switch` | not yet approved | 5c161f8653 |  |  |
 | `atlas.hint.rescue` | not yet approved | ac2358064b |  |  |
 | `atlas.hint.rotor.board` | not yet approved | dc7bca7768 |  |  |
-| `atlas.hint.scrapyard.bridge` | not yet approved | 9fa9c3a7de |  |  |
+| `atlas.hint.scrapyard.bridge` | not yet approved | 0456a94566 |  |  |
 | `atlas.hint.tide.deep` | not yet approved | 0216358f24 |  |  |
 | `atlas.hint.tide.rise` | not yet approved | b09fa07325 |  |  |
 | `atlas.hint.tide.valve` | not yet approved | d0cb8d327a |  |  |
@@ -376,7 +377,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## German (de)
 
-319 files: 0 approved, 319 not yet approved, 0 rejected.
+320 files: 0 approved, 320 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -424,6 +425,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.cryo.ice` | not yet approved | b4c957d7b2 |  |  |
 | `atlas.hint.cryo.icicles` | not yet approved | 4680c56f55 |  |  |
 | `atlas.hint.cryo.pillar` | not yet approved | 2b26fc7519 |  |  |
+| `atlas.hint.cryo.slide` | not yet approved | 85834c2378 |  |  |
 | `atlas.hint.cryo.spikes` | not yet approved | a3ca385633 |  |  |
 | `atlas.hint.done` | not yet approved | 04c1dcf425 |  |  |
 | `atlas.hint.drill.board` | not yet approved | 0edae42429 |  |  |
@@ -457,7 +459,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.neon.switch` | not yet approved | f080027f23 |  |  |
 | `atlas.hint.rescue` | not yet approved | f60ab74e78 |  |  |
 | `atlas.hint.rotor.board` | not yet approved | 56cdf20838 |  |  |
-| `atlas.hint.scrapyard.bridge` | not yet approved | e621700356 |  |  |
+| `atlas.hint.scrapyard.bridge` | not yet approved | d8cf36464d |  |  |
 | `atlas.hint.tide.deep` | not yet approved | fd9d5c69c8 |  |  |
 | `atlas.hint.tide.rise` | not yet approved | 6662527805 |  |  |
 | `atlas.hint.tide.valve` | not yet approved | c47cd381f0 |  |  |

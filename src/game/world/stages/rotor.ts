@@ -1,7 +1,7 @@
 import { CELL, Ramp, cellCenter, type MapData, type Lift } from '../levelGen'
 import { mulberry32 } from '../rng'
 import { Builder, finish, mirrorX, YAW_PX, YAW_NX, YAW_PZ, YAW_NZ } from './builder'
-import { railCourse } from './volt'
+import { LOOP_FLYER, LOOP_WALKER, railCourse, RIDE_FOE, shareAt } from './volt'
 import { placeClimbs } from '../climbFeature'
 
 /**
@@ -19,7 +19,9 @@ import { placeClimbs } from '../climbFeature'
  *   4 Hornet nest     a fight among crates
  *   5 Drone lift      bobbing drones up two storeys
  *   6 Flight deck     the lobby before the ride
- *   7 The flight      the quadcopter round the span, hornets in waves
+ *   7 The flight      the quadcopter round the span: a wide climb and dip with
+ *                     hornets in waves, then a slow zigzag between freight
+ *                     decks (Hardhats, Shield Troopers, Burst Drones)
  *   8 Wind tunnel     gusts back up a tunnel, pillars to shelter behind
  *   9 Hangar          a fight
  *  10 Weapon gantry   islands; a side leap to the borrowed weapon
@@ -139,26 +141,35 @@ export const generateRotorRun = (seed: number): MapData => {
 
   // ── 7 The flight ──────────────────────────────────────────────────────────
   // One open span: the quadcopter waits on the boarding island at its
-  // north edge, flies a loop (a climb east, a dip west, a climb, a drop)
-  // and lands on the exit island in the south-west corner. Turrets on
-  // pylons; hornets come in waves while it flies.
+  // north edge, climbs east and dives down the far side under hornets and
+  // two turrets, then (a calmer second half, owner 2026-12-24: it was the
+  // same loop twice) weaves west between freight decks and lands on the
+  // exit island in the south-west corner.
   b.addRoom(3, 14, 22, 18, 'combat', 'rail', L(2))
   b.pits(3, 14, 24, 31)
   island(12, 14, 14, 15, L(2))
   island(5, 30, 7, 31, L(1))
   island(9, 17, 9, 17, L(3))
-  island(18, 24, 18, 24, 10)
-  island(16, 31, 16, 31, 14)
-  b.foe('turret', 9, 17, YAW_PZ, [9, 17, 9, 17])
-  b.foe('turret', 18, 24, YAW_PZ, [18, 24, 18, 24])
-  b.foe('turret', 16, 31, YAW_NZ, [16, 31, 16, 31])
+  island(24, 24, 24, 24, 15)
+  b.foe('turret', 9, 17, YAW_PZ, [9, 17, 9, 17], undefined, undefined, undefined, undefined, RIDE_FOE)
+  b.foe('turret', 24, 24, YAW_NX, [24, 24, 24, 24], undefined, undefined, undefined, undefined, RIDE_FOE)
+  const deck = (i: number, j: number, y: number, kind: 'hardhat' | 'trooper', yaw: number) => {
+    island(i, j, i + 1, j, y)
+    b.foe('ground', i, j, yaw, [i, j, i + 1, j], undefined, kind, undefined, undefined, LOOP_WALKER)
+  }
+  deck(19, 25, 12, 'hardhat', YAW_PZ)
+  deck(14, 24, 12, 'trooper', YAW_PX)
+  deck(14, 28, 11, 'hardhat', YAW_PX)
+  deck(8, 23, 12, 'trooper', YAW_PX)
   const points = railCourse([
-    [13, 15, L(2)], [13, 18, L(2)], [22, 18, 18], [22, 22, 18], [8, 22, 10], [8, 26, 10],
-    [21, 26, 16], [21, 29, 16], [10, 29, L(1)], [6, 29, L(1)], [6, 30, L(1)]
+    [13, 15, L(2)], [13, 18, L(2)], [22, 18, 18], [22, 22, 18], [22, 28, 13], [17, 28, 12],
+    [17, 20, 14], [12, 20, 14], [12, 27, 11], [6, 27, 10], [6, 30, L(1)]
   ])
-  b.rails.push({ points, speed: 7.4 + rng() * 0.6, room: 6, boardAt: { i: 13, j: 15 }, exitAt: { i: 6, j: 30 } })
+  const half = shareAt(points, 20, 28)
+  b.rails.push({ points, speed: 7.4 + rng() * 0.6, room: 6, boardAt: { i: 13, j: 15 }, exitAt: { i: 6, j: 30 }, calm: { from: half, speed: 5.6 } })
   b.link([13, 15], [6, 30], 'rail')
-  b.waves.push({ room: 6, trigger: 'rail', kind: 'hornet', count: 2, every: 6, total: 4 })
+  b.waves.push({ room: 6, trigger: 'rail', kind: 'hornet', count: 2, every: 5.5, total: 2, span: [0, half], hpMul: RIDE_FOE.hpMul, dmgMul: 0.4 })
+  b.waves.push({ room: 6, trigger: 'rail', kind: 'heli', burst: true, count: 1, every: 5.5, total: 3, span: [half, 0.9], ...LOOP_FLYER })
   // The boarding island: where a fall (or a resume) mid-flight puts Flux.
   b.checkpoint(13, 14, YAW_PZ, cells(12, 14, 14, 15))
   b.checkpoint(6, 31, YAW_PZ, cells(5, 30, 7, 31))

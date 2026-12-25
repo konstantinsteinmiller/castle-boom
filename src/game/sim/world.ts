@@ -113,10 +113,10 @@ export interface Enemy {
    *  locked on to as a machine, never woken by sight, noise or a room-mate —
    *  and a hit wakes it without hurting it. */
   dormant?: boolean
-  /** A fixture of a puzzle (the cliff hall's blue drone, #215): it hangs where
+  /** A fixture (the hidden way's held blue drones, #220): it hangs where
    *  the level put it for good. Never woken (by sight, noise, a room-mate or
    *  a beam-in), never beamed back to a room by the walkthrough, never a
-   *  stand-in. Shooting it down is the puzzle. */
+   *  stand-in. */
   fixture?: boolean
   /** A sleeping crate golem held up by a room's crane (#114): its height
    *  over the floor while it hangs (offstage meanwhile, no body on the floor). */
@@ -257,8 +257,8 @@ export interface Enemy {
   /** A swarm machine (`createEnemy`'s `weak`): smaller and frailer. The
    *  tutorial's floor on a hit (`tutorialHitFloor`) spares these. */
   weak?: boolean
-  /** Its fall lowers its room's drawbridges, like the bridge drone's (the
-   *  tutorial cliff hall's Hardhat, `sim/stages/drawbridge.ts`). */
+  /** Its fall lowers its room's drawbridges (the tutorial cliff hall's Hardhat,
+   *  `sim/stages/drawbridge.ts`). */
   opensBridge?: boolean
   /** Under 30 % health it calls a Burst Drone down over itself (the tutorial
    *  golem, `Mission.stepGolemCall`), once: `calledDrone`. */

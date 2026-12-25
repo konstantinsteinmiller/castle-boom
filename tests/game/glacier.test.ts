@@ -126,7 +126,7 @@ const hostFor = (map: MapData, spy: Spy = { said: [], hits: [], marks: 0, sfx: [
   }
 }
 
-const SECTIONS = ['hall', 'spikes', 'frost', 'ice', 'icicles', 'lift', 'ladder', 'descent', 'arena']
+const SECTIONS = ['hall', 'spikes', 'frost', 'ice', 'icicles', 'lift', 'ladder', 'slide', 'descent', 'arena']
 
 // ─── The level ───────────────────────────────────────────────────────────────
 
@@ -157,7 +157,7 @@ describe('generateGlacier', () => {
       mirrored.add(m.start.x > m.w * CELL / 2)
       cracked.add(m.terrain!.icePillars!.find(p => p.cracked)!.j)
       kinds.add(m.terrain!.secrets![0]!.kind)
-      expect(m.terrain!.sections.slice(0, (m.beam ? -1 : 0) + (m.exit ? -1 : 0) + (m.challenge ? -1 : 0) || undefined)).toEqual(SECTIONS)
+      expect(m.terrain!.sections.slice(0, (m.beam ? -1 : 0) + (m.exit ? -1 : 0) + (m.challenge ? -1 : 0) - (m.terrain!.detours?.length ?? 0) || undefined)).toEqual(SECTIONS)
       expect(m.w).toBeLessThanOrEqual(48)
       expect(m.h).toBeLessThanOrEqual(40)
     }
@@ -170,7 +170,7 @@ describe('generateGlacier', () => {
   it('a Bulwark guards the bolts beside the ice bridge: on the walkway side of them, on standable ice', () => {
     for (const seed of SEEDS) {
       const m = generateGlacier(seed)
-      const foes = m.terrain!.foes.filter(f => f.kind === 'bulwark')
+      const foes = m.terrain!.foes.filter(f => f.kind === 'bulwark' && !m.terrain!.detours!.includes(f.room))
       expect(foes, `seed ${seed}`).toHaveLength(1)
       const f = foes[0]!
       expect(f.room).toBe(1)
@@ -281,7 +281,7 @@ describe('generateGlacier', () => {
       expect(t.secrets).toHaveLength(1)
       expect(t.secrets![0]!.prize).toBe('tank')
       expect(t.foes.length).toBeGreaterThanOrEqual(15)
-      expect(t.foes.length).toBeLessThanOrEqual(20)
+      expect(t.foes.length).toBeLessThanOrEqual(23)
     }
   })
 
@@ -399,7 +399,7 @@ describe('ice', () => {
 
   it('the Glacier builds its features in a fixed order; the Tower Run none', () => {
     const run = new ClimbRun(hostFor(generateGlacier(3)), 1)
-    expect(run.features.map(f => f.constructor.name)).toEqual(['IceFeature', 'FrostThrowers', 'IcePillars', 'Icicles', 'SecretsFeature', 'CrumbleFeature'])
+    expect(run.features.map(f => f.constructor.name)).toEqual(['IceFeature', 'FrostThrowers', 'IcePillars', 'Icicles', 'SecretsFeature', 'CrumbleFeature', 'SlideIceFeature'])
   })
 
   it('friction on ice cells only, on the ground only', () => {
