@@ -1,7 +1,7 @@
 /**
  * The v3 cut sheet (roadmap #3d-finish): the sculpted Core Masters and
  * mini-bosses, and the best moments of the game: Vex's ship, the Crimson's
- * show fight, the cart rides, the ice slide, the crate golem off its crane,
+ * duel, the cart rides, the ice slide, the crate golem off its crane,
  * the Ice Golem and the Bulwark, perfect shots, slides out of the way, the
  * Overload and the special weapons, then the Grand Master Bot taken apart.
  * Same 140 BPM score, bar grid and voices as v2.
@@ -15,9 +15,9 @@ const vo = (id, beat = 0, gain = 1) => ({ file: `tools/cinematic-trailer/vo-v2/$
 
 export const CUT = {
   shots: [
-    // ── intro: the ship over the yard, the Crimson's giga shot ──
+    // ── intro: the ship over the yard, the Crimson's giga shot (in the open round hall) ──
     { id: 'v-drop', bars: 2, vo: [vo('n1', 1)] },
-    { id: 'w-side', bars: 1.5, skip: 1.5, flash: 0.08 },
+    { id: 'w-duel', bars: 1.5, skip: 5, flash: 0.08 },
     { id: 's-flameWave', bars: 1.5, flash: 0.12, vo: [vo('f1', 2.5)] },
     // ── the Core Masters, every blow and every answer ──
     { id: 'b-blaze', bars: 2, flash: 0.1, vo: [vo('n2', 0.5)] },

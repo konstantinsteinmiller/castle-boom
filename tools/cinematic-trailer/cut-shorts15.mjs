@@ -81,7 +81,7 @@ export const VARIANTS = [
     score: score(12), levels: LV,
     shots: [
       { id: 'r-volt-20', at: 0, bars: 1.25, vo: [nv('f1', 1)] },
-      { id: 'w-side', at: 0.9, bars: 1.5, flash: 0.08 },
+      { id: 'w-duel', at: 2.15, bars: 1.5, flash: 0.08 },
       { id: 'gm-arms', at: 0.4, bars: 1, flash: 0.08 },
       { id: 's-flameWave', at: 0.9, bars: 1, flash: 0.08 },
       { id: 'b-neon', at: 0.8, bars: 1, flash: 0.08 },

@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, ShaderMaterial, Vector3 } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, Mesh, ShaderMaterial, Vector3 } from 'three'
 
 /**
  * ─── The Crimson's plasma lasso (#237) ──────────────────────────────────────
@@ -7,7 +7,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, 
  * thrown, closed round its catch and yanked. One tube of `POINTS` rings bent
  * along a curve in the vertex shader (the first `ROPE` of them the rope, the
  * rest the noose), drawn twice: a solid cord with a dark rim, which reads on
- * snow and sky alike, and a soft light round it. Beads of light run down the
+ * snow and sky alike, and a soft light round it; a knot closes the noose. Beads of light run down the
  * rope to the noose, faster while it holds.
  *
  * `spin`, `fly` and `hold` set the curve for one moment of the throw; nothing
@@ -21,6 +21,8 @@ const SIDES = 6
 /** The cord's radius (m), and its light's. */
 const CORD = 0.05
 const HALO = 0.2
+/** The knot where the rope meets the noose (m): it covers the tube's open end. */
+const KNOT = 0.105
 
 export const LASSO_COLORS = { hot: '#f2feff', glow: '#4be6ff', deep: '#0d3fc4', bead: '#ffd24a' }
 
@@ -43,6 +45,19 @@ void main() {
   vS = aRing.x / ${(POINTS - 1).toFixed(1)};
   vec4 mv = modelViewMatrix * vec4(p + n * uR * uOn, 1.0);
   vFace = abs(dot(normalize(normalMatrix * n), normalize(-mv.xyz)));
+  gl_Position = projectionMatrix * mv;
+}
+`
+const KNOT_VERT = /* glsl */`
+uniform vec3 uPts[${POINTS}];
+uniform float uR;
+uniform float uOn;
+varying float vFace;
+varying float vS;
+void main() {
+  vS = ${(ROPE / (POINTS - 1)).toFixed(4)};
+  vec4 mv = modelViewMatrix * vec4(uPts[${ROPE}] + position * uR * uOn, 1.0);
+  vFace = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)));
   gl_Position = projectionMatrix * mv;
 }
 `
@@ -90,7 +105,8 @@ const tubeGeo = (): BufferGeometry => {
       if (k === POINTS - 1) continue
       const a = k * SIDES + s
       const b = k * SIDES + (s + 1) % SIDES
-      index.push(a, b, a + SIDES, b, b + SIDES, a + SIDES)
+      // (Wound to face out: the shader turns the ring the other way round the curve)
+      index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES)
     }
   }
   tube = new BufferGeometry()
@@ -99,6 +115,9 @@ const tubeGeo = (): BufferGeometry => {
   tube.setIndex(index)
   return tube
 }
+
+let ball: BufferGeometry | null = null
+const knotGeo = (): BufferGeometry => (ball ??= new IcosahedronGeometry(1, 2))
 
 const _a = new Vector3()
 const _u = new Vector3()
@@ -134,6 +153,11 @@ export class PlasmaLasso {
       this.mats.push(mat)
       this.root.add(m)
     }
+    const knot = new ShaderMaterial({ uniforms: { ...this.shared, uR: { value: KNOT } }, vertexShader: KNOT_VERT, fragmentShader: CORD_FRAG, toneMapped: false })
+    const k = new Mesh(knotGeo(), knot)
+    k.frustumCulled = false
+    this.mats.push(knot)
+    this.root.add(k)
     this.root.visible = false
   }
 

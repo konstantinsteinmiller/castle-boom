@@ -27,7 +27,7 @@ export const CUT = {
     { id: 's-flameWave', bars: 1, skip: 2, vo: [vo('n2', 0.5)] },
     { id: 'b-blaze', bars: 1.5, skip: 1, flash: 0.08 },
     { id: 'b-volt', bars: 1, skip: 1.5, flash: 0.1 },
-    { id: 'w-side', bars: 1, skip: 2, flash: 0.08 },
+    { id: 'w-duel', bars: 1, skip: 6.75, flash: 0.08 },
     { id: 'r-volt-20', bars: 1, flash: 0.08 },
     { id: 'f-icegolem', bars: 1.5, skip: 1, flash: 0.1, vo: [vo('f2', 0.5)] },
     { id: 'm-volt', bars: 1, skip: 1.5, flash: 0.08 },

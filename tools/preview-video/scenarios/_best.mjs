@@ -348,12 +348,15 @@ export const ride = (sector, { at = 0.4, lead = 1800, look, weapon = 'thunderArc
 })
 
 /**
- * The red hero's duel with the Steel Hound in the tutorial's round hall, from
- * the moment `when` ('giga': his last shot loads up; 'lasso', 'hop': he is at
- * it; a number: this many seconds in). `side` 0 = through Flux's eyes, else a
- * camera beside the line between the two, that far off it (its sign: the side).
+ * The end of the red hero's duel with the Steel Hound in the tutorial's round
+ * hall, staged: he at `he`, the hound at `foe` (m, from the hall's middle; he
+ * stands in the middle of a cell), and it begins on `from`: his last lasso
+ * ('lasso'), or the biggest shot he has ('giga'). A camera rides along: `az`
+ * (degrees) round the two from right behind him, `d` m off the spot between
+ * them (`mid`: 0 = him, 1 = the hound), `high` m up, looking `at` m up, `turn`
+ * degrees a second. `up`: other numbers for an upright picture.
  */
-export const showFight = ({ when = 1, side = 0, high = 1.4, push = 0, dur = 3 }) => ({
+export const duelEnd = ({ from = 'lasso', he = [-1.5, -1.5], foe = [3.9, -1.5], az = 62, d = 5.6, high = 0.8, at = 1.45, mid = 0.5, lens = 52, turn = 4, up = {} }) => ({
   async stage(ctx) {
     await boot(ctx, { level: 'tutorial', sector: 'scrapyard' })
     await hands(ctx)
@@ -363,38 +366,68 @@ export const showFight = ({ when = 1, side = 0, high = 1.4, push = 0, dur = 3 })
       const q = m.map.round[0]
       t.tp(q.x - q.r + 1.6, 13.5)
       t.clearAdds(60)
-      // Vex's spy cams keep an eye on Flux: never in front of the lens.
       for (const c of m.life?.cams ?? []) { c.caught = true; c.flare && (c.flare.visible = false); c.e.offstage = true; c.e.x = c.e.px = -90 }
       m.combat.target = null
-      window.__h.eye([q.x + 4, 1.2, 14], 20, 0)
     })
-    await until(ctx, (when) => {
-      const c = window.__trailer.m().crimson
-      if (!c || c.t < 0) return false
-      return typeof when === 'number' ? c.t >= when : when === 'giga' ? c.he.giga : when === 'hop' ? c.he.mode === 'hop' && c.t > 1 : c.he.arm === when
-    }, when, 20_000)
-    await T(ctx, ([side, high, push, dur]) => {
+    await until(ctx, () => { const c = window.__trailer.m().crimson; return c && c.t >= 0.2 && c.foes[0].state !== 'dead' }, undefined, 20_000)
+    const where = await T(ctx, ([o, up]) => {
       const t = window.__trailer
-      const c = t.m().crimson
-      t.hold(true)
-      if (!side) return
+      const m = t.m()
+      const q = m.map.round[0]
+      const c = m.crimson
       const he = c.he
       const e = c.foes[0]
-      const l = Math.hypot(e.x - he.x, e.z - he.z) || 1
-      const [nx, nz] = [-(e.z - he.z) / l, (e.x - he.x) / l]
-      const [mx, mz] = [he.x * 0.55 + e.x * 0.45, he.z * 0.55 + e.z * 0.45]
-      const at = (d) => [mx + nx * d, high, mz + nz * d, mx, 1.3, mz]
-      const d = Math.sign(side) * Math.max(Math.abs(side), l * 0.62 + 1.5)
-      window.__cam = [at(d), at(d - Math.sign(side) * push), dur]
-      t.cam(window.__cam[0])
-    }, [side, high, push, dur])
+      if (window.innerHeight > window.innerWidth) Object.assign(o, up)
+      const cz = (q.z0 + q.z1) / 2
+      // The next lesson's hologram comes up as soon as it is over: not in this film.
+      for (const h of m.holos) h.holo.root.visible = false
+      m.holos.length = 0
+      // Both to their places; the hound on its feet, minding him.
+      he.drop?.()
+      he.stand(he.nearest(q.x + o.he[0], cz + o.he[1]))
+      e.x = e.px = q.x + o.foe[0]
+      e.z = e.pz = cz + o.foe[1]
+      e.yaw = e.pyaw = Math.atan2(he.x - e.x, he.z - e.z)
+      e.state = 'stun'
+      e.st = 0
+      e.stunT = 9
+      e.stunAge = 0
+      e.leap = null
+      e.hp = Math.round(e.maxHp * 0.3)
+      he.foe = e
+      c.t = 5
+      he.finish = true
+      he.lassoed = o.from === 'giga'
+      he.yaw = Math.atan2(e.x - he.x, e.z - he.z)
+      he.begin(e)
+      window.__h.lens(o.lens)
+      let s = null
+      let t0 = 0
+      const ride = () => {
+        requestAnimationFrame(ride)
+        const now = performance.now() / 1000
+        t0 ||= now
+        // (He is off over the walls when it is done: the camera stays with the wreck)
+        const k = s && he.mode !== 'away' && he.y > 1.4 ? 0 : s ? 0.12 : 1
+        const w = { x: he.x + (e.x - he.x) * o.mid, z: he.z + (e.z - he.z) * o.mid, a: Math.atan2(he.z - e.z, he.x - e.x) }
+        // (The pup would walk into the picture; no mark over a machine Flux is not at)
+        const pup = m.life?.pup
+        const body = pup?.root ?? pup?.rig?.root
+        if (body) body.visible = false
+        m.combat.target = null
+        s = s ? { x: s.x + (w.x - s.x) * k, z: s.z + (w.z - s.z) * k, a: s.a } : w
+        const a = s.a + ((o.az + o.turn * (window.__rideOn ? now - t0 : 0)) * Math.PI) / 180
+        if (!window.__rideOn) t0 = now
+        t.cam([s.x + Math.cos(a) * o.d, o.high, s.z + Math.sin(a) * o.d, s.x, o.at, s.z])
+      }
+      ride()
+      t.hold(true)
+      return { hall: [q.x, q.z0, q.z1, q.r], he: [he.x, he.y, he.z], perches: he.perches.filter((p) => p.top).map((p) => [p.x - q.x, p.y, p.z - cz]), props: m.nav.props.filter((p) => Math.abs(p.x - q.x) < q.r && Math.abs(p.z - cz) < q.r + 6).map((p) => [+(p.x - q.x).toFixed(1), +(p.z - cz).toFixed(1), p.r]) }
+    }, [{ from, he, foe, az, d, high, at, mid, lens, turn }, up])
+    ctx.log.step('duel ' + JSON.stringify(where))
   },
   async play(ctx) {
-    await T(ctx, () => {
-      const t = window.__trailer
-      t.hold(false)
-      if (window.__cam) t.camMove(...window.__cam)
-    })
+    await T(ctx, () => { window.__rideOn = true; window.__trailer.hold(false) })
   }
 })
 
@@ -930,11 +963,8 @@ export const SHOTS = {
   'r-rotor': ride('rotor', { at: 0.4, look: 'track' }),
   'r-drill': ride('drill', { at: 0.35, look: 'track' }),
   'r-blaze': ride('blaze', { at: 0.4, look: 'track' }),
-  'w-glass': showFight({ when: 0.6 }),
-  'w-giga': showFight({ when: 'giga', side: 5 }),
-  'w-face': showFight({ when: 'giga', side: -4.6, high: 1.1, push: 0.6, dur: 3.4 }),
-  'w-side': showFight({ when: 'giga', side: 6.4, high: 1.6, dur: 3.4 }),
-  'w-leap': showFight({ when: 'hop', side: 6, high: 1.3 }),
+  'w-duel': duelEnd({ az: -62, d: 5, mid: 0.48, high: 0.7, up: { foe: [3.1, -1.5], az: 40, mid: 0.36, d: 5.8, lens: 52 } }),
+  'w-hound': duelEnd({ he: [-4.5, -1.5], foe: [3.2, 0], az: 145, mid: 0.6, d: 5, high: 0.9, lens: 50 }),
   'slide-top': slideTop,
   slide: slide(),
   'v-drop': shipDrop,
