@@ -36,15 +36,10 @@
 //
 // ── Where the ticks live ──
 //
-// `localStorage` on inspector.poki.dev, keyed `poki-<versionId>`. Not Poki's
-// server. Run this from a throwaway Chrome profile and the whole pass
-// evaporates when the browser exits — which is why the pipeline insists on the
-// persistent profile.
-//
-// They are not fully durable even then. Measured: 25 ticked, tab closed, a fresh
-// tab on the same version came back showing 14 — stable, not a mid-load
-// artifact. So review in the tab the pass used (--keep), or re-run --qa-only
-// immediately before reviewing.
+// On Poki's server, one save of the whole list per click, and some rows stay
+// locked until the Inspector has seen their event: `lib/checklist.mjs` ticks
+// the list for good and checks the saved copy. (`localStorage` keeps only
+// which rows are unlocked.)
 //
 // ── Why the probe is installed through waitForDebuggerOnStart ──
 //
