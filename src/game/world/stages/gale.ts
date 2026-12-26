@@ -249,6 +249,10 @@ export const generateSkyDocks = (seed: number): MapData => {
   island(19, 27, 21, 32, 0)
   b.checkpoint(11, 29, YAW_PX, [[11, 29], [11, 30]])
   b.checkpoint(20, 29, YAW_PX, cells(19, 27, 21, 32))
+  // The last hall's guard at the boss door (#246): a champion Bulwark on the one
+  // side of the way in, a champion Guardroid on the other.
+  b.foe('ground', 21, 28, YAW_NX, [19, 27, 21, 32], undefined, 'bulwark', undefined, undefined, { champion: true })
+  b.foe('ground', 21, 31, YAW_NX, [19, 27, 21, 32], undefined, 'brute', undefined, undefined, { champion: true })
   b.foe('flyer', 17, 29, YAW_NX, [11, 26, 21, 32], [0, L(0)])
   b.foe('flyer', 20, 31, YAW_NX, [11, 26, 21, 32], [0, STOREY])
   b.corridor(22, 29, 1, 0, 2, 0, true)

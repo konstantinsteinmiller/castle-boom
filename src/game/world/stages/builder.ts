@@ -1,8 +1,9 @@
+import { behindCurve } from '../roundRoom'
 import {
   CELL, Cell, Ramp, cellCenter, type MapData, type Room, type RoomRole, type Door, type Terrain, type SectionKind,
   type Ladder, type Lift, type Crusher, type RollerLane, type Checkpoint, type RewardSpot, type FoePost,
   type ChestSpot, type SecretSpec, type PitKind, type WindZone, type RailSpec, type WaveSpec, type VentSpec, type NavLink,
-  type IcePillar, type SlideBlock, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type NeonBridge, type NeonSwitch, type LeverSpec, type WindowSpec, type BlackoutSpec, type ChestLoot,
+  type IcePillar, type SlideBlock, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type FlySwitch, type NeonBridge, type NeonSwitch, type LeverSpec, type BlackoutSpec, type ChestLoot,
   type Pillar, type ClimbSpot, type CameoSpec, challengeSpot
 } from '../levelGen'
 
@@ -92,10 +93,9 @@ export class Builder {
   /** The final boss's stage rooms (`Terrain.bossStages`). */
   bossStages: number[] = []
   neonSwitches: NeonSwitch[] = []
+  flySwitches: FlySwitch[] = []
   /** Levers that stop a room's crushers (`Terrain.levers`). */
   levers: LeverSpec[] = []
-  /** Windows onto a show (`Terrain.windows`). */
-  windows: WindowSpec[] = []
   /** Rooms with a row of cranes over them (`Terrain.craneRooms`). */
   craneRooms: number[] = []
   /** Blue Rotor Drones held in the air, harmless (`Terrain.dummyDrones`). */
@@ -104,6 +104,7 @@ export class Builder {
   cameo: CameoSpec | null = null
   /** Rooms whose way out stays shut until their machines are down. */
   guards: number[] = []
+  bossGuard: Terrain['bossGuard']
   rails: RailSpec[] = []
   waves: WaveSpec[] = []
   vents: VentSpec[] = []
@@ -119,6 +120,10 @@ export class Builder {
   exit: MapData['exit'] | null = null
   /** The optional mini-boss room, if the map has one (`challengeRoom`). */
   challenge: MapData['challenge'] | null = null
+  /** Crates on cells of their own (`MapData.sideCrates`). */
+  sideCrates: NonNullable<MapData['sideCrates']> = []
+  /** Rooms with a round wall (`roundRoom`). */
+  round: NonNullable<MapData['round']> = []
   /** The sky shoot over a room, if the stage has one (#178). */
   skyShoot: MapData['skyShoot'] | null = null
   /** Round cover posts standing on the floor (`MapData.pillars`; `coverPillar`). */
@@ -410,6 +415,38 @@ export class Builder {
     return id
   }
 
+  /**
+   * A platform to stand on in a room: cells (i0, j0)–(i1, j1) raised to `y`,
+   * and its way up from foot cell (`way`), a ladder or (`kick`) a wall-kick
+   * shaft. Off the route: no path or trail climbs it. The way's index.
+   */
+  platform(i0: number, j0: number, i1: number, j1: number, y: number, way: { i: number; j: number; di: number; dj: number; kick?: boolean }): number {
+    const foot = this.floor[this.k(way.i, way.j)]!
+    this.level(i0, j0, i1, j1, y)
+    this.ladders.push({ i: way.i, j: way.j, di: way.di, dj: way.dj, y0: foot, y1: y, side: true, branch: true, ...(way.kick ? { kick: true } : {}) })
+    return this.ladders.length - 1
+  }
+
+  /**
+   * The last room gets a round wall (`world/roundRoom.ts`): two half circles as
+   * wide as the room, its four corner cells left out. Rows run past its
+   * width; `doorRows`: the rows its west and east doorways are on.
+   */
+  roundRoom(doorRows: { w: number; e: number }): void {
+    const m = this.rooms[this.rooms.length - 1]!
+    const r = m.w * CELL / 2
+    const x = m.x0 * CELL + r
+    const [i1, j1] = [m.x0 + m.w - 1, m.z0 + m.h - 1]
+    for (const [i, j] of [[m.x0, m.z0], [i1, m.z0], [m.x0, j1], [i1, j1]] as const) {
+      this.cell[this.k(i, j)] = Cell.Void
+      this.room[this.k(i, j)] = -1
+    }
+    this.round.push({
+      room: m.id, x, z0: m.z0 * CELL + r, z1: (j1 + 1) * CELL - r, r,
+      doors: [{ x: x - r, z: cellCenter(doorRows.w) }, { x: x + r, z: cellCenter(doorRows.e) }]
+    })
+  }
+
   /** A round cover post in the middle of cell (i, j) (`MapData.pillars`):
    *  solid, a shot or a beam stops at it (`hasLineOfSight`), no path
    *  through its cell; the level mesh stands it on the cell's floor. */
@@ -419,9 +456,16 @@ export class Builder {
 
   /** A bridge of light (`sim/stages/neon.ts`) at top `y` over the w × d
    *  cells from (i, j), which become pit: solid only while lit. */
-  bridge(i: number, j: number, y: number, w: number, d: number, o: Pick<NeonBridge, 'group' | 'period' | 'phase' | 'on' | 'pulse'>): void {
+  bridge(i: number, j: number, y: number, w: number, d: number, o: Pick<NeonBridge, 'group' | 'period' | 'phase' | 'on' | 'pulse' | 'fly'>): void {
     this.pits(i, j, i + w - 1, j + d - 1)
     this.neon.push({ i, j, y, w, d, ...o, room: this.room[this.k(i, j)]! })
+  }
+
+  /** A flying switch (#244) over cells a and b, `up` m above the floor `y`; its
+   *  number is what its bridges name (`NeonBridge.fly`). */
+  flySwitch(a: [number, number], c: [number, number], y: number, up: [number, number], loop: number, room: number): number {
+    this.flySwitches.push({ ax: cellCenter(a[0]), ay: y + up[0], az: cellCenter(a[1]), bx: cellCenter(c[0]), by: y + up[1], bz: cellCenter(c[1]), loop, room })
+    return this.flySwitches.length - 1
   }
 
   /** A crumbling slab (`sim/stages/crumble.ts`) at top `y` over the w × d
@@ -510,16 +554,17 @@ export class Builder {
   }
 
   /** A machine's post, leashed to a rectangle of cells (inclusive). */
-  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop' | 'returnMul' | 'hpMul' | 'dmgMul'>): void {
+  foe(role: FoePost['role'], i: number, j: number, yaw: number, box: [number, number, number, number], fly?: [number, number], kind?: FoePost['kind'], echo?: string, elite?: boolean, more?: Pick<FoePost, 'champion' | 'drop' | 'returnMul' | 'hpMul' | 'dmgMul' | 'perch'>): void {
     const [i0, j0, i1, j1] = box
     const pad = 0.75
     this.foes.push({
-      role, x: cellCenter(i), z: cellCenter(j), y: this.floor[this.k(i, j)]!, yaw, room: this.room[this.k(i, j)]!,
+      role, x: cellCenter(i), z: cellCenter(j), y: this.floor[this.k(i, j)]! + (more?.perch ?? 0), yaw, room: this.room[this.k(i, j)]!,
       leash: [i0 * CELL + pad, j0 * CELL + pad, (i1 + 1) * CELL - pad, (j1 + 1) * CELL - pad], fly,
       ...(kind ? { kind } : {}),
       ...(echo ? { echo } : {}),
       ...(elite ? { elite } : {}),
       ...(more?.champion ? { champion: true } : {}),
+      ...(more?.perch ? { perch: more.perch } : {}),
       ...(more?.drop ? { drop: more.drop } : {}),
       ...(more?.returnMul !== undefined ? { returnMul: more.returnMul } : {}),
       ...(more?.hpMul !== undefined ? { hpMul: more.hpMul } : {}),
@@ -556,7 +601,7 @@ export class Builder {
     if (o.W !== this.W || o.H + dj > this.H || dj < 0) throw new Error(`[builder] absorb: a ${o.W}×${o.H} layout does not fit ${dj} rows down in ${this.W}×${this.H}`)
     const lonely: Array<[string, number]> = [
       ['ladders', o.ladders.length], ['wind', o.wind.length], ['magnets', o.magnets.length], ['water', o.water.length], ['neon', o.neon.length],
-      ['neonSwitches', o.neonSwitches.length], ['levers', o.levers.length], ['rails', o.rails.length], ['waves', o.waves.length], ['icePillars', o.icePillars.length],
+      ['neonSwitches', o.neonSwitches.length], ['flySwitches', o.flySwitches.length], ['levers', o.levers.length], ['rails', o.rails.length], ['waves', o.waves.length], ['icePillars', o.icePillars.length],
       ['icicles', o.icicles.length], ['climbs', o.climbs.length], ['bossStages', o.bossStages.length], ['iceMask', o.iceMask ? 1 : 0], ['slideMask', o.slideMask ? 1 : 0],
       ['beam', o.beam ? 1 : 0], ['exit', o.exit ? 1 : 0], ['challenge', o.challenge ? 1 : 0], ['blackout', o.blackout ? 1 : 0]
     ]
@@ -802,10 +847,11 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
   if (b.magnets.length) terrain.magnets = b.magnets
   if (b.water.length) terrain.water = b.water
   if (b.guards.length) terrain.guards = b.guards
+  if (b.bossGuard) terrain.bossGuard = b.bossGuard
   if (b.neon.length) terrain.neon = b.neon
   if (b.neonSwitches.length) terrain.neonSwitches = b.neonSwitches
+  if (b.flySwitches.length) terrain.flySwitches = b.flySwitches
   if (b.levers.length) terrain.levers = b.levers
-  if (b.windows.length) terrain.windows = b.windows
   if (b.craneRooms.length) terrain.craneRooms = b.craneRooms
   if (b.dummyDrones.length) terrain.dummyDrones = b.dummyDrones
   if (b.cameo) terrain.cameo = b.cameo
@@ -835,6 +881,12 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
   if (b.beam) map.beam = b.beam
   if (b.exit) map.exit = b.exit
   if (b.challenge) map.challenge = b.challenge
+  if (b.sideCrates.length) map.sideCrates = b.sideCrates
+  if (b.round.length) {
+    map.round = b.round
+    // A cell whose middle a body cannot stand on is no way through
+    for (let j = 0; j < b.H; j++) for (let i = 0; i < b.W; i++) if (behindCurve(map, cellCenter(i), cellCenter(j))) navBlock[b.k(i, j)] = 1
+  }
   if (b.skyShoot) map.skyShoot = b.skyShoot
   return map
 }
@@ -910,15 +962,12 @@ export const mirrorX = (m: MapData): MapData => {
     }))
   }
   if (t.neon) terrain.neon = t.neon.map(n => ({ ...n, i: mi(n.i + n.w - 1) }))
+  if (t.flySwitches) terrain.flySwitches = t.flySwitches.map(s => ({ ...s, ax: X - s.ax, bx: X - s.bx }))
   if (t.blackout) terrain.blackout = { ...t.blackout }
   if (t.bossStages) terrain.bossStages = t.bossStages.slice()
   if (t.neonSwitches) {
     const side = { n: 'n', s: 's', e: 'w', w: 'e' } as const
     terrain.neonSwitches = t.neonSwitches.map(s => ({ ...s, i: mi(s.i), side: side[s.side] }))
-  }
-  if (t.windows) {
-    const side = { n: 'n', s: 's', e: 'w', w: 'e' } as const
-    terrain.windows = t.windows.map(s => ({ ...s, i: mi(s.i), side: side[s.side] }))
   }
   if (t.dummyDrones) terrain.dummyDrones = t.dummyDrones.map(d => ({ ...d, x: X - d.x }))
   if (t.cameo) {
@@ -969,6 +1018,7 @@ export const mirrorX = (m: MapData): MapData => {
     doors: m.doors.map(d => ({ ...d, i: mi(d.i), dir: (d.axis === 'x' ? -d.dir : d.dir) as 1 | -1 })),
     start: { x: X - m.start.x, z: m.start.z, yaw: -m.start.yaw },
     ...(m.exit ? { exit: { ...m.exit, pad: [mi(m.exit.pad[0]), m.exit.pad[1]] as [number, number] } } : {}),
+    ...(m.sideCrates ? { sideCrates: m.sideCrates.map(c => ({ ...c, i: mi(c.i), ox: -c.ox })) } : {}),
     ...(m.challenge ? { challenge: { ...m.challenge, at: [mi(m.challenge.at[0]), m.challenge.at[1]] as [number, number] } } : {}),
     ...(m.skyShoot ? { skyShoot: { ...m.skyShoot, x: X - m.skyShoot.x } } : {}),
     terrain

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Group, Scene } from 'three'
 import { CELL, Cell, cellCenter, type MapData } from '@/game/world/levelGen'
 import { createNav, floorAt, STEP_UP } from '@/game/world/nav'
-import { generateGlacier, SLIDE_BOARDS, SLIDE_PRIZE_UP } from '@/game/world/stages/cryo'
+import { generateGlacier, SLIDE_BLOCK_TOP, SLIDE_BOARDS, SLIDE_PRIZE_UP } from '@/game/world/stages/cryo'
 import { ClimbRun, walkBlend, type ClimbBody, type ClimbHost } from '@/game/sim/climb'
 import { slideFrom, SlideIceFeature, WAYS } from '@/game/sim/stages/slideIce'
 import { buildSlideBlocks, buildSlidePlates } from '@/game/models/stageProps/slideIce'
@@ -138,7 +138,9 @@ describe('the room and the way round it', () => {
     // One door on from each (the guards hold the first one found).
     for (const r of t.detours!) expect(m.doors.filter(d => d.from === r)).toHaveLength(1)
     // Longer than straight over the rink: three rooms and their corridors.
-    expect(t.foes.filter(f => t.sections[f.room] === 'slide')).toHaveLength(0)
+    // On the rink itself only the crate golem, asleep on a block of it (the drones come with his first step).
+    const rink = t.foes.filter(f => t.sections[f.room] === 'slide')
+    expect(rink.map(f => [f.kind, !!f.elite, f.perch])).toEqual([['golem', true, SLIDE_BLOCK_TOP]])
   })
 
   it('the plates are the only floor there, and nothing of the blocks lies in their plane', () => {
@@ -161,6 +163,8 @@ describe('sliding', () => {
     const host = hostFor(map)
     const run = new ClimbRun(host, 1)
     const f = run.features.find((x): x is SlideIceFeature => x instanceof SlideIceFeature)!
+    // (The drones over the ice: `iceGolem.test.ts`)
+    f.drones = true
     const foot = map.terrain!.slideFoot!
     const x = cellCenter(foot[0])
     const z = cellCenter(foot[1] - 2)

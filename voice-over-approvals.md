@@ -8,7 +8,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## English (en)
 
-362 files: 0 approved, 362 not yet approved, 0 rejected.
+364 files: 0 approved, 364 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.blaze.lava` | not yet approved | 6815a56fce |  |  |
 | `atlas.hint.blaze.leap` | not yet approved | 1367ba0522 |  |  |
 | `atlas.hint.blaze.vents` | not yet approved | a7421c0b8a |  |  |
+| `atlas.hint.cryo.flySwitch` | not yet approved | d0c1667a0b |  |  |
 | `atlas.hint.cryo.frost` | not yet approved | d6ab118a39 |  |  |
 | `atlas.hint.cryo.ice` | not yet approved | 267d33d6eb |  |  |
 | `atlas.hint.cryo.icicles` | not yet approved | 78035f3a9b |  |  |
@@ -219,6 +220,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.warn.flame` | not yet approved | a41911d7f4 |  |  |
 | `atlas.warn.gel` | not yet approved | 7893a65d40 |  |  |
 | `atlas.warn.gelFirst` | not yet approved | 5620239b32 |  |  |
+| `atlas.warn.iceGolem` | not yet approved | 5386c74320 |  |  |
 | `atlas.warn.ladder` | not yet approved | 03dc40687b |  |  |
 | `atlas.warn.noGel` | not yet approved | 3eb1d9940d |  |  |
 | `atlas.warn.pit` | not yet approved | 6fd9d2f7b6 |  |  |
@@ -377,7 +379,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## German (de)
 
-320 files: 0 approved, 320 not yet approved, 0 rejected.
+322 files: 0 approved, 322 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -421,6 +423,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.blaze.lava` | not yet approved | 8e6b694e22 |  |  |
 | `atlas.hint.blaze.leap` | not yet approved | e3d22a4d5d |  |  |
 | `atlas.hint.blaze.vents` | not yet approved | 5d55016389 |  |  |
+| `atlas.hint.cryo.flySwitch` | not yet approved | 9f6d8c1c64 |  |  |
 | `atlas.hint.cryo.frost` | not yet approved | 94eeaeb77e |  |  |
 | `atlas.hint.cryo.ice` | not yet approved | b4c957d7b2 |  |  |
 | `atlas.hint.cryo.icicles` | not yet approved | 4680c56f55 |  |  |
@@ -588,6 +591,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.warn.flame` | not yet approved | 8863f2684c |  |  |
 | `atlas.warn.gel` | not yet approved | 4054e7c6f7 |  |  |
 | `atlas.warn.gelFirst` | not yet approved | fb9b44bbfc |  |  |
+| `atlas.warn.iceGolem` | not yet approved | 1e259f5daa |  |  |
 | `atlas.warn.ladder` | not yet approved | f2656e9975 |  |  |
 | `atlas.warn.noGel` | not yet approved | 3716f78852 |  |  |
 | `atlas.warn.pit` | not yet approved | 93d559cd48 |  |  |

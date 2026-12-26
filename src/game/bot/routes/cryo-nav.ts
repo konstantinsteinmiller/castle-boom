@@ -6,7 +6,7 @@ import type { Ctx } from '../ctx'
  * The cryo route's planner: A* over the walk graph plus the stage's hops
  * (ladders, the shuttle, dash leaps), cells only, read from the map.
  */
-export type Hop = 'walk' | 'ladder' | 'lift' | 'leap'
+export type Hop = 'bridge' | 'walk' | 'ladder' | 'lift' | 'leap'
 export interface Step { from: number; to: number; kind: Hop }
 
 export const cellOf = (c: Ctx): number => Math.floor(c.p.z / CELL) * c.m.map.w + Math.floor(c.p.x / CELL)
@@ -24,7 +24,7 @@ const hopKind = (c: Ctx, a: number, b: number): Hop => {
   const fa = t.floor[a]!
   const fb = t.floor[b]!
   for (const l of t.links ?? []) {
-    if (l.from[1] * W + l.from[0] === a && l.to[1] * W + l.to[0] === b) return 'leap'
+    if (l.from[1] * W + l.from[0] === a && l.to[1] * W + l.to[0] === b) return l.kind === 'bridge' ? 'bridge' : 'leap'
   }
   void fa; void fb
   return 'lift'

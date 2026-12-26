@@ -17,6 +17,8 @@
 //                                             (cut-short.mjs, 720x1280; the options above apply)
 //   pnpm cinematic-trailer --shorts           the 2026-12 Shorts cut: 1080x1920 (dpr 3 over a
 //                                             360x640 phone), cut-shorts.mjs, ≤ 30 s
+//   pnpm cinematic-trailer --v3               the 2026-12 trailer (cut-v3.mjs)
+//   … --url http://localhost:2091 --shots a,b --record-only    one of several runs side by side
 //   … --cut <file.mjs>                        any other cut sheet (exploring: long takes + --sheet)
 //
 // A shot may start `skip` beats into its take (a fight opens on its hits, not
@@ -46,12 +48,14 @@ const argv = process.argv.slice(2)
 const has = (f) => argv.includes(f)
 const val = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null }
 // --v2: the human-style cut (cut-v2.mjs): a narrator and Flux speak, the pilot plays like a player.
-const V2 = has('--v2')
+// --v3: the 2026-12 cut (cut-v3.mjs): the sculpted bosses and the best moments of the game, same score and voices.
+const V3 = has('--v3')
+const V2 = has('--v2') || V3
 // --short: the 30 s portrait cut (cut-short.mjs), on the v2 score and voices.
 const SHORTS = has('--shorts')
 const SHORT = has('--short') || SHORTS
 const CUT_FILE = val('--cut')
-const { CUT, BAR_S, VOICE_DIR } = await import(CUT_FILE ? `./${CUT_FILE}` : SHORTS ? './cut-shorts.mjs' : SHORT ? './cut-short.mjs' : V2 ? './cut-v2.mjs' : './cut.mjs')
+const { CUT, BAR_S, VOICE_DIR } = await import(CUT_FILE ? `./${CUT_FILE}` : SHORTS ? './cut-shorts.mjs' : SHORT ? './cut-short.mjs' : V3 ? './cut-v3.mjs' : V2 ? './cut-v2.mjs' : './cut.mjs')
 const DRAFT = has('--draft')
 const ASSEMBLE = has('--assemble')
 const SHEET = has('--sheet')
@@ -66,8 +70,8 @@ const ORIENT = SHORT ? 'portrait' : 'landscape'
 const [W, H] = SHORTS ? (DRAFT ? [360, 640] : [1080, 1920]) : SHORT ? (DRAFT ? [360, 640] : [720, 1280]) : (DRAFT ? [960, 540] : [1920, 1080])
 // The Shorts cut films the same 360x640 phone layout at dpr 3 (native 1080x1920).
 const DPR = DRAFT ? 1 : SHORTS ? 3 : 2
-const NAME = SHORTS ? 'trailer-shorts' : SHORT ? 'trailer-short' : V2 ? 'trailer-v2' : 'trailer'
-const TAG = SHORTS ? '-shorts-1080x1920' : SHORT ? '-short-720x1280' : V2 ? '-v2' : ''
+const NAME = SHORTS ? 'trailer-shorts' : SHORT ? 'trailer-short' : V3 ? 'trailer-v3' : V2 ? 'trailer-v2' : 'trailer'
+const TAG = SHORTS ? '-shorts-1080x1920' : SHORT ? '-short-720x1280' : V3 ? '-v3' : V2 ? '-v2' : ''
 const WORK = join(ROOT, 'preview-videos', (WORK_NAME ?? NAME) + (DRAFT ? '-draft' : ''))
 const FINAL = DRAFT
   ? join(WORK, `mega-droid-cinematic-trailer${TAG}-draft.mp4`)
@@ -120,7 +124,8 @@ const dbGain = (db) => Math.pow(10, db / 20)
 
 // ── 1. Record ──
 mkdirSync(WORK, { recursive: true })
-const server = await startServer({
+// --url <server>: a dev server already up (several runs recording side by side share it).
+const server = val('--url') ? { url: val('--url'), stop: async () => {} } : await startServer({
   repoRoot: ROOT, port: config.server.port, mode: 'dev', command: config.server.command,
   args: config.server.args, env: config.server.env, readyTimeoutMs: config.server.readyTimeoutMs,
   log: { info: (m) => say(m), ok: (m) => say(m), warn: (m) => say('!', m), step: (m) => say(m) }
@@ -134,7 +139,7 @@ try {
     const dir = join(WORK, 'shots', s.id)
     const clip = join(dir, clipName)
     const want = !ASSEMBLE && (!ONLY || ONLY.includes(s.id))
-    if (!want && (existsSync(clip) || SHEET)) continue
+    if (!want && (existsSync(clip) || SHEET || (RECORD_ONLY && ONLY))) continue
     if (!want) throw new Error(`shot ${s.id} was never recorded — run without --assemble/--shots`)
     say(`── recording ${s.id} (${(s.frames / FPS).toFixed(2)} s)`)
     rmSync(dir, { recursive: true, force: true })
@@ -160,6 +165,8 @@ try {
     }
   }
   if (SHEET) { await shutdown(); process.exit(0) }
+  // One of several runs side by side: the assembling run renders the sound.
+  if (RECORD_ONLY && ONLY) { await shutdown(); say(`✓ ${ONLY.join(', ')}`); process.exit(0) }
 
   // ── 2. Sound effects, per shot, through the game's synth ──
   const { browser, close } = await launchBrowser({ log: { info: () => {}, ok: () => {}, warn: (m) => say('!', m) } })

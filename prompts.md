@@ -1211,3 +1211,20 @@ pasted image.)
 - 22:26 commit and push and deploy 3.0.4 to poki
 - 22:28 fix Vex's radio message covering the fight. in the cliff room in the tutorial level its enough to kill the hard hat and the big guard droid to spawn the middle bridge, remove the blue rotor drone with the big yellow arrow above it.
 - 22:51 change the second part of the volt Masters cart ride to not have it repeat too hardly, currently its 2 times the same track with the same enemies, make all enemies on that track have 40% less hp, so the player can actually shoot down all enemies in time with certenty, also the second part should place other enemies like the shielded guard droid and hardhats and violet rotor drones(all enemies with reduced damage and reduced hp, so they are not death sentence to the player). Do the same for the gale/rotor master level cart ride in the skies. do #245 afterwards.
+
+## 2026-12-26
+
+- 00:14 commit and push and deploy 3.0.5 to poki
+- 01:11 do #246
+- 01:12 and follow up with #244
+- 01:13 and follow up with #235 and #239 and #241 and finish up with #242.
+- 02:26 /btw what is the estimated time left?
+- 03:15 cut health of the elite version by 25% and the champion version by 10% of the ice golem. keep both. do #250 before the other fixes, so at max priority until the brave report was opened
+- 03:40 do #3d-finish, start with the screenshots in promotion/screens and add new screens of the absolute best moments of the game, this includes the cart rides, the slide puzzle, the boss fights, the vex ship cameo and the show-off fight with Crimson, the crate golem fight, the bullwark and ice-golem fight. maybe the trailer-v3 needs to include some of these best moments too (also showing dodging, perfect shots, overloaded shots and several special weapon bullet usages too to show varienty in the game)
+- 04:08 /btw what is the estimated time left?
+- 05:57 after your done, do #231, #234, and when those are done follow up with #236...#238
+- 14:34 do #243-x
+- 14:37 also do #3d-neon-8 for the C:\Users\konst\Documents\__p\mega-droid\promotion\neon neon covers
+- 14:49 do #3d-light-2 and #240: when the player is playing on ios on the crazygames website and rotates to the landscape, he gets this view[Image #44], the extra padding on the left is the Ios extra padding for correcting the camera island, but here it does not need that as the cg website already overcorrected that, can we find out if the environment is CG website and fix it for that case only? similarly when NOT in fullscreen on the mobile native Crazygames app[Image #45], the player sees a screen with padding left and right(IOS correction padding, but on the left side its wasted, as CG app adds that padding to the left side in landscape already and has an additional buttons bar that even takes more space away on the left, therefore the left correction is not needed for IOS native app, check how to identify its the IOS native app layout of CG and remove the left padding there, so the viewport is less squashed towards the middle there), the IOS CG app in fullscreen looks right:[Image #46]. simulate the IOS env somehow, either with a native simulator or otherwise to make this task verifyable, I will test with CG QA tool later to verify myself too.
+- 16:28 commit and push
+- 16:29 re-record the old glass-arena scenes for the trailer, shorts and screenshots before you publish them?

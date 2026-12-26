@@ -2,6 +2,7 @@ import { Group } from 'three'
 import type { Enemy, World } from '../world'
 import { CELL, type Room } from '../../world/levelGen'
 import { moveCircle } from '../../world/nav'
+import { walkLevel } from '../leap'
 import { setTeleRing } from '../../fx/markers'
 import { PARRY_WINDOW, keepOffPlayer } from '../enemies'
 import { PLAYER_R, EYE_H } from '../constants'
@@ -33,10 +34,12 @@ export const faceTo = (e: Enemy, x: number, z: number, rate: number, dt: number)
 export const distToPlayer = (w: World, e: Enemy): number => Math.hypot(w.player.x - e.x, w.player.z - e.z)
 
 const _o: [number, number] = [0, 0]
-/** Move by (dx, dz) against the walls; the share of the move it made. */
+/** Move by (dx, dz) against the walls, and the sides and edges of what stands
+ *  higher or lower in its room; the share of the move it made. */
 export const moveBody = (w: World, e: Enemy, dx: number, dz: number): number => {
   const want = Math.hypot(dx, dz)
   if (want < 1e-6) return 1
+  if (w.map.terrain && e.def.fly === 0 && !e.buried) return walkLevel(w, e, dx, dz)
   moveCircle(w.nav, e.x, e.z, dx, dz, e.def.radius, _o)
   const got = Math.hypot(_o[0] - e.x, _o[1] - e.z)
   e.x = _o[0]

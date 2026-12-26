@@ -81,6 +81,9 @@ export const BRUTE_BONES: BoneList = [
   ['padR', 'chest', [0.62, 0.22, 0]]
 ]
 
+/** The Ice Golem: the Brute's, and a jaw to breathe frost through. */
+export const ICE_BONES: BoneList = [...BRUTE_BONES, ['jaw', 'head', [0, 0.03, 0.02]]]
+
 /** The Steel Hound: thigh, shin and paw to a leg, a tail of three. */
 export const HOUND_BONES: BoneList = [
   ['root', null, [0, 0, 0]],

@@ -262,7 +262,7 @@ onUnmounted(() => offTicker?.())
   --bw: clamp(14px, 3.4vmin, 22px)
   --gap: clamp(3px, 0.8vmin, 6px)
   position: absolute
-  left: calc(env(safe-area-inset-left, 0px) + clamp(8px, 2.2vmin, 18px))
+  left: calc(var(--safe-left) + clamp(8px, 2.2vmin, 18px))
   top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px))
   display: flex
   flex-direction: column

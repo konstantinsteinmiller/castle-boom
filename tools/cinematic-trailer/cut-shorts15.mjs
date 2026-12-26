@@ -39,10 +39,10 @@ export const VARIANTS = [
     shots: [
       { id: 'shatter', at: 0.6, bars: 1.5, vo: [nv('n4', 0.5)] },
       { id: 'shatter', at: 3.3, bars: 1, flash: 0.08 },
-      { id: 'neonboss', at: 2.9, bars: 1, flash: 0.08 },
-      { id: 'blazefight', at: 0.8, bars: 1, flash: 0.08 },
-      { id: 'volt', at: 2.6, bars: 1, flash: 0.08 },
-      { id: 'gmcore', at: 0.4, bars: 1.25, flash: 0.1, whiteOut: 0.3 }
+      { id: 's-iceLance', at: 0.1, bars: 1, flash: 0.08 },
+      { id: 's-flameWave', at: 0.9, bars: 1, flash: 0.08 },
+      { id: 's-thunderArc', at: 0.1, bars: 1, flash: 0.08 },
+      { id: 'gm-kill', at: 2.2, bars: 1.25, flash: 0.1, whiteOut: 0.3 }
     ],
     captions: [
       { lines: ['BEAT A BOSS…'], from: 0, to: 1.3 * B, y: 0.18 },
@@ -57,14 +57,14 @@ export const VARIANTS = [
     key: 'B', slug: 'boss-rush',
     score: score(20), levels: LV,
     shots: [
-      { id: 'blazefight', at: 4.3, bars: 0.75, vo: [nv('n2', 0.25)] },
-      { id: 'neonboss', at: 2.9, bars: 0.75, flash: 0.07 },
-      { id: 'rotorboss', at: 2.9, bars: 0.75, flash: 0.07 },
-      { id: 'volt', at: 2.6, bars: 0.75, flash: 0.07 },
-      { id: 'challenge', at: 0.5, bars: 0.75, flash: 0.07 },
-      { id: 'golem', at: 2.2, bars: 0.75, flash: 0.07 },
-      { id: 'vex', at: 0.8, bars: 0.75, flash: 0.07 },
-      { id: 'prism', at: 0.3, bars: 0.75, flash: 0.07 },
+      { id: 'b-blaze', at: 0.7, bars: 0.75, vo: [nv('n2', 0.25)] },
+      { id: 'b-neon', at: 0.8, bars: 0.75, flash: 0.07 },
+      { id: 'b-rotor', at: 0.8, bars: 0.75, flash: 0.07 },
+      { id: 'b-volt', at: 0.8, bars: 0.75, flash: 0.07 },
+      { id: 'm-volt', at: 0.6, bars: 0.75, flash: 0.07 },
+      { id: 'f-icegolem', at: 0.6, bars: 0.75, flash: 0.07 },
+      { id: 'x-vex', at: 0.1, bars: 0.75, flash: 0.07 },
+      { id: 'gm-head', at: 1.6, bars: 0.75, flash: 0.07 },
       { id: 'gmrise', at: 4.4, bars: 0.75, flash: 0.1, whiteOut: 0.25 }
     ],
     captions: [
@@ -80,12 +80,12 @@ export const VARIANTS = [
     key: 'C', slug: 'browser-game',
     score: score(12), levels: LV,
     shots: [
-      { id: 'rotor', at: 0, bars: 1.25, vo: [nv('f1', 1)] },
-      { id: 'gmrise', at: 2.6, bars: 1.5, flash: 0.08 },
-      { id: 'prism', at: 0.3, bars: 1, flash: 0.08 },
-      { id: 'brawl', at: 0.4, bars: 1, flash: 0.08 },
-      { id: 'neonboss', at: 2.9, bars: 1, flash: 0.08 },
-      { id: 'gmcore', at: 0.4, bars: 1, flash: 0.1, whiteOut: 0.3 }
+      { id: 'r-volt-20', at: 0, bars: 1.25, vo: [nv('f1', 1)] },
+      { id: 'w-side', at: 0.9, bars: 1.5, flash: 0.08 },
+      { id: 'gm-arms', at: 0.4, bars: 1, flash: 0.08 },
+      { id: 's-flameWave', at: 0.9, bars: 1, flash: 0.08 },
+      { id: 'b-neon', at: 0.8, bars: 1, flash: 0.08 },
+      { id: 'gm-kill', at: 2.6, bars: 1, flash: 0.1, whiteOut: 0.3 }
     ],
     captions: [
       { lines: ['THIS RUNS IN YOUR', 'BROWSER?! 🤯'], from: 0, to: 2.75 * B, y: 0.19 },
@@ -99,11 +99,11 @@ export const VARIANTS = [
     key: 'D', slug: 'charge-shot',
     score: score(28), levels: LV,
     shots: [
-      { id: 'brawl', at: 0, bars: 1.5 },
-      { id: 'golem', at: 1.9, bars: 1.25, flash: 0.08, vo: [nv('f2', 1)] },
-      { id: 'challenge', at: 0.4, bars: 1, flash: 0.08 },
-      { id: 'prism', at: 0.3, bars: 1, flash: 0.08 },
-      { id: 'gmcore', at: 0.2, bars: 2, flash: 0.1, whiteOut: 0.35 }
+      { id: 'overload', at: 0.2, bars: 1.5 },
+      { id: 'g-crane', at: 1.7, bars: 1.25, flash: 0.08, vo: [nv('f2', 1)] },
+      { id: 'b-gale', at: 0.8, bars: 1, flash: 0.08 },
+      { id: 'm-tide', at: 0.8, bars: 1, flash: 0.08 },
+      { id: 'gm-kill', at: 0.9, bars: 2, flash: 0.1, whiteOut: 0.35 }
     ],
     captions: [
       { lines: ['WAIT FOR THE', 'CHARGE SHOT… 💥'], from: 0, to: 1.5 * B, y: 0.19 },
@@ -114,16 +114,16 @@ export const VARIANTS = [
     endCard: CARD
   },
 
-  // ── 5. Comment bait: four bosses, four elements, pick one.
+  // ── 5. Comment bait: four weapons, four elements, pick one.
   {
     key: 'E', slug: 'pick-your-weapon',
     score: score(36), levels: LV,
     shots: [
-      { id: 'blazefight', at: 0.8, bars: 1.5 },
-      { id: 'shatter', at: 0.6, bars: 1.5, flash: 0.08 },
-      { id: 'volt', at: 2.3, bars: 1.5, flash: 0.08 },
-      { id: 'rotorboss', at: 2.6, bars: 1, flash: 0.08 },
-      { id: 'gmcore', at: 0.4, bars: 1.25, flash: 0.1, whiteOut: 0.3 }
+      { id: 's-flameWave', at: 0.1, bars: 1.5 },
+      { id: 's-iceLance', at: 0.1, bars: 1.5, flash: 0.08 },
+      { id: 's-thunderArc', at: 0.1, bars: 1.5, flash: 0.08 },
+      { id: 's-galeGuard', at: 0.1, bars: 1, flash: 0.08 },
+      { id: 'gm-kill', at: 2.2, bars: 1.25, flash: 0.1, whiteOut: 0.3 }
     ],
     captions: [
       { lines: ['STEAL ONE WEAPON.', '*WHICH ONE? 👇'], from: 0, to: 1.5 * B, y: 0.19 },
@@ -169,10 +169,10 @@ export const VARIANTS = [
     key: 'G', slug: 'spoiler-final-boss',
     score: score(40), levels: LV,
     shots: [
-      { id: 'vex', at: 0.6, bars: 1.5 },
+      { id: 'x-vex', at: 0.1, bars: 1.5 },
       { id: 'gmrise', at: 0.4, bars: 2.5, flash: 0.1, vo: [{ line: 'vex_laugh_maniacal', beat: 1, gain: 0.8 }] },
-      { id: 'prism', at: 0.3, bars: 1, flash: 0.08, vo: [nv('f3', 0.5)] },
-      { id: 'gmcore', at: 0.4, bars: 1.75, flash: 0.1, whiteOut: 0.35 }
+      { id: 'gm-head', at: 1.5, bars: 1, flash: 0.08, vo: [nv('f3', 0.5)] },
+      { id: 'gm-kill', at: 1.35, bars: 1.75, flash: 0.1, whiteOut: 0.35 }
     ],
     captions: [
       { lines: ['⚠️ SPOILER ⚠️', 'YOU BEAT DR. VEX…'], from: 0, to: 1.5 * B, y: 0.19, edge: RED },
@@ -188,7 +188,7 @@ export const VARIANTS = [
     score: score(44), levels: { ...LV, music: -22 },
     shots: [
       // The last charge shot into the Grand Master's core, to white.
-      { id: 'gmcore', at: 0.4, bars: 1.25, whiteOut: 0.35 },
+      { id: 'gm-kill', at: 2.2, bars: 1.25, whiteOut: 0.35 },
       // The white ring rolls out; the relays come home in their colours.
       { id: 'ending', at: 9.4, bars: 1.25, flash: 0.12 },
       // In the lab the ice lets go of Gauss's capsule (Pip: the thaw).

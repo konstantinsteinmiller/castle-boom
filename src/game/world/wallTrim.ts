@@ -30,6 +30,8 @@ export const trimPick = (n: number): boolean => (n * TRIM_KEEP) % 5 < TRIM_KEEP
 export const wallTrim = (
   walls: readonly InkWall[], keep: (owner: number) => boolean, colors: { trim: string; pilaster: string }, snowy = false
 ): Map<number, BufferGeometry[]> => {
+  // (A round room's pieces bring their own, `climbMesh.ts`)
+  walls = walls.filter(w => !w.soft)
   const out = new Map<number, BufferGeometry[]>()
   const add = (o: number, g: BufferGeometry): void => {
     const l = out.get(o)

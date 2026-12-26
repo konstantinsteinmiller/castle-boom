@@ -17,8 +17,9 @@ import {
  * pauldrons, a long golden mane, a green brow gem, finned thruster pack. Like
  * Flux he fights with an ARM CANNON (Flux's own barrel, bigger, in crimson):
  * charged shots and the Core Masters' weapons copied the way Flux copies
- * them; the left arm carries a shield that parries. Seen only through a
- * window (`sim/stages/windowShow.ts`); nothing of him is a machine in the sim.
+ * them; the left arm carries a shield that parries. He fights beside Flux
+ * (`sim/crimson.ts`, `sim/crimsonRooms.ts`); no machine, and nobody's target
+ * but theirs.
  */
 
 export const RIVAL_COLORS = {
@@ -40,7 +41,7 @@ export const RIVAL_HEAD = 0.65
 /** The skull's centre over the neck, at Flux's size (`hero.ts`). */
 const HC = 0.345
 
-/** What the choreography tells the pose (`world/showFight.ts`). All 0..1 unless said. */
+/** What the fight tells the pose (`sim/crimson.ts`). All 0..1 unless said. */
 export interface RivalPose {
   /** Running, and the gait phase (rad). */
   run: number

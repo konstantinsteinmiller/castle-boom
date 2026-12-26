@@ -1,4 +1,5 @@
 import { CELL, Cell, Ramp, type MapData } from './levelGen'
+import { behindCurve, holdInCurve } from './roundRoom'
 
 /**
  * ─── Navigation on the cell grid ─────────────────────────────────────────────
@@ -277,6 +278,7 @@ const resolveBodyWalls = (nav: Nav, x: number, z: number, r: number, feet: numbe
   }
   _res[0] = px
   _res[1] = pz
+  if (map.round) holdInCurve(map, r, _res)
 }
 
 const _box: [number, number] = [0, 0]
@@ -404,7 +406,7 @@ export const isSolidCell = (nav: Nav, i: number, j: number): boolean => {
 }
 
 export const isSolidAt = (nav: Nav, x: number, z: number): boolean =>
-  isSolidCell(nav, Math.floor(x / CELL), Math.floor(z / CELL))
+  isSolidCell(nav, Math.floor(x / CELL), Math.floor(z / CELL)) || (!!nav.map.round && behindCurve(nav.map, x, z))
 
 /**
  * Move a circle by (dx, dz) and resolve against solid cells and pillars.
@@ -531,6 +533,7 @@ const resolveCells = (nav: Nav, x: number, z: number, r: number): void => {
   }
   _res[0] = px
   _res[1] = pz
+  if (nav.map.round) holdInCurve(nav.map, r, _res)
 }
 
 /** The part of the push-out after the cells: pillars, props, closed door
@@ -631,6 +634,8 @@ const cornerPostHit = (nav: Nav, i: number, j: number, ax: number, az: number, d
  * it, and so do the posts on wall corners and doorways (`Nav.posts`).
  */
 export const hasLineOfSight = (nav: Nav, ax: number, az: number, bx: number, bz: number): boolean => {
+  // (A round room bulges out all round: only an end behind its wall is out of sight)
+  if (nav.map.round && (behindCurve(nav.map, bx, bz) || behindCurve(nav.map, ax, az))) return false
   let i = Math.floor(ax / CELL)
   let j = Math.floor(az / CELL)
   const ti = Math.floor(bx / CELL)

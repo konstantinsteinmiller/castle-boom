@@ -4,8 +4,12 @@
  * `_shots.mjs`. `stage` runs in real time and is not recorded; `play` is the
  * shot on camera.
  */
-import { SHOTS } from './_shots.mjs'
+import { SHOTS as FIRST } from './_shots.mjs'
+import { SHOTS as BEST } from './_best.mjs'
 import { play, startAudioLog } from './_drive.mjs'
+
+/** Every shot: the first trailers' and the best moments (2026-12). */
+const SHOTS = { ...FIRST, ...BEST }
 
 /**
  * Portrait takes (the Shorts cut) get a longer lens: the game widens a phone's
@@ -17,7 +21,8 @@ const PORTRAIT_LENS = 76
 const lens = (ctx) => ctx.evaluate((fov) => {
   const m = window.__trailer.m()
   const cam = m?.camera
-  if (!cam || cam.aspect >= 1) return
+  // (A best-moment shot has its own lens on already.)
+  if (!cam || cam.aspect >= 1 || window.__lens) return
   cam.fov = fov
   cam.updateProjectionMatrix()
   // Particles are sized in pixels from the lens.

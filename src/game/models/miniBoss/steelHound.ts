@@ -72,11 +72,14 @@ export interface HoundPose {
   /** A hit's jolt; stunned. */
   flinch: number
   daze: number
+  /** Its jaws wide open and its head up, coming down on its prey; then shut on it, its head tearing. */
+  bite: number
+  snap: number
 }
 
 export const newHoundPose = (): HoundPose => ({
   run: 0, phase: 0, crouch: 0, lunge: 0, inhale: 0, breath: 0, howl: 0, heat: 1, dying: 0, time: 0,
-  fwd: 1, side: 0, bound: 0, brake: 0, look: 0, turn: 0, flinch: 0, daze: 0
+  fwd: 1, side: 0, bound: 0, brake: 0, look: 0, turn: 0, flinch: 0, daze: 0, bite: 0, snap: 0
 })
 
 /** Body (hips) height at rest (m). */
@@ -310,8 +313,8 @@ export const poseSteelHound = (rig: Rig, p: HoundPose): void => {
   const T = p.time
   const L = p.lunge
   const trot = sm(0, 0.6, p.run) * (1 - clamp(L, 0, 1))
-  const { crouch, inhale, breath, howl, brake, daze, dying, flinch } = p
-  const rest = clamp(1 - trot - L - crouch - inhale - breath - howl - brake - daze - dying * 2, 0, 1)
+  const { crouch, inhale, breath, howl, brake, daze, dying, flinch, bite, snap } = p
+  const rest = clamp(1 - trot - L - crouch - inhale - breath - howl - brake - daze - bite - snap - dying * 2, 0, 1)
   const ph = p.phase
   const c = TAU * p.bound
   // Dying: the fore legs give way, then the hind ones, and it goes over
@@ -342,18 +345,18 @@ export const poseSteelHound = (rig: Rig, p: HoundPose): void => {
   const nose = sm(0.6, 0.95, Math.sin(T * 0.39 + 4)) * rest
   const about = Math.sin(T * 0.47) + 0.5 * Math.sin(T * 1.13 + 2)
   const neck = 0.6 * nose + (0.2 + 0.05 * Math.sin(2 * ph - 1)) * trot + (0.36 - 0.1 * Math.sin(c - 2.26)) * L + 0.6 * crouch - 0.48 * inhale + 0.36 * breath -
-    0.6 * howl + 0.12 * brake + 0.1 * flinch + 0.5 * daze + 0.65 * d1
+    0.6 * howl + 0.12 * brake + 0.1 * flinch + 0.5 * daze + 0.65 * d1 - 0.62 * bite + 0.5 * snap
   const head = 0.35 * nose + 0.05 * Math.sin(T * 11) * nose - 0.03 * Math.sin(2 * ph - 1) * trot + 0.05 * crouch - 0.62 * inhale + 0.08 * breath -
-    (1.12 + 0.05 * Math.sin(T * 9)) * howl - 0.1 * brake + 0.25 * flinch + (0.5 + 0.08 * Math.sin(reel * 2)) * daze + 0.45 * d1
+    (1.12 + 0.05 * Math.sin(T * 9)) * howl - 0.1 * brake + 0.25 * flinch + (0.5 + 0.08 * Math.sin(reel * 2)) * daze + 0.45 * d1 - 0.5 * bite + 0.18 * snap
   const sweep = Math.sin(T * 5.2) * breath
   const side = clamp(p.look, -1.3, 1.3) * 0.5
   scaleBone(rig, 'neck', 1 + 0.07 * inhale)
   pose(rig, 'neck', neck - b.pitch, side + 0.16 * about * rest + 0.07 * sweep + 0.25 * p.turn + 0.28 * flinch + 0.3 * Math.sin(reel + 0.6) * daze, 0)
-  pose(rig, 'head', head - neck, side + 0.14 * about * rest + 0.12 * sweep + 0.2 * Math.sin(reel + 1) * daze,
-    0.07 * Math.sin(T * 0.9) * rest - b.roll * 0.8 + 0.22 * Math.sin(reel + 1.4) * daze - 0.25 * d2)
+  pose(rig, 'head', head - neck, side + 0.14 * about * rest + 0.12 * sweep + 0.2 * Math.sin(reel + 1) * daze + 0.42 * Math.sin(T * 34) * snap,
+    0.22 * Math.sin(T * 34 + 0.8) * snap + 0.07 * Math.sin(T * 0.9) * rest - b.roll * 0.8 + 0.22 * Math.sin(reel + 1.4) * daze - 0.25 * d2)
   // The jaw: a pant at rest, shut to stalk, wide for the breath and the howl
   const pant = (0.12 + 0.05 * Math.sin(T * 9)) * (1 - 0.8 * crouch)
-  pose(rig, 'jaw', Math.max(pant, 0.3 * L, 0.36 * inhale, (0.72 + 0.03 * Math.sin(T * 41)) * breath, 0.62 * howl, 0.4 * daze, 0.35 * flinch, 0.5 * d1), 0, 0)
+  pose(rig, 'jaw', (1 - snap) * Math.max(pant, 0.95 * bite, 0.3 * L * (1 - bite), 0.36 * inhale, (0.72 + 0.03 * Math.sin(T * 41)) * breath, 0.62 * howl, 0.4 * daze, 0.35 * flinch, 0.5 * d1), 0, 0)
 
   plantPaws(rig, p, b, trot)
 

@@ -91,6 +91,7 @@ export default {
     'shade': 'Gölge',
     'bulwark': 'Siper Droidi',
     'scrapling': 'Mini Hurdacı',
+    'iceGolem': 'Buz Golemi',
     'ember': 'Kor Cini',
     'mite': 'Sürünen Dron',
     'spotter': 'Projektör Dronu',
@@ -125,6 +126,7 @@ export default {
     'shade': 'Gölge | Gölge',
     'bulwark': 'Siper Droidi | Siper Droidi',
     'scrapling': 'Mini Hurdacı | Mini Hurdacı',
+    'iceGolem': 'Buz Golemi | Buz Golemi',
     'ember': 'Kor Cini | Kor Cinleri',
     'mite': 'Sürünen Dron | Sürünen Dron',
     'spotter': 'Projektör Dronu | Projektör Dronu',
@@ -826,6 +828,7 @@ export default {
       'bossSave': 'Sakın burada ölme!',
       'bossSaveGel': 'Bir şansın daha var, senin için bir can paketi kullandım!',
       'stalk': 'Burada olduğumuzu biliyor.',
+      'iceGolem': 'Buz golemi! Ateş buza karşı güçlüdür. Yak onu!',
       'noGel': 'Jel kalmadı. Riske girme.',
       'weLow': 'Silah enerjisi az. Kol topu bedava.',
       'weEmpty': 'Depo kurudu.',
@@ -968,6 +971,7 @@ export default {
         'icicles': 'Yerde gölgeler mi? Buz sarkıtları. Halkadan çık!',
         'pillar': 'Şu sütun çatlak. Ateş et, işte sana kestirme.',
         'slide': 'Kaygan buz! Ancak bir şeye çarpınca durursun. Ya da savaşarak dolan.',
+        'flySwitch': 'Uçan anahtarı vur, bir köprü yansın. Sadece bir an için, o yüzden koş!',
       },
       'volt': {
         // Rail Rush (volt stage)

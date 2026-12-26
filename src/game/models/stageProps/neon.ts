@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, NormalBlending,
   PlaneGeometry, ShaderMaterial, UniformsLib, Vector2, type BufferGeometry, type Side
 } from 'three'
-import { rbox, rcyl, xform, paint, merge } from '../kit'
+import { ell, rbox, rcyl, xform, paint, merge } from '../kit'
 import { buildWallTarget, type WallTarget } from './wallTarget'
 import { toonVC, outlineMat } from '../toon'
 
@@ -258,6 +258,30 @@ export const buildBridge = (len: number, wid: number, color: string, ends: [bool
 }
 
 export type SwitchMesh = WallTarget
+
+export interface FlySwitchMesh extends WallTarget { rotor: Mesh }
+
+let flyGeo: { body: BufferGeometry; rotor: BufferGeometry } | null = null
+/** A flying switch (#244): the switch's plate, facing +Z, hung under a small rotor. */
+export const buildFlySwitch = (color: string): FlySwitchMesh => {
+  flyGeo ??= {
+    body: merge([
+      xform(paint(ell(0.4, 0.42, 0.24), '#e9eef8'), [0, 0, -0.16]),
+      xform(paint(rcyl(0.07, 0.3, 0.02, 10, 1), '#4d566e'), [0, 0.64, -0.06]),
+      xform(paint(ell(0.13, 0.09, 0.13), '#2b3146'), [0, 0.8, -0.06]),
+      ...[-1, 1].map(s => xform(paint(rbox(0.16, 0.34, 0.12, 0.3, 6, 4), '#4d566e'), [s * 0.6, 0.06, -0.06], [0, 0, s * -0.25]))
+    ]),
+    rotor: merge([0, 1].map(k => xform(paint(rbox(1.3, 0.035, 0.13, 0.4, 8, 3), '#c9d0e0'), [0, k * 0.012, 0], [0.12, k * Math.PI / 2, 0])))
+  }
+  const m = buildWallTarget('power', color)
+  m.root.add(new Mesh(flyGeo.body, toonVC()))
+  const o = new Mesh(flyGeo.body, outlineMat(0.022))
+  o.renderOrder = -1
+  const rotor = new Mesh(flyGeo.rotor, toonVC())
+  rotor.position.set(0, 0.86, -0.06)
+  m.root.add(o, rotor)
+  return { ...m, rotor }
+}
 
 /** A light switch facing +Z (`wallTarget.ts`). */
 export const buildSwitch = (): SwitchMesh => buildWallTarget('power', NEON_A)

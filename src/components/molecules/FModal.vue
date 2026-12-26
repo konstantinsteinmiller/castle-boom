@@ -298,7 +298,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   // overflowing both edges (the ribbon was the part that got cut).
   justify-content: safe center
   // Room above for the ribbon's glow, on every screen.
-  padding: calc(clamp(0.6rem, 2vw, 1rem) + env(safe-area-inset-top, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + env(safe-area-inset-right, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + env(safe-area-inset-bottom, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + env(safe-area-inset-left, 0px))
+  padding: calc(clamp(0.6rem, 2vw, 1rem) + env(safe-area-inset-top, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + env(safe-area-inset-right, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + env(safe-area-inset-bottom, 0px)) calc(clamp(0.4rem, 2vw, 1rem) + var(--safe-left))
 
 .f-modal__backdrop
   position: absolute

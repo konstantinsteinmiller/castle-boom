@@ -334,6 +334,8 @@ export const FIDGET_LEN: Record<EnemyKind, readonly number[]> = {
   scrapling: [],
   // The Shield Trooper's: look-around, check gun, shield shrug, antenna twitch.
   bulwark: [2.6, 1.8, 1.2, 0.5],
+  // None: it stands and breathes (`miniBoss/icebreakerBrute.ts` poses it).
+  iceGolem: [],
   // None: it flickers and bobs (its pose's idle).
   ember: [],
   // None: it hovers, its fans hum and its lamp searches (its pose's idle).

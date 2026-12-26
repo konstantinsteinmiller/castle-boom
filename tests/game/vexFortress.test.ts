@@ -102,14 +102,14 @@ describe('generateVexFortress', () => {
     expect(mirrored.size).toBe(2)
   })
 
-  it('two guard halls: a Gatekeeper, then the Twin Masters, each with a checkpoint and a way out held', () => {
+  it('two guard halls: a Sentinel Prototype, then the Twin Masters, each with a checkpoint and a way out held', () => {
     const m = generateVexFortress(0)
     const t = m.terrain!
     expect(t.guards!.length).toBe(2)
     const [g1, g2] = t.guards!
     const in1 = t.foes.filter(f => f.room === g1)
     const in2 = t.foes.filter(f => f.room === g2)
-    expect(in1.map(f => f.kind)).toEqual(['gatekeeper'])
+    expect(in1.map(f => f.kind)).toEqual(['miniboss'])
     expect(in2.map(f => [f.kind, f.echo])).toEqual([['echo', 'blazeMaster'], ['echo', 'frostMaster']])
     for (const g of t.guards!) {
       expect(t.checkpoints.some(c => m.room[idx(m, c.x, c.z)] === g), `checkpoint in hall ${g}`).toBe(true)

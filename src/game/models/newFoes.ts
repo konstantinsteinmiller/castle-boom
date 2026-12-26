@@ -1,6 +1,6 @@
 import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, xform, type Rig, pose, poseAdd, nudge } from './kit'
 import { buildHero, buildHeroLite, animateHeroWalk, animateHeroHop, VEX_VISOR, FLUX_HEAD, type HeroBuildOpts } from './hero'
-import { deviceTier } from '@/game/engine/sceneTier'
+import { lightModels } from '@/game/engine/lightModels'
 import { perfFlag } from '@/use/perfVariants'
 import { fluxSculpt } from './figureRigs'
 import type { EnemyColors } from './enemies'
@@ -34,10 +34,10 @@ const SHADE_HILT = '#9aa3b8'
 const SHADE_LEGACY = perfFlag('shade-legacy')
 
 /** The Shade: Flux's rig in black (~41k triangles with its outline), and on a
- *  weak device a low-poly one on the same bones, at most 5k (owner,
- *  2026-12-22). `lite` forces either (tests). With Flux's sculpt here, his body
- *  in its colours (`fluxPaint.ts`), the lightest one on a weak device. */
-export const buildShade = (c: EnemyColors, lite = deviceTier() === 'weak' && !SHADE_LEGACY): Rig => {
+ *  weak device, or a medium one that struggles (`lightModels.ts`), a low-poly
+ *  one on the same bones, at most 5k (owner, 2026-12-22). `lite` forces either (tests). With Flux's sculpt here, his body
+ *  in its colours (`fluxPaint.ts`), the lightest one there. */
+export const buildShade = (c: EnemyColors, lite = lightModels() && !SHADE_LEGACY): Rig => {
   const colors = { main: c.main, accent: c.accent, buster: c.main, core: c.eye }
   const o: HeroBuildOpts = { saber: { blade: SHADE_BLADE, hilt: SHADE_HILT }, head: { main: c.main, visor: VEX_VISOR, lens: SHADE_LENS, halo: SHADE_HALO, glass: FLUX_HEAD.glass }, gloss: false }
   return fluxSculpt('shade')?.(colors, o) ?? (lite ? buildHeroLite(colors, o) : buildHero(colors, o))
@@ -46,7 +46,7 @@ export const buildShade = (c: EnemyColors, lite = deviceTier() === 'weak' && !SH
 /** What the Shade is doing, for its pose. */
 /** (`air` is a plain jump; `strike` the leap that comes down on Flux with
  *  the saber.) */
-export type ShadeAct = 'idle' | 'crouch' | 'air' | 'strike' | 'windup' | 'slash' | 'recover'
+export type ShadeAct = 'idle' | 'crouch' | 'air' | 'strike' | 'windup' | 'slash' | 'recover' | 'draw' | 'dash'
 
 /** The strike leap: the saber comes down over this last share of the flight. */
 const STRIKE_DOWN = 0.24
@@ -67,7 +67,33 @@ export const poseShade = (rig: Rig, act: ShadeAct, k: number, squash: number, ba
     poseAdd(rig, 'spine', 0.12 * m.walk, 0, 0)
   }
   // The saber arm (R: the cannon's arm, mirrored onto his right by the rig)
-  if (act === 'windup') {
+  if (act === 'draw') {
+    // Low on its legs, the saber drawn back to the hip, its point on him.
+    const u = Math.min(1, k * 2.2)
+    nudge(rig, 'hips', 0, -0.1 * u, 0)
+    poseAdd(rig, 'spine', 0.3 * u, 0, 0)
+    pose(rig, 'shoulderR', 0.7 * u, 0, 0.25)
+    pose(rig, 'elbowR', -0.95 * u, 0, 0)
+    pose(rig, 'chest', 0, 0.5 * u, 0)
+    pose(rig, 'shoulderL', -0.9 * u, 0, -0.3)
+  } else if (act === 'dash') {
+    // Laid into the run, the arm stretched out, the blade level ahead.
+    const u = Math.min(1, k * 5)
+    nudge(rig, 'hips', 0, -0.07 * u, 0.12 * u)
+    pose(rig, 'hips', 0.6 * u, 0, 0)
+    pose(rig, 'spine', 0.35 * u, 0, 0)
+    pose(rig, 'chest', 0.05 * u, -0.3 * u, 0)
+    pose(rig, 'head', -0.75 * u, 0.3 * u, 0)
+    // (The blade leaves the fist square to the forearm: with the body laid
+    // forward the arm hangs ahead of it, and the blade points down the lane.)
+    pose(rig, 'shoulderR', -1.25 * u, 0.3 * u, 0.12)
+    pose(rig, 'elbowR', 0.15 * u, 0, 0)
+    pose(rig, 'shoulderL', 0.75 * u, 0, -0.5)
+    pose(rig, 'hipL', -1.35 * u, 0, 0)
+    pose(rig, 'kneeL', 0.8 * u, 0, 0)
+    pose(rig, 'hipR', 0.35 * u, 0, 0)
+    pose(rig, 'kneeR', 0.5 * u, 0, 0)
+  } else if (act === 'windup') {
     // Drawn up and back over the shoulder, the body turned into it.
     pose(rig, 'shoulderR', -2.5 * k, 0.4 * k, 0.55 * k)
     pose(rig, 'elbowR', -0.7 * k - 0.2, 0, 0)

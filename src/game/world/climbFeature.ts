@@ -207,7 +207,7 @@ const mechanicRooms = (b: Builder): Map<string, number[]> => {
   for (const w of b.wind) add('wind', w.room)
   for (const m of b.magnets) add('magnet', m.room)
   for (const w of b.water) add('water', w.room)
-  for (const n of b.neon) add(n.pulse ? 'pulse' : n.group !== undefined ? 'switch' : 'blink', n.room)
+  for (const n of b.neon) add(n.pulse ? 'pulse' : n.fly !== undefined ? 'fly' : n.group !== undefined ? 'switch' : 'blink', n.room)
   for (const s of b.neonSwitches) add('switch', s.room)
   for (const r of b.rails) add('rail', r.room)
   for (const w of b.waves) add('wave', w.room)

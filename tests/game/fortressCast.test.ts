@@ -26,7 +26,7 @@ import type { SectorId } from '@/game/world/themes'
 const SEEDS = Array.from({ length: 16 }, (_, i) => (i * 2654435761 + 1013904223) >>> 0)
 /** The first draft's regular machines (the gates' mini-bosses left out). */
 const OLD_REGULAR = 26
-const MINI = new Set(['gatekeeper', 'echo'])
+const MINI = new Set(['miniboss', 'echo'])
 const cellOf = (m: MapData, x: number, z: number): [number, number] => [Math.floor(x / CELL), Math.floor(z / CELL)]
 
 describe('the Vex Fortress cast (#144)', () => {
@@ -41,6 +41,9 @@ describe('the Vex Fortress cast (#144)', () => {
     // The gates' mini-bosses: the Gatekeeper one and a half, the Twins twice.
     expect(stageFoeHpMul('fortress', { boss: false, kind: 'gatekeeper' })).toBe(1.5)
     expect(stageFoeHpMul('fortress', { boss: false, kind: 'echo' })).toBe(2)
+    // (Since #239 a Sentinel Prototype with the Gatekeeper's health.)
+    expect(stageFoeHpMul('fortress', { boss: false, mini: true, gate: true, kind: 'miniboss' })).toBe(1.5)
+    expect(stageFoeHpMul(undefined, { boss: false, mini: true, gate: true, kind: 'miniboss' })).toBe(1)
     // Vex, a challenge room's mini-boss and its brood.
     expect(stageFoeHpMul('fortress', { boss: true, kind: 'boss' })).toBe(1)
     expect(stageFoeHpMul('fortress', { boss: false, mini: true, kind: 'miniboss' })).toBe(1)
@@ -60,11 +63,12 @@ describe('the Vex Fortress cast (#144)', () => {
     const cast = await spawnClimb(m, table, 35)
     let regular = 0
     for (const e of cast) {
-      const base = createEnemy(e.kind, 35, e.x, e.z, e.room, { element: table.element, echo: e.echoOf ?? undefined }).maxHp
+      const base = e.gate ? createEnemy('gatekeeper', 35, e.x, e.z, e.room).maxHp : createEnemy(e.kind, 35, e.x, e.z, e.room, { element: table.element, echo: e.echoOf ?? undefined }).maxHp
       const mul = stageFoeHpMul('fortress', e, m.rooms[e.room]?.role === 'challenge')
-      if (MINI.has(e.kind)) expect(mul).toBe(e.kind === 'gatekeeper' ? 1.5 : 2)
+      if (MINI.has(e.kind)) expect(mul).toBe(e.gate ? 1.5 : 2)
       else { expect(mul).toBe(3); regular++ }
-      expect(Math.round(base * mul)).toBe(base * mul)
+      if (e.gate) expect(e.maxHp, 'as tanky as the Gatekeeper was').toBe(base)
+      else expect(Math.round(base * mul)).toBe(base * mul)
     }
     expect(regular).toBeGreaterThanOrEqual(OLD_REGULAR * 1.5)
   })

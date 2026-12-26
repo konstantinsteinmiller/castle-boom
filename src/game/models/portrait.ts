@@ -1,7 +1,8 @@
 import {
-  Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderTarget,
+  Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene,
   type WebGLRenderer
 } from 'three'
+import { screenTarget, TWIN_WARM_LEGACY } from '../engine/screenTarget'
 import { buildBossRig, isHdBoss, poseBoss, type BossId } from './bosses'
 import { dropGeometry, type Rig } from './kit'
 import { getRenderer, hasRenderer } from '../engine/renderer'
@@ -19,10 +20,9 @@ import { getRenderer, hasRenderer } from '../engine/renderer'
  * target and clear colour are put back before anything else draws.
  *
  * No new shaders. The stage copies the mission's light rig (one hemisphere,
- * one sun, a linear fog), and a render-target draw is the exact program
- * variant `Mission.warmUp` already compiled for every machine in the sector
- * (a render target outputs linear colour, so its programs differ from the
- * screen's). The fog is there for that match and starts far beyond the
+ * one sun, a linear fog), and its target takes the screen's own programs
+ * (`engine/screenTarget.ts`), which the loader compiled for every machine in
+ * the sector. The fog is there for that match and starts far beyond the
  * camera, so it tints nothing. A different stage would compile new programs
  * mid-mission, and a compile is a stall.
  *
@@ -117,7 +117,7 @@ export const renderPortrait = async (id: BossId, size = PORTRAIT_SIZE, who?: Sit
   const view = portraitFraming(who?.min ?? box.min, who?.max ?? box.max, who?.crop ?? (who || isHdBoss(id) ? CROPS[id] ?? SCULPT_CROP : undefined))
   cam.position.set(view.position[0], view.position[1], view.position[2])
   cam.lookAt(view.target[0], view.target[1], view.target[2])
-  const rt = new WebGLRenderTarget(size, size, { samples: 4 })
+  const rt = screenTarget(size, size, { samples: 4 })
 
   try {
     // Slot 2: one draw, then the async read.
@@ -140,7 +140,7 @@ export const renderPortrait = async (id: BossId, size = PORTRAIT_SIZE, who?: Sit
 
     // Slot 3: to sRGB, upright, PNG.
     await idle()
-    return encodePng(toImageBytes(raw, size), size)
+    return encodePng(toImageBytes(raw, size, !TWIN_WARM_LEGACY), size)
   } finally {
     rt.dispose()
     disposeRig(rig)
@@ -207,9 +207,10 @@ const SRGB_LUT = Uint8Array.from({ length: 256 }, (_, i) => srgbByte(i / 255))
  * multisample resolve averages covered samples with the transparent clear.
  * `ImageData` is sRGB, top row first and straight alpha, so each pixel is
  * un-premultiplied (in linear, where the average was taken), encoded, and its
- * row flipped. Transparent pixels stay all zero.
+ * row flipped. Transparent pixels stay all zero. (`encoded`: a `screenTarget`
+ * holds sRGB already.)
  */
-export const toImageBytes = (src: Uint8Array, size: number): Uint8ClampedArray<ArrayBuffer> => {
+export const toImageBytes = (src: Uint8Array, size: number, encoded = false): Uint8ClampedArray<ArrayBuffer> => {
   const out = new Uint8ClampedArray(size * size * 4)
   const row = size * 4
   for (let y = 0; y < size; y++) {
@@ -220,7 +221,7 @@ export const toImageBytes = (src: Uint8Array, size: number): Uint8ClampedArray<A
       if (a === 0) continue
       for (let c = 0; c < 3; c++) {
         const v = src[from + x + c]!
-        out[to + x + c] = a === 255 ? SRGB_LUT[v]! : srgbByte(v / a)
+        out[to + x + c] = encoded ? Math.min(255, Math.round(v * 255 / a)) : a === 255 ? SRGB_LUT[v]! : srgbByte(v / a)
       }
       out[to + x + 3] = a
     }

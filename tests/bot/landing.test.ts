@@ -61,16 +61,21 @@ describe('a machine stranded behind a shut door (#208)', () => {
     }
     const gate = m.walk.current!
     const room = m.map.rooms[gate.room]!
-    const foe = m.enemies.find(e => e.room === gate.room && !e.boss && !e.ambush && !e.fixture)
+    // (Not the round hall's duellist: it holds no door)
+    const foe = m.enemies.find(e => e.room === gate.room && !e.boss && !e.ambush && !e.fixture && !(e as { optional?: boolean }).optional)
     expect(foe, 'a machine in the first gate room').toBeTruthy()
     // (The last room before the cliff hall: its pit (#215) cuts the flat floor a machine keeps to in two.)
     const far = m.map.rooms.filter(r => r.id !== gate.room && r.id <= 10).pop()!
     // Flux in the room, the machine across the level behind shut doors.
     m.player.x = m.player.px = (room.x0 + room.w / 2) * CELL
     m.player.z = m.player.pz = (room.z0 + room.h / 2) * CELL
+    // (The round hall's duel over first: its Hardhat stands fast till then)
+    for (let i = 0; i < 60 * 15 && (foe as { hold?: boolean }).hold; i++) m.update(1 / 60, true)
     foe!.x = (far.x0 + far.w / 2) * CELL
     foe!.z = (far.z0 + far.h / 2) * CELL
     foe!.dormant = false
+    // (Thrown there in a moment: no last safe place, no post to be put back to)
+    Object.assign(foe!, { safeX: undefined, leash: undefined, px: foe!.x, pz: foe!.z })
     for (let i = 0; i < 60 * 8; i++) m.update(1 / 60, true)
     expect(foe!.state).toBe('dead')
   }, 120_000)

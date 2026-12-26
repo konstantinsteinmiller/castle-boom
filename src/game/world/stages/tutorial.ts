@@ -1,6 +1,5 @@
 import { Cell, CELL, cellCenter, Ramp, type MapData, type RoomStyle } from '../levelGen'
 import { Builder, finish, YAW_PX, YAW_NX, YAW_PZ } from './builder'
-import { fightShowOn } from '@/game/engine/sceneTier'
 
 /**
  * ─── "Wake-Up Call": the first mission as a built stage ─────────────────────
@@ -24,13 +23,12 @@ import { fightShowOn } from '@/game/engine/sceneTier'
  *                      leads the way (#223)
  *   1 Charge room      the charge shot: two blue training drones (a demo one
  *                      and the player's); the lesson starts with Flux's first
- *                      step toward them. (Its window onto a sealed arena with
- *                      the Scrapper, and the salvage bay's onto a show fight,
- *                      were cut 2026-12-19 for the frame rate: the Scrapper
- *                      cameo already shows the boss.)
+ *                      step toward them
  *                      A weapon capsule (the Blaze Master's flame) by its
  *                      way out (moved off the pad 2026-12-08: too much at once)
- *   2 Salvage bay      a Hardhat, whose fall opens the door (#223); the glowing
+ *   2 Round hall       a red hero's duel with a Steel Hound, won before Flux's
+ *                      eyes (#236); platforms with prizes behind it. Then a
+ *                      Hardhat, whose fall opens the door (#223); the glowing
  *                      crate (charge's second use) lights as a bonus; a
  *                      burning cargo pod in the north wall holds the flame
  *                      capsule (Event-Analysis 2.1.3)
@@ -106,6 +104,10 @@ const L = (j: number): number => j + S
 const TOWER = 1.5
 /** The loot key of the cliff hall's chest (`lootTaken`): once per save. */
 export const TUTORIAL_CLIFF_CHEST = 'tutorial-cliff'
+/** …and of the one on the round hall's south platform. */
+export const TUTORIAL_DUEL_CHEST = 'tutorial-duel'
+/** The round hall (#236): its cells, the corner ones left out. */
+export const DUEL = { x0: 16, z0: 1, w: 8, h: 10 } as const
 
 /** The optional Perfect Block room (Event-Analysis 2.1.3): x0, z0, w, h in
  *  cells, in the free band under the Shield hall (`S`). */
@@ -205,12 +207,31 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // ── 1 Charge room ───────────────────────────────────────────────────────────
   b.addRoom(9, 2, 6, 6, 'combat', 'hall', y)
   b.checkpoint(10, 4, YAW_PX, [[9, 3], [9, 4], [9, 5], [10, 4]])
-  b.corridor(15, 4, 1, 0, 2, y)
+  b.corridor(15, 4, 1, 0, 1, y)
 
-  // ── 2 Salvage bay ─────────────────────────────────────────────────────────
-  b.addRoom(17, 1, 6, 7, 'combat', 'hall', y)
-  b.checkpoint(18, 4, YAW_PX, [[17, 3], [17, 4], [17, 5], [18, 4]])
-  b.corridor(23, 4, 1, 0, 2, y)
+  // ── 2 Round hall ──────────────────────────────────────────────────────────
+  // (#236) A round hall, half as large again: the red hero's duel with a Steel
+  // Hound is on in it (`sim/crimsonRooms.ts`), the pod in its north wall. Three
+  // platforms behind the ring he fights in, all in sight of the way in: the
+  // west one a wall-kick up (health), the east one up a ladder (energy), the
+  // south one two wall-kicks up (a chest). Two pillars for cover.
+  b.addRoom(DUEL.x0, DUEL.z0, DUEL.w, DUEL.h, 'combat', 'hall', y)
+  b.roundRoom({ w: 4, e: 4 })
+  b.checkpoint(17, 4, YAW_PX, [[16, 3], [16, 4], [16, 5], [17, 4]])
+  b.platform(17, 7, 17, 8, TOWER, { i: 18, j: 7, di: -1, dj: 0, kick: true })
+  b.platform(22, 7, 22, 8, 2 * TOWER, { i: 21, j: 7, di: 1, dj: 0 })
+  b.platform(19, 10, 20, 10, 2 * TOWER, { i: 19, j: 9, di: 0, dj: 1, kick: true })
+  b.rewards.push(
+    { x: cellCenter(17), z: cellCenter(8), y: TOWER, room: 2, kind: 'hp' },
+    { x: cellCenter(22), z: cellCenter(8), y: 2 * TOWER, room: 2, kind: 'we' }
+  )
+  b.chests.push({
+    x: 20.7 * CELL, y: 2 * TOWER, z: cellCenter(10) - 0.2, yaw: YAW_PZ, room: 2, ledge: true,
+    loot: { rarity: 'tuned', slot: 'boots', key: TUTORIAL_DUEL_CHEST }
+  })
+  b.coverPillar(21, 2)
+  b.coverPillar(18, 9)
+  b.corridor(24, 4, 1, 0, 1, y)
 
   // ── 3 Shield hall ─────────────────────────────────────────────────────────
   b.addRoom(25, 1, 7, 7, 'combat', 'hall', y)
@@ -328,14 +349,6 @@ export const generateWakeUpCall = (seed: number): MapData => {
   b.level(31, L(25), 31, L(25), Z)
   b.climbs.push({ room: 4, tier: 0, cells: [b.k(41, 3), b.k(41, 4)], ladders: [kickId], reward: 'bolts', top: { i: 41, j: 4, y: Z }, extra: true })
 
-  // ── The window (#221): the salvage bay looks onto a fight it may not enter ──
-  // Four cells of its north wall, left open between a sill and a lintel; beyond lies an
-  // arena outside the grid (`WindowShow`). Behind VITE_APP_FIGHT_SHOW_OFF, and
-  // not on a weak device (#perf-Analysis 2026-12-20: a plain wall there).
-  if (fightShowOn()) {
-    for (const i of [18, 19, 20, 21]) b.windows.push({ i, j: 1, side: 'n', room: 2 })
-  }
-
   // Start: on the pad, facing the door on (and the ambush, and the sky over it).
   const start = { x: cellCenter(2), z: cellCenter(4), yaw: YAW_PX }
   // The weapon lesson room behind the boss, where the grid has room for it.
@@ -377,7 +390,9 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // (#233) The Crossing hall's Shade waits well inside, not at the door; the
   // Wheel hall's two keep the hall's far corners, apart, and hold them until
   // Flux is in (they followed him out and stacked up in the doorway).
-  map.castPosts = { 4: { shade: [38, 5] }, 8: { roller: [14, L(10)], trooper: [14, L(14)] } }
+  // …and the round hall's Hardhat, the machine that holds its door, stands by it
+  // (it waits for the duel to end, `sim/crimsonRooms.ts`).
+  map.castPosts = { 2: { hardhat: [22, 5] }, 4: { shade: [38, 5] }, 8: { roller: [14, L(10)], trooper: [14, L(14)] } }
   map.roomStyle = TUTORIAL_ROOM_STYLE
   // The charge lesson's pose (its drones are placed ahead of it, its demo
   // shot plays from it): just inside the charge room's door, facing in.
@@ -389,10 +404,10 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // at once (owner, 2026-12-08). The training drones pop only to a charged
   // shot, so the flame cannot skip the lesson.
   // (Event-Analysis 2.1.3) The flame capsule waits in Vex's cargo pod, which
-  // crashes through the salvage bay's north wall in the first seconds: its
+  // crashes through the round hall's north wall in the first seconds: its
   // smoke column and beacon are seen from the first rooms (`sim/tutorialLife.ts`).
-  map.cargoPod = { x: cellCenter(18), z: 1 * CELL, yaw: 0, room: 2 }
-  map.teaseCapsule = { x: cellCenter(18), z: 1 * CELL + POD_MOUTH_Z, room: 2, weapon: 'flameWave' }
+  map.cargoPod = { x: cellCenter(19), z: 1 * CELL, yaw: 0, room: 2 }
+  map.teaseCapsule = { x: cellCenter(19), z: 1 * CELL + POD_MOUTH_Z, room: 2, weapon: 'flameWave' }
   // (#Event-Analysis 2026-12-07) A second Master's power in the Shield hall,
   // reached ~2.5 min in: the Cryo Master's Ice Lance, against the north wall
   // off the way from door to door. A borrowed weapon cannot hold the block
@@ -445,6 +460,8 @@ export const generateWakeUpCall = (seed: number): MapData => {
       for (let i = r.x0; i < r.x0 + r.w; i++) {
         const k = j * W + i
         if (map.terrain!.pit[k] || doorCells.has(k) || keepClear.has(k)) continue
+        // (The round hall: neither a corner behind its wall, nor a platform's top)
+        if (r.id === 2 && (map.cell[k] !== Cell.Room || map.navBlock[k] || map.terrain!.floor[k] !== y)) continue
         r.spots.push([i, j])
       }
     }

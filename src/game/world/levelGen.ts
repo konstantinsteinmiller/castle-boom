@@ -159,6 +159,8 @@ export interface MapData {
   /** Crates on the floor of cells outside any room (the hidden way's long corridor):
    *  `ox`/`oz` push the crate off the cell's centre (m), so the way stays open. */
   sideCrates?: Array<{ i: number; j: number; ox: number; oz: number }>
+  /** Rooms with a round wall (`world/roundRoom.ts`). */
+  round?: import('./roundRoom').RoundRoom[]
   /** A room's own look, by room id (the tutorial, #118): its walls' colours,
    *  its accent strips and the wall prop it repeats, so a player who walked
    *  back into it knows the room again. Missing: the theme's. */
@@ -327,6 +329,9 @@ export interface FoePost {
   room: number
   leash: [number, number, number, number]
   fly?: [number, number]
+  /** It stands on something this high over its cell's floor (a slide puzzle's
+   *  block): for good, it never steps off (`Enemy.rooted`). `y` counts it in. */
+  perch?: number
 }
 
 /** What a section of a terrain map is (a label: the lab draws it, the arena's
@@ -496,6 +501,21 @@ export interface NeonBridge {
   on?: number
   /** Lit except while the stage's blackout is out (`Terrain.blackout`). */
   pulse?: boolean
+  /** Lit `on` s by a hit on the flying switch of this number (`Terrain.flySwitches`). */
+  fly?: number
+  room: number
+}
+
+/** A flying switch (#244, Glacier Run): it hangs in the air, drifting from a to b
+ *  and back in `loop` s; a shot that hits it lights its bridges for a while. */
+export interface FlySwitch {
+  ax: number
+  ay: number
+  az: number
+  bx: number
+  by: number
+  bz: number
+  loop: number
   room: number
 }
 
@@ -514,9 +534,6 @@ export interface NeonSwitch {
   j: number
   side: 'n' | 's' | 'e' | 'w'
   room: number
-  /** What lies beyond (the tutorial's two show windows were cut 2026-12-19;
-   *  no stage cuts one now). */
-  show?: 'fight' | 'boss'
 }
 
 /** A lever on a wall of cell (i, j)'s `side` (#219, the Meltdown's hammer gallery):
@@ -527,16 +544,6 @@ export interface LeverSpec {
   side: 'n' | 's' | 'e' | 'w'
   room: number
   hold: number
-}
-
-/** A window in a wall of cell (i, j)'s `side` (#221): the wall is open between a
- *  sill and a lintel, framed; what lies beyond is the stage's own (`WindowShow`). A
- *  window of several cells is one entry per cell; only a north or south wall takes one. */
-export interface WindowSpec {
-  i: number
-  j: number
-  side: 'n' | 's' | 'e' | 'w'
-  room: number
 }
 
 /** A maglev rail a cart rides along: its polyline (the cart's floor at each
@@ -619,12 +626,12 @@ export interface IcicleSpec {
 }
 
 /** A one-way hop between two cells that `findPath` cannot infer from the
- *  floors (a dash leap over a gap, a rail ride, a drop past a ledge): the
+ *  floors (a dash leap over a gap, a rail ride, a drop past a ledge, a timed bridge): the
  *  objective trail follows it, the tap-to-move never does. */
 export interface NavLink {
   from: [number, number]
   to: [number, number]
-  kind: 'leap' | 'rail' | 'drop'
+  kind: 'leap' | 'rail' | 'drop' | 'bridge'
 }
 
 /**
@@ -785,13 +792,15 @@ export interface Terrain {
   /** Guard rooms (the Fortress's mini-boss halls): the way out of each
    *  stays shut until every machine in it is down. */
   guards?: number[]
+  /** The machine that holds the boss door shut until it is down (Glacier Run's
+   *  elite Ice Golem): by its room and its kind. */
+  bossGuard?: { room: number; kind: EnemyKind }
   /** Bridges of light and their switches (the Blackout Boulevard). */
   neon?: NeonBridge[]
   neonSwitches?: NeonSwitch[]
+  flySwitches?: FlySwitch[]
   /** Levers that stop a room's crushers for a while (#219). */
   levers?: LeverSpec[]
-  /** Windows onto a show (#221: the tutorial's second room). */
-  windows?: WindowSpec[]
   /** Rooms a row of cranes hangs over, each holding a crate a charged shot breaks (#220). */
   craneRooms?: number[]
   /** Blue Rotor Drones held where they hover, harmless (#220): a target, nothing else. */

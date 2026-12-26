@@ -3,7 +3,7 @@ import {
 } from 'three'
 import { MASTER_BONES, SCRAPPER_BONES } from './masterBones'
 import { VEX_BONES } from './vexBones'
-import { BRUTE_BONES, BULWARK_BONES, NIGHT_BONES, GM_BONES, GYRO_BONES, HERO_BONES, HOUND_BONES, LODE_BONES, PUFFER_BONES, RIVAL_BONES, SENTINEL_BONES, WARDEN_BONES, SPIDER_BONES, STALKER_BONES, WYRM_BONES, type BoneList } from './figureBones'
+import { BRUTE_BONES, ICE_BONES, BULWARK_BONES, NIGHT_BONES, GM_BONES, GYRO_BONES, HERO_BONES, HOUND_BONES, LODE_BONES, PUFFER_BONES, RIVAL_BONES, SENTINEL_BONES, WARDEN_BONES, SPIDER_BONES, STALKER_BONES, WYRM_BONES, type BoneList } from './figureBones'
 import { heroGloss } from './hero'
 import { cockpitGlass } from './vexGlass'
 import { shieldGlass } from './shieldGlass'
@@ -153,7 +153,7 @@ export const skeletonOf = (d: Pick<SculptData, 'bones'>): BoneList => {
   const has = (name: string): boolean => d.bones.some(b => b[0] === name)
   if (has('tail3')) return RIVAL_BONES
   if (has('giant')) return GM_BONES
-  if (has('boulder')) return BRUTE_BONES
+  if (has('boulder')) return has('jaw') ? ICE_BONES : BRUTE_BONES
   if (has('scrap0')) return LODE_BONES
   if (has('ankleL')) return HERO_BONES
   if (has('pawFL')) return HOUND_BONES

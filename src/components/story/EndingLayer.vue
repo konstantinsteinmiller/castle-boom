@@ -86,7 +86,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .skip
   position: absolute
   top: calc(env(safe-area-inset-top, 0px) + 12px)
-  inset-inline-end: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 12px)
+  inset-inline-end: calc(max(var(--safe-left), env(safe-area-inset-right, 0px)) + 12px)
   z-index: 2
 .caption
   position: absolute

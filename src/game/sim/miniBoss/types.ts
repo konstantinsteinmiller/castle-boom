@@ -55,6 +55,9 @@ export interface MiniBossDef extends EnemyDef {
  */
 export interface MiniBossBehaviour<M = unknown> {
   init(e: Enemy): M
+  /** Make what it draws beside its body (its root is in the scene, its
+   *  `Enemy.floor` set), as `intro` and `fight` would on first use. */
+  dress?(w: World, e: Enemy, m: M): void
   /** The entrance, a tick at a time from the moment Flux is shut in: true
    *  when it is over (the framework turns to 'engage'). */
   intro(w: World, e: Enemy, m: M, room: Room, dt: number): boolean
@@ -111,4 +114,6 @@ export interface MiniBossState {
   spec: MiniBossSpec
   room: Room
   mem: unknown
+  /** What it draws beside its body, made ahead and hidden (`dressMiniBoss`). */
+  dressed?: import('three').Object3D[]
 }

@@ -1,5 +1,4 @@
 import { lightModels } from '../engine/lightModels'
-import { deviceTier } from '../engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
 import { hasHoloRig, hasSmallRig, isHdBoss, useHdRig, useHoloRig, useSmallRig, type BossId } from './bosses'
 import { useFigureRig, useFluxSculpt, type FigureSculpt, type FluxPart } from './figureRigs'
@@ -9,6 +8,7 @@ import { buildSculptedRig, loadSculpt, type SculptData } from './sculpted'
 import { BASE_COLORS, type EnemyColors } from './enemies'
 import { paintWarden } from './wardenPaint'
 import { paintBulwark } from './bulwarkPaint'
+import { paintIceGolem } from './iceGolem'
 import { paintStalker } from './stalkerPaint'
 
 /**
@@ -93,9 +93,9 @@ const isFlux = (id: string): id is FluxPart => id in FLUX
 
 const figureUrl = (id: FigureSculpt | FluxPart): string | undefined => {
   if (id === 'fluxHolo') return LITE_FIGURES.flux
-  // The Shade is Flux's own file; a weak device, which may meet several at
-  // once, gets one made for it (at most `HERO_LITE_TRIS`)
-  if (id === 'shade') return (!FULL && deviceTier() === 'weak' ? LITE_FIGURES.shade : undefined) ?? figureUrl('flux')
+  // The Shade is Flux's own file; a device on the light models, which may
+  // meet several at once, gets one made for it (at most `HERO_LITE_TRIS`)
+  if (id === 'shade') return (!FULL && lightModels() ? LITE_FIGURES.shade : undefined) ?? figureUrl('flux')
   return (!FULL && lightModels() ? LITE_FIGURES[id] : undefined) ?? FIGURE_SCULPTS[id]
 }
 
@@ -108,9 +108,9 @@ export const loadFigures = async (ids: ReadonlyArray<FigureSculpt | FluxPart>): 
       const d = await loadSculpt(url)
       figureFrom.set(id, url)
       if (isFlux(id)) FLUX[id](d)
-      else if (id === 'warden' || id === 'bulwark' || id === 'stalker') {
+      else if (id === 'warden' || id === 'bulwark' || id === 'stalker' || id === 'iceGolem') {
         // (A level has several, and an elite or two: one geometry a colour)
-        const recolour = id === 'warden' ? paintWarden : id === 'stalker' ? paintStalker : paintBulwark
+        const recolour = id === 'warden' ? paintWarden : id === 'stalker' ? paintStalker : id === 'iceGolem' ? paintIceGolem : paintBulwark
         const paint = inColours((c: EnemyColors) => recolour(d, c, BASE_COLORS[id]))
         useFigureRig(id, (c = BASE_COLORS[id]) => buildSculptedRig(paint(c)))
       } else useFigureRig(id, () => buildSculptedRig(d))

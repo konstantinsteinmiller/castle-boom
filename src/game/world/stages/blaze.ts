@@ -60,6 +60,8 @@ const GRID_H = 29
 /** The ride's strip over the stack (#212): the stack is built on a grid of
  *  its own and laid this many rows down on the stage's, the ride above it. */
 const LEAD_ROWS = 11
+/** The platforms in the Steel Hound's room (m over its floor): two wall-kicks. */
+const DEN_PLATFORM = 3
 /** The rooms of the ride (depot, two hills, yard, hard-hat room): the stack's
  *  room numbers below are its own, this many on in the finished map. */
 const RIDE_ROOMS = 5
@@ -647,7 +649,16 @@ export const generateMeltdown = (seed: number): MapData => {
   // north wall at the exit column, clear of the vent nozzles (columns 21..25):
   // one cell of corridor, the room a column west of centre (the strip under
   // the lorry ride is just deep enough, the Rolling barrels room crowds the east).
-  p.challengeRoom(2 + RIDE_ROOMS, { mouth: { i: 26, j: 3 + LEAD_ROWS, di: 0, dj: -1 }, n: 1, sizes: [[6, 5]], shift: -1 })
+  // Half as large again (#237): it reaches west, two platforms against its far
+  // wall, one up by wall-kicks, one by a ladder, crates on both.
+  const den = p.rooms[p.challengeRoom(2 + RIDE_ROOMS, { mouth: { i: 26, j: 3 + LEAD_ROWS, di: 0, dj: -1 }, n: 1, sizes: [[9, 5]], shift: -3 })]
+  if (den) {
+    const { x0, z0, w } = den
+    const y = p.floor[p.k(x0, z0)]! + DEN_PLATFORM
+    p.platform(x0, z0, x0 + 1, z0, y, { i: x0 + 1, j: z0 + 1, di: 0, dj: -1, kick: true })
+    p.platform(x0 + w - 2, z0, x0 + w - 1, z0, y, { i: x0 + w - 2, j: z0 + 1, di: 0, dj: -1 })
+    p.sideCrates.push({ i: x0, j: z0, ox: -0.7, oz: -0.75 }, { i: x0, j: z0, ox: 0.35, oz: -0.85 }, { i: x0 + w - 1, j: z0, ox: 0.7, oz: -0.75 }, { i: x0 + w - 1, j: z0, ox: -0.35, oz: -0.85 })
+  }
   // The hidden run (#219): built before the climbs so they keep off it, its
   // towers recorded after them so the plan's own come first.
   const hidden = hiddenRun(p, seed)

@@ -1,3 +1,4 @@
+import { behindCurve } from './roundRoom'
 import { CELL, Cell, cellCenter, type MapData, type Terrain } from './levelGen'
 import { crateSpots, leverSpot } from './cameoSpots'
 import { mulberry32 } from './rng'
@@ -131,6 +132,15 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
     for (let s = 0; s <= n; s++) cellAt(ax + (bx - ax) * s / n, az + (bz - az) * s / n)
   }
   for (const l of t.ladders) { ij(l.i, l.j); ij(l.i + l.di, l.j + l.dj) }
+  // A round room (`world/roundRoom.ts`): the cells its wall runs through.
+  for (const q of map.round ?? []) {
+    const r = map.rooms[q.room]!
+    for (let j = r.z0; j < r.z0 + r.h; j++) {
+      for (let i = r.x0; i < r.x0 + r.w; i++) {
+        if ([0, 1].some(u => [0, 1].some(v => behindCurve(map, (i + u) * CELL, (j + v) * CELL)))) ij(i, j)
+      }
+    }
+  }
   // A wall climb's tower (`world/climbFeature.ts`): its ledges and the
   // floor in front of its shafts stay bare.
   for (const c of t.climbs ?? []) for (const k of c.cells) out.add(k)
@@ -165,7 +175,6 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
   for (const n of t.neon ?? []) box(n.i, n.j, n.i + n.w - 1, n.j + n.d - 1, 1)
   for (const s of t.neonSwitches ?? []) ij(s.i, s.j)
   for (const s of t.levers ?? []) ij(s.i, s.j)
-  for (const s of t.windows ?? []) ij(s.i, s.j)
   // A Master caught at work (#225/#226): its machine, lever and crates, and
   // its way back toward the room's way out.
   if (t.cameo) {
@@ -235,7 +244,6 @@ export const wallThingFaces = (t: Terrain, W: number): Set<string> => {
   const side = (i: number, j: number, s: string): void => { const d = SIDE[s]!; out.add(`${j * W + i}:${d[0]},${d[1]}`) }
   for (const s of t.neonSwitches ?? []) side(s.i, s.j, s.side)
   for (const s of t.levers ?? []) side(s.i, s.j, s.side)
-  for (const s of t.windows ?? []) side(s.i, s.j, s.side)
   for (const w of t.water ?? []) if (w.valve) side(w.valve.i, w.valve.j, w.valve.side)
   // A flood's inlets stand on the walls by its lowest floor (`sim/stages/water.ts`).
   for (const w of t.water ?? []) {
@@ -267,6 +275,26 @@ const reservedFaces = (map: MapData): Set<string> => {
   const t = map.terrain!
   const out = wallThingFaces(t, W)
   for (const l of t.ladders) out.add(`${l.j * W + l.i}:${l.di},${l.dj}`)
+  // A lesson's wall screen, its whole width
+  for (const s of map.lessonScreens ?? []) {
+    const [nx, nz] = [Math.round(Math.sin(s.yaw)), Math.round(Math.cos(s.yaw))]
+    for (const a of [-1.8, 0, 1.8]) {
+      const k = Math.floor((s.z + nz * 0.8 + nx * a) / CELL) * W + Math.floor((s.x + nx * 0.8 + nz * a) / CELL)
+      out.add(`${k}:${-nx},${-nz}`)
+    }
+  }
+  // A round room: the straight faces behind its own wall, and those it all but touches.
+  for (const q of map.round ?? []) {
+    const r = map.rooms[q.room]!
+    for (let j = r.z0; j < r.z0 + r.h; j++) {
+      for (let i = r.x0; i < r.x0 + r.w; i++) {
+        for (const [di, dj] of DIRS) {
+          const [x, z] = [(i + 0.5 + di / 2) * CELL, (j + 0.5 + dj / 2) * CELL]
+          if ([-1, 1].some(s => behindCurve(map, x + dj * s * CELL / 2, z + di * s * CELL / 2))) out.add(`${j * W + i}:${di},${dj}`)
+        }
+      }
+    }
+  }
   // A wall vent's or frost nozzle's block, a chest's walls, an ice pillar's
   // cell: a wall prop there ran into them (the placement audit,
   // `tests/game/placementAudit.test.ts`).

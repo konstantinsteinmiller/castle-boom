@@ -293,14 +293,14 @@ watch(() => hud.hints, (hints) => {
 
 // ── Where each glyph sits ──
 .move
-  left: calc(env(safe-area-inset-left, 0px) + 8vw)
+  left: calc(var(--safe-left) + 8vw)
   bottom: calc(env(safe-area-inset-bottom, 0px) + 20vh)
   width: clamp(92px, 20vmin, 150px)
   // The ∞ finger, drawn over the resting joystick (`Joystick.vue`): "drag
   // this". Centred with `translate`, which the enter / leave `transform`
   // animations leave alone.
   &.touch
-    left: calc(env(safe-area-inset-left, 0px) + var(--joy-home-x))
+    left: calc(var(--safe-left) + var(--joy-home-x))
     bottom: calc(env(safe-area-inset-bottom, 0px) + var(--joy-home-y))
     translate: -50% 50%
     width: clamp(120px, 40vmin, 150px)

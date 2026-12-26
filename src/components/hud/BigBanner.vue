@@ -154,7 +154,7 @@ $settle: cubic-bezier(0.16, 1, 0.3, 1)
 .bn-probe
   position: absolute
   visibility: hidden
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) var(--safe-left)
 
 .tone-red
   --bn-ink: #e8182f
@@ -231,7 +231,7 @@ $settle: cubic-bezier(0.16, 1, 0.3, 1)
   position: relative
   box-sizing: border-box
   width: 100%
-  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px)
+  padding: 0 env(safe-area-inset-right, 0px) 0 var(--safe-left)
   line-height: $line
   text-align: center
   white-space: nowrap

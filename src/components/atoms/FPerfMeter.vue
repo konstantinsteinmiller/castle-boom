@@ -221,7 +221,7 @@ const positionStyle = computed<Record<string, string | number>>(() => {
     position: 'fixed',
     zIndex: props.zIndex,
     [vertical]: `calc(${props.offsetY}px + env(safe-area-inset-${vertical}, 0px))`,
-    [horizontal]: `calc(${props.offsetX}px + env(safe-area-inset-${horizontal}, 0px))`
+    [horizontal]: `calc(${props.offsetX}px + ${horizontal === 'left' ? 'var(--safe-left)' : 'env(safe-area-inset-right, 0px)'})`
   }
 })
 

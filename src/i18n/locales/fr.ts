@@ -91,6 +91,7 @@ export default {
     'shade': 'Ombre',
     'bulwark': 'Droïde Rempart',
     'scrapling': 'Mini-Ferrailleur',
+    'iceGolem': 'Golem de glace',
     'ember': 'Lutin de braise',
     'mite': 'Drone rampant',
     'spotter': 'Drone Projecteur',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Ombre | Ombres',
     'bulwark': 'Droïde Rempart | Droïdes Rempart',
     'scrapling': 'Mini-Ferrailleur | Mini-Ferrailleurs',
+    'iceGolem': 'Golem de glace | Golems de glace',
     'ember': 'Lutin de braise | Lutins de braise',
     'mite': 'Drone rampant | Drones rampants',
     'spotter': 'Drone Projecteur | Drones Projecteurs',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Ne me lâche pas maintenant !',
       'bossSaveGel': "Tu as encore une chance, j'ai utilisé une trousse de soin pour toi !",
       'stalk': "Il sait qu'on est là.",
+      'iceGolem': 'Golem de glace ! Le feu est fort contre la glace. Brûle-le !',
       'noGel': 'Plus de gel. Joue la prudence.',
       'weLow': "Énergie d'arme faible. Le canon est gratuit.",
       'weEmpty': 'Réservoir à sec.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Des ombres au sol ? Des stalactites. Sors du cercle !',
         'pillar': 'Ce pilier est fissuré. Tire dessus : voilà ton raccourci.',
         'slide': 'Glace glissante ! Tu ne t\'arrêtes qu\'en heurtant un obstacle. Ou fais le tour en combattant.',
+        'flySwitch': "Touche l'interrupteur volant et un pont s'allume. Juste un instant, alors cours !",
       },
       'volt': {
         // Rail Rush (volt stage)

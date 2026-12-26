@@ -13,6 +13,7 @@ import { legL, legR, gaitDir, gaitLegs, stanceDrop, poseLegs } from './gait'
 import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooperAct } from './trooperAct'
 import { buildShade, buildBulwark } from './newFoes'
 import { buildSmallBossRig } from './bosses'
+import { ICE_GOLEM_COLORS, buildIceGolem } from './iceGolem'
 
 /**
  * ─── Machine enemies ─────────────────────────────────────────────────────────
@@ -29,7 +30,7 @@ import { buildSmallBossRig } from './bosses'
 
 /** `miniboss`: a challenge room's mini-boss (`sim/miniBosses.ts`); its rig,
  *  stats and AI are its registry entry's, like an `echo`'s are its Master's. */
-export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling' | 'mite'
+export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling' | 'mite' | 'iceGolem'
 
 export interface EnemyColors {
   main: string
@@ -66,6 +67,8 @@ export const BASE_COLORS: Record<EnemyKind, EnemyColors> = {
   shade: { main: '#2a2a36', deep: '#121219', accent: '#34343f', eye: '#ff2a3a', metal: '#3a3a4c' },
   // The Bulwark: a red guard droid, an amber trim, its energy shield red-orange.
   bulwark: { main: '#cf3a2c', deep: '#6e1914', accent: '#ffb02a', eye: '#ffe14a', metal: '#59617a' },
+  // The Ice Golem of Glacier Run (`iceGolem.ts`).
+  iceGolem: ICE_GOLEM_COLORS,
   // The Ember Sprite (the Meltdown's hidden run): a coal-red flame body, a yellow heart.
   ember: { main: '#ff5a2a', deep: '#a82a14', accent: '#ffd23a', eye: '#fff6b0', metal: '#5a2a1a' },
   // The Searchlight Drone: a violet hull, a magenta radio tip, a warm lamp.
@@ -1494,6 +1497,7 @@ export const buildEnemyRig = (kind: EnemyKind, colors?: EnemyColors): Rig => {
     case 'hornet': return buildHornet(c)
     case 'warden': return figureRig('warden', c) ?? buildWarden(c)
     case 'mite': return buildMite(c)
+    case 'iceGolem': return figureRig('iceGolem', c) ?? buildIceGolem(c)
     case 'gatekeeper': return buildGatekeeper(c)
     // Built from its Master's rig by `createEnemy` (it knows which).
     case 'echo': return buildWarden(c)

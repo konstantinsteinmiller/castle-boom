@@ -27,6 +27,7 @@
 
 import { ref } from 'vue'
 import { isCrazyWeb } from '@/use/useUser'
+import { installHostInset } from '@/platforms/crazygames/hostInset'
 import type { SaveStrategy } from '@/utils/save/types'
 
 // The CrazyGames SDK is loaded globally via a script tag in index.html.
@@ -107,6 +108,7 @@ const isActiveEnv = (s: any): boolean => {
 export const initCrazyGames = async (): Promise<void> => {
   if (initialized) return
   initialized = true
+  installHostInset()
 
   const candidate = getSdk()
   if (!candidate) {

@@ -506,6 +506,12 @@ const ATLAS_PLAN: VoiceLine[] = [
     draft: ["It knows we're here.", 'Es weiß, dass wir hier sind.'],
     direction: ['Hushed and tense, NOT loud.', 'Gedämpft und angespannt, NICHT laut.']
   }),
+  // Every time Flux walks in on an Ice Golem (`mission.stepIceWarning`).
+  ship('atlas.warn.iceGolem', 'atlas', 'fieldWarn', 3.4, {
+    when: ['Flux enters a room with an Ice Golem, every time', 'Flux betritt einen Raum mit einem Eisgolem, jedes Mal'],
+    draft: ['Ice golem! Fire is strong against ice. Burn it!', 'Eisgolem! Feuer ist stark gegen Eis. Brenn ihn nieder!'],
+    direction: ['Alert and quick, a grin on the last words.', 'Wach und schnell, bei den letzten Worten ein Grinsen.']
+  }),
   ship('atlas.warn.down', 'atlas', 'fieldWarn', 1.8, {
     when: ['Flux goes down', 'Flux geht zu Boden'],
     draft: ['Rebooting… Pip\'s got you.', 'Neustart… Pip hat dich.'], direction: ['Reassuring.', 'Beruhigend.']
@@ -603,6 +609,11 @@ const ATLAS_HINT_CRYO: VoiceLine[] = [
     when: ['Glacier Run: the ledge over the slide puzzle, a side door to the way round', 'Gletscherlauf: der Vorsprung über dem Rutschrätsel, eine Seitentür zum Umweg'],
     draft: ['Slide ice! You only stop when you hit something. Or fight your way round.', 'Achtung, Glatteis! Du hältst erst an, wenn dich was stoppt. Oder kämpf dich außen herum.'],
     direction: ['Delighted, then a sly offer.', 'Begeistert, dann ein schlaues Angebot.']
+  }),
+  ship('atlas.hint.cryo.flySwitch', 'atlas', 'fieldWarn', 3.5, {
+    when: ['Glacier Run: before the first bridge of light, its switch flying over the gap', 'Gletscherlauf: vor der ersten Lichtbrücke, ihr Schalter fliegt über der Lücke'],
+    draft: ['Hit the flying switch and a bridge lights up. Only for a moment, so run!', 'Triff den fliegenden Schalter, dann leuchtet eine Brücke auf. Nur kurz, also lauf!'],
+    direction: ['Explaining, then a push on the last word.', 'Erklärend, auf dem letzten Wort ein Schubs.']
   })
 ]
 

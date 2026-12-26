@@ -131,9 +131,12 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
 @use '@/assets/css/tech' as *
 .obj
   position: absolute
-  left: calc(env(safe-area-inset-left, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(40px, 9vmin, 60px))
+  left: calc(var(--safe-left) + clamp(8px, 2.2vmin, 18px) + clamp(40px, 9vmin, 60px))
   top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px))
   max-width: min(44vw, 280px)
+  // Never narrower than its longest word: a boss's name in German stood out of
+  // the card on a phone (#240). It wins over every max-width here.
+  min-width: min-content
   padding: 8px 14px
   color: var(--ui-text)
   font-family: var(--font-ui)
@@ -440,10 +443,11 @@ watch([bossId, () => hud.phase], ([id, phase]) => {
 // 70vw (Compass.vue), so the card ends before 30vw and wraps instead.
 @media (min-aspect-ratio: 1/1) and (max-width: 1100px)
   .obj
-    max-width: calc(30vw - 8px - env(safe-area-inset-left, 0px) - clamp(8px, 2.2vmin, 18px) - clamp(40px, 9vmin, 60px))
+    max-width: calc(30vw - 8px - var(--safe-left) - clamp(8px, 2.2vmin, 18px) - clamp(40px, 9vmin, 60px))
+    padding-inline: 10px
 @media (max-aspect-ratio: 1/1)
   .obj
-    left: calc(env(safe-area-inset-left, 0px) + clamp(8px, 2.2vmin, 18px))
+    left: calc(var(--safe-left) + clamp(8px, 2.2vmin, 18px))
     top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(110px, 28vmin, 200px) + 24px)
     max-width: min(70vw, 320px)
     &.under-track

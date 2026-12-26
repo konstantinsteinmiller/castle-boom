@@ -25,6 +25,8 @@ export type SfxName =
   | 'heartbeat' | 'pipChirp' | 'bootUp' | 'uiClose'
   // A challenge room (`sim/challenge.ts`): the name card's sting, the Steel Hound's howl
   | 'challenge' | 'howl'
+  // The Steel Hound's pounce, the Crimson's plasma lasso (`sim/crimson.ts`)
+  | 'growl' | 'bite' | 'lassoSpin' | 'lassoThrow' | 'lassoYank'
 
 type Player = (name: SfxName, pan: number, gain: number, muffle: number) => void
 let player: Player | null = null

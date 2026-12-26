@@ -408,7 +408,7 @@ onUnmounted(() => {
 .corner
   position: absolute
   top: calc(env(safe-area-inset-top, 0px) + clamp(14px, 3vmin, 26px))
-  left: calc(env(safe-area-inset-left, 0px) + clamp(14px, 3vmin, 26px))
+  left: calc(var(--safe-left) + clamp(14px, 3vmin, 26px))
   width: clamp(28px, 6vmin, 44px)
   height: clamp(28px, 6vmin, 44px)
 .atlas-glyph
@@ -477,7 +477,7 @@ onUnmounted(() => {
 .fp-hud
   position: absolute
   top: calc(env(safe-area-inset-top, 0px) + clamp(12px, 2.6vmin, 22px))
-  left: calc(env(safe-area-inset-left, 0px) + clamp(12px, 2.6vmin, 22px))
+  left: calc(var(--safe-left) + clamp(12px, 2.6vmin, 22px))
   display: flex
   align-items: center
   gap: clamp(8px, 1.8vmin, 14px)
@@ -590,7 +590,7 @@ onUnmounted(() => {
 .skip-dock
   position: absolute
   bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(12px, 2.6vmin, 22px))
-  inset-inline-end: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + clamp(12px, 2.6vmin, 22px))
+  inset-inline-end: calc(max(var(--safe-left), env(safe-area-inset-right, 0px)) + clamp(12px, 2.6vmin, 22px))
   display: flex
   align-items: center
   gap: clamp(10px, 2vmin, 16px)

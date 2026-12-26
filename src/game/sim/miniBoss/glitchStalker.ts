@@ -505,6 +505,10 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
     cx: 0, cz: 0, a: 0, cutAt: 0, marked: false, out: false, turned: 0, ridT: 0, ram: null
   }),
 
+  dress(w, e, m) {
+    ensureFx(w, e, m)
+  },
+
   intro(w, e, m, _room, dt) {
     ensureFx(w, e, m)
     const p = m.pose

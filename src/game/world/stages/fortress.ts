@@ -20,7 +20,7 @@ import { placeClimbs } from '../climbFeature'
  *    3 Moat            islands over one-cell gaps, a crumbling slab
  *    4 Wall climb      ladders up two storeys under fire
  *    5 Battlements     a magnet rail dragging back (its panel by the door)
- *    6 Gate hall       the Gatekeeper (mini-boss; a checkpoint at the door)
+ *    6 Gate hall       a tanky Sentinel Prototype (mini-boss; a checkpoint at the door)
  *   Act B — the Works (every Master's trick, once more)
  *    7 Conveyor hall   two clock rails, out of step
  *    8 Light bridges   two bridges of light and their switch
@@ -52,6 +52,8 @@ import { placeClimbs } from '../climbFeature'
  */
 
 const GRID_W = 56
+/** The Twin hall's platforms over its floor (m): two wall-kicks. */
+const TWIN_PLATFORM = 3
 const GRID_H = 54
 const BASE = 4
 const STOREY = 3
@@ -158,12 +160,12 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 40, 12, YAW_NX, [36, 9, 43, 15], [TOP + 1, TOP + 3], 'hornet')
   b.corridor(44, 12, 1, 0, 2, TOP)
 
-  // ── 6 Gate hall (mini-boss: the Gatekeeper) ───────────────────────────────
+  // ── 6 Gate hall (mini-boss: a tanky Sentinel Prototype, #239) ───────────────────────────────
   b.addRoom(46, 8, 9, 9, 'combat', 'hall', TOP)
   b.level(48, 10, 48, 10, TOP + COVER_H)
   b.level(52, 14, 52, 14, TOP + COVER_H)
   b.checkpoint(47, 12, YAW_PX, cells(46, 11, 47, 13))
-  b.foe('ground', 51, 12, YAW_NX, [48, 9, 54, 16], undefined, 'gatekeeper')
+  b.foe('ground', 51, 12, YAW_NX, [48, 9, 54, 16], undefined, 'miniboss')
   b.guards.push(room())
   b.corridor(50, 17, 0, 1, 2, TOP)
 
@@ -271,8 +273,12 @@ export const generateVexFortress = (seed: number): MapData => {
 
   // ── 14 Twin hall (mini-boss: the Twin Masters) ────────────────────────────
   b.addRoom(40, 28, 9, 9, 'combat', 'hall', TOP)
-  b.level(43, 31, 43, 31, TOP + COVER_H)
-  b.level(46, 34, 46, 34, TOP + COVER_H)
+  // Three platforms (#238), each up by wall-kicks: the Masters leap after him.
+  b.platform(42, 30, 43, 30, TOP + TWIN_PLATFORM, { i: 42, j: 31, di: 0, dj: -1, kick: true })
+  b.ladders.push({ i: 43, j: 29, di: 0, dj: 1, y0: TOP, y1: TOP + TWIN_PLATFORM, side: true, branch: true, kick: true })
+  b.platform(42, 34, 43, 34, TOP + TWIN_PLATFORM, { i: 43, j: 33, di: 0, dj: 1, kick: true })
+  b.ladders.push({ i: 42, j: 35, di: 0, dj: -1, y0: TOP, y1: TOP + TWIN_PLATFORM, side: true, branch: true, kick: true })
+  b.platform(47, 32, 48, 32, TOP + TWIN_PLATFORM, { i: 46, j: 32, di: 1, dj: 0, kick: true })
   b.checkpoint(41, 32, YAW_PX, cells(40, 31, 41, 33))
   b.foe('ground', 45, 30, YAW_NX, [42, 28, 48, 36], undefined, 'echo', 'blazeMaster')
   b.foe('ground', 45, 35, YAW_NX, [42, 28, 48, 36], undefined, 'echo', 'frostMaster')

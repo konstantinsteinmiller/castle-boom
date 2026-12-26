@@ -175,8 +175,8 @@ export const hud = shallowReactive({
    *  hurt (its entrance, `BOSS_INTRO_T`), not on a clock of its own. */
   titleHeld: false,
   /** The card's look: '' a Core Master's, 'challenge' the CHALLENGE label
-   *  over a mini-boss's name in gold. */
-  titleStyle: '' as '' | 'challenge'
+   *  over a mini-boss's name in gold, 'gate' the same without the label. */
+  titleStyle: '' as '' | 'challenge' | 'gate'
 })
 
 export type HudTicker = (dt: number) => void

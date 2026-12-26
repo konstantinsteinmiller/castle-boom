@@ -1,7 +1,7 @@
-import { CELL, cellCenter, type NeonBridge, type NeonSwitch, type Terrain } from '../../world/levelGen'
+import { CELL, cellCenter, type FlySwitch, type NeonBridge, type NeonSwitch, type Terrain } from '../../world/levelGen'
 import { BUTTON_Y } from '../../world/stages/builder'
 import type { Plat } from '../../world/nav'
-import { buildBridge, buildSwitch, NEON_A, NEON_B, NEON_TIME, type BridgeMesh, type SwitchMesh } from '../../models/stageProps/neon'
+import { buildBridge, buildFlySwitch, buildSwitch, NEON_A, NEON_B, NEON_TIME, type BridgeMesh, type FlySwitchMesh, type SwitchMesh } from '../../models/stageProps/neon'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { Shot } from '../world'
 import { segNear } from '../secrets'
@@ -16,6 +16,9 @@ import { pulseAt, type PulseState } from '../lightPulse'
  * says its group (shoot the switch: group 0 ↔ 1). A clock bridge is lit
  * `on` s of every `period`; FLICKER s before it goes dark it stutters (and
  * buzzes), so a player on it knows to move. Dark, a faint outline stays.
+ * A flown bridge (#244, Glacier Run) is lit `on` s by a hit on the switch that
+ * flies over its gap, its rails counting the time down; another hit winds it up
+ * again, from either side.
  * Which group each room shows rides in the climb's snapshot.
  */
 
@@ -23,6 +26,18 @@ import { pulseAt, type PulseState } from '../lightPulse'
 export const FLICKER = 0.7
 /** A switch's hit radius (m) over the shot's own. */
 const SWITCH_R = 0.45
+
+/** A flying switch's hit radius (m) over the shot's own, and its bridges' light. */
+const FLY_R = 0.75
+export const FLY_COLOR = '#4fdcff'
+const FLY_ON = '#8dff7a'
+/** Where flying switch `d` is at `time`. */
+export const flyAt = (d: FlySwitch, time: number, out: { x: number; y: number; z: number }): void => {
+  const k = 0.5 - 0.5 * Math.cos((time / d.loop) * Math.PI * 2)
+  out.x = d.ax + (d.bx - d.ax) * k
+  out.y = d.ay + (d.by - d.ay) * k + Math.sin(time * 2.3) * 0.08
+  out.z = d.az + (d.bz - d.az) * k
+}
 
 /** Is clock bridge `b` lit at `time`? (A switched one: see its room.) */
 export const clockLit = (b: NeonBridge, time: number): boolean => {
@@ -49,11 +64,15 @@ interface BridgeRt {
   z: number
   /** The power-on wave's progress (1 = done). */
   wave: number
+  /** Light left (s), a flown bridge's. */
+  left: number
 }
 
 /** The power-on wave's run from the emitters to the middle (s). Only a
  *  look: the deck is solid the moment it lights. */
 const WAVE_S = 0.3
+
+const colorOf = (d: NeonBridge): string => d.fly !== undefined ? FLY_COLOR : d.group === 1 ? NEON_B : NEON_A
 
 /** Which way bridge `d` crosses (the axis whose two ends meet roofs at its
  *  height) and which of those ends do (−, +). */
@@ -84,12 +103,15 @@ interface SwitchRt {
   flash: number
 }
 
+interface FlyRt { def: FlySwitch; mesh: FlySwitchMesh; x: number; y: number; z: number; flash: number }
+
 const SIDE = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] } as const
 
 export class NeonFeature implements StageFeature {
   private readonly host: ClimbHost
   readonly bridges: BridgeRt[] = []
   readonly switches: SwitchRt[] = []
+  readonly flyers: FlyRt[] = []
   /** The lit group of each room with a switch. */
   readonly group = new Map<number, 0 | 1>()
   private readonly cues: AtlasCue[] = []
@@ -112,13 +134,13 @@ export class NeonFeature implements StageFeature {
       const ax = bridgeAxis(d, t, host.map.w)
       const len = (ax.alongX ? d.w : d.d) * CELL
       const wid = (ax.alongX ? d.d : d.w) * CELL
-      const mesh = buildBridge(len, wid, d.group === 1 ? NEON_B : NEON_A, ax.ends)
+      const mesh = buildBridge(len, wid, colorOf(d), ax.ends)
       const x = x0 + (d.w * CELL) / 2
       const z = z0 + (d.d * CELL) / 2
       mesh.root.position.set(x, d.y, z)
       if (!ax.alongX) mesh.root.rotation.y = Math.PI / 2
       host.propParent(x, z).add(mesh.root)
-      this.bridges.push({ def: d, plat, mesh, lit: true, x, z, wave: 1 })
+      this.bridges.push({ def: d, plat, mesh, lit: true, x, z, wave: 1, left: 0 })
       if (d.group !== undefined && !this.group.has(d.room)) this.group.set(d.room, 0)
     }
     for (const d of t.neonSwitches ?? []) {
@@ -133,7 +155,17 @@ export class NeonFeature implements StageFeature {
       this.switches.push({ def: d, mesh, x, y, z, nx: -sx, nz: -sz, flash: 0 })
       if (!this.group.has(d.room)) this.group.set(d.room, 0)
     }
-    const clock = this.bridges.find(b => b.def.group === undefined)
+    for (const d of t.flySwitches ?? []) {
+      const mesh = buildFlySwitch(FLY_COLOR)
+      host.propParent(d.ax, d.az).add(mesh.root)
+      const f: FlyRt = { def: d, mesh, x: d.ax, y: d.ay, z: d.az, flash: 0 }
+      flyAt(d, 0, f)
+      mesh.root.position.set(f.x, f.y, f.z)
+      this.flyers.push(f)
+    }
+    const flown = this.bridges.find(b => b.def.fly !== undefined)
+    if (flown) this.cues.push(new AtlasCue(host, 'hint.cryo.flySwitch', flown.x, flown.z, flown.def.y, 10))
+    const clock = this.bridges.find(b => b.def.group === undefined && b.def.fly === undefined)
     if (clock) this.cues.push(new AtlasCue(host, 'hint.neon.blink', clock.x, clock.z, clock.def.y, 6))
     const pulseBridge = this.bridges.find(b => b.def.pulse)
     if (pulseBridge) this.cues.push(new AtlasCue(host, 'hint.neon.blackout', pulseBridge.x, pulseBridge.z, pulseBridge.def.y, 7))
@@ -148,6 +180,17 @@ export class NeonFeature implements StageFeature {
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
     for (const s of this.switches) s.flash = Math.max(0, s.flash - dt)
     if (this.t.blackout) this.blackout(time, p)
+    for (const b of this.bridges) b.left = Math.max(0, b.left - dt)
+    for (const f of this.flyers) {
+      flyAt(f.def, time, f)
+      f.flash = Math.max(0, f.flash - dt)
+      // Its plate always toward him, so it reads as a target from either side.
+      const r = f.mesh.root
+      r.position.set(f.x, f.y, f.z)
+      r.rotation.y = Math.atan2(p.x - f.x, p.z - f.z)
+      r.scale.setScalar(1 + f.flash * 0.6)
+      f.mesh.rotor.rotation.y = time * 26
+    }
     this.apply(time, dt)
     for (const c of this.cues) c.update(p, playing)
   }
@@ -161,6 +204,16 @@ export class NeonFeature implements StageFeature {
       w.flash = 0.3
       this.host.sfx('uiClick', w.x, w.z)
       this.host.sfx('energy', w.x, w.z)
+      return true
+    }
+    for (let n = 0; n < this.flyers.length; n++) {
+      const f = this.flyers[n]!
+      if (!segNear(s.px, s.py, s.pz, s.x, s.y, s.z, f.x, f.y, f.z, FLY_R + s.radius)) continue
+      for (const b of this.bridges) if (b.def.fly === n) b.left = b.def.on ?? 3
+      f.flash = 0.3
+      this.host.sfx('uiClick', f.x, f.z)
+      this.host.sfx('energy', f.x, f.z)
+      this.host.fx.sparks(f.x, f.y, f.z, FLY_ON, 12, 5, 0.18)
       return true
     }
     return false
@@ -203,7 +256,11 @@ export class NeonFeature implements StageFeature {
       // Lit: the share of the light still to go; dark: how far it has charged.
       let timer = 1
       if (d.group !== undefined) lit = (this.group.get(d.room) ?? 0) === d.group
-      else if (d.pulse) {
+      else if (d.fly !== undefined) {
+        lit = b.left > 0
+        flicker = lit && b.left < FLICKER
+        timer = b.left / (d.on ?? 3)
+      } else if (d.pulse) {
         // Out with the blackout; it stutters through the warning's dips.
         lit = !(this.pulse?.out ?? false)
         flicker = !!this.pulse?.warning
@@ -228,7 +285,7 @@ export class NeonFeature implements StageFeature {
         b.plat.top = lit ? d.y : -1e4
         if (lit) {
           b.wave = 0
-          this.host.fx.riseRing(b.x, d.y + 0.05, b.z, d.group === 1 ? NEON_B : NEON_A, 0.8, 10)
+          this.host.fx.riseRing(b.x, d.y + 0.05, b.z, colorOf(d), 0.8, 10)
         }
       }
       b.wave = Math.min(1, b.wave + dt / WAVE_S)
@@ -238,8 +295,13 @@ export class NeonFeature implements StageFeature {
       // The stutter, under three dips a second (no strobe).
       u.glitch.value = flicker ? 0.55 + 0.45 * Math.sin(time * 17) : 0
       u.wave.value = b.wave
-      b.mesh.lens.color.set(d.group === 1 ? NEON_B : NEON_A).multiplyScalar(lit ? (flicker && Math.sin(time * 17) > 0 ? 0.5 : 1.3) : 0.3)
+      b.mesh.lens.color.set(colorOf(d)).multiplyScalar(lit ? (flicker && Math.sin(time * 17) > 0 ? 0.5 : 1.3) : 0.3)
       if (flicker && Math.sin(time * 45) > 0.97) this.host.sfx('uiClick', b.x, b.z)
+    }
+    for (let n = 0; n < this.flyers.length; n++) {
+      const f = this.flyers[n]!
+      const on = this.bridges.some(b => b.def.fly === n && b.left > 0)
+      f.mesh.ring.color.set(on ? FLY_ON : FLY_COLOR).multiplyScalar((on ? 1 : 0.9 + 0.25 * Math.sin(time * 4)) + f.flash * 3)
     }
     for (const s of this.switches) {
       const g = this.group.get(s.def.room) ?? 0

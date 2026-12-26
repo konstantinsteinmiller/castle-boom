@@ -71,8 +71,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     aggro: 30, range: [3, 9], xp: 140, bolts: [20, 30], cooldown: 1.6, tele: 0.9, unblockable: false, armor: 1
   },
   echo: {
-    kind: 'echo', hp: 480, dmg: 22, speed: 2.4, radius: 0.9, hitR: 1.0, aimY: 1.5, fly: 0,
-    aggro: 22, range: [5, 9], xp: 120, bolts: [40, 60], cooldown: 1.5, tele: 0.75, unblockable: false, armor: 1
+    kind: 'echo', hp: 600, dmg: 22, speed: 2.9, radius: 0.95, hitR: 1.1, aimY: 1.6, fly: 0,
+    aggro: 22, range: [4.5, 8], xp: 120, bolts: [40, 60], cooldown: 1.1, tele: 0.75, unblockable: false, armor: 1
   },
   hornet: {
     kind: 'hornet', hp: 44, dmg: 17, speed: 3.8, radius: 0.45, hitR: 0.55, aimY: 0, fly: 2.4,
@@ -104,6 +104,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // shield. One shot per attack; its shield PARRIES half of Flux's shots back
   // at him (three in four charged ones) — not a special weapon's, and not
   // from up close, where it has no time to react (`BULWARK_CLOSE`).
+  // The Ice Golem (#246): the Icebreaker Brute's moves and an ice breath, on an
+  // ordinary machine's health. Slow; fire is its bane (`sim/iceGolem.ts`).
+  iceGolem: {
+    kind: 'iceGolem', hp: 160, dmg: 13, speed: 1.8, radius: 0.95, hitR: 1.2, aimY: 1.6, fly: 0,
+    aggro: 18, range: [2, 7], xp: 55, bolts: [12, 18], cooldown: 1.9, tele: 1.1, unblockable: true, armor: 1
+  },
   bulwark: {
     kind: 'bulwark', hp: 95, dmg: 13, speed: 1.4, radius: 0.6, hitR: 0.75, aimY: 1.0, fly: 0,
     aggro: 18, range: [5, 10], xp: 30, bolts: [8, 13], cooldown: 2.0, tele: 0.6, unblockable: false, armor: 1

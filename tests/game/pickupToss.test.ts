@@ -4,6 +4,7 @@
 // every stage, the climbs and the labyrinth maps; only a plain bolt shed
 // over a pit may fall into it.
 
+import { behindCurve } from '@/game/world/roundRoom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -66,7 +67,7 @@ describe('a tossed drop', () => {
       for (let s = 0; s < spots.length; s += Math.max(1, Math.floor(spots.length / 60))) {
         const [x, z] = spots[s]!
         const feet = floorAt(nav, x, z)
-        if (feet === -Infinity) continue
+        if (feet === -Infinity || behindCurve(map, x, z)) continue
         const room = map.room[Math.floor(z / CELL) * map.w + Math.floor(x / CELL)]
         for (let k = 0; k < 6; k++) {
           const kind = KINDS[k % KINDS.length]!

@@ -84,7 +84,7 @@ export function frameGrabber(page, cdp, variant, log) {
   }
 }
 
-async function captureVirtual({ page, cdp, variant, fps, durationMs, scenario, ctx, clock, onFrame, log }) {
+async function captureVirtual({ page, cdp, variant, fps, durationMs, scenario, ctx, clock, onFrame, log, skip = () => false }) {
   const total = Math.max(1, Math.round((durationMs / 1000) * fps))
   const dt = 1000 / fps
   const grab = frameGrabber(page, cdp, variant, log)
@@ -116,7 +116,8 @@ async function captureVirtual({ page, cdp, variant, fps, durationMs, scenario, c
       await ctx.settle()
     }
 
-    const png = await grab()
+    // `skip(i)`: played, not photographed (stills want a few frames of a take).
+    const png = skip(i) ? null : await grab()
     await onFrame(png, i)
 
     if (Date.now() - frameStart > 500) slowFrames++

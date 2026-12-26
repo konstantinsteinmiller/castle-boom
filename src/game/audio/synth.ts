@@ -139,7 +139,7 @@ const lastAt = new Map<string, number>()
 const GAP: Partial<Record<SfxName, number>> = {
   shoot: 0.04, hit: 0.035, bolt: 0.05, tink: 0.05, enemyShot: 0.06, explode: 0.06, alert: 0.12, uiClick: 0.03,
   // Two traps in earshot must not stack into one loud chord.
-  bladeWhoosh: 0.2, trapHiss: 0.3, flameJet: 0.3, gust: 1,
+  bladeWhoosh: 0.2, trapHiss: 0.3, lassoSpin: 0.4, growl: 0.4, flameJet: 0.3, gust: 1,
   // The exit drone's rotor pulses overlap on purpose, never faster than this.
   droneHum: 0.2, droneHumHi: 0.15,
   // Hits from several sides at once: one hurt, not a stutter of them.
@@ -378,6 +378,34 @@ const RECIPES: Record<SfxName, (pan: number, g: number) => void> = {
     tone({ wave: 'tri', f0: midiHz(48), dur: 0.7, vol: 0.3 * g, at: 0.32 })
   },
   // The Steel Hound's howl: a rising, wavering wail through a roar of fire.
+  // It gathers itself: a rattling growl that climbs
+  growl: (p, g) => {
+    tone({ wave: 'saw', f0: 74, f1: 128, dur: 0.75, vol: 0.2 * g, vib: 22, vibRate: 27, pan: p })
+    tone({ wave: 'p25', f0: 111, f1: 180, dur: 0.7, vol: 0.09 * g, vib: 26, vibRate: 31, pan: p })
+    burst({ dur: 0.75, vol: 0.12 * g, type: 'bandpass', f0: 260, f1: 620, q: 1.6, pan: p })
+  },
+  // Steel jaws shutting: a crunch and the clap of the plates
+  bite: (p, g) => {
+    burst({ dur: 0.09, vol: 0.42 * g, f0: 4200, f1: 300, pan: p })
+    tone({ wave: 'p50', f0: 210, f1: 70, dur: 0.14, vol: 0.3 * g, pan: p })
+    tone({ wave: 'p12', f0: 1500, f1: 900, dur: 0.08, vol: 0.14 * g, at: 0.03, pan: p })
+  },
+  // The noose going round over his head: four whooshes, each higher, on a hum
+  lassoSpin: (p, g) => {
+    for (let k = 0; k < 4; k++) burst({ dur: 0.13, vol: (0.07 + 0.025 * k) * g, type: 'bandpass', f0: 500 + 170 * k, f1: 1300 + 260 * k, q: 2.4, at: k * 0.14, pan: p })
+    tone({ wave: 'sine', f0: 190, f1: 420, dur: 0.62, vol: 0.13 * g, vib: 16, vibRate: 7, pan: p })
+  },
+  // Let fly, and it cracks
+  lassoThrow: (p, g) => {
+    burst({ dur: 0.2, vol: 0.2 * g, type: 'bandpass', f0: 900, f1: 5200, q: 2, pan: p })
+    tone({ wave: 'p12', f0: 420, f1: 1900, dur: 0.18, vol: 0.12 * g, pan: p })
+    burst({ dur: 0.05, vol: 0.3 * g, f0: 8000, f1: 2500, at: 0.2, pan: p })
+  },
+  // Taut: a twang and the charge going through what it holds
+  lassoYank: (p, g) => {
+    tone({ wave: 'saw', f0: 520, f1: 130, dur: 0.24, vol: 0.18 * g, vib: 40, vibRate: 34, pan: p })
+    burst({ dur: 0.16, vol: 0.2 * g, type: 'bandpass', f0: 3600, f1: 1200, q: 1.2, pan: p })
+  },
   howl: (p, g) => {
     tone({ wave: 'saw', f0: 220, f1: 520, dur: 0.9, vol: 0.12 * g, vib: 14, vibRate: 7, pan: p })
     tone({ wave: 'p25', f0: 330, f1: 740, dur: 0.85, vol: 0.07 * g, at: 0.05, vib: 18, vibRate: 6, pan: p })

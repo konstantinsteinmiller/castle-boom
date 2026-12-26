@@ -3,6 +3,7 @@ import type { EnemyKind } from '../models/enemies'
 import type { MapData } from '../world/levelGen'
 import { mulberry32, weighted } from '../world/rng'
 import { createEnemy } from './enemies'
+import { createGateBoss } from './gateBoss'
 import { RepairPicker } from './repairDrones'
 import type { Enemy } from './world'
 import type { EncounterTable } from './spawn'
@@ -69,14 +70,17 @@ export const spawnClimb = async (
     // Now and then a room's second plain drone is a Repair Drone (not in a
     // hidden run's swarm, not a named post).
     const repair = kind === 'heli' && !burst && !f.kind && !f.weak && !f.elite && !golem && repairs.next(f.room)
-    const e = golem
-      ? createEnemy('golem', level, f.x, f.z, f.room, { theme: THEMES[table.theme!] })
+    const e = kind === 'miniboss'
+      ? createGateBoss(level, f.x, f.z, map.rooms[f.room]!)
+      : golem
+      ? createEnemy('golem', level, f.x, f.z, f.room, { theme: THEMES[table.theme!], elite: f.elite })
       : createEnemy(kind, level, f.x, f.z, f.room, { element: table.element, echo: f.echo as BossId | undefined, elite: f.elite, weak: f.weak, champion: f.champion, burst, repair, hpMul: f.hpMul, dmgMul: f.dmgMul })
     // Posts face the game's way (forward = −sin, −cos); machines face (sin, cos).
     e.yaw = f.yaw + Math.PI
     e.floor = f.y
     e.leash = f.leash
     if (f.fly) e.hover = f.fly
+    if (f.perch) e.rooted = true
     if (f.returnMul !== undefined) e.returnMul = f.returnMul
     // Vex's ship brings it later (`sim/stages/vexDrop.ts`): offstage till then.
     if (f.drop === 'ship') {

@@ -149,8 +149,8 @@ describe('the story routes four sectors to their platform stage', () => {
   })
 
   it('each story level is about a tenth longer than the one before', () => {
-    // (Glacier Run's slide puzzle, #245, is a room more: no fight in it.)
-    const n = [STAGE_LENGTH.blaze, STAGE_LENGTH.cryo - 1, STAGE_LENGTH.volt, STAGE_LENGTH.gale]
+    // (Glacier Run's puzzle rooms, #244 and #245, are three more: hardly a fight in them.)
+    const n = [STAGE_LENGTH.blaze, STAGE_LENGTH.cryo - 3, STAGE_LENGTH.volt, STAGE_LENGTH.gale]
     for (let i = 1; i < n.length; i++) expect(n[i]).toBeGreaterThanOrEqual(n[i - 1]!)
     expect(n[3]! / n[0]!).toBeGreaterThan(1.2)
     expect(n[3]! / n[0]!).toBeLessThan(1.45)

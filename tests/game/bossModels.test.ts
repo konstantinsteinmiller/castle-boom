@@ -88,9 +88,9 @@ describe('the Crimson, the Steel Hound and Flux', () => {
     // Flux, his cannon and the Shade in every mission; his hologram where a lesson may be held
     const flux = ['flux', 'fluxArm', 'shade']
     expect(figuresIn('scrapyard', true, true)).toEqual([...flux, 'fluxHolo', 'crimson', 'steelHound', 'bulwark'])
-    expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo', 'bulwark']) // no window on a weak device
-    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'bulwark'])
-    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'bulwark', 'stalker'])
+    expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo', 'bulwark']) // the duel switched off
+    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'crimson', 'bulwark'])
+    expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'iceGolem', 'bulwark', 'stalker'])
     expect(figuresIn('volt', false, true)).toEqual([...flux, 'arcSpider', 'bulwark'])
     expect(figuresIn('magnet', false, true)).toEqual([...flux, 'lodestoneGolem', 'bulwark'])
     expect(figuresIn('drill', false, true)).toEqual([...flux, 'burrowWyrm', 'bulwark'])
@@ -98,15 +98,15 @@ describe('the Crimson, the Steel Hound and Flux', () => {
     expect(figuresIn('neon', false, true)).toEqual([...flux, 'glitchStalker', 'bulwark', 'stalker'])
     expect(figuresIn('rotor', false, true)).toEqual([...flux, 'sawGyro', 'bulwark', 'stalker'])
     // (The Grand Master Bot at the end of its story only, not on a job there)
-    expect(figuresIn('fortress', false, true)).toEqual([...flux, 'sentinelPrototype', 'warden', 'stalker'])
-    expect(figuresIn('fortress', false, true, true)).toEqual([...flux, 'fluxHolo', 'sentinelPrototype', 'warden', 'stalker', 'grandMaster'])
-    expect(figuresIn('gale', false, true)).toEqual(flux)
-    expect(figuresIn('gale', false, true, true)).toEqual([...flux, 'fluxHolo'])
+    expect(figuresIn('fortress', false, true)).toEqual([...flux, 'sentinelPrototype', 'warden', 'crimson', 'stalker'])
+    expect(figuresIn('fortress', false, true, true)).toEqual([...flux, 'fluxHolo', 'sentinelPrototype', 'warden', 'crimson', 'stalker', 'grandMaster'])
+    expect(figuresIn('gale', false, true)).toEqual([...flux, 'bulwark'])
+    expect(figuresIn('gale', false, true, true)).toEqual([...flux, 'fluxHolo', 'bulwark'])
   })
 
   it('have a light version each, the Shade a light one only (else it is Flux\'s body), and nobody in review is in the game', () => {
-    expect(Object.keys(FIGURE_SCULPTS).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'fluxArm', 'glitchStalker', 'grandMaster', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'stalker', 'steelHound', 'warden'])
-    expect(Object.keys(LITE_FIGURES).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'glitchStalker', 'grandMaster', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'shade', 'stalker', 'steelHound', 'warden'])
+    expect(Object.keys(FIGURE_SCULPTS).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'fluxArm', 'glitchStalker', 'grandMaster', 'iceGolem', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'stalker', 'steelHound', 'warden'])
+    expect(Object.keys(LITE_FIGURES).sort()).toEqual(['arcSpider', 'bulwark', 'burrowWyrm', 'crimson', 'flux', 'glitchStalker', 'grandMaster', 'iceGolem', 'icebreakerBrute', 'lodestoneGolem', 'pufferMatriarch', 'sawGyro', 'sentinelPrototype', 'shade', 'stalker', 'steelHound', 'warden'])
     expect(FIGURE_FACES.steelHound).toBeTruthy()
     expect(FIGURE_FACES.icebreakerBrute).toBeTruthy()
     expect(FIGURE_FACES.arcSpider).toBeTruthy()

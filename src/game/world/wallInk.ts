@@ -30,8 +30,8 @@ export interface InkWall {
   low: number; top: number
   /** The floor's height at its foot; null where there is none to draw on (a pit, a ramp). */
   foot: number | null
-  /** Lines across it at these heights as well (a window's sill and lintel). */
-  across?: number[]
+  /** A piece of a curve: no line up its ends. */
+  soft?: boolean
 }
 
 /** A wall end's key: walls that meet share it. */
@@ -40,6 +40,7 @@ export const cornerKey = (x: number, z: number): string => `${Math.round(x * 10)
 export const cornerAxes = (walls: readonly InkWall[]): Map<string, number> => {
   const axes = new Map<string, number>()
   for (const w of walls) {
+    if (w.soft) continue
     const bit = Math.abs(w.nx) > 0.5 ? 2 : 1
     for (const key of [cornerKey(w.ax, w.az), cornerKey(w.bx, w.bz)]) axes.set(key, (axes.get(key) ?? 0) | bit)
   }
@@ -106,7 +107,6 @@ export const wallInk = (walls: readonly InkWall[], keep: (owner: number) => bool
     if (axes.get(at(w.bx, w.bz)) === 3) strip(w, len - INK_LINE, len, w.low, w.top)
     level(w, w.top - INK_TOP, w.top)
     if (w.foot !== null) level(w, w.foot, w.foot + INK_LINE)
-    for (const y of w.across ?? []) level(w, y, y + INK_LINE)
   }
   for (const { w, len, y0, y1 } of joinRuns(lines)) strip(w, 0, len, y0, y1)
   for (const [owner, p] of pos) {

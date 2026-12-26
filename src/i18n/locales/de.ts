@@ -91,6 +91,7 @@ export default {
     'shade': 'Schatten',
     'bulwark': 'Bollwerk-Droide',
     'scrapling': 'Mini-Schrottbrecher',
+    'iceGolem': 'Eisgolem',
     'ember': 'Glutgeist',
     'mite': 'Krabbeldrohne',
     'spotter': 'Suchscheinwerfer-Drohne',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Schatten | Schatten',
     'bulwark': 'Bollwerk-Droide | Bollwerk-Droiden',
     'scrapling': 'Mini-Schrottbrecher | Mini-Schrottbrecher',
+    'iceGolem': 'Eisgolem | Eisgolems',
     'ember': 'Glutgeist | Glutgeister',
     'mite': 'Krabbeldrohne | Krabbeldrohnen',
     'spotter': 'Suchscheinwerfer-Drohne | Suchscheinwerfer-Drohnen',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Stirb mir hier bloß nicht weg!',
       'bossSaveGel': 'Du kriegst noch eine Chance, ich habe ein Heilpaket für dich benutzt!',
       'stalk': 'Es weiß, dass wir hier sind.',
+      'iceGolem': 'Eisgolem! Feuer ist stark gegen Eis. Brenn ihn nieder!',
       'noGel': 'Kein Gel mehr. Geh auf Nummer sicher.',
       'weLow': 'Waffenenergie niedrig. Die Kanone kostet nichts.',
       'weEmpty': 'Tank ist leer.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Schatten am Boden? Eiszapfen. Raus aus dem Ring!',
         'pillar': 'Die Säule hat Risse. Schieß drauf – schon hast du eine Abkürzung.',
         'slide': 'Achtung, Glatteis! Du hältst erst an, wenn dich was stoppt. Oder kämpf dich außen herum.',
+        'flySwitch': 'Triff den fliegenden Schalter, dann leuchtet eine Brücke auf. Nur kurz, also lauf!',
       },
       'volt': {
         // Rail Rush (volt stage)

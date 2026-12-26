@@ -21,7 +21,6 @@ import { NeonFeature } from './stages/neon'
 import { DrawbridgeFeature } from './stages/drawbridge'
 import { LeverFeature } from './stages/levers'
 import { DummyDrones } from './stages/dummyDrones'
-import { WindowShow } from './stages/windowShow'
 import { MasterCameo } from './stages/masterCameo'
 import { VexDrop } from './stages/vexDrop'
 import { SlideIceFeature } from './stages/slideIce'
@@ -149,7 +148,7 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
   if (t.water?.length) out.push(new WaterFeature(host, t))
 
   // ── neon (Blackout Boulevard) ──
-  if (t.neon?.length || t.neonSwitches?.length) out.push(new NeonFeature(host, t))
+  if (t.neon?.length || t.neonSwitches?.length || t.flySwitches?.length) out.push(new NeonFeature(host, t))
 
   // ── drill (Deep Mine): the mine cart (#111), after every older slot ──
   if (host.theme.id === 'drill' && t.rails?.[0]) out.push(new RailFeature(host, t.rails[0]))
@@ -170,13 +169,8 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
   // ── the Wake-Up Call's hidden way: blue drones held in the supply corridor (#220), after that ──
   if (t.dummyDrones?.length) out.push(new DummyDrones(host, t))
 
-  // ── the Wake-Up Call's second room: a window onto a fight (#221), after that ──
-  // Pure scenery (it draws on canvas textures): a headless run of the sim, with no page, goes without.
-  // The map has the window only where the show runs (`fightShowOn`: not on a weak device).
-  if (t.windows?.length && typeof document !== 'undefined') out.push(new WindowShow(host, t))
-
   // ── the Blaze and Frost stages' first rooms: the Master caught at work (#225/#226), after that ──
-  // Pure scenery like the window (a blob shadow on a canvas): a headless run goes without.
+  // Pure scenery (a blob shadow on a canvas): a headless run goes without.
   if (t.cameo && typeof document !== 'undefined') out.push(new MasterCameo(host, t.cameo, t))
   // A machine Vex's ship drops (owner, 2026-12-21: the Blaze Yard's Shade). Last: saves go by place.
   if (t.foes.some(f => f.drop === 'ship')) out.push(new VexDrop(host, t))

@@ -67,9 +67,8 @@ export const deviceTier = (): DeviceTier => {
 export const setDeviceTier = (v: DeviceTier | null): void => { tier = v }
 
 /**
- * The salvage bay's window onto the red hero's fight (#221): behind
- * VITE_APP_FIGHT_SHOW_OFF, and never on a weak device, which gets the plain
- * wall (owner, 2026-12-20: strong devices keep the show).
+ * The red hero's duel with a Steel Hound in the tutorial's round hall (#236):
+ * behind VITE_APP_FIGHT_SHOW_OFF, on every device (a weak one with the light
+ * models, `models/bossModels.ts`).
  */
-export const fightShowOn = (): boolean =>
-  import.meta.env.VITE_APP_FIGHT_SHOW_OFF === 'true' && deviceTier() !== 'weak'
+export const fightShowOn = (): boolean => import.meta.env.VITE_APP_FIGHT_SHOW_OFF === 'true'

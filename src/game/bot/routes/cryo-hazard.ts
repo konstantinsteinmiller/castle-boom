@@ -91,7 +91,7 @@ export const dangerCells = (c: Ctx): Set<number> => {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) out.add((tj + dj) * W + ti + di)
       continue
     }
-    if (e.kind !== 'brute' && e.kind !== 'warden' && e.kind !== 'stalker') continue
+    if (e.kind !== 'brute' && e.kind !== 'warden' && e.kind !== 'stalker' && e.kind !== 'iceGolem') continue
     const ci = Math.floor(e.x / 3)
     const cj = Math.floor(e.z / 3)
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) out.add((cj + dj) * W + ci + di)

@@ -109,7 +109,7 @@ describe('the cityscape', () => {
         if (!m.isMesh) return
         const g = m.geometry
         const n = (g.index ? g.index.count : g.attributes.position!.count) / 3
-        if (m instanceof InstancedMesh) { cars += m.count; tris += n * m.count; return }
+        if (m instanceof InstancedMesh) { if (m.name !== 'vex-ads') cars += m.count; tris += n * m.count; return }
         tris += n
         const pos = g.attributes.position!
         const aw = g.attributes.aW!
@@ -488,11 +488,40 @@ describe('the cityscape', () => {
       return n
     }
     // Rockets, smoke, taxis, quadcopters, cruisers, their light bars, haulers,
-    // the blimp and the freighter.
-    expect(await kinds('full')).toBe(9)
+    // the blimp and the freighter, and Vex's ads on the big ships (#231).
+    expect(await kinds('full')).toBe(10)
     // Taxis, the blimp and the freighter (a budget phone ran at 10–15 fps; the
     // rockets went with the spaceport they lift off from, #perf-Analysis).
     expect(await kinds('low')).toBe(3)
+  })
+
+  it('#231: on a strong device alone the big ships carry Vex\'s ads, hung on the ships themselves', async () => {
+    const find = (c: Awaited<ReturnType<typeof buildCityscape>>, name: string) =>
+      c.root.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.name === name)
+    for (const [q, weak, medium] of [['low', false, false], ['low', true, false], ['full', false, true]] as const) {
+      const c = await buildCityscape(mapFor(4), THEMES.scrapyard, undefined, q, weak, medium)
+      expect(find(c, 'vex-ads'), `${q} ${weak} ${medium}`).toBeUndefined()
+      c.dispose()
+    }
+    const c = await buildCityscape(mapFor(4), THEMES.scrapyard, undefined, 'full', false, false)
+    const ads = find(c, 'vex-ads')!
+    // None in the sky before its ship is.
+    expect(ads.count).toBe(0)
+    const m = new Matrix4()
+    c.stream(Infinity)
+    const p = new Vector3()
+    for (let t = 0; t < 120; t += 5) c.update(t)
+    // Four haulers and two freighters with two each, the zeppelin's banner.
+    expect(ads.count).toBe(4 * 2 + 1 + 2 * 2)
+    const ships: Array<[number, number, number, number]> = []
+    c.probe(115, (x, y, z, r, below, kind) => { if (kind === 'blimp' || kind === 'freighter' || kind === 'hauler') ships.push([x, y, z, Math.max(r, below)]) })
+    for (let i = 0; i < ads.count; i++) {
+      ads.getMatrixAt(i, m)
+      p.setFromMatrixPosition(m)
+      expect(m.determinant()).not.toBe(0)
+      expect(ships.some(([x, y, z, r]) => Math.hypot(p.x - x, p.z - z) < r && p.y < y && p.y > y - r), `ad ${i} hangs on no ship`).toBe(true)
+    }
+    c.dispose()
   })
 
   it('#perf-Analysis: a weak device keeps ~30 % of the low tier\'s buildings and 2 of its 7 vehicles, at 15 Hz', async () => {

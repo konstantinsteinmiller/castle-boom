@@ -18,7 +18,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 
 import {
   createEnemy, updateEnemy, syncEnemyVisual, bulwarkParries, BULWARK_CLOSE, BULWARK_PARRY, BULWARK_PARRY_CHARGED,
-  SHADE_LEAP_MIN, SHADE_LEAP_MAX, SHADE_LAND_DMG, SHADE_REACH, shadeLeaping, SCRAPLING_SCALE, SCRAPLING_HITS, SCRAPLING_REACH, SCRAPLING_HOP_T, scraplingHit,
+  SHADE_LEAP_MIN, SHADE_LEAP_MAX, SHADE_LAND_DMG, SHADE_REACH, SHADE_DASH_HALF, SHADE_DASH_TIP, SHADE_DASH_TELE, shadeLeaping, SCRAPLING_SCALE, SCRAPLING_HITS, SCRAPLING_REACH, SCRAPLING_HOP_T, scraplingHit,
   BULWARK_PARRY_ANIM, bulwarkShove
 } from '@/game/sim/enemies'
 import { BLOCK_CUT, LIGHT_BLOCK_CUT, blockCut } from '@/game/sim/combat'
@@ -144,6 +144,65 @@ describe('the Shade', () => {
     const { e, hits } = leapAt(9, 'parry', () => {})
     expect(hits.length).toBe(1)
     expect(e.state).toBe('stun')
+  })
+
+  /** Its next dash (#235) at a Flux `each` moves once the lane lies. */
+  const dashAt = (dist: number, answer: 'hit' | 'parry', each: (w: World, e: Enemy) => void) => {
+    const { w, hits } = world(answer)
+    const lanes: number[][] = []
+    const keep = w.markers.lane
+    w.markers.lane = ((...a: unknown[]) => { lanes.push(a.slice(0, 6) as number[]); return (keep as unknown as (...q: unknown[]) => void)?.apply(w.markers, a) }) as typeof w.markers.lane
+    const e = foe(w, 'shade', w.player.x - dist, w.player.z)
+    e.shade!.leapCd = 0
+    e.shade!.dash = true
+    const x0 = e.x
+    let far = 0
+    for (let t = 0; t < 2.5 && !(lanes.length && e.state === 'recover'); t += DT) {
+      w.time += DT
+      updateEnemy(w, e, DT)
+      far = Math.max(far, e.x - x0)
+      if (lanes.length) { expect(e.teleRed).toBe(false); each(w, e) }
+      if (e.state === 'stun') break
+    }
+    return { e, hits, lanes, far }
+  }
+
+  it('dashes down a lane, saber ahead, and runs through a Flux who stands still or backs away', () => {
+    for (const back of [0, 1]) {
+      const { hits, lanes, far } = dashAt(8, 'hit', w => { w.player.x += back * 4.7 * DT })
+      expect(hits.length, `back ${back}`).toBe(1)
+      expect(hits[0]!.o).toMatchObject({ blockable: true, kind: 'melee' })
+      expect(lanes.length).toBe(1)
+      const [x0, , x1, , half, dur] = lanes[0]!
+      expect(half).toBe(SHADE_DASH_HALF)
+      expect(dur).toBeGreaterThan(SHADE_DASH_TELE)
+      // The lane is as long as the blade's way: past him, no further.
+      expect(x1! - x0!).toBeCloseTo(far + SHADE_DASH_TIP - 0.5, 0)
+      expect(far).toBeGreaterThan(8)
+    }
+  })
+
+  it('a step aside or a slide late in its wind-up is out of the dash; a perfect block stuns it', () => {
+    for (const s of [1, -1]) {
+      expect(dashAt(8, 'hit', w => { w.player.z += s * 4.7 * DT }).hits.length, `walk ${s}`).toBe(0)
+      let left = 0.2
+      expect(dashAt(8, 'hit', (w, e) => { if ((e.state === 'act' || e.st > SHADE_DASH_TELE - 0.1) && (left -= DT) > 0) w.player.z += s * 14 * DT }).hits.length, `slide ${s}`).toBe(0)
+    }
+    const { e, hits } = dashAt(8, 'parry', () => {})
+    expect(hits.length).toBe(1)
+    expect(e.state).toBe('stun')
+  })
+
+  it('leap and dash take turns from range', () => {
+    const { w } = world()
+    const e = foe(w, 'shade', w.player.x - 9, w.player.z)
+    const seen: string[] = []
+    run(w, e, 14, () => {
+      const a = shadeLeaping(e) ? 'leap' : e.attack === 'dash' && e.state === 'tele' ? 'dash' : ''
+      if (a && seen.at(-1) !== a) seen.push(a)
+      if (e.state === 'recover' && Math.hypot(e.x - w.player.x, e.z - w.player.z) < 8) { e.x = w.player.x - 9; e.z = w.player.z; e.cd = 9; e.shade!.leapCd = 0 }
+    })
+    expect(seen.slice(0, 3)).toEqual(['leap', 'dash', 'leap'])
   })
 
   it('jogs on its legs: long strides, feet planted, both arms swinging', () => {

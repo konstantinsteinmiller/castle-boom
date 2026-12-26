@@ -91,6 +91,7 @@ export default {
     'shade': 'Cień',
     'bulwark': 'Droid Bastion',
     'scrapling': 'Mini Złomiarz',
+    'iceGolem': 'Lodowy golem',
     'ember': 'Żarowy duszek',
     'mite': 'Dron Pełzacz',
     'spotter': 'Dron Reflektor',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Cień | Cienie',
     'bulwark': 'Droid Bastion | Droidy Bastion',
     'scrapling': 'Mini Złomiarz | Mini Złomiarze',
+    'iceGolem': 'Lodowy golem | Lodowych golemów',
     'ember': 'Żarowy duszek | Żarowe duszki',
     'mite': 'Dron pełzający | Drony pełzające',
     'spotter': 'Dron Reflektor | Drony Reflektory',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Nie waż mi się tu umierać!',
       'bossSaveGel': 'Masz jeszcze jedną szansę, użyłem dla ciebie apteczki!',
       'stalk': 'Ono wie, że tu jesteśmy.',
+      'iceGolem': 'Lodowy golem! Ogień jest silny przeciw lodowi. Spal go!',
       'noGel': 'Żel się skończył. Bez ryzyka.',
       'weLow': 'Mało energii broni. Działo strzela za darmo.',
       'weEmpty': 'Bak pusty.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Cienie na podłodze? Sople. Wyjdź z kręgu!',
         'pillar': 'Ten filar jest pęknięty. Strzel w niego i masz skrót.',
         'slide': 'Śliski lód! Zatrzymasz się dopiero na przeszkodzie. Albo przebij się naokoło.',
+        'flySwitch': 'Traf w latający przełącznik, a zapali się most. Tylko na chwilę, więc biegnij!',
       },
       'volt': {
         // Rail Rush (volt stage)

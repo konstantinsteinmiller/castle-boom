@@ -12,6 +12,7 @@ import { Plasma, PlasmaBursts, foeLook, plasmaLook, type PlasmaLook } from '../f
 import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
 import { WALL_H, CELL } from '../world/levelGen'
 import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
+import { FIRE_ON_ICE, iceGuarded } from './iceGolem'
 import { Rubble } from '../fx/rubble'
 import { hitBossShield } from '../fx/bossShield'
 import { elementWave } from '../fx/groundWave'
@@ -410,6 +411,11 @@ export class CombatSystem {
       this.idlePlasma.push(p)
       this.root.add(p.root)
     }
+    // The first shot of the pool too (a boulder's halo, a boss's orb: its
+    // sprite's shader linked in the middle of a boss fight, 2026-12-26).
+    const first = this.acquire()
+    first.active = false
+    first.sprite.visible = first.core!.visible = false
     // A golem reads the shots in flight to see a charge coming (World.shots)
     host.shots = this.shots
   }
@@ -810,11 +816,13 @@ export class CombatSystem {
     }
   }
 
+  private readonly readied = new Set<string>()
+
   /** Build what this machine throws while the level loads (hidden): its first
    *  shot must not compile a shader in the middle of a fight. */
   readyShots(e: Enemy): void {
-    const own = e.challenge ? Object.values(MINI_SHOT[e.challenge.spec.id] ?? {}) : e.echoOf ? Object.values(ECHO_SHOT[e.echoOf] ?? {}) : e.bossId === 'vexMk1' ? [BOSS_SHOT.flameBurst, BOSS_SHOT.orbStorm, BOSS_SHOT.iceVolley, BOSS_SHOT.lobBarrage, SALVO_SHOT.vexMk1] : [SALVO_SHOT[e.bossId ?? '']]
-    for (const t of own) if (t) for (const id of [t[0], t[2]]) if (id) this.root.add(buildShotProp(id).root)
+    const own = !e.challenge && !e.echoOf && !e.bossId ? Object.values(KIND_SHOT[e.kind] ?? {}) : e.challenge ? Object.values(MINI_SHOT[e.challenge.spec.id] ?? {}) : e.echoOf ? Object.values(ECHO_SHOT[e.echoOf] ?? {}) : e.bossId === 'vexMk1' ? [BOSS_SHOT.flameBurst, BOSS_SHOT.orbStorm, BOSS_SHOT.iceVolley, BOSS_SHOT.lobBarrage, SALVO_SHOT.vexMk1] : [SALVO_SHOT[e.bossId ?? '']]
+    for (const t of own) if (t) for (const id of [t[0], t[2]]) if (id && !this.readied.has(id)) { this.readied.add(id); this.root.add(buildShotProp(id).root) }
   }
 
   lobShell(e: Enemy, tx: number, tz: number, dur: number, dmg: number): void {
@@ -922,7 +930,7 @@ export class CombatSystem {
           if (Math.hypot(h.player.x - s.x, h.player.z - s.z) < 1.9 + PLAYER_R) {
             // From the gun that lobbed it (the landing point is often Flux's
             // own feet, no direction). Not the shield's (`shotBlockable`).
-            h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.sx, fromZ: s.sz, kind: 'aoe', lob: true })
+            h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.sx, fromZ: s.sz, kind: 'aoe', lob: true, floorY: ty })
           }
           this.kill(s)
         }
@@ -1583,10 +1591,12 @@ export class CombatSystem {
       return
     }
     if (!e.awake) wake(h, e)
+    e.lastCharge = o.charge
     // Weakness: the right copied weapon (bosses ×2.5 + stagger), or the
     // counter element against a sector machine (×1.75).
     let weakMul = 1
     if (o.weapon && e.boss && (e.def as BossDef).weakTo === o.weapon) weakMul = 2.5
+    else if (e.iceFoe && o.weapon === 'flameWave') weakMul = FIRE_ON_ICE
     else if (o.element && o.element !== 'none' && e.element !== 'none' && COUNTER[e.element] === o.element) weakMul = 1.75
     if (weakMul > 1) {
       pushHud({ t: 'text', x: o.x, y: o.y + 0.6, z: o.z, key: 'combat.weak', color: '#ff9a2e' })
@@ -1618,6 +1628,7 @@ export class CombatSystem {
       // A challenge mini-boss's own guard (an Icebreaker's ice shield).
       const ch = e.challenge
       if (ch?.spec.behaviour.guarded?.(e, ch.mem, o.fromX, o.fromZ)) guarded = true
+      if (iceGuarded(e, o.fromX, o.fromZ)) guarded = true
       if (e.kind === 'trooper' && e.guard > 0.55) {
         const toShot = Math.atan2(o.fromX - e.x, o.fromZ - e.z)
         let d = toShot - e.yaw
@@ -1699,7 +1710,7 @@ export class CombatSystem {
     if (o.charge >= 2 && !e.boss && e.hp > 0 && (e.state === 'tele' || e.state === 'engage' || e.state === 'act')) {
       // A full charge interrupts: telegraphs can be cancelled by timing it —
       // with diminishing returns (`tryStun`), never forever.
-      this.stun(e, e.kind === 'brute' ? 0.4 : 0.6)
+      this.stun(e, e.kind === 'brute' || e.iceFoe ? 0.4 : 0.6)
     }
     pushHud({ t: 'damage', x: o.x, y: o.y + 0.2, z: o.z, amount: dmg, crit, weak: weakMul > 1, toPlayer: false })
     h.fx.sparks(o.x, o.y, o.z, crit ? '#ffd84a' : o.color, o.charge >= 2 ? 16 : 7, o.charge >= 2 ? 7 : 5, o.charge >= 2 ? 0.24 : 0.16)
@@ -1709,6 +1720,25 @@ export class CombatSystem {
       h.shake(0.18)
       h.hitStop = Math.max(h.hitStop, crit ? 0.09 : 0.05)
     }
+    if (e.hp <= 0) this.killEnemy(e)
+  }
+
+  /**
+   * A hit of the Crimson's (`sim/crimson.ts`): `dmg` as it is, no guard, no
+   * crit, no number over it, nothing of Flux's score. The machine jolts and
+   * flashes. `kill`: he may finish it; else the last of it is left to Flux.
+   */
+  allyHit(e: Enemy, dmg: number, o: { x: number; y: number; z: number; color: string; heavy: boolean; fromX: number; fromZ: number }, kill = false): void {
+    const h = this.host
+    if (e.state === 'dead' || e.offstage || e.buried) return
+    h.fx.sparks(o.x, o.y, o.z, o.color, o.heavy ? 16 : 7, o.heavy ? 7 : 5, o.heavy ? 0.24 : 0.16)
+    h.fx.flash(o.x, o.y, o.z, o.color, o.heavy ? 1.3 : 0.6, 0.1)
+    h.sfx(o.heavy ? 'hitHeavy' : 'hit', e.x, e.z)
+    if (e.state === 'alert' || e.state === 'idle') return
+    e.flash = Math.max(e.flash, o.heavy ? 0.9 : 0.5)
+    noteHit(e.mo, e.anim, o.heavy ? 0.8 : 0.3, e.x, e.z, e.yaw, o.fromX, o.fromZ, false)
+    e.hp = Math.max(kill ? 0 : 1, e.hp - Math.round(dmg))
+    e.hurtAt = h.time
     if (e.hp <= 0) this.killEnemy(e)
   }
 

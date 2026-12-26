@@ -62,6 +62,8 @@ export const ENEMY_WEAK: Record<EnemyKind, WeakSpot> = {
   scrapling: spot('head', 2.18, 0.12, 0.3),
   // The Bulwark: the power pack on its back (its front is all shield).
   bulwark: spot('back', 1.08, -0.3, 0.2),
+  // The Ice Golem: the bare heart on its back.
+  iceGolem: spot('back', 1.83, -0.62, 0.28),
   // Its white-hot heart, low on its front.
   ember: spot('body', 0.3, 0.22, 0.16),
   // Its lamp, slung under its nose: from the front, the side it shines at.

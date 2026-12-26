@@ -3,6 +3,8 @@ import { CELL, Cell, Ramp, cellCenter, type MapData, type Terrain } from '../../
 import { floorAt } from '../../world/nav'
 import { BLOCK_H, BLOCK_HALF, buildSlideBlocks, buildSlidePlates, type SlidePlates } from '../../models/stageProps/slideIce'
 import type { ParticleSpec } from '../../fx/particles'
+import { createEnemy } from '../enemies'
+import { roomAt } from '../lessons'
 import type { ClimbBody, ClimbHost } from '../climb'
 import { AtlasCue, type StageFeature } from '../stageFeatures'
 
@@ -84,6 +86,8 @@ export class SlideIceFeature implements StageFeature {
   pushes = 0
   /** He has slid to the far side once (`t.slideGoal`): the chime comes once. */
   solved = false
+  /** The four drones over the ice have come (once a mission). */
+  drones = false
   private puff: ParticleSpec = { x: 0, y: 0, z: 0, vx: 0, vy: 0.7, vz: 0, color: '#d6f4ff', size: 0.35, sizeEnd: 0.8, life: 0.45, drag: 2 }
 
   constructor(host: ClimbHost, t: Terrain) {
@@ -132,6 +136,7 @@ export class SlideIceFeature implements StageFeature {
 
   carry(p: ClimbBody, out: [number, number], dt: number): boolean {
     if (!this.onIce(p)) return false
+    if (!this.drones) this.beamDrones(p)
     const map = this.host.map
     const k = this.cellAt(p.x, p.z)
     const cx = cellCenter(k % map.w)
@@ -204,6 +209,44 @@ export class SlideIceFeature implements StageFeature {
     return true
   }
 
+  /** His first step on the ice (#246): four drones beam in over the rink, one of
+   *  each: the blue one shields the rest, the green one mends them, the red one
+   *  and the violet one shoot. They hang on the far side, so the first push is
+   *  his. */
+  private beamDrones(p: ClimbBody): void {
+    this.drones = true
+    const { host, t } = this
+    const W = host.map.w
+    let x0 = Infinity, z0 = Infinity, x1 = 0, z1 = 0
+    for (let k = 0; k < t.slide!.length; k++) {
+      if (!t.slide![k]) continue
+      x0 = Math.min(x0, (k % W) * CELL)
+      x1 = Math.max(x1, (k % W + 1) * CELL)
+      z0 = Math.min(z0, Math.floor(k / W) * CELL)
+      z1 = Math.max(z1, (Math.floor(k / W) + 1) * CELL)
+    }
+    const fy = p.y
+    // Down the room from the stairs: the shooters in front, the helpers behind.
+    const kinds = [{ armored: true }, {}, { burst: true }, { repair: true }]
+    const spots = [[0.5, 0.45], [0.18, 0.6], [0.82, 0.6], [0.5, 0.85]]
+    kinds.forEach((opt, n) => {
+      const x = x0 + (x1 - x0) * spots[n]![0]!
+      const z = z0 + (z1 - z0) * spots[n]![1]!
+      const room = roomAt(host.map, x, z)
+      const e = createEnemy('heli', host.enemyLevel, x, z, room, { element: host.encounters.element, ...opt })
+      e.floor = fy
+      e.hover = [fy, fy + 3]
+      e.leash = [x0 + 1, z0 + 1, x1 - 1, z1 - 1]
+      e.awake = true
+      e.state = 'alert'
+      e.st = 0
+      e.yaw = Math.atan2(p.x - x, p.z - z)
+      host.addEnemy(e)
+      host.fx.riseRing(x, fy + 1.4, z, '#ffe13d', 0.8, 12)
+    })
+    host.sfx('alert', p.x, p.z)
+  }
+
   /** The stick's way, snapped to the nearest of the four. */
   private push(p: ClimbBody, k: number, v: number): void {
     const alongX = Math.abs(p.vx) >= Math.abs(p.vz)
@@ -257,14 +300,15 @@ export class SlideIceFeature implements StageFeature {
   }
 
   save(): unknown {
-    return { cue: this.cue?.said ? 1 : 0, solved: this.solved ? 1 : 0 }
+    return { cue: this.cue?.said ? 1 : 0, solved: this.solved ? 1 : 0, drones: this.drones ? 1 : 0 }
   }
 
   restore(s: unknown): void {
-    const o = s as { cue?: unknown; solved?: unknown } | null
+    const o = s as { cue?: unknown; solved?: unknown; drones?: unknown } | null
     if (!o || typeof o !== 'object') return
     if (this.cue) this.cue.said = o.cue === 1
     this.solved = o.solved === 1
+    this.drones = o.drones === 1
   }
 
   dispose(): void {

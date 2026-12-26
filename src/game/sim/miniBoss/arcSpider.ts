@@ -408,6 +408,10 @@ export const ARC_SPIDER_AI: MiniBossBehaviour<SpiderMem> = {
     phase2: false, landed: false, up: false, going: -1, layer: null, volt: null, drawn: -1
   }),
 
+  dress(_w, e, m) {
+    m.volt ??= makeVolt(e, m)
+  },
+
   intro(w, e, m, _room, dt) {
     const p = m.pose
     const y0 = fy(e)

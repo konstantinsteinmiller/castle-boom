@@ -3,7 +3,8 @@
     div.title-card(v-if="visible" aria-live="polite" :class="{ challenge }")
       div.stripe(data-zone="title")
       //- A challenge room's mini-boss: its face, the CHALLENGE label over its name.
-      div.tc-label(v-if="challenge")
+      //- (a gate's: its face and the gold, no label)
+      div.tc-label(v-if="hud.titleStyle === 'challenge'")
         span.trophy
           GameIcon(name="trophy")
         span {{ t('challenge.label') }}
@@ -26,7 +27,7 @@ import { stage } from './hudLayout'
 const { t } = useI18n()
 const visible = ref(false)
 /** A challenge (`sim/challenge.ts`): gold, not a Core Master's red. */
-const challenge = computed(() => hud.titleStyle === 'challenge')
+const challenge = computed(() => hud.titleStyle !== '')
 let timer: number | null = null
 /** A Core Master's card: it goes when the boss can be hurt (`hud.titleHeld`). */
 let held = false

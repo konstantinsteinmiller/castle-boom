@@ -284,6 +284,10 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
     chunks: Array.from({ length: LODE_SCRAP }, (_, n) => ({ st: 'orbit' as const, t: 0, fx: 0, fy: 0, fz: 0, tx: 0, tz: 0, n }))
   }),
 
+  dress(w, e, m) {
+    m.field ??= makeField(w, e, m)
+  },
+
   intro(w, e, m, _room, dt) {
     const p = m.pose
     m.field ??= makeField(w, e, m)

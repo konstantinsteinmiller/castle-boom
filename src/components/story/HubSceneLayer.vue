@@ -113,6 +113,6 @@ onUnmounted(() => {
     pointer-events: auto
 .skip
   position: absolute
-  inset-inline-end: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 16px)
+  inset-inline-end: calc(max(var(--safe-left), env(safe-area-inset-right, 0px)) + 16px)
   bottom: calc(env(safe-area-inset-bottom, 0px) + 16px)
 </style>

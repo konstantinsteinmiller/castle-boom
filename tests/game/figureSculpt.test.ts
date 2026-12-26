@@ -92,6 +92,10 @@ const FIGURES = [
     idle: brute({}), raise: brute({ raise: 1, heat: 2.4 }), slam: brute({ slam: 1 }), lift: brute({ lift: 1 }), hurl: brute({ lift: 1, hurl: 1 }), shield: brute({ shield: 1 }), dying: brute({ dying: 1 }), 'half a step': brute({ walk: 0.2, phase: 1 }),
     ...Object.fromEntries(steps.flatMap(p => [[`walk ${p}`, brute({ walk: 1, phase: p })], [`shield walk ${p}`, brute({ walk: 0.5, shield: 1, phase: p })]]))
   }],
+  ['the Ice Golem', 'iceGolem.bin', 20000, () => buildEnemyRig('iceGolem'), {
+    idle: brute({}), raise: brute({ raise: 1, heat: 2.4 }), slam: brute({ slam: 1 }), lift: brute({ lift: 1 }), hurl: brute({ lift: 1, hurl: 1 }), shield: brute({ shield: 1 }), inhale: brute({ inhale: 1 }), breath: brute({ breath: 1 }), dying: brute({ dying: 1 }),
+    ...Object.fromEntries(steps.map(p => [`walk ${p}`, brute({ walk: 1, phase: p })]))
+  }],
   ['the Arc Spider', 'arcSpider.bin', 20000, () => buildArcSpider(), {
     idle: spider({}), rear: spider({ rear: 1, heat: 2.4 }), crouch: spider({ crouch: 1 }), spit: spider({ spit: 1, crouch: 0.4 }), drum: spider({ drum: 1 }), 'half reared': spider({ rear: 0.5 }), dying: spider({ dying: 1 }), 'half dead': spider({ dying: 0.5 }),
     ...Object.fromEntries(steps.flatMap(p => [[`walk ${p}`, spider({ run: 1, phase: p, step: p, vx: 4.2 })], [`dash ${p}`, spider({ run: 1, dash: 1, phase: p, step: p, vz: 13 })], [`turn ${p}`, spider({ step: p, turn: 3 })]]))

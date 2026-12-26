@@ -11,6 +11,7 @@
 // BOT_ROOMS   print when the bot first enters each room (and each level-up)
 // BOT_SEED    the seed of Math.random (default 1): a run is repeatable
 // BOT_ATTEMPT the quest attempt number (default 0: another one mirrors / reseeds the stage)
+// BOT_GOD     full health every step: can the level be walked to its end at all?
 // BOT_ROUTE   a module (relative to src/game/bot/routes) exporting `route`, to try
 //             one without registering it
 //
@@ -108,6 +109,7 @@ describe.skipIf(!level)('the bot plays', () => {
     const t0 = performance.now()
     let t = 0
     for (; t < seconds; t += STEP) {
+      if (process.env.BOT_GOD) m.combat.hp = m.combat.maxHp
       m.update(STEP, true)
       consumeEdges(input)
       if (m.combat.dead && !wasDead) {

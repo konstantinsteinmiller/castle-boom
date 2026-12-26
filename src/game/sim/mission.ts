@@ -12,6 +12,9 @@ import {
   Frustum, Matrix4, Sphere, WebGLRenderTarget, Quaternion, Euler, Shape, ShapeGeometry, type Object3D
 } from 'three'
 import { BOSS_WARM_R, bossDrawables, drawAlone } from './bossWarm'
+import { screenTarget } from '../engine/screenTarget'
+import { ReadAhead, filesAhead } from './readAhead'
+import { FIGURE_FACES } from '../models/hdFiles'
 import { BOSS_WARM_LEGACY, compileAhead } from '../engine/compileAhead'
 import type { GameMode } from '../engine/app'
 import { buildCityscape, CITY_BAKED, type Cityscape } from '../world/cityscape'
@@ -63,8 +66,10 @@ import {
 import { hud, hudLive, tickHud, pushHud } from '../state/hud'
 import { feedDamage } from '../state/damageFeed'
 import type { CombatPlayer, Enemy, PickupKind, Shot } from './world'
+import type { EnemyKind } from '../models/enemies'
 import { CombatSystem, blockCut, type CombatHost } from './combat'
 import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping, steady } from './enemies'
+import { FIRE_ON_ICE } from './iceGolem'
 import { spawnEncounters, spawnTutorial, roomLeash, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
@@ -99,7 +104,10 @@ import { chargeHum } from '../audio/synth'
 import { isBoardRun, type Quest } from '../data/quests'
 import { hasChallengeRoom, mastersBeaten } from '../data/challenge'
 import { ChallengeRun, type ChallengeReward } from './challenge'
-import { createMiniBoss, updateMiniBoss, syncMiniBoss, miniBossDied, MINI_SHATTER_AT } from './miniBosses'
+import { GateBoss } from './gateBoss'
+import { fightShowOn } from '../engine/sceneTier'
+import { CrimsonRun, type CrimsonFight } from './crimsonRooms'
+import { createMiniBoss, dressMiniBoss, updateMiniBoss, syncMiniBoss, miniBossDied, MINI_SHATTER_AT } from './miniBosses'
 import { miniBossFor } from './miniBoss/registry'
 import { SECTOR_BY_ID } from '../data/regions'
 import { flushSaveNow } from '@/use/useSaveStatus'
@@ -284,6 +292,9 @@ const FALSE_WALL_SINK = 1.2
 /** Which walkthrough step runs which lesson room. */
 const TRAIN_OF: Partial<Record<string, TrainId>> = { charge: 'charge', block: 'block', slide: 'slide', gap: 'gap' }
 /** …and which hologram stands in it (the crate and chest rooms have one too). */
+/** The duel's hound (#236): Flux's hits do this share, its own to him this one. */
+const DUEL_ARMOR = 0.5
+const DUEL_DMG = 0.45
 const HOLO_OF: Partial<Record<string, HoloId>> = { ...TRAIN_OF, crate: 'crate', chest: 'chest' }
 /** A shot opens a closed (not held) door within this reach (m) it is aimed at. */
 const SHOT_DOOR_R = 10
@@ -1316,7 +1327,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.bossRoom = bossRoomOf(this.map.rooms)
     this.arenaRooms = this.map.terrain?.bossStages?.slice() ?? (this.bossRoom ? [this.bossRoom.id] : [])
     this.boss = this.enemies.find(e => e.boss) ?? null
-    for (const e of this.enemies) if (e.boss || e.echoOf) this.system.readyShots(e)
+    for (const e of this.enemies) this.system.readyShots(e)
     if (this.boss?.bossId === 'frostMaster') {
       this.frost = new FrostWave()
       this.scene.add(this.frost.root)
@@ -1390,6 +1401,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // for phase 2, with a longer charge (#188: a first-timer's first boss).
     if (this.boss && this.setup.tutorial) this.boss.onboard = true
     this.setupChallenge(ng)
+    this.setupCrimson()
     performance.mark('mb:cast')
     if (this.boss && this.bossRoom) this.arena = new BossArena(this, this.bossRoom, (setup.quest?.seed ?? 1) ^ 0x51ab, this.boss.bossId === 'frostMaster')
     // The Scrapper fights under his magnet crane (#108).
@@ -1501,6 +1513,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       }
     }
     if (setup.snapshot) this.applySnapshot(setup.snapshot)
+    if (setup.tutorial) this.setupDuel()
     // The Wake-Up Call's first seconds (#Event-Analysis): the ship, the ambush,
     // the crash. A resume skips the show; its ambush is in the room at once.
     if (setup.tutorial && this.map.chargeAt) {
@@ -1629,7 +1642,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    */
   async warmUp(slice: Slice, onProgress: (f01: number) => void = () => {}): Promise<void> {
     const r = getRenderer()
-    const rt = new WebGLRenderTarget(64, 64)
+    const rt = screenTarget(64, 64)
     const cam = new PerspectiveCamera(70, 1, 1, 2000)
     const cx = (this.map.w * CELL) / 2
     const cz = (this.map.h * CELL) / 2
@@ -1681,10 +1694,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       r.setRenderTarget(prev)
       rt.dispose()
     }
-    // An off-screen target always draws in linear colour, so every program
-    // above is the target's variant; the screen needs its sRGB twin. Compile
-    // those now, behind the loader, or the first live frames compile them
-    // (measured: the three core materials, mid beam-in).
+    // (`screenTarget`: the draws above ran on the screen's own programs. What
+    // they did not reach, or all of it in the baseline arm, is compiled now,
+    // or the first live frames would do it, mid beam-in.)
     if (!prev) {
       try {
         r.compile(this.scene, this.camera)
@@ -1770,6 +1782,24 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private backfillHops: number[] = []
   private backfillHopsRoom = -2
 
+  private readonly readAhead = new ReadAhead((id) => { prefetchVoice(id) }, (id) => {
+    const src = FIGURE_FACES[id]
+    if (src) new Image().src = src
+  })
+  private readRoom = -2
+
+  /** The next two rooms' small files (`sim/readAhead.ts`, #242). */
+  private stepReadAhead(dt: number): void {
+    if (hud.phase !== 'play') return
+    const at = roomAt(this.map, this.player.x, this.player.z)
+    if (at >= 0 && at !== this.readRoom) {
+      this.readRoom = at
+      const tut = !!this.setup.tutorial
+      this.readAhead.aim(filesAhead(this.roomHops(at), this.enemies, l => tut || ATLAS_MEMORY.seen(l as AtlasLine)))
+    }
+    this.readAhead.step(dt, !this.fighting)
+  }
+
   /**
    * The rest of a staged build, once the player has landed: the unbuilt room
    * nearest him (by doors) first, one at a time, in small time slices, each
@@ -1811,10 +1841,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         // A weak device builds in 1 ms slices (2 elsewhere): more, shorter
         // breaks in its frames instead of fewer long ones.
         await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : near <= 1 ? 2 : backfillSliceMs()))
-        if (!this.disposed) await this.warmRoom(room)
-        // (`warmRoom` linked what an off-screen draw needs; the screen's own are others)
+        // Its programs first, beside the game; then the draws that upload it.
         const built = this.level.rooms[room]
         if (built && !this.disposed) await compileAhead(getRenderer(), built, this.camera, this.scene, () => this.disposed)
+        if (!this.disposed) await this.warmRoom(room)
       } catch (e) {
         console.warn('[mission] backfill of room', room, 'failed', e)
       } finally {
@@ -1881,7 +1911,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const r = getRenderer()
     const prev = r.getRenderTarget()
     try {
-      this.warmRt ??= new WebGLRenderTarget(64, 64)
+      this.warmRt ??= screenTarget(64, 64)
       r.setRenderTarget(this.warmRt)
       drawAlone(this.scene, o, this.warmCamera(), (s, c) => r.render(s, c))
     } catch (e) {
@@ -1908,7 +1938,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
   private warmPart(id: number, withShell: boolean, kids: ReadonlySet<Object3D>): void {
     const r = getRenderer()
-    this.warmRt ??= new WebGLRenderTarget(64, 64)
+    this.warmRt ??= screenTarget(64, 64)
     const cam = this.warmCamera()
     const rooms = this.level.rooms
     const shells = this.level.shells ?? []
@@ -2084,7 +2114,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return taken
   }
 
-  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
+  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
     const c = this.combat
     const p = this.player
     if (c.dead || hud.phase !== 'play') return 'miss'
@@ -2116,7 +2146,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const chained = !!pr && !!e && e === pr.e && o.kind === 'shot' && o.blockable && frontal && this.time - pr.at <= win
     // A Master's charged blast (#188) is not slid through: only out of reach.
     if (c.iframes > 0 && !chained && !(o.blast && c.slideT > 0)) return 'miss'
-    if (this.climb && this.offLevel(e, o.kind, o.fromX, o.fromZ)) return 'miss'
+    if (this.climb && this.offLevel(e, o.kind, o.fromX, o.fromZ, o.floorY)) return 'miss'
     // What a held shield takes off this hit (`blockCut`): 0 = it cannot.
     const cut = blockCut(o, !!e)
     // A lobbed shell drops from above: the shield takes it from any side.
@@ -2400,10 +2430,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /** A hit that cannot reach Flux's level: a floor blast (a stomp, a shell,
    *  a crusher) on another floor than his, a melee blow from a machine on
    *  another platform. Shots are tested in 3D by the combat system. */
-  private offLevel(e: Enemy | null, kind: 'melee' | 'aoe' | 'shot', fromX: number, fromZ: number): boolean {
+  private offLevel(e: Enemy | null, kind: 'melee' | 'aoe' | 'shot', fromX: number, fromZ: number, floorY?: number): boolean {
     const py = this.player.y
+    // (A lobbed shell strikes where it lands, not on the floor it was thrown from)
+    if (kind === 'aoe' && floorY !== undefined) return Math.abs(floorY - py) > 1.2
     if (kind === 'aoe') return Math.abs(Math.max(-60, floorAt(this.nav, fromX, fromZ)) - py) > 1.2
-    if (kind === 'melee' && e) return Math.abs((e.floor ?? 0) - py) > 1.6
+    // (In mid-leap its body is where the arc has it)
+    if (kind === 'melee' && e) return Math.abs((e.floor ?? 0) + (e.leap ? e.y : 0) - py) > 1.6
     return false
   }
 
@@ -4002,7 +4035,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const at = plan.path.indexOf(room) + 1
     const next = plan.path[at]
     const d = this.map.doors[g.door]
-    if (next === undefined || !d || !teasesFrom(at)) return
+    // (The round hall's duel is loud enough, and its Hardhat waits it out)
+    if (next === undefined || !d || !teasesFrom(at) || this.duelOn(next)) return
     const t = planTease(this.nav, this.map, this.enemies, d, next)
     // With Flux at the door already it could not be back in time: only heard.
     if (t.kind === 'peek' && Math.hypot(this.player.x - t.spot[0], this.player.z - t.spot[1]) > BACK_OFF_R) {
@@ -4705,16 +4739,16 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       const edt = slowOn ? aiStep(e, fdt, slowAi(e, fluxRoom, roomAt(this.map, e.x, e.z))) : fdt
       if (edt > 0) {
         if (e.boss) updateBoss(this, e, edt, this.bossRoom)
-        else if (e.challenge) { updateMiniBoss(this, e, edt); settle(this, e) }
+        else if (e.challenge) { updateMiniBoss(this, e, edt); if (!e.leap) settle(this, e) }
         else {
           // Left far behind: back to sleep, off the A* and the long sight rays (#161).
           drowse(this, e, edt)
           updateEnemy(this, e, edt)
         }
         // The climb: a machine keeps to its platform, a drone to Flux's height.
-        if (this.climb && !e.boss && !e.challenge) this.climb.tendFoe(e, p.y, dt)
+        if (this.climb && !e.boss && !e.challenge && !e.leap && e.kind !== 'echo') this.climb.tendFoe(e, p.y, dt)
         // Every map, whatever moved it: no part of it in a wall or a block.
-        if (!e.boss) keepClear(this, e)
+        if (!e.boss && !e.leap) keepClear(this, e)
       }
       // Status effects from special weapons
       if (e.state !== 'dead') {
@@ -4724,7 +4758,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           if (Math.random() < 0.4) this.fx.emit({ x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + e.def.aimY * Math.random() * 1.4, z: e.z + (Math.random() - 0.5) * 0.6, vy: 2, color: '#ff7a2a', size: 0.45, sizeEnd: 0.05, life: 0.4 })
           if (Math.floor(e.burnT * 2) !== before) {
             e.lastWeapon = 'flameWave'
-            this.system.damageEnemy(e, Math.max(1, Math.round(e.burnDps * 0.5)), { crit: false, charge: 0, fromX: e.x, fromZ: e.z, x: e.x, y: e.y + e.def.aimY, z: e.z, color: '#ff7a2a', special: true })
+            this.system.damageEnemy(e, Math.max(1, Math.round(e.burnDps * 0.5 * (e.iceFoe ? FIRE_ON_ICE : 1))), { crit: false, charge: 0, fromX: e.x, fromZ: e.z, x: e.x, y: e.y + e.def.aimY, z: e.z, color: '#ff7a2a', special: true })
           }
         }
         if (e.frozenT > 0) {
@@ -4736,6 +4770,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         }
       }
     }
+    this.crimson?.update(dt, hud.phase === 'play' && !flow.modal)
     // The big bodies held off Flux last, once everything has moved.
     keepBigOffPlayer(this, this.enemies)
     // The arena's anti-cheese: a boss that cannot reach Flux enrages.
@@ -4770,6 +4805,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     } else this.heartT = 0
     // The challenge room: its door, its fight, its prize (`sim/challenge.ts`).
     this.challenge?.update(dt, this.time, hud.phase === 'play' && !flow.modal)
+    this.gateBoss?.update(dt, hud.phase === 'play' && !flow.modal)
     // Entering the boss room triggers the Core Master
     if (this.boss && !this.bossStarted && this.bossRoom && hud.phase === 'play') {
       const i = Math.floor(p.x / CELL)
@@ -4804,6 +4840,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.shadows?.update(this, dt)
     this.updateDoors(dt)
     this.stepBackfill(dt)
+    this.stepReadAhead(dt)
     this.stepBossWarm()
     ladderPlaying(hud.phase === 'play' && !this.disposed)
     // The tutorial's opening (#Event-Analysis): the ship, the ambush, the crash.
@@ -4869,6 +4906,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.updateDoorPrompt(dt, lt.playing)
     this.stepStranded()
     this.stepGuards()
+    if (lt.playing) this.stepIceWarning()
     // Traps run on the mission's dt (hit-stop slows them) and park in a fight
     // that reaches them (`fightNear`).
     const tt = this.trapTick
@@ -5441,6 +5479,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
   /** The challenge room's runtime (`sim/challenge.ts`), when the map has one. */
   challenge: ChallengeRun | null = null
+  /** The Fortress's Gate hall's (`sim/gateBoss.ts`). */
+  gateBoss: GateBoss | null = null
+  /** The red hero, where he fights beside Flux (`sim/crimsonRooms.ts`). */
+  crimson: CrimsonRun | null = null
 
   /**
    * The wall-kick lesson (the Blaze practice wall, `world/climbFeature.ts`
@@ -5462,7 +5504,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
 
   /** The guard rooms' exits, held at the start (`Terrain.guards`). */
-  private guardDoors: Array<{ room: number; door: number }> = []
+  private guardDoors: Array<{ room: number; door: number; kind?: EnemyKind }> = []
 
   /** A mini-boss hall: its way out (the door from it) stays shut while a
    *  machine in it stands; the last one down opens it. */
@@ -5473,6 +5515,24 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.holdDoor(d.id)
       this.guardDoors.push({ room, door: d.id })
     }
+    // …and the boss door, by its one guard (Glacier Run's elite Ice Golem).
+    const g = this.map.terrain?.bossGuard
+    const d = g && this.map.doors.find(x => x.from === g.room && x.boss)
+    if (!d) return
+    this.holdDoor(d.id)
+    this.guardDoors.push({ room: g.room, door: d.id, kind: g.kind })
+  }
+
+  /** Atlas on the Ice Golem (#246): each time Flux comes into a room where one
+   *  stands, fire is what it fears. */
+  private iceRoom = -1
+  private stepIceWarning(): void {
+    if (!this.map.terrain) return
+    const here = roomAt(this.map, this.player.x, this.player.z)
+    // (Out in a corridor he has left it)
+    if (here === this.iceRoom) return
+    this.iceRoom = here
+    if (here >= 0 && this.enemies.some(e => e.kind === 'iceGolem' && e.room === here && e.state !== 'dead' && !e.offstage)) this.say('warn.iceGolem')
   }
 
   /** Since when a guard room's machine has stood outside it (-1: none). */
@@ -5523,7 +5583,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     for (let n = this.guardDoors.length - 1; n >= 0; n--) {
       const g = this.guardDoors[n]!
-      if (this.enemies.some(e => e.room === g.room && e.state !== 'dead' && (!e.offstage || e.ambush || e.awaitDrop) && !this.guardWaived.has(e))) continue
+      if (this.enemies.some(e => e.room === g.room && (!g.kind || e.kind === g.kind) && e.state !== 'dead' && (!e.offstage || e.ambush || e.awaitDrop || e.gate) && !this.guardWaived.has(e))) continue
       // Spawned and all down (a room still waiting on its spawns has none).
       if (!this.enemies.some(e => e.room === g.room)) continue
       this.guardDoors.splice(n, 1)
@@ -6082,7 +6142,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     done.chestOpen = !!this.walk?.chestOpened
     for (const h of this.holos) {
       const near = h.room >= 0 ? here === h.room : this.gelHoloOn && Math.hypot(p.x - h.x, p.z - h.z) < GEL_HOLO_NEAR
-      const show = near && !holoRetired(h.holo.id, done)
+      // (None stands in the round hall's duel: the crate lesson comes after it)
+      const show = near && !holoRetired(h.holo.id, done) && !this.duelOn(h.room)
       h.holo.update(dt, show)
       if (show && !glyph) glyph = h.holo
     }
@@ -6149,6 +6210,15 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private setupChallenge(ng: number): void {
     hud.bossStyle = ''
     hud.titleStyle = ''
+    const gate = this.enemies.find(e => e.gate)
+    if (gate) {
+      dressMiniBoss(this, gate)
+      this.gateBoss = new GateBoss({
+        map: this.map, player: this.player,
+        sfx: (n, sx, sz) => this.sfx(n, sx, sz),
+        music: (fight) => setMusicTrack(fight ? 'boss' : this.setup.sector)
+      }, gate)
+    }
     const ch = this.map.challenge
     if (!ch) return
     const room = this.map.rooms[ch.room]
@@ -6168,6 +6238,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     e.yaw = Math.atan2(cellCenter(this.map.doors[ch.door]!.i) - x, cellCenter(this.map.doors[ch.door]!.j) - z)
     this.enemies.push(e)
     this.scene.add(e.root, e.shadow, e.ring)
+    dressMiniBoss(this, e)
     const self = this
     this.challenge = new ChallengeRun({
       get map() { return self.map },
@@ -6184,6 +6255,57 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       boltMul: this.stats.boltMul,
       rng: Math.random
     }, this.doors.find(d => d.id === ch.door)?.mesh.beacon ?? null, !!setup.snapshot?.prize)
+  }
+
+  /** The Crimson's fight in this level, if it has one: the Steel Hound's
+   *  challenge room, the Fortress's Twin hall, the Wake-Up Call's duel. */
+  private setupCrimson(): void {
+    const ch = this.map.challenge
+    const hound = this.challenge?.foe
+    if (ch && hound?.challenge?.spec.id === 'steelHound') return this.callCrimson('mirror', [hound], ch.room)
+    const twins = this.enemies.filter(e => e.kind === 'echo')
+    if (twins.length === 2 && twins[0]!.room === twins[1]!.room) this.callCrimson('twins', twins, twins[0]!.room)
+  }
+
+  /** The Wake-Up Call's round hall (#236): the red hero against a Steel Hound, on as
+   *  Flux looks in. His hits on it count half, it holds no door, and it pays
+   *  like a small machine; the room's Hardhat waits for the end of it. */
+  private setupDuel(): void {
+    const at = this.map.round?.[0]
+    const room = at && this.map.rooms[at.room]
+    const spec = miniBossFor('blaze')
+    // (Come back to it later: that fight is over)
+    if (!room || !spec || !fightShowOn() || (this.walk?.passed ?? 0) > (this.walk?.plan.gates.findIndex(g => g.room === room.id) ?? 0)) return
+    const e = createMiniBoss(spec, this.setup.enemyLevel, at.x + 1.5, at.z0, room)
+    e.def = { ...e.def, armor: DUEL_ARMOR, xp: 24, bolts: [6, 10] }
+    e.dmg = Math.round(e.dmg * DUEL_DMG)
+    e.optional = true
+    e.floor = floorAt(this.nav, e.x, e.z)
+    e.yaw = Math.PI / 2
+    this.system.readyShots(e)
+    this.addEnemy(e)
+    dressMiniBoss(this, e)
+    for (const o of this.enemies) if (o.room === room.id && o !== e) o.hold = true
+    this.callCrimson('show', [e], room.id)
+  }
+
+  /** The round hall's duel is still on (`WalkHost.duelOn`). */
+  duelOn(room: number): boolean {
+    return this.crimson?.kind === 'show' && this.crimson.room === room && !this.crimson.over
+  }
+
+  private callCrimson(kind: CrimsonFight, foes: Enemy[], room: number): void {
+    const r = this.map.rooms[room]
+    if (!r) return
+    const self = this
+    const host = new Proxy(this as unknown as import('./world').World, {
+      get: (t, k) => {
+        if (k === 'allyHit') return (e: Enemy, n: number, o: Parameters<CombatSystem['allyHit']>[2], kill: boolean) => self.system.allyHit(e, n, o, kill)
+        const v = Reflect.get(t, k, t) as unknown
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v
+      }
+    }) as ConstructorParameters<typeof CrimsonRun>[0]
+    this.crimson = new CrimsonRun(host, this.scene, kind, foes, r)
   }
 
   /** The challenge's prize where its mini-boss fell: a Repair Gel past the
@@ -7720,6 +7842,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // (By its layer: `visible` is the hit flash's and the cloak's)
       if (e.rig.outline) e.rig.outline.layers.mask = FAR_INK || away < INK_FAR ? 1 : 0
     }
+    const red = this.crimson?.he
+    if (red) {
+      const o = cellOwner(red.x, red.z)
+      red.cull(red.air || o < 0 || vis[o] === ROOM_FULL)
+    }
   }
 
   /** A right-side press is FIRE whenever play allows a shot — in a fight or
@@ -8165,6 +8292,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       else if (e.boss && this.arena?.enraged) e.rig.material.emissive.setRGB(0.55 + 0.25 * Math.sin(this.time * 9) + e.flash * 0.4, 0.06, 0.02)
     }
     this.shadows?.sync(alpha, this.time)
+    this.crimson?.sync(alpha, dt, this.time)
     this.system.sync(alpha)
 
     this.syncViewmodel(dt)
@@ -8751,6 +8879,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.opening = null
     this.chestLift?.dispose()
     this.chestLift = null
+    this.crimson?.dispose()
+    this.crimson = null
     this.life?.dispose()
     this.life = null
     this.repairs.clear()

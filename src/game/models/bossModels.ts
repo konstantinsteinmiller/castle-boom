@@ -35,18 +35,18 @@ export const bossModelsReady = async (ids: readonly BossId[], capMs = 8000, clon
 }
 
 /** Where a Bulwark stands (`world/stages/`; the first level's rides the Store room's lift). */
-const BULWARKS: readonly SectorId[] = ['blaze', 'cryo', 'volt', 'magnet', 'drill', 'tide', 'neon', 'rotor']
+const BULWARKS: readonly SectorId[] = ['blaze', 'cryo', 'volt', 'gale', 'magnet', 'drill', 'tide', 'neon', 'rotor']
 /** Where Glow Stalkers stand: by name in the stages, rolled in the other levels (`data/regions.ts`). */
 const STALKERS: readonly SectorId[] = ['cryo', 'neon', 'rotor', 'fortress']
 
 /** Who else is in this mission, sculpted: the two behind the first level's
  *  window (`show`: this device gets the window), Blaze's challenge room's hound,
- *  Cryo's brute, Volt's spider, the Magnet Works' golem, the Deep Mine's wyrm, the Locks' puffer, the Boulevard's stalker, Rotor Run's gyro, the Fortress's sentinel and its Wardens;
+ *  Cryo's brute and its Ice Golems, Volt's spider, the Magnet Works' golem, the Deep Mine's wyrm, the Locks' puffer, the Boulevard's stalker, Rotor Run's gyro, the Fortress's sentinel and its Wardens;
  *  the Bulwarks and the Glow Stalkers; the Grand Master Bot at the end of the Fortress's story; and Flux, his cannon, the Shades, his hologram where a lesson may be held
  *  (`lesson`: the first level and every story mission). */
 export const figuresIn = (sector: SectorId, tutorial: boolean, show: boolean, lesson = tutorial): Array<FigureSculpt | FluxPart> => [
   'flux', 'fluxArm', 'shade', ...(lesson ? ['fluxHolo' as const] : []),
-  ...(tutorial ? (show ? ['crimson', 'steelHound'] as const : []) : sector === 'blaze' ? ['steelHound'] as const : sector === 'cryo' ? ['icebreakerBrute'] as const : sector === 'volt' ? ['arcSpider'] as const : sector === 'magnet' ? ['lodestoneGolem'] as const : sector === 'drill' ? ['burrowWyrm'] as const : sector === 'tide' ? ['pufferMatriarch'] as const : sector === 'neon' ? ['glitchStalker'] as const : sector === 'rotor' ? ['sawGyro'] as const : sector === 'fortress' ? ['sentinelPrototype', 'warden'] as const : []),
+  ...(tutorial ? (show ? ['crimson', 'steelHound'] as const : []) : sector === 'blaze' ? ['steelHound', 'crimson'] as const : sector === 'cryo' ? ['icebreakerBrute', 'iceGolem'] as const : sector === 'volt' ? ['arcSpider'] as const : sector === 'magnet' ? ['lodestoneGolem'] as const : sector === 'drill' ? ['burrowWyrm'] as const : sector === 'tide' ? ['pufferMatriarch'] as const : sector === 'neon' ? ['glitchStalker'] as const : sector === 'rotor' ? ['sawGyro'] as const : sector === 'fortress' ? ['sentinelPrototype', 'warden', 'crimson'] as const : []),
   ...(tutorial || BULWARKS.includes(sector) ? ['bulwark' as const] : []),
   ...(!tutorial && STALKERS.includes(sector) ? ['stalker' as const] : []),
   ...(lesson && sector === 'fortress' ? ['grandMaster' as const] : [])

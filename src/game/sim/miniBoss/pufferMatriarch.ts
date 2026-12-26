@@ -384,6 +384,11 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
     since: { bounce: 0, mines: 0, jet: 0 }
   }),
 
+  dress(w, e, m) {
+    ready(w, e, m)
+    m.arc ??= makeArc(m, e)
+  },
+
   intro(w, e, m, _room, dt) {
     const p = m.pose
     ready(w, e, m)

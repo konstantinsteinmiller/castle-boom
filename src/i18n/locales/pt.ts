@@ -91,6 +91,7 @@ export default {
     'shade': 'Sombra',
     'bulwark': 'Droide Baluarte',
     'scrapling': 'Mini Sucateiro',
+    'iceGolem': 'Golem de gelo',
     'ember': 'Duende de brasa',
     'mite': 'Drone Rastejante',
     'spotter': 'Drone Holofote',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Sombra | Sombras',
     'bulwark': 'Droide Baluarte | Droides Baluarte',
     'scrapling': 'Mini Sucateiro | Mini Sucateiros',
+    'iceGolem': 'Golem de gelo | Golems de gelo',
     'ember': 'Duende de brasa | Duendes de brasa',
     'mite': 'Drone Rastejante | Drones Rastejantes',
     'spotter': 'Drone Holofote | Drones Holofote',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Não vai morrer aqui, hein!',
       'bossSaveGel': 'Você tem mais uma chance, usei um pacote de cura em você!',
       'stalk': 'Ele sabe que estamos aqui.',
+      'iceGolem': 'Golem de gelo! Fogo é forte contra gelo. Queime-o!',
       'noGel': 'Acabou o gel. Vai com cuidado.',
       'weLow': 'Energia da arma baixa. O canhão é de graça.',
       'weEmpty': 'Tanque seco.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Sombras no chão? Pingentes de gelo. Saia do círculo!',
         'pillar': 'Esse pilar está rachado. Atire nele e aí está o atalho.',
         'slide': 'Gelo escorregadio! Você só para ao bater em algo. Ou dê a volta lutando.',
+        'flySwitch': 'Acerte o interruptor voador e uma ponte se acende. Só por um instante, então corra!',
       },
       'volt': {
         // Rail Rush (volt stage)

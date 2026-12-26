@@ -82,6 +82,7 @@ describe('the Crossing hall’s Shade', () => {
 })
 
 // Owner, 2026-12-23: the peek only in rooms 1 to 4, and nobody left in a doorway.
+// (Room 2, the round hall: nobody peeks, its Hardhat waits out the duel, #236.)
 describe('the peek through the door', () => {
   const doorOf = (room: number) => map.doors[plan.gates.find(g => g.room === room)!.door]!
 
@@ -89,7 +90,7 @@ describe('the peek through the door', () => {
     expect(plan.path.map((_, at) => at).filter(teasesFrom)).toEqual([1, 2, 3, 4])
   })
 
-  for (const [room, kind] of [[2, 'hardhat'], [3, 'trooper']] as const) {
+  for (const [room, kind] of [[3, 'trooper']] as const) {
     it(`room ${room}: its ${kind} peeks, and is back at its place before Flux, walking straight on, is through the door`, async () => {
       const es = await spawnTutorial(map, nav, plan, 1)
       const d = doorOf(room - 1)

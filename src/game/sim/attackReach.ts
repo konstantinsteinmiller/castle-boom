@@ -3,9 +3,13 @@ import type { World } from './world'
 import type { EnemyKind } from '../models/enemies'
 import {
   ROLLER_LUNGE_MAX, HOPPER_LEAP_R, BRUTE_RUSH_MAX, BRUTE_STOMP_MAX, STALKER_LUNGE_R, PUFFER_SWELL_R, MOLE_STRIKE, MOLE_LUNGE_R,
-  GOLEM_RAM_R, GATE_STOMP_R, WARDEN_SLAM_R, MITE_LEAP_R, SHADE_REACH, SHADE_LEAP_MAX, SCRAPLING_REACH
+  GOLEM_RAM_R, GATE_STOMP_R, WARDEN_SLAM_R, MITE_LEAP_R, SHADE_REACH, SHADE_LEAP_MAX, SHADE_DASH_MAX, SCRAPLING_REACH
 } from './enemies'
 import { PLAYER_R } from './constants'
+import { ANYWHERE } from './reach'
+import { ICE_GOLEM_REACH } from './miniBoss/icebreakerBrute'
+
+export { ANYWHERE, firstInReach } from './reach'
 
 /**
  * ─── How far each attack can reach when it starts (#180) ─────────────────────
@@ -21,9 +25,6 @@ import { PLAYER_R } from './constants'
  * a room-wide hazard. The test (`tests/game/attackReach.test.ts`) runs every
  * machine against Flux at many distances and holds every wind-up to this.
  */
-
-/** Ranged or room-wide: reaches him wherever he is. */
-export const ANYWHERE = Infinity
 
 /** The ordinary machines, by kind and attack (`sim/enemies.ts` `startTele`).
  *  Their gates sit in `updateEnemy`; these are the numbers those gates use. */
@@ -42,10 +43,11 @@ const KINDS: Partial<Record<EnemyKind, Record<string, number>>> = {
   echo: { volley: ANYWHERE, lob: ANYWHERE },
   hornet: { dive: 14 },
   stalker: { lunge: STALKER_LUNGE_R },
-  // The Shade's slash, and its leap (the blow is in the landing).
-  shade: { slash: SHADE_REACH + 0.5 + PLAYER_R, leap: SHADE_LEAP_MAX },
+  // The Shade's slash, its leap (the blow is in the landing) and its dash.
+  shade: { slash: SHADE_REACH + 0.5 + PLAYER_R, leap: SHADE_LEAP_MAX, dash: SHADE_DASH_MAX },
   scrapling: { swing: SCRAPLING_REACH + 0.35 + PLAYER_R },
   bulwark: { shot: ANYWHERE },
+  iceGolem: ICE_GOLEM_REACH,
   ember: { lunge: STALKER_LUNGE_R },
   spotter: { lock: ANYWHERE },
   puffer: { swell: PUFFER_SWELL_R },
@@ -137,9 +139,3 @@ export const withinReach = (reach: Readonly<Record<string, number>>, attack: str
 export const bossCanStart = (w: World, x: number, z: number, attack: string, d: number): boolean =>
   withinReach(BOSS_REACH, attack, d) && (!BOSS_NEEDS_LOS.has(attack) || hasLineOfSight(w.nav, x, z, w.player.x, w.player.z))
 
-/** The first of `want, ...alt` that reaches `d` m, or null (close in first). */
-export const firstInReach = <A extends string>(reach: Readonly<Record<A, number>>, d: number, want: A, ...alt: A[]): A | null => {
-  if (d <= reach[want]) return want
-  for (const a of alt) if (d <= reach[a]) return a
-  return null
-}

@@ -367,6 +367,10 @@ export const SAW_GYRO_AI: MiniBossBehaviour<GyroMem> = {
     layer: null, burst: false
   }),
 
+  dress(w, e, m) {
+    ensureFx(w, e, m)
+  },
+
   intro(w, e, m, _room, dt) {
     ensureFx(w, e, m)
     const p = m.pose

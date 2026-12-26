@@ -206,17 +206,30 @@ describe('the challenge room in the story stages', () => {
         expect(t.pit[mouth], tag).toBe(0)
         const y = t.floor[mouth]!
         const inside = cellsOf(m, ch.room)
+        const raised: number[] = []
         for (const k of inside) {
           expect(t.pit[k], tag).toBe(0)
           expect(t.ramp[k], tag).toBe(0)
-          expect(t.floor[k], tag).toBe(y)
+          // (The Steel Hound's room has two platforms, #237: two cells each, 3 m up)
+          if (s === 'blaze' && t.floor[k] !== y) {
+            expect(t.floor[k], tag).toBe(y + 3)
+            raised.push(k)
+          } else expect(t.floor[k], tag).toBe(y)
+        }
+        expect(raised.length, tag).toBe(s === 'blaze' ? 4 : 0)
+        if (s === 'blaze') {
+          expect(room.w * room.h, tag).toBe(45)
+          // One up by wall-kicks, one by a ladder; crates on both
+          const ways = t.ladders.filter(l => raised.includes((l.j + l.dj) * m.w + l.i + l.di))
+          expect(ways.map(l => !!l.kick).sort(), tag).toEqual([false, true])
+          expect(m.sideCrates!.filter(c => raised.includes(c.j * m.w + c.i)), tag).toHaveLength(4)
         }
         // The door stands in the room's wall line: the corridor's last cell,
         // the room's first past it.
         expect(m.cell[door.j * m.w + door.i], tag).toBe(Cell.Corridor)
         expect(m.room[(door.j + dj) * m.w + door.i + di], tag).toBe(ch.room)
         // Nothing of the stage's own in it: its only machine is the mini-boss.
-        for (const [kind, k] of things(m)) expect(inside.has(k), `${tag}: a ${kind} in the challenge room`).toBe(false)
+        for (const [kind, k] of things(m)) if (!(s === 'blaze' && kind === 'ladder')) expect(inside.has(k), `${tag}: a ${kind} in the challenge room`).toBe(false)
         // The way through its host room, in at its door and out at the next,
         // never passes through it; from the way in it is reached.
         const nav = createNav(m)

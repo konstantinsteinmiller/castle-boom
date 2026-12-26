@@ -83,6 +83,8 @@ export class ChallengeRun {
   private readonly doorX: number
   private readonly doorZ: number
 
+  private barGone = false
+
   constructor(
     private readonly h: ChallengeHost,
     readonly foe: Enemy,
@@ -132,6 +134,7 @@ export class ChallengeRun {
         this.state = 'won'
         this.reopened = true
         this.wonT = 99
+        this.barGone = true
         this.due = this.unpaid
         return
       }
@@ -152,7 +155,9 @@ export class ChallengeRun {
     }
     // Won: the bar goes, then the door opens once the death throes are over.
     this.wonT += dt
-    if (this.wonT > BAR_LINGER && hud.bossStyle === 'challenge') {
+    if (!this.barGone && this.wonT > BAR_LINGER) {
+      // Once: a gate's mini-boss (`sim/gateBoss.ts`) may put up its own later.
+      this.barGone = true
       hud.bossName = ''
       hud.bossStyle = ''
     }

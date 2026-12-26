@@ -107,6 +107,7 @@ export default {
     'shade': 'Shade',
     'bulwark': 'Bulwark Droid',
     'scrapling': 'Mini Scrapper',
+    'iceGolem': 'Ice Golem',
     'ember': 'Ember Sprite',
     'mite': 'Crawler Drone',
     'spotter': 'Searchlight Drone',
@@ -140,6 +141,7 @@ export default {
     'shade': 'Shade | Shades',
     'bulwark': 'Bulwark Droid | Bulwark Droids',
     'scrapling': 'Mini Scrapper | Mini Scrappers',
+    'iceGolem': 'Ice Golem | Ice Golems',
     'ember': 'Ember Sprite | Ember Sprites',
     'mite': 'Crawler Drone | Crawler Drones',
     'spotter': 'Searchlight Drone | Searchlight Drones',
@@ -931,6 +933,7 @@ export default {
       'bossSave': "Don't you die on me there!",
       'bossSaveGel': 'You get one more chance, I used a heal pack for you!',
       'stalk': "It knows we're here.",
+      'iceGolem': 'Ice golem! Fire is strong against ice. Burn it!',
       'noGel': 'No gel left. Play it safe.',
       'weLow': "Weapon energy low. The cannon's free.",
       'weEmpty': "Tank's dry.",
@@ -1090,6 +1093,7 @@ export default {
         'icicles': 'Shadows on the floor? Icicles. Step out of the ring!',
         'pillar': "That pillar's cracked. Shoot it, and there's your shortcut.",
         'slide': 'Slide ice! You only stop when you hit something. Or fight your way round.',
+        'flySwitch': 'Hit the flying switch and a bridge lights up. Only for a moment, so run!',
       },
       'volt': {
         // Rail Rush (volt stage)

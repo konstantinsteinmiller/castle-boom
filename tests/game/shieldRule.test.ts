@@ -86,7 +86,7 @@ interface Attack { what: string; cut: number }
 
 const field = (): MapData => {
   const W = 40
-  return { w: W, h: W, cell: new Uint8Array(W * W).fill(1), pillars: [], room: new Int16Array(W * W), rooms: [], navBlock: new Uint8Array(W * W) } as unknown as MapData
+  return { w: W, h: W, cell: new Uint8Array(W * W).fill(1), pillars: [], room: new Int16Array(W * W), rooms: [{ x0: 1, z0: 1, w: W - 2, h: W - 2 }], navBlock: new Uint8Array(W * W) } as unknown as MapData
 }
 
 /** A world that records every attack a machine makes, as the shield sees it. */
@@ -109,7 +109,7 @@ const recorder = (e: Enemy, dist: number) => {
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { chargeTimeMul: 1 },
     hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
     fireEnemyShot: shot, fireOrb: shot, fireMissile: shot, lobShell: shell, spawnWave: wave, spawnRing: blast,
@@ -313,7 +313,7 @@ describe('a Polar Drone\'s orb volley', () => {
       combat: { iframes: 0, charging: false, charge: 0 } as unknown as World['combat'],
       enemies: [e],
       fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-      markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
+      markers: { spawn: noop, lane: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
       stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
       hitStop: 0, onEnemyKilled: noop, onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop, spawnWave: noop, spawnRing: noop,
       hitPlayer: () => { hits.push(t); return 'hit' },

@@ -1,3 +1,6 @@
+import { fightTwin } from './twinMasters'
+import { dropFoe, stepTug } from './leap'
+import { preyWorld } from './crimson'
 import { buildBossRig, poseBoss, type BossId } from '../models/bosses'
 import { Group } from 'three'
 import type { Enemy, Shot, World } from './world'
@@ -7,9 +10,12 @@ import {
   BASE_COLORS, SPOTTER_LENS, type EnemyKind, type EnemyColors
 } from '../models/enemies'
 import { poseShade, type ShadeAct } from '../models/newFoes'
+import { ICE_GOLEM_COLORS, ICE_GOLEM_ELITE } from '../models/iceGolem'
+import { drawIce, iceBody, iceFight, iceIdle, iceSize, newIceState } from './iceGolem'
 import { poseAdd, nudge, scaleBone } from '../models/kit'
 import { plantFeet } from '../models/plantFeet'
 import { makeTeleRing, setTeleRing, makeBlobShadow } from '../fx/markers'
+import { TELE_ORANGE } from '../fx/teleRing'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '../fx/searchBeam'
 import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorAt, groundAt, isSolidAt, STEP_UP } from '../world/nav'
 import { CELL, type MapData } from '../world/levelGen'
@@ -94,8 +100,8 @@ export const golemColors = (theme: Pick<Theme, 'crate' | 'crateTrim' | 'accent'>
  */
 export const UNAWARE_TROOPER_GUARD = 1
 
-/** A Master's echo is drawn at this share of its Master's size. */
-export const ECHO_SCALE = 0.82
+/** A Master's echo is drawn at this share of its Master's size: all of it since #238. */
+export const ECHO_SCALE = 1
 /** The Warden's shutters stay open this long after it fires (s). */
 export const WARDEN_OPEN = 1.7
 /** Its cannon: three rounds, this far apart (s), swept across him (rad each). */
@@ -193,8 +199,29 @@ export const SHADE_COMBO = 2
 export const SHADE_TELE2 = 0.34
 export const SHADE_RECOVER = 0.6
 
+/**
+ * Its dash (#235): it crouches with the saber drawn to the hip, points the
+ * blade ahead and shoots down a lane, past where he stood: backing off is no way out. The
+ * lane is laid once, orange (a block takes its share, a perfect one stuns it):
+ * a step aside or a slide is out of it. Leap and dash take turns.
+ */
+export const SHADE_DASH_MIN = 4.5
+export const SHADE_DASH_MAX = 12
+/** How far past his spot it runs, the wind-up (s), the speed (m/s). */
+const SHADE_DASH_PAST = 5.5
+export const SHADE_DASH_TELE = 0.75
+export const SHADE_DASH_SPEED = 20
+/** The blade's tip ahead of its middle, and half the lane's width (m). */
+export const SHADE_DASH_TIP = 1.7
+export const SHADE_DASH_HALF = 0.55
+export const SHADE_DASH_RECOVER = 0.8
+
 export interface ShadeState {
   leapCd: number
+  /** The next strike from range: a dash, else a leap. */
+  dash?: boolean
+  /** The dash under way: its length (m). */
+  run?: number
   combo: number
   /** 0..1: the squash of a landing, springing back (view). */
   squash: number
@@ -555,8 +582,11 @@ export const createEnemy = (
   // A golem's own copy: its hit volume shrinks to a crate's while it sleeps
   const def = golem ? { ...ENEMIES.golem, aimY: GOLEM_SLEEP_AIM, hitR: GOLEM_SLEEP_HIT } : burst ? BURST_DEF : armored ? ARMOR_DEF : repair ? REPAIR_DEF : ENEMIES[kind]
   const elite = !!opts.elite
-  const element = golem ? 'none' : opts.element ?? 'none'
-  // A Master's echo wears its Master's rig, a little smaller.
+  // (An Ice Golem is ice, whatever its room's machines are coated in)
+  const icy = kind === 'iceGolem'
+  const element = golem ? 'none' : icy ? 'ice' : opts.element ?? 'none'
+  if (icy && !opts.colors) opts = { ...opts, colors: elite ? ICE_GOLEM_ELITE : ICE_GOLEM_COLORS }
+  // A Master's echo wears its Master's rig.
   const echo = kind === 'echo' ? opts.echo ?? 'blazeMaster' : undefined
   const rig = echo ? buildBossRig(echo) : buildEnemyRig(kind, opts.colors ?? (golem && opts.theme ? golemColors(opts.theme, elite) : colorsFor(kind, element, elite)))
   const root = new Group()
@@ -565,7 +595,7 @@ export const createEnemy = (
   const weak = !!opts.weak && !elite
   const scale = elite ? 1.18 : weak ? (kind === 'heli' && opts.small !== false ? SMALL_DRONE_SCALE : WEAK_SCALE) : 1
   // An elite golem sleeps crate-sized and grows as it unfolds (syncEnemyVisual)
-  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : scale)
+  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : icy ? iceSize(elite) : scale)
   const champion = !!opts.champion && !elite && !weak
   const hp = Math.max(1, Math.round(scaleHp(def.hp, level) * (elite ? 2.5 : weak ? WEAK_HP : champion ? CHAMPION_HP : 1) * (opts.hpMul ?? 1)))
   const id = nextId++
@@ -617,6 +647,7 @@ export const createEnemy = (
     e.nameKey = 'enemy.repairHeli'
   }
   if (champion) e.champion = true
+  if (icy) e.iceFoe = newIceState(e, iceSize(elite))
   if (weak) e.weak = true
   if (echo) {
     e.echoOf = echo
@@ -794,7 +825,8 @@ export const shove = (w: World, e: Enemy, dx: number, dz: number): void => {
  *  blink, dive, bounce or burst-up lands on a spot of its room, which may be
  *  a cover pillar's cell. Not while buried or offstage. */
 export const settle = (w: World, e: Enemy): void => {
-  if (e.offstage || e.buried) return
+  // (A crate golem up on a slide puzzle's block keeps its spot there)
+  if (e.offstage || e.buried || (e.golem && e.rooted)) return
   const [x, z] = resolveCircle(w.nav, e.x, e.z, e.def.radius)
   e.x = x
   e.z = z
@@ -1204,6 +1236,43 @@ const startTele = (e: Enemy, attack: string, dur: number, red: boolean): void =>
   enterState(e, 'tele')
 }
 
+/** How far a body can run from e along (dx, dz), up to `max`: to a wall, a prop
+ *  or a floor's edge. */
+const freeRun = (w: World, e: Enemy, dx: number, dz: number, max: number): number => {
+  const y = groundAt(w.map, e.x, e.z)
+  const r = e.def.radius
+  let s = 0
+  while (s < max) {
+    const n = Math.min(max, s + 0.3)
+    for (const o of [-r, 0, r]) {
+      const x = e.x + dx * (n + r) - dz * o
+      const z = e.z + dz * (n + r) + dx * o
+      if (isSolidAt(w.nav, x, z) || Math.abs(groundAt(w.map, x, z) - y) > STEP_UP) return s
+    }
+    s = n
+  }
+  return s
+}
+
+/** The Shade lays its lane and winds up; false when the way is not free. */
+const shadeDash = (w: World, e: Enemy, px: number, pz: number, d: number): boolean => {
+  const dx = (px - e.x) / (d || 1)
+  const dz = (pz - e.z) / (d || 1)
+  const run = freeRun(w, e, dx, dz, d + SHADE_DASH_PAST)
+  if (run + SHADE_DASH_TIP < d) return false
+  e.tx = dx
+  e.tz = dz
+  e.sx = e.x
+  e.sz = e.z
+  e.shade!.run = run
+  startTele(e, 'dash', SHADE_DASH_TELE, false)
+  const t = run / SHADE_DASH_SPEED
+  const end = run + SHADE_DASH_TIP
+  w.markers.lane(e.x + dx * 0.5, e.z + dz * 0.5, e.x + dx * end, e.z + dz * end, SHADE_DASH_HALF, SHADE_DASH_TELE + t, e, TELE_ORANGE, { kind: 'block', hold: t })
+  w.sfx('alert', e.x, e.z)
+  return true
+}
+
 /** Wake an enemy (and, a beat later, its room-mates). A machine asleep in
  *  disguise sleeps through all of it: only a hit wakes it (`wakeGolem`). */
 export const wake = (w: World, e: Enemy, chain = true): void => {
@@ -1412,7 +1481,8 @@ const hopRoom = (w: World, e: Enemy, dx: number, dz: number): number => {
 const golemTryDodge = (w: World, e: Enemy, d: number): boolean => {
   const g = e.golem!
   const shots = w.shots
-  if (!shots || g.dodgeCd > 0 || g.unfold < 1 || d <= GOLEM_DODGE_MIN) return false
+  // (One on a slide puzzle's block has nowhere to hop to)
+  if (!shots || e.rooted || g.dodgeCd > 0 || g.unfold < 1 || d <= GOLEM_DODGE_MIN) return false
   let threat: Shot | null = null
   for (let i = 0; i < shots.length; i++) {
     const s = shots[i]!
@@ -1718,8 +1788,12 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
   // Its light (and a strike it called, which lands even after it falls)
   if (e.spot) spotTick(w, e, dt)
 
+  // A leap between floors cut short (`sim/leap.ts`): it falls to what is under it
+  const drops = !!e.leap && (e.state === 'dead' || e.state === 'stun') && dropFoe(w, e, dt)
+  if (e.tug) stepTug(w, e, dt)
   if (e.state === 'dead') {
     e.deathT += dt
+    if (e.iceFoe) iceIdle(w, e, dt)
     return
   }
   // A sky shoot's drone flies the ring (`sim/skyShoot.ts`), nothing else.
@@ -1755,10 +1829,11 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
     }
     case 'stun': {
       e.stunT -= dt
+      if (e.iceFoe) iceIdle(w, e, dt)
       if (e.kind === 'heli' || e.kind === 'polar' || e.kind === 'puffer' || e.kind === 'hornet') e.y = Math.max(0.45, e.y - dt * 6)
       // A dazed Searchlight Drone sags, but stays over the cover
       else if (e.kind === 'spotter') e.y = Math.max(e.def.fly - 0.9, e.y - dt * 3)
-      const falling = fallStunned(w, e, dt)
+      const falling = drops || (!e.leap && fallStunned(w, e, dt))
       if (e.stunT <= 0 && !falling) {
         e.cd = Math.max(e.cd, 0.6)
         enterState(e, 'engage')
@@ -1790,12 +1865,13 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
       e.x = rx
       e.z = rz
     }
-  } else separate(w, e)
+  } else if (!e.leap) separate(w, e)
   if (e.post && e.leash) {
     e.x = Math.max(e.leash[0], Math.min(e.leash[2], e.x))
     e.z = Math.max(e.leash[1], Math.min(e.leash[3], e.z))
   }
   stepMotion(e, dt)
+  if (e.iceFoe) iceBody(e, dt)
 }
 
 /** The Mole Driller's lunge pose (`poseMole`'s `lunge`): -1 coiled … 0 rest
@@ -2160,7 +2236,7 @@ const mayHatch = (w: World, e: Enemy): boolean =>
 
 /** It keeps to its own room and is no target outside it (the Store room's
  *  drones). A Warden's crawler holds no door either, but goes after Flux. */
-export const keepsHome = (e: Pick<Enemy, 'optional' | 'kind'>): boolean => !!e.optional && e.kind !== 'mite'
+export const keepsHome = (e: Pick<Enemy, 'optional' | 'kind'>): boolean => !!e.optional && e.kind !== 'mite' && e.kind !== 'miniboss'
 
 /** One crawler out of the shell on its back, over its `side`, down ahead of it. */
 const hatch = (w: World, e: Enemy, side: 1 | -1): void => {
@@ -2193,6 +2269,10 @@ const hatch = (w: World, e: Enemy, side: 1 | -1): void => {
 }
 
 const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
+  if (e.iceFoe) {
+    iceFight(w, e, dt)
+    return
+  }
   if (fallbackTick(w, e, dt, d)) return
   const def = e.def
   const px = w.player.x
@@ -2374,7 +2454,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       if (e.state === 'engage') {
         faceTo(e, px, pz, 7, dt)
         if (d > SHADE_REACH * 0.8) seek(w, e, px, pz, def.speed, dt)
-        if (s.leapCd <= 0 && d > SHADE_LEAP_MIN && d < SHADE_LEAP_MAX && seesPlayer(w, e)) {
+        if (s.leapCd <= 0 && s.dash && d > SHADE_DASH_MIN && d < SHADE_DASH_MAX && seesPlayer(w, e) && Math.abs((w.player.y ?? 0) - groundAt(w.map, e.x, e.z)) < STEP_UP && shadeDash(w, e, px, pz, d)) {
+          s.dash = false
+          s.leapCd = SHADE_LEAP_CD
+        } else if (s.leapCd <= 0 && d > SHADE_LEAP_MIN && d < SHADE_LEAP_MAX && seesPlayer(w, e)) {
           const l = d || 1
           const at = hopperLanding(w, e, px - (px - e.x) / l * SHADE_LAND_SHORT, pz - (pz - e.z) / l * SHADE_LAND_SHORT, _land)
           if (at) {
@@ -2389,12 +2472,43 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             e.hitPlayer = false
             w.sfx('alert', e.x, e.z)
             s.leapCd = SHADE_LEAP_CD
+            s.dash = true
             enterState(e, 'act')
           } else s.leapCd = 0.5
         } else if (canAttack && d < SHADE_REACH + 0.5) {
           s.combo = 0
           startTele(e, 'slash', def.tele, false)
           w.sfx('alert', e.x, e.z)
+        }
+      } else if (e.state === 'tele' && e.attack === 'dash') {
+        faceTo(e, e.x + e.tx, e.z + e.tz, 12, dt)
+        if (e.st >= e.teleDur) {
+          e.hitPlayer = false
+          e.yaw = Math.atan2(e.tx, e.tz)
+          enterState(e, 'act')
+          w.sfx('dash', e.x, e.z)
+          w.sfx('bladeWhoosh', e.x, e.z)
+        }
+      } else if (e.state === 'act' && e.attack === 'dash') {
+        // Down the lane, blade first: whoever stands in it is run through.
+        const ran = Math.min(s.run ?? 0, e.st * SHADE_DASH_SPEED)
+        const got = step(w, e, e.sx + e.tx * ran - e.x, e.sz + e.tz * ran - e.z)
+        w.fx.sparks(e.x - e.tx * 0.4, 0.5, e.z - e.tz * 0.4, '#ff5a66', 2, 2, 0.12)
+        if (!e.hitPlayer) {
+          const rx = px - e.x
+          const rz = pz - e.z
+          const along = rx * e.tx + rz * e.tz
+          const off = Math.abs(rx * e.tz - rz * e.tx)
+          if (along > -0.3 && along < SHADE_DASH_TIP + PLAYER_R && off < SHADE_DASH_HALF + PLAYER_R * 0.6) {
+            e.hitPlayer = true
+            const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
+            // Parried: the shield's own answer has stunned it.
+            if (r === 'parry') break
+          }
+        }
+        if (ran >= (s.run ?? 0) || got < 0.2) {
+          s.squash = 0.5
+          enterState(e, 'recover')
         }
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, 9, dt)
@@ -2463,7 +2577,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'recover') {
         // Up from a landing it goes on to its slashes (`cd` set there).
         const landed = e.attack === 'leap'
-        if (e.st > (landed ? SHADE_LAND_RECOVER : SHADE_RECOVER)) {
+        if (e.st > (landed ? SHADE_LAND_RECOVER : e.attack === 'dash' ? SHADE_DASH_RECOVER : SHADE_RECOVER)) {
           if (!landed) e.cd = cooldown()
           enterState(e, 'engage')
         }
@@ -3111,47 +3225,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       break
     }
 
-    // ── A Master's echo (the Twin Masters): strafes at range and fires its
-    //    Master's own volleys; two take turns, and the last one left speeds
-    //    up ──
+    // ── The Twin Masters (`sim/twinMasters.ts`)
     case 'echo': {
-      const twin = w.enemies.some(o => o !== e && o.kind === 'echo' && o.room === e.room && o.state !== 'dead')
-      const busy = w.enemies.some(o => o !== e && o.kind === 'echo' && o.room === e.room && (o.state === 'tele' || o.state === 'act'))
-      if (e.state === 'engage') {
-        faceTo(e, px, pz, 5, dt)
-        e.a += dt * 0.5 * (e.id % 2 ? 1 : -1)
-        const r = (def.range[0] + def.range[1]) / 2
-        seek(w, e, px + Math.cos(e.a) * r, pz + Math.sin(e.a) * r, def.speed, dt)
-        if (canAttack && !busy) startTele(e, e.step % 2 === 0 ? 'volley' : 'lob', def.tele * (twin ? 1 : 0.75), e.step % 2 === 1)
-      } else if (e.state === 'tele') {
-        faceTo(e, px, pz, 7, dt)
-        if (e.st >= e.teleDur) {
-          const fire = e.echoOf === 'blazeMaster'
-          if (e.attack === 'volley') {
-            const ang = Math.atan2(px - e.x, pz - e.z)
-            const n = fire ? 5 : 3
-            for (let k = 0; k < n; k++) {
-              const a = ang + (k / (n - 1) - 0.5) * (fire ? 0.9 : 0.25)
-              w.fireEnemyShot(e, e.x + Math.sin(a) * 0.8, 1.5, e.z + Math.cos(a) * 0.8, Math.sin(a), 0, Math.cos(a), fire ? 11 : 16, Math.round(e.dmg * (fire ? 0.6 : 0.75)))
-            }
-            w.sfx('enemyShot', e.x, e.z)
-          } else {
-            const pts: Array<[number, number]> = [[px, pz], [px + 2.2, pz + 1.2], [px - 2, pz - 1.4]]
-            for (const [x, z] of pts) {
-              w.markers.spawn(x, z, 1.6, 1.0)
-              w.lobShell(e, x, z, 0.95, Math.round(e.dmg * 0.85))
-            }
-            w.sfx('lob', e.x, e.z)
-          }
-          e.step++
-          enterState(e, 'recover')
-        }
-      } else if (e.state === 'recover') {
-        if (e.st > (twin ? 0.7 : 0.4)) {
-          e.cd = def.cooldown * (twin ? 1 : 0.6) * (0.8 + Math.random() * 0.4)
-          enterState(e, 'engage')
-        }
-      }
+      const at = e.prey ? (e.preyWorld ??= preyWorld(w, e.prey)) : w
+      fightTwin(at, e, dt, seesPlayer(at, e))
       break
     }
 
@@ -3437,7 +3514,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         faceTo(e, px, pz, 4, dt)
         golemRange(w, e, dt, d)
         if (golemTryDodge(w, e, d)) break
-        if (canAttack && d < GOLEM_RAM_R && d > 1.4) {
+        if (canAttack && !e.rooted && d < GOLEM_RAM_R && d > 1.4) {
           // Up close it charges: its lane is drawn on the floor in red first.
           const dd = d || 1
           e.tx = (px - e.x) / dd
@@ -3545,6 +3622,8 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     e.root.visible = !e.shattered && e.deathT < 0.14
     e.shadow.visible = e.root.visible
     e.ring.visible = false
+    // (The spikes it raised and its frost go on a moment without it)
+    if (e.iceFoe) drawIce(e, time)
     return
   }
   // The motion layer (models/motion.ts): the gait phase interpolated to this
@@ -3587,8 +3666,8 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
       break
     }
     case 'echo': {
-      const act = e.state === 'tele' ? 'tele' : e.state === 'act' || e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
-      const k = e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0
+      const act = e.leap ? 'air' : e.state === 'tele' ? 'tele' : e.state === 'act' || e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
+      const k = e.leap ? e.leap.t / e.leap.dur : e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0
       poseBoss(r, e.echoOf ?? 'blazeMaster', t, act, k, m)
       break
     }
@@ -3617,6 +3696,7 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
       const s = e.shade!
       const leap = shadeLeaping(e)
       const act: ShadeAct = leap ? (e.st < SHADE_CROUCH ? 'crouch' : 'strike')
+        : e.attack === 'dash' && e.state === 'tele' ? 'draw' : e.attack === 'dash' && e.state === 'act' ? 'dash'
         : e.state === 'tele' ? 'windup' : e.state === 'act' ? 'slash' : e.state === 'recover' ? 'recover' : 'idle'
       const k = leap ? (e.st < SHADE_CROUCH ? e.st / SHADE_CROUCH : (e.st - SHADE_CROUCH) / (e.teleDur - SHADE_CROUCH))
         : e.state === 'tele' ? e.st / e.teleDur : e.state === 'act' ? e.st / SHADE_SLASH_T : e.state === 'recover' ? e.st / (e.attack === 'leap' ? SHADE_LAND_RECOVER : SHADE_RECOVER) : 0
@@ -3662,6 +3742,9 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
     case 'roller':
       // Wheel = telegraph revs (e.a) + distance rolled (m.roll); eased lean
       poseRoller(r, e.a, t, m.tilt, m)
+      break
+    case 'iceGolem':
+      drawIce(e, time)
       break
     case 'brute':
       // Punches per arm and the slam come eased from m (armL / armR / slam)

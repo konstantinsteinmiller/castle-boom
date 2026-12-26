@@ -91,6 +91,7 @@ export default {
     'shade': 'Soya',
     'bulwark': 'Qalqon droid',
     'scrapling': 'Mini Buzgʻunchi',
+    'iceGolem': 'Muz golemi',
     'ember': 'Choʻg‘ ruhi',
     'mite': 'Oʻrmalovchi dron',
     'spotter': 'Projektor dron',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Soya | Soya',
     'bulwark': 'Qalqon droid | Qalqon droid',
     'scrapling': 'Mini Buzgʻunchi | Mini Buzgʻunchi',
+    'iceGolem': 'Muz golemi | Muz golemi',
     'ember': 'Choʻg‘ ruhi | Choʻg‘ ruhlari',
     'mite': 'Oʻrmalovchi dron | Oʻrmalovchi dron',
     'spotter': 'Projektor dron | Projektor dron',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Bu yerda oʻlib qolma!',
       'bossSaveGel': 'Yana bir imkoniyating bor, sen uchun davolash paketini ishlatdim!',
       'stalk': 'U bizning shu yerdaligimizni biladi.',
+      'iceGolem': 'Muz golemi! Olov muzga qarshi kuchli. Yoqib yubor!',
       'noGel': 'Gel qolmadi. Tavakkal qilma.',
       'weLow': 'Qurol energiyasi kam. Qoʻl toʻpi bepul.',
       'weEmpty': 'Bak quridi.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Polda soyalar? Muz sumalaklari. Doiradan chiq!',
         'pillar': 'Anavi ustun yorilgan. Otib tashla — mana senga qisqa yoʻl.',
         'slide': 'Sirpanchiq muz! Faqat biror narsaga urilganda toʻxtaysan. Yoki jang qilib aylanib oʻt.',
+        'flySwitch': 'Uchar tugmani ur, ko‘prik yonadi. Faqat bir lahzaga, shuning uchun yugur!',
       },
       'volt': {
         // Rail Rush (volt stage)

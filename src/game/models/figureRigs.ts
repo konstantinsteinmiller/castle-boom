@@ -12,10 +12,10 @@ import type { EnemyColors } from './enemies'
  * Wyrm in the Deep Mine's, the Puffer Matriarch in the Tidewater Locks', the Glitch
  * Stalker in the Blackout Boulevard's, the Saw Gyro in Rotor Run's, the
  * Sentinel Prototype in Vex Fortress's, the Wardens all over that Fortress, the
- * Bulwarks of the first level and eight stages, the Glow Stalkers, the Grand Master Bot, and Flux. Whoever builds one asks here first and else
+ * Bulwarks of the first level and eight stages, the Glow Stalkers, the Ice Golems of Glacier Run, the Grand Master Bot, and Flux. Whoever builds one asks here first and else
  * draws him.
  */
-export type FigureSculpt = 'crimson' | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'lodestoneGolem' | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype' | 'warden' | 'bulwark' | 'stalker' | 'grandMaster'
+export type FigureSculpt = 'crimson' | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'lodestoneGolem' | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype' | 'warden' | 'bulwark' | 'stalker' | 'grandMaster' | 'iceGolem'
 
 /** `c`: an ordinary machine's colours (an elite's, an element's). */
 type Build = (c?: EnemyColors) => Rig

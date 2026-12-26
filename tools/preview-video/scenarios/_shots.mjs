@@ -114,7 +114,7 @@ const rideShot = (sector, { at = 0.35, lead = 2200 } = {}) => ({
 })
 
 /** Fortress roof arena (Act C): Flux in it, the Mk-I fight running. */
-const enterVex = async (ctx) => {
+export const enterVex = async (ctx) => {
   await boot(ctx, { level: 'stage', sector: 'fortress' })
   await T(ctx, () => window.__trailer.arm(['thunderArc', 'droneSwarm']))
   await T(ctx, () => {
@@ -129,7 +129,7 @@ const enterVex = async (ctx) => {
 }
 
 /** The Grand Master straight into its fight, `hp` per part (footL, footR, body, armL, armR, head; -1 = full). */
-const enterGrandMaster = async (ctx, hp) => {
+export const enterGrandMaster = async (ctx, hp) => {
   await enterVex(ctx)
   await T(ctx, (hp) => {
     const t = window.__trailer
@@ -147,7 +147,7 @@ const enterGrandMaster = async (ctx, hp) => {
 }
 
 /** Flux `dist` m in front of the Grand Master (south of it), looking up at it. */
-const faceGrandMaster = (ctx, dist, pitch) => T(ctx, ([dist, pitch]) => {
+export const faceGrandMaster = (ctx, dist, pitch) => T(ctx, ([dist, pitch]) => {
   const t = window.__trailer
   const m = t.m()
   const v = m.finale.root.position.clone()
@@ -688,6 +688,8 @@ export const SHOTS = {
       await until(ctx, () => window.__trailer.m().finale?.state === 'intro', undefined, 15_000)
       await settle(ctx, 9100)
       await faceGrandMaster(ctx, 11, 0.32)
+      // A step to the left: the arena's pillar no longer hides its arm.
+      await T(ctx, () => { const t = window.__trailer; const m = t.m(); const g = m.finale.root.position; const pitch = m.player.pitch; t.tp(m.player.x - 3, m.player.z); t.face(g.x, g.z); m.player.pitch = pitch })
       await logState(ctx, 'assembly')
     }
   },

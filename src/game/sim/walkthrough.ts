@@ -416,6 +416,8 @@ export interface WalkHost {
     /** The mission's objective (`MissionObjects.target`): the boss shutter. */
     target(px: number, pz: number, enemies: readonly Enemy[]): { x: number; z: number } | null
   }
+  /** Others are at it in this room (the red hero's duel, `sim/crimsonRooms.ts`): its lesson waits. */
+  duelOn?(room: number): boolean
   /** Shut a path door: locked, red lamp, nobody through. */
   holdDoor(id: number): void
   /** Open it for good: a yellow lamp, a chime, a pulse at the door. */
@@ -468,6 +470,8 @@ export class Walkthrough {
   private leapt = false
   private crate = false
   private crateLive = false
+  /** The crane still owes this room its crate. */
+  private crateDue = false
   private clearAt = -1
   private readyAt = -1
   private retryAt = -1
@@ -660,7 +664,12 @@ export class Walkthrough {
         // The crate room: the crane sets the crate down as Flux walks in
         // (a playtest ask: the drop is the Scrapyard's moment, not a chore
         // after the fight).
-        if (g.steps.includes('crate')) h.lessons.dropCrate?.(g.room, g.door)
+        this.crateDue = g.steps.includes('crate')
+      }
+      // (Not into the red hero's duel, #236: once that is over)
+      if (this.crateDue && !h.duelOn?.(g.room)) {
+        this.crateDue = false
+        h.lessons.dropCrate?.(g.room, g.door)
       }
       if (this.roomSince < 0 && this.waivable(g, clear)) this.roomSince = h.time
     }

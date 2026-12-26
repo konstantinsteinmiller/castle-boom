@@ -57,7 +57,7 @@ const arena = (spec: (typeof MINI_BOSSES)[keyof typeof MINI_BOSSES]) => {
   const w = {
     map, nav: createNav(map), time: 0, player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 }, combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: stub, lane: stub, release: stub }, shocks: { spawn: stub, spawnLinear: stub },
+    markers: { spawn: stub, lane: stub, release: stub, cancelIf: stub }, shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: () => 'hit', slowPlayer: stub, pull: stub, addEnemy: (d: Enemy) => { w.enemies.push(d) },
     shake: stub, sfx: stub, fireEnemyShot: stub, lobShell: stub, spawnWave: stub, spawnRing: stub, fireOrb: stub
   } as unknown as World & { enemies: Enemy[] }
@@ -204,11 +204,12 @@ describe('mini-boss motion: in the fight', () => {
       for (const floor of [0, 2.4]) {
         const { e, tick } = arena(MINI_BOSSES.blaze)
         new Scene().add(e.root)
-        e.floor = floor
         type Jet = { points: { visible: boolean }; from: Vector3[] }
         const fire = () => (e.challenge!.mem as { fire: { breath: Jet; smoke: Jet[] } | null }).fire
         let seen = 0
         for (let i = 0; i < 60 * 30 && seen < 30; i++) {
+          // (Raised for the breath alone: the map is flat, up there it would only pounce)
+          e.floor = e.state === 'act' && e.attack === 'breath' ? floor : 0
           tick()
           if (e.state !== 'act' || e.attack !== 'breath' || e.st < 0.1) continue
           seen++

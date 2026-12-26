@@ -16,8 +16,9 @@ import { deviceTier, liteDecor } from './sceneTier'
  * next time a model is fetched, the next level or the retry: nobody is
  * swapped in front of the player.
  *
- * Any model with a light version may ask `lightModels()`; today the bosses do
- * (`models/hdBosses.ts`).
+ * Any model with a light version may ask `lightModels()`: the bosses, the
+ * mini-bosses, every sculpted enemy, Flux and the Shade do
+ * (`models/hdBosses.ts`, `newFoes.ts`).
  *
  * `?perf=models-light` / `models-full` pins it.
  */

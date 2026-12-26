@@ -51,7 +51,7 @@ import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '@/game/fx/search
 import { SHOT_STYLES, buildShotProp, poseShotProp, type ShotProp } from '@/game/fx/weaponShots'
 
 const host = ref<HTMLElement | null>(null)
-const ENEMIES: EnemyKind[] = ['hardhat', 'trooper', 'heli', 'hopper', 'roller', 'brute', 'turret', 'golem', 'polar', 'mole', 'puffer', 'stalker', 'spotter', 'hornet', 'warden', 'gatekeeper']
+const ENEMIES: EnemyKind[] = ['hardhat', 'trooper', 'heli', 'hopper', 'roller', 'brute', 'turret', 'golem', 'polar', 'mole', 'puffer', 'stalker', 'spotter', 'hornet', 'warden', 'gatekeeper', 'iceGolem']
 const BOSSES: BossId[] = ['scrapper', 'blazeMaster', 'frostMaster', 'voltMaster', 'galeMaster', 'magnetMaster', 'drillMaster', 'tideMaster', 'neonMaster', 'rotorMaster', 'vexMk1']
 const models = ['hero', 'hubview', 'turn', 'gear', 'viewmodel', 'fp', 'thumb', 'props', 'shots', 'rocks', 'enemies', 'bosses', ...ENEMIES, ...BOSSES]
 let bossRigs: Array<{ id: BossId; rig: Rig }> = []
@@ -993,7 +993,7 @@ const loop = () => {
 
 onMounted(async () => {
   // The sculpted bosses stand here too, as in the game
-  await Promise.all([bossModelsReady(SCULPTED), figuresReady(['flux', 'fluxArm', 'shade', 'warden', 'bulwark', 'stalker'])])
+  await Promise.all([bossModelsReady(SCULPTED), figuresReady(['flux', 'fluxArm', 'shade', 'warden', 'bulwark', 'stalker', 'iceGolem'])])
   if (current.value === 'pup') pupSculpts = await Promise.all([loadSculpt(pupFull), loadSculpt(pupLite)])
   // `review=1`: those still waiting for the owner's yes as well (their covers)
   if (hashQuery.get('review') === '1') {

@@ -20,7 +20,7 @@ import SkipButton from '@/components/atoms/SkipButton.vue'
 <style scoped lang="sass">
 .exit-skip
   position: absolute
-  inset-inline-end: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + clamp(14px, 3vmin, 26px))
+  inset-inline-end: calc(max(var(--safe-left), env(safe-area-inset-right, 0px)) + clamp(14px, 3vmin, 26px))
   bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 3vmin, 26px))
   z-index: 4
 .xs-enter-active, .xs-leave-active

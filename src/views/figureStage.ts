@@ -1,21 +1,19 @@
 /**
  * DEV-ONLY: those of the boss lab who are no Core Master — the Crimson, Flux
  * and the mini-bosses — each doing what it does in the game, by the game's own
- * code: the Crimson the window show's fight (`WindowShow`, a stretch of its
- * loop at a time), Flux his walk, run, hop and salute, a mini-boss its AI.
+ * code: the Crimson his attacks on a hound, Flux his walk, run, hop and salute, a mini-boss its AI.
  */
 import { Group, Mesh, type Scene, type Vector3 } from 'three'
 import type { Rig } from '@/game/models/kit'
-import { BASE_COLORS, buildStalker, buildWarden, type EnemyKind } from '@/game/models/enemies'
+import { BASE_COLORS, buildEnemyRig, buildStalker, buildWarden, type EnemyKind } from '@/game/models/enemies'
 import { buildBulwark } from '@/game/models/newFoes'
 import type { Particles } from '@/game/fx/particles'
 import { buildRival, easeRival, newRivalPose, poseRival, type RivalPose } from '@/game/models/rival'
 import { buildHero, easeHero, animateHeroHop, animateHeroIdle, animateHeroVictory, animateHeroWalk } from '@/game/models/hero'
 import { HERO_GAIT, JOG_BOB, JOG_GAIT, cycleLen, newMotion } from '@/game/models/motion'
-import { WindowShow } from '@/game/sim/stages/windowShow'
-import type { ClimbHost } from '@/game/sim/climb'
-import type { Terrain } from '@/game/world/levelGen'
-import { SHOW_LEN } from '@/game/world/showFight'
+import { Crimson, type CrimsonArm } from '@/game/sim/crimson'
+import { createMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
+import { CELL } from '@/game/world/levelGen'
 import { buildSteelHound } from '@/game/models/miniBoss/steelHound'
 import { buildIcebreakerBrute } from '@/game/models/miniBoss/icebreakerBrute'
 import { buildArcSpider } from '@/game/models/miniBoss/arcSpider'
@@ -41,7 +39,7 @@ import type { CombatHost, CombatSystem } from '@/game/sim/combat'
 import { rigGlow, rigToon } from '@/game/models/toon'
 import { GIANT_MOVES, GIANT_PLAYS, giant } from './giantStage'
 
-export type FigureId = 'crimson' | 'flux' | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'lodestoneGolem' | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype' | 'warden' | 'bulwark' | 'stalker' | 'grandMaster'
+export type FigureId = 'crimson' | 'flux' | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'lodestoneGolem' | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype' | 'warden' | 'bulwark' | 'stalker' | 'iceGolem' | 'grandMaster'
 
 export interface FigurePlay {
   rig: Rig
@@ -94,19 +92,15 @@ const hold = (t: number, a: number, b: number, e = 0.2): number => Math.min(ramp
 
 // ─── The Crimson ─────────────────────────────────────────────────────────────
 
-/** Stretches of the show's loop (s). */
-const SHOW: Record<string, [number, number, string]> = {
-  'charged shot': [0.3, 3.1, 'window show'],
-  'shield parry': [3.1, 4.65, 'window show'],
-  'buster burst': [4.4, 5.45, 'window show'],
-  'beam clash': [5.2, 7.5, 'window show'],
-  'dash and wall kicks': [7.4, 9.8, 'window show'],
-  'ice lance and buster': [8.8, 11.4, 'window show'],
-  'thunder leap': [12, 14.6, 'window show'],
-  'flame wave': [14.4, 15.8, 'window show'],
-  'giga charge': [15.7, 19.8, 'window show'],
-  victory: [19.5, 22, 'window show'],
-  'whole fight': [0, SHOW_LEN, 'window show']
+/** His attacks by the game's own code (`sim/crimson.ts`), on a hound that stands still: how long each runs (s). */
+const PLAYS: Record<string, [arm: CrimsonArm | 'giga' | 'enter' | 'bow', len: number, note: string]> = {
+  'plasma lasso': ['lasso', 2.6, 'signature: every third attack'],
+  'buster burst': ['burst', 1.8, 'answers a quick shot'],
+  'charged shot': ['charged', 2.2, 'answers a charged shot'],
+  'flame arm': ['flame', 2, 'answers a special weapon'],
+  'giga shot': ['giga', 2.6, 'ends the duel'],
+  'drops in': ['enter', 2, 'beside Flux'],
+  'salute and off': ['bow', 3.4, 'the fight won']
 }
 /** One move at a time, on bare floor: how long, and his channels at `t`. */
 const MOVES: Record<string, [number, (t: number, p: RivalPose) => number]> = {
@@ -143,34 +137,37 @@ const MOVES: Record<string, [number, (t: number, p: RivalPose) => number]> = {
   salute: [2.6, (t, p) => { p.triumph = hold(t, 0.2, 2.4, 0.4); return 0 }]
 }
 
-const crimson = (scene: Scene, rigOf: () => Rig, x: number, z: number, foeOf?: () => Rig): FigurePlay => {
+const crimson: NonNullable<FigureSpec['play']> = (scene, rigOf, x, z, foeOf, h) => {
   const rig = rigOf()
   rig.root.position.set(x, 0, z)
   scene.add(rig.root)
-  // The show in its own arena, as the tutorial hangs it behind the window.
-  const parent = new Group()
-  scene.add(parent)
-  let fx: Particles | null = null
-  const cell = 20
-  const host = {
-    map: { w: 40, h: 40 }, propParent: () => parent,
-    fx: { emit: (o: never) => fx?.emit(o), sparks: (...a: Parameters<Particles['sparks']>) => fx?.sparks(...a) }
-  } as unknown as ClimbHost
-  const show = new WindowShow(host, { windows: [{ i: cell, j: cell, side: 'n', room: 0 }], floor: new Float32Array(1600) } as unknown as Terrain, { rival: rigOf(), hound: foeOf?.() })
+  const i0 = Math.floor(x / CELL) - 4
+  const j0 = Math.floor(z / CELL) - 4
+  const room = { id: 0, x0: i0, z0: j0, w: 9, h: 9, role: 'combat', spots: [] } as unknown as Room
+  const w = Object.assign(Object.create(h) as World, { shots: [] })
+  const he = new Crimson(w, room, scene, { hit: () => {}, rng: () => 0.5, rig: rigOf() })
+  const e = createMiniBoss({ ...STEEL_HOUND, ...(foeOf ? { build: foeOf } : {}) }, 1, x + 4.2, z + 0.8, room)
+  scene.add(e.root, e.shadow)
+  Object.assign(e, { offstage: false, awake: true, state: 'engage', yaw: Math.PI })
   let what = 'idle'
   let t = 0
   const p = newRivalPose()
   let clock = 0
   let y = 0
   const seek = (dt: number): void => {
-    const s = SHOW[what]
+    const s = PLAYS[what]
     rig.root.visible = !s
-    parent.visible = !!s
+    he.group.visible = e.root.visible = e.shadow.visible = !!s
+    clock += dt
     if (s) {
-      show.seek(s[0] + t)
+      e.px = e.x
+      e.pz = e.z
+      e.anim += dt
+      he.update(dt)
+      he.sync(1, dt, clock)
+      syncMiniBoss(e, 1, clock)
       return
     }
-    clock += dt
     Object.assign(p, newRivalPose(), { time: clock })
     y = MOVES[what]![1](t, p)
     rig.root.position.y = y
@@ -179,10 +176,28 @@ const crimson = (scene: Scene, rigOf: () => Rig, x: number, z: number, foeOf?: (
   }
   return {
     rig,
-    start: (w) => { what = SHOW[w] || MOVES[w] ? w : 'idle'; t = 0; seek(0) },
-    tick: (dt, f) => { fx = f; t += dt; seek(dt) },
-    at: out => (SHOW[what] ? show.where(out) : out.set(x, y, z)),
-    over: () => t >= (SHOW[what] ? SHOW[what]![1] - SHOW[what]![0] : MOVES[what]![0])
+    start: (id) => {
+      what = PLAYS[id] || MOVES[id] ? id : 'idle'
+      t = 0
+      const s = PLAYS[what]
+      if (s) {
+        if (s[0] === 'enter') he.enter(x, z)
+        else he.stand(he.nearest(x, z))
+        he.foe = e
+        he.owed = 0
+        he.finish = false
+        if (s[0] === 'bow') he.bow()
+        else if (s[0] === 'giga') {
+          he.begin(e, 'lasso')
+          he.finish = true
+          he.begin(e)
+        } else if (s[0] !== 'enter') he.begin(e, s[0])
+      }
+      seek(0)
+    },
+    tick: (dt) => { t += dt; seek(dt) },
+    at: out => (PLAYS[what] ? out.set(he.x, he.y, he.z) : out.set(x, y, z)),
+    over: () => t >= (PLAYS[what]?.[1] ?? MOVES[what]![0])
   }
 }
 
@@ -233,7 +248,7 @@ const flux = (scene: Scene, rigOf: () => Rig, x: number, z: number): FigurePlay 
 export const FIGURES: Record<FigureId, FigureSpec> = {
   crimson: {
     budget: 15000, light: 9000, theme: 'scrapyard', drawn: () => buildRival(), play: crimson, foe: 'steelHound',
-    plays: Object.entries(SHOW).map(([id, s]) => [id, s[2]]), moves: Object.keys(MOVES)
+    plays: Object.entries(PLAYS).map(([id, s]) => [id, s[2]]), moves: Object.keys(MOVES)
   },
   flux: {
     budget: 20000, light: 9000, theme: 'scrapyard', drawn: () => buildHero(), play: flux,
@@ -241,7 +256,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
   },
   steelHound: {
     budget: 15000, light: 9000, theme: 'blaze', drawn: () => buildSteelHound(),
-    plays: [['lunge', 'red: dodge'], ['breath', 'block it'], ['howl', 'from half health']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['lunge', 'red: dodge'], ['pounce', 'block it or slide out'], ['breath', 'block it'], ['howl', 'from half health']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: STEEL_HOUND as unknown as MiniBossSpec<never>,
       begin: (w, e, what, room) => beginHound(w, e, e.challenge!.mem as HoundMem, what as 'lunge', room),
@@ -249,7 +264,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
         const m = old as HoundMem
         if (m.cone) m.cone.visible = false
         m.fire?.ground.clear()
-        Object.assign(mem as HoundMem, { cone: m.cone, fire: m.fire, fx: w.fx, drawn: m.drawn })
+        Object.assign(mem as HoundMem, { cone: m.cone, mark: m.mark, fire: m.fire, fx: w.fx, drawn: m.drawn })
       }
     }
   },
@@ -324,7 +339,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
         for (const r of spare) r.root.visible = false
         if (m.arc) m.arc.visible = false
         m.water?.clear()
-        Object.assign(mem as PufferMem, { spare, arc: m.arc, layer: m.layer, water: m.water, drawn: m.drawn })
+        Object.assign(mem as PufferMem, { spare, arc: m.arc, mark: m.mark, layer: m.layer, water: m.water, drawn: m.drawn })
       }
     }
   },
@@ -389,6 +404,11 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
     budget: 5000, light: 2500, theme: 'neon', drawn: () => buildStalker(),
     plays: [['lunge', 'it whines, then darts at him: a parry stops it cold']], moves: ['idle', 'walk', 'hit', 'stun', 'defeat'],
     unit: 'stalker'
+  },
+  iceGolem: {
+    budget: 15000, light: 5500, theme: 'cryo', drawn: () => buildEnemyRig('iceGolem'),
+    plays: [['slam', 'red, spikes out of the floor: out of the lane'], ['boulder', 'a boulder of ice: off its landing spot'], ['shield', 'an ice shield: get behind it, or a full charge'], ['breath', 'frost in a cone before it: out to the side']], moves: ['idle', 'walk', 'hit', 'stun', 'defeat'],
+    unit: 'iceGolem'
   },
   grandMaster: {
     budget: 40000, light: 15000, theme: 'fortress', zoom: 3.6,

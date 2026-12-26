@@ -234,6 +234,10 @@ export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
     sinceSummon: 2, side: 1, phase2: false, downed: false, cone: null, mark: null, layer: null
   }),
 
+  dress(_w, e, m) {
+    m.cone ??= makeCone(m, e)
+  },
+
   intro(w, e, m, _room, dt) {
     const p = m.pose
     // Down from high above…

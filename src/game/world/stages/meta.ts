@@ -11,6 +11,6 @@ export type StageSector = 'blaze' | 'cryo' | 'volt' | 'gale' | 'magnet' | 'drill
 
 /** Sections per stage, the arena not counted (the climb has six): the
  *  Meltdown's seven, then about a tenth more each (×1.1, ×1.21, ×1.33). */
-export const STAGE_LENGTH: Record<StageSector, number> = { blaze: 7, cryo: 9, volt: 8, gale: 9, magnet: 10, drill: 11, tide: 12, neon: 13, rotor: 13, fortress: 17 }
+export const STAGE_LENGTH: Record<StageSector, number> = { blaze: 7, cryo: 11, volt: 8, gale: 9, magnet: 10, drill: 11, tide: 12, neon: 13, rotor: 13, fortress: 17 }
 
 export const isStageSector = (s: SectorId): s is StageSector => s in STAGE_LENGTH

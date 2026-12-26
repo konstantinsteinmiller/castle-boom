@@ -92,7 +92,8 @@ const check = async (map: MapData, quality: 'full' | 'low') => {
     }
     // Nor through other traffic (the rockets, the freighter).
     for (const f of fleets) {
-      if (f === blimp) continue
+      // (Vex's ads hang inside the frames the ships' own meshes carry.)
+      if (f === blimp || f.name === 'vex-ads') continue
       f.geometry.computeBoundingBox()
       for (let i = 0; i < f.count; i++) {
         f.getMatrixAt(i, m)

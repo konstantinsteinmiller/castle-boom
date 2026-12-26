@@ -94,7 +94,7 @@ const PRIO: Partial<Record<AtlasLine, number>> = {
   lowHp: 9, lowHpGel: 9, bossAhead: 8, trap: 7, plate: 7, lowWe: 6, bossDown: 8, vexDown: 8,
   exit: 7, levelUp: 5, landed: 4,
   'warn.gelFirst': 9, 'warn.gel': 9, 'warn.criticalFirst': 9, 'warn.critical': 9, 'warn.noGel': 9, 'warn.down': 9, 'warn.bossSave': 9, 'warn.bossSaveGel': 9, 'warn.stalk': 8,
-  'warn.boss': 8, 'boss.signalFirst': 8, 'warn.flame': 7, 'warn.blade': 7, 'warn.crusher': 7, 'warn.ladder': 7, 'warn.pit': 7,
+  'warn.boss': 8, 'boss.signalFirst': 8, 'warn.flame': 7, 'warn.blade': 7, 'warn.crusher': 7, 'warn.ladder': 7, 'warn.pit': 7, 'warn.iceGolem': 7,
   'warn.weLow': 6, 'warn.weEmpty': 6, 'hint.done': 6, 'hint.rescue': 6, 'hint.levelUp': 5, 'hint.locator': 4, 'hint.upgrade': 4
 }
 /** A stage's tip on the danger ahead weighs like a trap warning; its secret
@@ -143,6 +143,8 @@ export const leapLineAllowed = (l: AtlasLine, tutorial: boolean, sector: string 
 const COOLDOWN: Partial<Record<AtlasLine, number>> = {
   lowHp: 30, lowHpGel: 30, lowWe: 120, trap: 25, plate: 25, levelUp: 10, nextDoor: 45, goOn: 40,
   'warn.gel': 30, 'warn.critical': 30, 'warn.weEmpty': 60, 'warn.down': 1, 'hint.levelUp': 10,
+  // Each time Flux walks in on one (#246); not when he only steps over the threshold and back.
+  'warn.iceGolem': 12,
   // Said on each unblocked hit in the block lesson (#129), never on top of itself.
   'help.blockMiss': 9,
   // Said on each quick shot off the training drone (#135), the same way.

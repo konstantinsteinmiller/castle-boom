@@ -91,6 +91,7 @@ export default {
     'shade': '셰이드',
     'bulwark': '불워크 드로이드',
     'scrapling': '미니 스크래퍼',
+    'iceGolem': '얼음 골렘',
     'ember': '불씨 요정',
     'mite': '크롤러 드론',
     'spotter': '서치라이트 드론',
@@ -123,6 +124,7 @@ export default {
     'shade': '셰이드 | 셰이드',
     'bulwark': '불워크 드로이드 | 불워크 드로이드',
     'scrapling': '미니 스크래퍼 | 미니 스크래퍼',
+    'iceGolem': '얼음 골렘 | 얼음 골렘',
     'ember': '불씨 요정 | 불씨 요정',
     'mite': '크롤러 드론 | 크롤러 드론',
     'spotter': '서치라이트 드론 | 서치라이트 드론',
@@ -824,6 +826,7 @@ export default {
       'bossSave': '여기서 쓰러지면 안 돼!',
       'bossSaveGel': '한 번 더 기회를 줄게, 내가 회복 팩을 썼어!',
       'stalk': '우리가 온 걸 알고 있어.',
+      'iceGolem': '얼음 골렘이야! 얼음엔 불이 강해. 태워 버려!',
       'noGel': '젤이 없어. 안전하게 가자.',
       'weLow': '무기 에너지 부족. 캐논은 공짜야.',
       'weEmpty': '에너지가 바닥났어.',
@@ -966,6 +969,7 @@ export default {
         'icicles': '바닥에 그림자? 고드름이야. 원 밖으로 피해!',
         'pillar': '저 기둥 금이 갔네. 쏘면 지름길이 열려.',
         'slide': '미끄럼 얼음이야! 뭔가에 부딪혀야 멈춰. 싸우며 돌아가도 돼.',
+        'flySwitch': '날아다니는 스위치를 맞히면 다리가 켜져. 잠깐뿐이니까 뛰어!',
       },
       'volt': {
         // Rail Rush (volt stage)

@@ -181,7 +181,7 @@ export interface ClimbHost {
   /** Atlas says a line: a stage's `hint.<id>` (a tip on the danger ahead)
    *  or `secret.<id>` (a nudge toward a secret), once a mission each. */
   say(line: AtlasLine): void
-  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; lob?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
+  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; lob?: boolean; floorY?: number }): 'hit' | 'block' | 'parry' | 'miss'
   /** A hazard also catches machines (not a Core Master): each one the test
    *  says is in it loses `cost01` of ITS max health, halved (`hurtMachines`). */
   hurtMachines?(cost01: number, fromX: number, fromZ: number, hits: (x: number, y: number, z: number) => boolean): void

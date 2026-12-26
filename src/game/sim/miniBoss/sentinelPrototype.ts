@@ -272,6 +272,10 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
     shells: [], sent: 0, seekEnd: 0, a0: 0, a1: 0, beamA: 0, beamLen: BEAM_RANGE, phase2: false, side: 1, lie: 0, floor: null, fire: null, drawn: -1, boot: 0
   }),
 
+  dress(_w, e, m) {
+    ensureFx(e, m)
+  },
+
   intro(w, e, m, _room, dt) {
     ensureFx(e, m)
     const p = m.pose

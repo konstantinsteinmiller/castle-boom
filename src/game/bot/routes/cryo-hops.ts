@@ -8,6 +8,7 @@ import { chargeInfo } from '../../sim/stats'
 import { cx, cz, type Step } from './cryo-nav'
 import { safeFor, watchHp } from './cryo-hazard'
 import { react } from './cryo-react'
+import { flyAt, NeonFeature } from '../../sim/stages/neon'
 
 let tick = 0
 let dbgT = 0
@@ -328,4 +329,36 @@ export const hpLoot = (c: Ctx): Loose | null => {
 const hazardFreeLoot = (c: Ctx, q: Loose): boolean => {
   const p = c.p
   return walkableLine(c.m.nav, p.x, p.z, q.x, q.z) && safeFor(c, q.x, q.z, q.y, 1.2)
+}
+
+/** Over a gap by its bridge of light (#244): shoot the flying switch over it, then run. */
+export function* hopBridge(c: Ctx, step: Step): Task {
+  const f = (c.m.climb as unknown as { features: unknown[] }).features.find((q): q is NeonFeature => q instanceof NeonFeature)
+  const W = c.m.map.w
+  const [ai, aj, bi] = [step.from % W, Math.floor(step.from / W), step.to % W]
+  const br = f?.bridges.find(b => b.def.fly !== undefined && b.def.i > Math.min(ai, bi) && b.def.i < Math.max(ai, bi) && aj >= b.def.j && aj < b.def.j + b.def.d)
+  if (!f || !br) throw new BotStuck('no bridge for hop')
+  const x = cx(c, step.to)
+  const z = cz(c, step.to)
+  const end = c.m.time + 40
+  while (c.m.time < end) {
+    const p = c.p
+    if (p.ground && Math.hypot(p.x - x, p.z - z) < 1) break
+    const on = c.m.map.terrain!.pit[Math.floor(p.z / CELL) * W + Math.floor(p.x / CELL)]
+    const need = Math.hypot(p.x - x, p.z - z) / 4.4
+    if (on || br.left > need) { c.face(x, z); c.steer(x, z); yield; continue }
+    // At the lip, in the bridge's row, aiming ahead of the switch
+    if (Math.hypot(p.x - cx(c, step.from), p.z - cz(c, step.from)) > 0.7) { c.face(cx(c, step.from), cz(c, step.from)); c.steer(cx(c, step.from), cz(c, step.from)); yield; continue }
+    c.stop()
+    const s = f.flyers[br.def.fly!]!
+    if (!c.reflexBusy && br.left <= 0) {
+      const at = { x: 0, y: 0, z: 0 }
+      flyAt(s.def, c.m.time + Math.hypot(s.x - p.x, s.z - p.z) / 30, at)
+      c.face(at.x, at.z, at.y)
+      tick++
+      if (tick % 20 === 0 && c.m.combat.fireCd <= 0) { c.m.input.firePressed = true; c.m.input.fireHeld = true } else if (tick % 20 === 1) c.m.input.fireReleased = true
+    }
+    yield
+  }
+  c.stop()
 }

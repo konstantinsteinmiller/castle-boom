@@ -28,7 +28,8 @@ export default {
     args: ['exec', 'vite', '--port', '{port}', '--strictPort'],
     // The leaderboard is blanked: `.env` holds the live board, and a take that
     // finishes a mission must not post a score to it.
-    env: { VITE_CACHE_DIR: 'node_modules/.vite-preview', VITE_LEADERBOARD_URL: '', VITE_LEADERBOARD_SECRET: '' },
+    // The sculpted bosses and the window fight are filmed whatever `.env` says.
+    env: { VITE_CACHE_DIR: 'node_modules/.vite-preview', VITE_LEADERBOARD_URL: '', VITE_LEADERBOARD_SECRET: '', VITE_APP_HD_BOSSES: 'true', VITE_APP_FIGHT_SHOW_OFF: 'true' },
     readyTimeoutMs: 120_000,
     // The recording page never hears hot reload: a file written anywhere in the
     // repo mid-take would reload the page out from under the frame loop.

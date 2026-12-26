@@ -148,7 +148,7 @@ const moveAlarm = computed(() => hud.hints.some(h => h.id === 'move' && h.alarm)
 // stick, finger and all, stays on the glass. Only measured, never drawn.
 .joy-home
   position: absolute
-  left: calc(env(safe-area-inset-left, 0px) + var(--joy-home-x))
+  left: calc(var(--safe-left) + var(--joy-home-x))
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--joy-home-y))
   width: 112px
   height: 112px

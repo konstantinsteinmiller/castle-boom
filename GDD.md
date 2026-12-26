@@ -166,7 +166,8 @@ their own subtitles.
 
 Cyber City fills a valley. Everybody who lives there is an android or a machine.
 There are no humans and nobody mentions any. The city is neon and rounded:
-stacked towers, holographic billboards, cable bundles, wet streets.
+stacked towers, holographic billboards, cable bundles, wet streets. Over the sky city the
+freighters and airships carry Vex's own adverts, the airships on big hanging banners (strong devices).
 
 Androids here travel by **beam**. Each sector has a **beam relay**, the relays pass a
 traveller from one to the next around the valley, and the lab at its centre joins
@@ -360,12 +361,14 @@ shift**.
   lives in the lab afterwards. "Yip!" It has no name. [Open]
 - **The Crimson (he).** A grown-up version of Flux: tall, crimson armour, teal
   eyes, a long golden mane, an arm cannon, the Masters' weapons copied just as Flux
-  copies them. He is seen only once, through a window in the tutorial, fighting a
-  Steel Hound in a sealed arena. He salutes the window. **Nobody says who he is.**
-  Shown on builds that switch the window on, never on weak devices. It stays unexplained, on purpose.
+  copies them. He turns up three times, always out of the sky, and leaves the same way
+  with his cannon raised: in the tutorial's round hall he beats a Steel Hound before
+  Flux's eyes, in the Blaze Refinery's challenge room he fights the next one at Flux's
+  side, and in the Fortress he helps against the Twin Masters. His signature is a
+  **plasma lasso**. **Nobody says who he is.** It stays unexplained, on purpose.
 - **The Shade.** A black Flux with red eyes and a laser sabre. It leaps over
   Flux's head in the first minute, looks back, and vanishes. Later it is a regular,
-  dangerous machine; once Vex's own ship delivers one. It is a copy of Flux that
+  dangerous machine, with a leap and a long dash behind its levelled blade; once Vex's own ship delivers one. It is a copy of Flux that
   Vex threw together in a hurry, a shell with no mind of its own. **The game never
   says so, and needn't.**
 - **Worker-bots.** The valley's everyday people. Too simple for Vex's combat code,
@@ -459,7 +462,7 @@ shift**.
 | **Intro film** | 73.5 s | Watch, any press skips | Premise, cast, every move of the game |
 | **Shortened intro** | 10 s | Same | Portals that lose players to the long one. It ends after the Red Signal |
 | **Sky and wall cameos** | 5–10 s | Full control | Vex's ship, the Shade, a Master caught at work |
-| **Window show** | 24 s loop | Full control | The Crimson against the Steel Hound |
+| **Duel** | about 8 s | Full control, Flux may join in | The Crimson against the Steel Hound |
 | **Landing line** | 2–3 s | Full control | What this place is to the story |
 | **Landing scene** | 8–15 s | Full control | The hack in the Volt Tower, Vex's welcome to the Fortress |
 | **Field hints** | 2–4 s | Full control | Dangers, how a gimmick works, dry asides |
@@ -500,8 +503,12 @@ throughout.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
   for a second and jumps away over the door. The door opens and the scrap pup runs in,
   sits, then leads.
-- **Second room.** A burning cargo pod has come through the wall. On some
-  builds a window shows the Crimson fighting the Steel Hound.
+- **Second room, the round hall.** The Crimson is in the middle of a duel with a Steel
+  Hound. He leaps from platform to platform, never out of sight of the door, and ends it
+  about 8 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
+  help at half damage. Whoever camps on a platform is still hunted. Then he salutes
+  and is gone, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
+  a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod has come through the wall.
 - **Third room.** The Scrapper itself is smashing crates. It turns, stares at Flux,
   scratches its head and leaps away over the wall. **Atlas:** "It knows we're here."
 - **From then on.** Distant thuds, dust, its shadow crossing a hall with a roar.
@@ -653,7 +660,11 @@ toward the door with his eyes on Flux, and leaps over the wall.
 health a fire tornado. Weak to Gale Guard, which Flux won't have on a first run.
 
 **Mini-boss: the Steel Hound**, a furnace dog that circles, lunges, breathes fire and
-howls embers down.
+howls embers down. Its room has two platforms with crates, and nobody is safe up there: within two
+seconds the hound leaps after Flux and bites. A slide or a perfect block beats the bite, a shield
+takes the usual 75 %. **The Crimson fights along**: he gives back what Flux deals, in kind (a quick shot for a quick
+shot, a charged one for a charged one, his flame arm for a special weapon, the lasso
+every third time), and stands easy when Flux does nothing.
 
 **Weapon won:** Flame Wave, a fireball that rolls along the floor and sets machines
 burning.
@@ -687,6 +698,20 @@ cannon five levels above the rest of the level** (once per save).
 Whoever would rather fight takes the side door on the ledge: three rooms round the rink, each
 shut until its guard falls. A champion Guardroid, an elite Bulwark, a champion Glow Stalker.
 That way round comes out below the prize's ledge, so the cannon is for those who slid.
+
+The rink is not empty. With Flux's first step onto the ice a Rotor, Burst, Armour and
+Repair Drone lift off (blue, red, violet, green), and one crate on the island in the middle
+breathes: an elite Crate Golem, asleep until he shoots it.
+
+**The light bridges.** Two rooms where the way on is switched off. A flying switch, a target
+on a rotor, bobs over the gap; one shot and a bridge of light spans it for a few seconds,
+its colour draining as the time runs out. The first room has one gap (4 s), the second two
+in a row (3 s each) with an island between. A switch can be hit again at any time.
+
+**Ice Golems** are this level's own machine, one alone in each of three places: in the first
+room after Frost's cameo, a champion at the end of the icicle hall, and an elite before the
+boss door, which stays shut until it falls. Fire does three times its damage to them.
+Atlas says so each time Flux walks in on one: "Ice golem! Fire is strong against ice. Burn it!"
 
 **Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice.
 
@@ -752,7 +777,8 @@ between pylons.
 through on an airship.
 
 **Level.** Gaps to leap, moving and bobbing platforms, a wind tunnel with pillars to
-hide behind, turbine towers, a long narrow bridge to the gate.
+hide behind, turbine towers, a long narrow bridge to the gate. In the last hall a champion Bulwark and a
+champion Guardroid flank the way in.
 
 **Boss: Gale Master.** Feather fans, tornadoes, dives; at half health a razor cyclone.
 Weak to Thunder Arc.
@@ -923,10 +949,14 @@ The longest level, in three acts. It throws everything the ten Masters taught ba
 Flux.
 
 1. **The Outer Wall.** A beach landing, snipers, a moat, a climb under fire. At the gate
-   stands the **Gatekeeper**, a tank.
+   waits a **Sentinel Prototype** as tough as the tank it replaced (the Gatekeeper): it
+   crashes in when Flux enters, with its own health bar and the boss music, and holds the way on.
 2. **The Works.** Every Master's trick once more: conveyor rails, light bridges, a flood
    vault, falling rock, wind. At its end the **Twin Masters**, echoes of Blaze and Frost
-   fighting side by side.
+   at their full size, fighting side by side. Neither can be left behind: they come after
+   Flux, and when he climbs one of the three platforms (all by wall-kick) one of them lands beside him within two
+   seconds with a slam and a volley. **The Crimson** joins in with about three quarters of
+   Flux's damage; now and then a Master turns on him for three seconds.
 3. **The Spire.** Cages down, a reactor run, the last checkpoint.
 
 The optional challenge room holds the **Sentinel Prototype**, behind three shield drones.
@@ -1155,7 +1185,8 @@ Nobody loses XP, bolts or gear.
 | **Ember Sprite** (Blaze's hidden run) | Small, fiery, comes in packs | Shoot first |
 | **Mini Scrapper** | The Scrapper's two little helpers | One charged shot |
 | **Bulwark Droid** | Its shield throws shots back | Get close, or use a copied weapon |
-| **Shade** | A black Flux with a sabre: leaps, then slashes twice | Perfect block stuns it |
+| **Shade** | A black Flux with a sabre: leaps, then slashes twice. From 4.5 to 12 m, in turn with the leap, a **dash**: an orange lane fills for 0.75 s, then it shoots down it behind its levelled blade | Step or slide aside, or block; backing off is too slow. A perfect block stuns it |
+| **Ice Golem** (Glacier Run) | The Icebreaker Brute's cousin, all ice crystal: the same moves and shield, and an **ice breath** in a cone before it (red) | Fire: Flame Wave does triple. Out of the cone; its core is on its back |
 | **Warden** (Fortress) | Armoured until it attacks. Sweeps three rounds across Flux, stomps when he stands close (red), lets crawlers out of its back | Hit the core when it opens; walk out of the stomp |
 | **Crawler Drone** (out of a Warden) | Runs, gathers itself, leaps and bites. Two at a time, at most three up and six per Warden; pays nothing, holds no door, falls with its Warden | Sidestep the leap or block it; a perfect block lays it on its back |
 
@@ -1170,7 +1201,7 @@ optional door with a mini-boss behind it. The door slams shut until one of them 
 
 | Sector | Mini-boss | Its idea |
 | --- | --- | --- |
-| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, howl |
+| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, howl, and a leaping bite for whoever climbs. The Crimson helps |
 | Cryo Plant | **Icebreaker Brute** | A walking wall. Get behind it |
 | Volt Tower | **Arc Spider** | Turns the floor into a web of lightning |
 | Sky Docks | **Storm Hornet Queen** | Summons, blows, dives and gets stuck |

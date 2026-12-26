@@ -95,7 +95,7 @@ describe('the climb\'s undo and the mini-bosses', () => {
   })
 
   it('a mini-boss is pushed out of any wall it lands in after every update', () => {
-    expect(src('src/game/sim/mission.ts')).toMatch(/updateMiniBoss\(this, e, edt\); settle\(this, e\)/)
+    expect(src('src/game/sim/mission.ts')).toMatch(/updateMiniBoss\(this, e, edt\); if \(!e\.leap\) settle\(this, e\)/)
     const map = generateStage('fortress', 1)
     const nav = createNav(map)
     const w = { map, nav } as unknown as World

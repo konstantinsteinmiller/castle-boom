@@ -109,3 +109,29 @@ describe('the boss a device gets', () => {
     vi.doUnmock('@/game/models/sculpted')
   })
 })
+
+// #3d-light-2: the same rule for the enemies and the mini-bosses.
+describe('the enemies and mini-bosses a device gets', () => {
+  it('full at first, light once a medium device struggles, the Shade its own light one', async () => {
+    vi.resetModules()
+    const asked: string[] = []
+    const ids = ['stalker', 'bulwark', 'warden', 'iceGolem', 'arcSpider', 'sawGyro'] as const
+    const of = (dir: string, names: readonly string[]) => Object.fromEntries(names.map(n => [n, `${dir}/${n}`]))
+    vi.doMock('@/game/models/hdFiles', () => ({ SCULPTS: {}, LITE_SCULPTS: {}, SMALL_SCULPTS: {}, FACES: {}, FIGURE_SCULPTS: of('full', [...ids, 'flux']), LITE_FIGURES: of('lite', [...ids, 'flux', 'shade']) }))
+    vi.doMock('@/game/models/sculpted', () => ({ loadSculpt: async (u: string) => { asked.push(u); return u }, buildSculptedRig: (d: string) => ({ from: d }) }))
+    const tier = await import('@/game/engine/sceneTier')
+    const L = await import('@/game/engine/lightModels')
+    const { loadFigures } = await import('@/game/models/hdBosses')
+    tier.setDeviceTier('medium')
+    await loadFigures([...ids, 'shade'])
+    expect(asked.sort()).toEqual([...ids.map(i => `full/${i}`), 'full/flux'].sort())
+    asked.length = 0
+    L.noteModelWindow(30)
+    L.noteModelWindow(30)
+    await loadFigures([...ids, 'shade'])
+    await loadFigures([...ids, 'shade'])
+    expect(asked.sort()).toEqual([...ids.map(i => `lite/${i}`), 'lite/shade'].sort())
+    vi.doUnmock('@/game/models/hdFiles')
+    vi.doUnmock('@/game/models/sculpted')
+  })
+})

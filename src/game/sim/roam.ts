@@ -58,7 +58,7 @@ export const roamRegions = (map: MapData): Int32Array => {
 /** Which of the machine's kinds roam: walkers that move and are not asleep as
  *  a crate. Turrets, flyers (own height band) and golems keep their leash. */
 export const roams = (e: Enemy): boolean =>
-  !!e.leash && !e.hover && e.def.fly === 0 && e.def.speed > 0 && !e.golem && !e.rooted && e.kind !== 'turret'
+  !!e.leash && !e.hover && e.def.fly === 0 && e.def.speed > 0 && !e.golem && !e.rooted && e.kind !== 'turret' && e.kind !== 'iceGolem'
 
 const cellAt = (map: MapData, x: number, z: number): number => {
   const i = Math.floor(x / CELL)

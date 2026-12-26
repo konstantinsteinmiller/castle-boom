@@ -159,6 +159,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_hint_cryo_flySwitch": {
+    "engine": "elevenlabs",
+    "at": "2026-12-26"
+  },
   "de/atlas_hint_cryo_frost": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -827,6 +831,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_warn_iceGolem": {
+    "engine": "elevenlabs",
+    "at": "2026-12-26"
+  },
   "de/atlas_warn_ladder": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -1438,6 +1446,10 @@
   "en/atlas_hint_blaze_vents": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
+  },
+  "en/atlas_hint_cryo_flySwitch": {
+    "engine": "elevenlabs",
+    "at": "2026-12-26"
   },
   "en/atlas_hint_cryo_frost": {
     "engine": "elevenlabs",
@@ -2106,6 +2118,10 @@
   "en/atlas_warn_gelFirst": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
+  },
+  "en/atlas_warn_iceGolem": {
+    "engine": "elevenlabs",
+    "at": "2026-12-26"
   },
   "en/atlas_warn_ladder": {
     "engine": "elevenlabs",
@@ -2887,6 +2903,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_hint_cryo_flySwitch": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
+  },
   "es/atlas_hint_cryo_frost": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -3555,6 +3575,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_warn_iceGolem": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
+  },
   "es/atlas_warn_ladder": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -4166,6 +4190,10 @@
   "fr/atlas_hint_blaze_vents": {
     "engine": "chatterbox",
     "at": "2026-10-08"
+  },
+  "fr/atlas_hint_cryo_flySwitch": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
   },
   "fr/atlas_hint_cryo_frost": {
     "engine": "chatterbox",
@@ -4835,6 +4863,10 @@
     "engine": "chatterbox",
     "at": "2026-10-08"
   },
+  "fr/atlas_warn_iceGolem": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
+  },
   "fr/atlas_warn_ladder": {
     "engine": "chatterbox",
     "at": "2026-10-08"
@@ -5446,6 +5478,10 @@
   "zh/atlas_hint_blaze_vents": {
     "engine": "chatterbox",
     "at": "2026-10-06"
+  },
+  "zh/atlas_hint_cryo_flySwitch": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
   },
   "zh/atlas_hint_cryo_frost": {
     "engine": "chatterbox",
@@ -6114,6 +6150,10 @@
   "zh/atlas_warn_gelFirst": {
     "engine": "chatterbox",
     "at": "2026-10-06"
+  },
+  "zh/atlas_warn_iceGolem": {
+    "engine": "chatterbox",
+    "at": "2026-12-26"
   },
   "zh/atlas_warn_ladder": {
     "engine": "chatterbox",

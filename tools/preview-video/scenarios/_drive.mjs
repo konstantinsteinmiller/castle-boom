@@ -21,7 +21,7 @@ export const boot = async (ctx, { level = 'stage', sector, seed = 1, plevel = 30
   await ctx.waitFor(() => {
     const m = window.__game?.mission?.()
     return !!m && !!window.__trailer
-  }, undefined, { timeout: 90_000 })
+  }, undefined, { timeout: 180_000 })
   await ctx.evaluate(() => window.__trailer.prepare())
   await waitPlay(ctx)
   await closeControlsIntro(ctx)

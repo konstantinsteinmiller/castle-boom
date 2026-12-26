@@ -8,7 +8,7 @@ import { fightFrost } from './cryo-boss'
 import { dangerCells } from './cryo-hazard'
 import { cellOf, cx, cz, plan, type Step } from './cryo-nav'
 import { hopSlide } from './cryo-slide'
-import { fightFoe, hopLadder, hopLeap, hopLift, nextFoe, walkRun } from './cryo-hops'
+import { fightFoe, hopBridge, hopLadder, hopLeap, hopLift, nextFoe, walkRun } from './cryo-hops'
 
 /**
  * ─── Glacier Run: the Frost Master's stage ───────────────────────────────────
@@ -130,6 +130,7 @@ function* doStep(c: Ctx, route: Step[]): Task {
   }
   if (first.kind === 'ladder') yield* hopLadder(c, first)
   else if (first.kind === 'lift') yield* hopLift(c, first)
+  else if (first.kind === 'bridge') yield* hopBridge(c, first)
   else yield* hopLeap(c, first)
 }
 

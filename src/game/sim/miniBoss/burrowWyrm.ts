@@ -348,6 +348,10 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
     }
   },
 
+  dress(w, e, m) {
+    ready(w, e, m)
+  },
+
   intro(w, e, m, room, dt) {
     ready(w, e, m)
     // A track of dust loops out round its spot and back, and it bursts up there.

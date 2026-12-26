@@ -1,5 +1,5 @@
 import { Color, Group, Mesh, Vector3 } from 'three'
-import { TELE_RED } from '../../fx/teleRing'
+import { TELE_ORANGE, TELE_RED } from '../../fx/teleRing'
 import { FloorTell } from '../../fx/floorTell'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
@@ -13,6 +13,8 @@ import { figureRig } from '../../models/figureRigs'
 import type { Particles } from '../../fx/particles'
 import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, runIn, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
 import { PLAYER_R } from '../constants'
+import { feetY, landBefore, levelRun, startLeap, stepLeap, terrainBetween } from '../leap'
+import { groundAt, hasLineOfSight } from '../../world/nav'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -35,6 +37,10 @@ import { pushHud } from '../../state/hud'
  *  - HOWL (from half health; red). Head to the sky, jaw open (HOWL_TELE);
  *    then EMBERS red rings drop onto the floor — one on Flux, the rest
  *    round him — and the embers fall into them EMBER_FALL later.
+ *  - POUNCE (orange: block it, parry it, or slide out from under it). Flux up
+ *    on a platform, or gone behind one: within two seconds it is there. It
+ *    gathers itself, its eyes on him, leaps in one arc and bites as it lands.
+ *    No spot of its room is out of its reach, and it comes down the same way.
  *
  * Its entrance: it bursts up through the floor in a fountain of sparks and
  * howls (`INTRO_T`; hits TINK off it meanwhile).
@@ -71,7 +77,22 @@ const SKID_SPEED = 6
 /** How far off its prey it walks as it circles (rad): its body along its way, its head on him. */
 const STALK = 1.1
 
-type Attack = 'lunge' | 'breath' | 'howl'
+/** The pounce: Flux out of its walk's reach this long (s) and it winds up; the
+ *  wind-up (its spot follows him until the last POUNCE_LOCK), its flight
+ *  (s, by the distance), how far its jaws reach before its body (m), and
+ *  what the bite takes (of its damage). */
+export const POUNCE_WAIT = 0.35
+export const POUNCE_TELE = 0.85
+const POUNCE_LOCK = 0.12
+export const POUNCE_FLY: readonly [number, number] = [0.46, 0.68]
+const POUNCE_MAX = 15
+/** From its take-off to its bite (s), about. */
+const BITE_IN = 0.5
+export const BITE_REACH = 0.55
+export const BITE_DMG = 1.6
+const BITE_R = 1.5
+
+type Attack = 'lunge' | 'breath' | 'howl' | 'pounce'
 
 export interface HoundMem {
   /** Its sprung pose channels' velocities (`kit.ts` `sprung`). */
@@ -91,6 +112,9 @@ export interface HoundMem {
   embers: Array<{ x: number; z: number; t: number }>
   /** Attacks since the last howl (phase 2 howls every few). */
   sinceHowl: number
+  /** How long Flux has been out of its walk's reach (s); its jaws have shut (s ago; −1: not yet). */
+  apart: number
+  bitten: number
   /** Half health crossed: the howl joins the pool, the first one at once. */
   phase2: boolean
   /** The floor cone of the breath (a child of its root, built on first use). */
@@ -217,16 +241,33 @@ export const HOUND_REACH: Record<Attack, number> = {
   lunge: LUNGE_SPEED * LUNGE_MAX_T + 1.1,
   // The cone (his body counts in `inCone`); it does not step in to breathe.
   breath: BREATH_RANGE + PLAYER_R,
-  howl: ANYWHERE
+  howl: ANYWHERE,
+  pounce: POUNCE_MAX
 }
 
-const pick = (e: Enemy, m: HoundMem, d: number): Attack | null => {
+/** Flux is where it cannot walk to him: on another height, or behind something of the room's. */
+const outOfReach = (w: World, e: Enemy): boolean => {
+  const p = w.player
+  const y = p.y ?? 0
+  const g = groundAt(w.map, p.x, p.z)
+  if (Number.isFinite(g) && Math.abs(g - fy(e)) > 0.6) return true
+  return !hasLineOfSight(w.nav, e.x, e.z, p.x, p.z) || terrainBetween(w, e.x, fy(e), e.z, p.x, Math.min(y, fy(e) + 1), p.z)
+}
+
+const pick = (w: World, e: Enemy, m: HoundMem, d: number): Attack | null => {
   if (m.phase2 && m.sinceHowl >= 3) return 'howl'
+  if (m.phase2 && d > 6 && d < POUNCE_MAX && Math.random() < 0.3) return 'pounce'
   // Far: it closes the gap with a lunge; near: it breathes fire.
   const wantLunge = d > 7 ? 0.75 : d < 4.5 ? 0.25 : 0.5
   let a: Attack = Math.random() < wantLunge ? 'lunge' : 'breath'
   // Never the same attack three times running.
   if (a === m.attack && e.step >= 1) a = a === 'lunge' ? 'breath' : 'lunge'
+  // No room to run (up on a platform, one in the way): it breathes, or jumps
+  if (a === 'lunge' && w.map.terrain) {
+    const l = d || 1
+    if (levelRun(w, e, (w.player.x - e.x) / l, (w.player.z - e.z) / l, d) < Math.min(d, 4) - 0.8) a = d < HOUND_REACH.breath ? 'breath' : 'pounce'
+  }
+  if (a === 'pounce') return a
   // Only a move that lands from here (#180): at 15 m the breath would burn
   // the air. When none reaches, it runs in (`engage` closes past 8 m).
   return firstInReach(HOUND_REACH, d, a, a === 'lunge' ? 'breath' : 'lunge')
@@ -240,7 +281,7 @@ export const beginHound = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Roo
   e.st = 0
   e.hitPlayer = false
   m.ticks = 0
-  const red = a !== 'breath'
+  const red = a === 'lunge' || a === 'howl'
   e.teleRed = red
   const tempo = m.phase2 ? 0.85 : 1
   if (a === 'lunge') {
@@ -260,6 +301,10 @@ export const beginHound = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Roo
     e.teleDur = BREATH_TELE * tempo
     m.cone ??= makeCone(m, e)
     w.sfx('trapHiss', e.x, e.z)
+  } else if (a === 'pounce') {
+    e.teleDur = POUNCE_TELE * tempo
+    m.bitten = -1
+    w.sfx('growl', e.x, e.z)
   } else {
     e.teleDur = HOWL_TELE
     m.sinceHowl = 0
@@ -329,16 +374,61 @@ const stride = (e: Enemy, m: HoundMem, dt: number): void => {
     p.fwd = ease(p.fwd, (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / moved, 10, dt)
     p.side = ease(p.side, (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / moved, 10, dt)
   } else p.fwd = ease(p.fwd, 0.15, 6, dt)
+  if (m.attack === 'pounce' && e.state === 'act') return
   if (m.attack === 'lunge' && e.state === 'act') p.bound += moved / HOUND_BOUND
   else p.phase += moved * HOUND_GAIT + spin * 5 * dt
   p.turn = ease(p.turn, Math.max(-1, Math.min(1, round / 4)), 7, dt)
 }
 
+/** Off: one arc onto the spot right before him, its fore paws first. */
+const takeOff = (w: World, e: Enemy, m: HoundMem): void => {
+  const to = landBefore(w, e, m.ax, m.az, e.def.radius + PLAYER_R + BITE_REACH * 0.4)
+  const d = Math.hypot(to.x - e.x, to.z - e.z)
+  const dur = Math.min(POUNCE_FLY[1], Math.max(POUNCE_FLY[0], 0.3 + d * 0.035 + Math.abs(to.y - fy(e)) * 0.03))
+  startLeap(e, to.x, to.z, to.y, dur)
+  // The ring he is in fills as it flies, and is full as the jaws shut
+  w.markers.spawn(m.ax, m.az, BITE_R, dur, e, TELE_ORANGE, { kind: 'block' })
+  w.sfx('jump', e.x, e.z)
+  w.sfx('dash', e.x, e.z)
+  w.fx.sparks(e.x, fy(e) + 0.1, e.z, '#ffb03a', 12, 5, 0.18)
+}
+
+/** Its jaws, once a leap: they shut on whoever is before them. */
+const jaws = (w: World, e: Enemy, m: HoundMem): void => {
+  const p = w.player
+  const y = p.y ?? 0
+  if (Math.hypot(p.x - e.x, p.z - e.z) > e.def.radius + PLAYER_R + BITE_REACH || Math.abs(feetY(e) - y) > 1.5) return
+  m.bitten = 0
+  e.hitPlayer = true
+  const got = w.hitPlayer(e, Math.round(e.dmg * BITE_DMG), { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
+  if (got === 'miss') { m.bitten = -1; return }
+  w.sfx('bite', e.x, e.z)
+  if (got === 'hit') w.shake(0.35)
+  const l = Math.hypot(p.x - e.x, p.z - e.z) || 1
+  w.fx.sparks(p.x + ((e.x - p.x) / l) * 0.5, y + 1.2, p.z + ((e.z - p.z) / l) * 0.5, got === 'hit' ? '#ffb03a' : '#bff6ff', 14, 6, 0.18)
+}
+
+const landed = (w: World, e: Enemy): void => {
+  const y = fy(e)
+  w.sfx('stomp', e.x, e.z)
+  w.shake(0.2)
+  w.shocks.spawn(e.x, y + 0.06, e.z, 2.2, '#ff9a3a', 0.4)
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2
+    w.fx.emit({ x: e.x + Math.sin(a) * 0.8, y: y + 0.1, z: e.z + Math.cos(a) * 0.8, vx: Math.sin(a) * 3, vy: 0.7, vz: Math.cos(a) * 3, color: '#b8a890', size: 0.3, sizeEnd: 0.6, life: 0.4, drag: 3 })
+  }
+}
+
 export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
   init: () => ({
     pose: newHoundPose(), vel: {}, attack: '', ax: 0, az: 1, len: 0, ticks: 0, lastX: 0, lastZ: 0, trailCd: 0,
-    trail: [], embers: [], sinceHowl: 0, phase2: false, cone: null, mark: null, burst: false, side: 1, fire: null, fx: null, drawn: -1, beat: 0, yaw: 0
+    trail: [], embers: [], sinceHowl: 0, apart: 0, bitten: -1, phase2: false, cone: null, mark: null, burst: false, side: 1, fire: null, fx: null, drawn: -1, beat: 0, yaw: 0
   }),
+
+  dress(_w, e, m) {
+    m.fire ??= makeFire(e)
+    m.cone ??= makeCone(m, e)
+  },
 
   intro(w, e, m, _room, dt) {
     const p = m.pose
@@ -395,6 +485,16 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
     let howl = 0
     let heat = 1
     let brake = 0
+    let bite = 0
+    let snap = 0
+    m.apart = outOfReach(w, e) ? m.apart + dt : 0
+    // Out of its walk's reach: it drops what it is at (bar a lunge under way) and goes after him
+    if (m.apart > POUNCE_WAIT && m.attack !== 'pounce' && d < POUNCE_MAX && !e.leap &&
+      ((e.state === 'tele' && m.attack !== 'howl') || (e.state === 'act' && (m.attack === 'breath' || (m.attack === 'howl' && e.st > 0.6))) || (e.state === 'recover' && e.st > 0.15))) {
+      w.markers.cancelIf(o => o === e)
+      if (m.cone) m.cone.visible = false
+      beginHound(w, e, m, 'pounce', room)
+    }
     // Its eyes stay on him, however its body goes
     let look = Math.max(-1.25, Math.min(1.25, angDiff(Math.atan2(w.player.x - e.x, w.player.z - e.z), e.yaw)))
     switch (e.state) {
@@ -414,13 +514,15 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.25) m.side = -m.side
         e.cd -= dt
-        const a = e.cd <= 0 ? pick(e, m, d) : null
+        // Out of its walk's reach: after him, whatever it was waiting for
+        const a = m.apart > POUNCE_WAIT && d < POUNCE_MAX ? 'pounce' : e.cd <= 0 ? pick(w, e, m, d) : null
         if (a) beginHound(w, e, m, a, room)
         break
       }
       case 'tele': {
         const k = Math.min(1, e.st / e.teleDur)
-        teleRing(e, k, e.teleRed, 1.6)
+        // (The pounce's ring runs on through its flight: it closes as the jaws do)
+        teleRing(e, m.attack === 'pounce' ? e.st / (e.teleDur + BITE_IN) : k, e.teleRed, 1.6)
         heat = 1 + 1.4 * k
         if (m.attack === 'lunge') {
           crouch = Math.min(1, k * 2.2)
@@ -434,6 +536,15 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           // Aim follows him until the lock, then holds.
           if (e.teleDur - e.st > BREATH_LOCK) faceTo(e, w.player.x, w.player.z, k < 0.4 ? 4.5 : 2.4, dt)
           m.mark!.set(k, w.time)
+        } else if (m.attack === 'pounce') {
+          crouch = Math.min(1, k * 1.8)
+          bite = k > 0.55 ? 0.3 : 0
+          // Its spot follows him until it is off
+          if (e.teleDur - e.st > POUNCE_LOCK) {
+            faceTo(e, w.player.x, w.player.z, 7, dt)
+            m.ax = w.player.x
+            m.az = w.player.z
+          }
         } else {
           howl = Math.min(1, k * 1.5)
           faceTo(e, w.player.x, w.player.z, 3, dt)
@@ -447,6 +558,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           p.bound = 0
           if (m.attack === 'lunge') w.sfx('dash', e.x, e.z)
           else if (m.attack === 'breath') w.sfx('flameJet', e.x, e.z)
+          else if (m.attack === 'pounce') takeOff(w, e, m)
           else {
             w.sfx('howl', e.x, e.z)
             rainEmbers(w, m, room)
@@ -506,6 +618,28 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
             e.state = 'recover'
             e.st = 0
           }
+        } else if (m.attack === 'pounce') {
+          const u = e.leap ? e.leap.t / e.leap.dur : 1
+          if (e.leap && m.bitten < 0) teleRing(e, Math.min(1, (e.teleDur + BITE_IN * (u / 0.88)) / (e.teleDur + BITE_IN)), false, 1.6)
+          else e.ring.visible = false
+          lunge = 1
+          heat = 1.9
+          p.bound = 0.12 + 0.3 * u
+          look = 0
+          // Its jaws open as it comes down on him, and shut as they reach him
+          if (m.bitten < 0) bite = u > 0.3 ? 1 : 0.4
+          else { m.bitten += dt; snap = 1 }
+          faceTo(e, w.player.x, w.player.z, 9, dt)
+          const down = stepLeap(e, dt)
+          if (m.bitten < 0 && u > 0.45) jaws(w, e, m)
+          if (e.state !== 'act') break
+          if (down) {
+            landed(w, e)
+            if (m.bitten < 0) jaws(w, e, m)
+            if (e.state !== 'act') break
+            e.state = 'recover'
+            e.st = 0
+          }
         } else {
           howl = e.st < HOWL_T - 0.3 ? 1 : 0
           heat = 1.8
@@ -520,7 +654,13 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           brake = 1
           moveBody(w, e, m.ax * SKID_SPEED * slide * dt, m.az * SKID_SPEED * slide * dt)
         } else faceTo(e, w.player.x, w.player.z, 3, dt)
-        if (e.st > (m.phase2 ? 0.6 : 0.85)) {
+        if (m.attack === 'pounce') {
+          // It tears at what it holds; a leap into nothing leaves it open the longer
+          if (m.bitten >= 0 && e.st < 0.3) snap = 1
+          brake = m.bitten < 0 && e.st < 0.5 ? 0.8 : 0
+        }
+        const wait = m.attack === 'pounce' ? (m.bitten < 0 ? 1.25 : 0.7) : m.phase2 ? 0.6 : 0.85
+        if (e.st > (m.apart > POUNCE_WAIT && m.attack !== 'pounce' ? Math.min(wait, 0.3) : wait)) {
           e.state = 'engage'
           e.st = 0
           e.cd = e.def.cooldown * (m.phase2 ? 0.7 : 1) * (0.8 + Math.random() * 0.4)
@@ -530,8 +670,10 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
       }
     }
     if (e.state !== 'tele' && !(e.state === 'act' && m.attack === 'breath') && m.cone) m.cone.visible = false
-    keepInRoom(e, room)
+    if (!e.leap) keepInRoom(e, room)
     stride(e, m, dt)
+    p.bite = sprung(p.bite, m.vel, 'bite', bite, 15, dt)
+    p.snap = ease(p.snap, snap, snap ? 40 : 12, dt)
     p.crouch = sprung(p.crouch, m.vel, 'crouch', crouch, 12, dt)
     p.lunge = sprung(p.lunge, m.vel, 'lunge', lunge, lunge ? 13 : 9, dt)
     p.brake = sprung(p.brake, m.vel, 'brake', brake, 13, dt)
@@ -575,7 +717,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
     m.drawn = time
     if (e.state === 'stun') {
       // Whatever it was at is over: it hangs its head and reels
-      for (const k of ['crouch', 'lunge', 'inhale', 'breath', 'howl', 'brake', 'run', 'look', 'turn', 'flinch'] as const) p[k] = ease(p[k], 0, 9, dt)
+      for (const k of ['crouch', 'lunge', 'inhale', 'breath', 'howl', 'brake', 'run', 'look', 'turn', 'flinch', 'bite', 'snap'] as const) p[k] = ease(p[k], 0, 9, dt)
       p.heat = ease(p.heat, 0.7, 5, dt)
     }
     p.daze = ease(p.daze, e.state === 'stun' && e.stunT > 0.25 ? 1 : 0, 7, dt)
@@ -599,7 +741,7 @@ export const STEEL_HOUND: MiniBossSpec<HoundMem> = {
   nameKey: 'miniboss.steelHound',
   reach: HOUND_REACH,
   def: {
-    kind: 'miniboss', hp: 420, dmg: 15, speed: 3.4, radius: 1.1, hitR: 1.3, aimY: 1.1, fly: 0,
+    kind: 'miniboss', hp: 1050, dmg: 15, speed: 3.4, radius: 1.1, hitR: 1.3, aimY: 1.1, fly: 0,
     aggro: 30, range: [4, 8], xp: 150, bolts: [24, 36], cooldown: 1.5, tele: LUNGE_TELE, unblockable: true, armor: 1,
     // Its molten core, glowing through the grille on its back.
     weak: { part: 'core', up: 1.63, fwd: -0.11, side: 0, r: 0.38 },

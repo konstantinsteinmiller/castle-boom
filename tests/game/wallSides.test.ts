@@ -9,6 +9,7 @@
 // at its full height, on every level type; and a room that can see a wall's
 // outside draws the room that owns it.
 
+import { behindCurve } from '@/game/world/roundRoom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/game/world/textures', async (orig) => {
@@ -95,8 +96,6 @@ const wallMisses = (map: MapData, rooms: Group[]): { walls: number; misses: Miss
   const walk = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < map.h && map.cell[j * W + i] !== Cell.Void
   const misses: Miss[] = []
   let walls = 0
-  // A window (#221) is open between its sill and lintel by design: not a full-height wall.
-  const windows = new Set((t?.windows ?? []).map(w => `${w.j * W + w.i}:${{ n: '0,-1', s: '0,1', e: '1,0', w: '-1,0' }[w.side]}`))
   for (let j = 0; j < map.h; j++) {
     for (let i = 0; i < W; i++) {
       const k = j * W + i
@@ -107,7 +106,8 @@ const wallMisses = (map: MapData, rooms: Group[]): { walls: number; misses: Miss
       const top = t ? (map.room[k]! >= 0 ? t.wallTop[map.room[k]!]! : t.floor[k]! + 5) : 4.2
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         if (walk(i + di, j + dj)) continue
-        if (windows.has(`${k}:${di},${dj}`)) continue
+        // Behind a round room's own wall (`roundRoom.test.ts` checks that one)
+        if (behindCurve(map, (i + 0.5 + di * 0.49) * CELL, (j + 0.5 + dj * 0.49) * CELL)) continue
         walls++
         const axis = di ? 'x' : 'z'
         const line = di ? (i + (di > 0 ? 1 : 0)) * CELL : (j + (dj > 0 ? 1 : 0)) * CELL

@@ -126,7 +126,7 @@ const hostFor = (map: MapData, spy: Spy = { said: [], hits: [], marks: 0, sfx: [
   }
 }
 
-const SECTIONS = ['hall', 'spikes', 'frost', 'ice', 'icicles', 'lift', 'ladder', 'slide', 'descent', 'arena']
+const SECTIONS = ['hall', 'spikes', 'frost', 'islands', 'islands', 'ice', 'icicles', 'lift', 'ladder', 'slide', 'descent', 'arena']
 
 // ─── The level ───────────────────────────────────────────────────────────────
 
@@ -158,7 +158,7 @@ describe('generateGlacier', () => {
       cracked.add(m.terrain!.icePillars!.find(p => p.cracked)!.j)
       kinds.add(m.terrain!.secrets![0]!.kind)
       expect(m.terrain!.sections.slice(0, (m.beam ? -1 : 0) + (m.exit ? -1 : 0) + (m.challenge ? -1 : 0) - (m.terrain!.detours?.length ?? 0) || undefined)).toEqual(SECTIONS)
-      expect(m.w).toBeLessThanOrEqual(48)
+      expect(m.w).toBeLessThanOrEqual(51)
       expect(m.h).toBeLessThanOrEqual(40)
     }
     expect(SECTIONS.length).toBe(STAGE_LENGTH.cryo + 1)
@@ -281,7 +281,7 @@ describe('generateGlacier', () => {
       expect(t.secrets).toHaveLength(1)
       expect(t.secrets![0]!.prize).toBe('tank')
       expect(t.foes.length).toBeGreaterThanOrEqual(15)
-      expect(t.foes.length).toBeLessThanOrEqual(23)
+      expect(t.foes.length).toBeLessThanOrEqual(27)
     }
   })
 
@@ -298,8 +298,9 @@ describe('generateGlacier', () => {
         expect(besideStop(m, lf.bx, lf.by, lf.bz).length).toBeGreaterThan(0)
       }
       for (const f of t.foes) {
-        expect(standable(m, idx(m, f.x, f.z))).toBe(true)
-        expect(groundAt(m, f.x, f.z)).toBe(f.y)
+        // (The crate golem sleeps up on a slide block)
+        if (!f.perch) expect(standable(m, idx(m, f.x, f.z))).toBe(true)
+        expect(groundAt(m, f.x, f.z) + (f.perch ?? 0)).toBe(f.y)
       }
       for (const c of t.checkpoints) expect(groundAt(m, c.x, c.z)).toBe(c.y)
       for (const r of t.rewards) expect(groundAt(m, r.x, r.z)).toBe(r.y)
@@ -399,7 +400,7 @@ describe('ice', () => {
 
   it('the Glacier builds its features in a fixed order; the Tower Run none', () => {
     const run = new ClimbRun(hostFor(generateGlacier(3)), 1)
-    expect(run.features.map(f => f.constructor.name)).toEqual(['IceFeature', 'FrostThrowers', 'IcePillars', 'Icicles', 'SecretsFeature', 'CrumbleFeature', 'SlideIceFeature'])
+    expect(run.features.map(f => f.constructor.name)).toEqual(['IceFeature', 'FrostThrowers', 'IcePillars', 'Icicles', 'SecretsFeature', 'CrumbleFeature', 'NeonFeature', 'SlideIceFeature'])
   })
 
   it('friction on ice cells only, on the ground only', () => {
@@ -648,10 +649,11 @@ describe('ice pillars', () => {
     const r = new ClimbRun(host, 1)
     const f = r.features.find(x => x instanceof IcePillars) as IcePillars
     const cracked = f.pillars.find(p => p.def.cracked)!
-    const hall = m.rooms[3]!
+    const id = m.terrain!.sections.indexOf('ice')
+    const hall = m.rooms[id]!
     // From the hall's entry to its exit.
-    const cp = m.terrain!.checkpoints.find(c => c.room === 3)!
-    const exit = m.doors.find(d => d.from === 3)!
+    const cp = m.terrain!.checkpoints.find(c => c.room === id)!
+    const exit = m.doors.find(d => d.from === id)!
     const before = findPath(host.nav, cp.x, cp.z, cellCenter(exit.i), cellCenter(exit.j), 4000, 1)!
     r.shotHits(cracked.x, cracked.y + 1, cracked.z, 0.2, 1)
     expect(cracked.broken).toBe(true)

@@ -123,6 +123,8 @@ export interface Enemy {
   hang?: number
   /** A mini-boss (the Fortress's gatekeepers): no kill-cam, a checkpoint. */
   mini?: boolean
+  /** A gate's mini-boss (`sim/gateBoss.ts`): it holds a hall on the route. */
+  gate?: boolean
   /** A challenge room's mini-boss (`sim/miniBosses.ts`): its registry entry,
    *  its room and its module's scratch. Its own AI runs it, not `updateEnemy`. */
   challenge?: import('./miniBoss/types').MiniBossState
@@ -132,6 +134,8 @@ export interface Enemy {
   spot?: import('./enemies').SpotState
   /** Shade only: its leap clock, its slash combo, its squash (view). */
   shade?: import('./enemies').ShadeState
+  /** Ice Golem only: the fight it shares with the Icebreaker Brute (`sim/iceGolem.ts`). */
+  iceFoe?: import('./iceGolem').IceState
   state: EnemyState
   st: number
   cd: number
@@ -224,6 +228,19 @@ export interface Enemy {
    *  `y` stays relative to it, so the AI is the flat one; only the world
    *  position (drawing, shot origins, hit tests) adds it. Absent = 0. */
   floor?: number
+  /** In the air between two floors (`sim/leap.ts`); its `y` carries the arc. */
+  leap?: import('./leap').Leap
+  /** What a Twin Master keeps between ticks (`sim/twinMasters.ts`). */
+  twin?: import('./twinMasters').TwinMem
+  /** Hunting the Crimson, not Flux (`sim/crimson.ts`). */
+  prey?: import('./crimson').Crimson | null
+  preyWorld?: World
+  /** Flux was not in its room when it last chose whom to hunt (`sim/crimsonRooms.ts`). */
+  lone?: boolean
+  /** Dragged along (x, z) for `t` s more (the Crimson's lasso). */
+  tug?: { x: number; z: number; t: number } | null
+  /** The charge level of the last player shot that struck it (`CombatSystem.damageEnemy`). */
+  lastCharge?: number
   /** The climb: the last spot that stood on ground it fits (`tendFoe`). */
   safeX?: number
   safeZ?: number
@@ -504,7 +521,7 @@ export interface World {
    *  `noChip`: a block takes all of it (a Master's homing missile, #188).
    *  `blast`: a slide's i-frames take none of it (a Master's charged blast,
    *  #188): only a raised shield, or being out of its reach. */
-  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
+  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
   shake(amount: number): void
   sfx(name: string, x?: number, z?: number): void
 }

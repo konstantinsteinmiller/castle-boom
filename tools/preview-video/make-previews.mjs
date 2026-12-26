@@ -3,12 +3,12 @@
 //
 //   node tools/preview-video/make-previews.mjs                 record every shot, then cut
 //   node tools/preview-video/make-previews.mjs --assemble      cut from the recorded shots
-//   node tools/preview-video/make-previews.mjs --sizes portrait,tall --shots ice,scrap-win
+//   node tools/preview-video/make-previews.mjs --sizes portrait,tall --shots gm-arms,volt-win
 //
-// Two versions (A: forge hammers + rail cart + the Blaze Master; B: ice pillar
-// hall + the Scrapper), each a SUCCESS and a FAIL, in three sizes
+// Two versions (A: the Grand Master Bot taken apart; B: a pack blown away, a
+// ride, then the Volt Master), each a SUCCESS and a FAIL, 12 s, in three sizes
 // (720x1280, 1280x720, 1080x1620). Every shot is a take of the real game
-// (scenarios/_pv.mjs) on the recorder's virtual clock; the cut joins them
+// (scenarios/_best.mjs) on the recorder's virtual clock; the cut joins them
 // with a 4-frame white flash. Output: preview-videos/crazygames/ (H.264 High,
 // 4:2:0, CRF 14, no audio) plus a poster PNG each. Needs the recorder's dev
 // server on :2091 (this script starts none): see CONTRACT.md.
@@ -35,21 +35,22 @@ const SIZES = {
   landscape: { w: 1280, h: 720, dpr: 1.6 },
   tall: { w: 1080, h: 1620, dpr: 2 }
 }
-// Recorded length of each shot (s); the cut uses `take` of it.
+// Recorded length of each shot (s); the cut uses `take` of it, from `from` on.
 const SHOTS = {
-  hammers: { rec: 2.6, take: 2.5 },
-  cart: { rec: 2.0, take: 1.9 },
-  ice: { rec: 3.2, take: 3.1 },
-  'blaze-win': { rec: 6.5, take: 6.3 },
-  'blaze-fail': { rec: 6.7, take: 6.6 },
-  'scrap-win': { rec: 7.3, take: 7.2 },
-  'scrap-fail': { rec: 7.3, take: 7.2 }
+  'gm-arms': { rec: 4.0, take: 3.9 },
+  'gm-head': { rec: 3.7, take: 3.6 },
+  'gm-kill': { rec: 4.6, take: 4.4 },
+  'gm-fail': { rec: 5.0, take: 4.85 },
+  's-flameWave': { rec: 2.4, take: 2.2 },
+  'r-volt-20': { rec: 2.2, take: 2.0 },
+  'volt-win': { rec: 8.2, take: 8.0 },
+  'volt-fail': { rec: 8.2, take: 8.0 }
 }
 const VIDEOS = {
-  'a-success': ['hammers', 'cart', 'blaze-win'],
-  'a-fail': ['hammers', 'cart', 'blaze-fail'],
-  'b-success': ['ice', 'scrap-win'],
-  'b-fail': ['ice', 'scrap-fail']
+  'a-success': ['gm-arms', 'gm-head', 'gm-kill'],
+  'a-fail': ['gm-arms', 'gm-head', 'gm-fail'],
+  'b-success': ['s-flameWave', 'r-volt-20', 'volt-win'],
+  'b-fail': ['s-flameWave', 'r-volt-20', 'volt-fail']
 }
 
 const sizes = (val('--sizes')?.split(',') ?? Object.keys(SIZES))
@@ -98,7 +99,7 @@ for (const size of sizes) {
     const out = join(finalDir, `${name}-${s.w}x${s.h}.mp4`)
     // Trim every shot to its `take`, then xfade through white between them.
     const f = []
-    shots.forEach((id, k) => f.push(`[${k}:v]trim=start=${SKIP}:duration=${SHOTS[id].take},setpts=PTS-STARTPTS,fps=${FPS},format=yuv420p[v${k}]`))
+    shots.forEach((id, k) => f.push(`[${k}:v]trim=start=${SKIP + (SHOTS[id].from ?? 0)}:duration=${SHOTS[id].take},setpts=PTS-STARTPTS,fps=${FPS},format=yuv420p[v${k}]`))
     let acc = 'v0'
     let len = SHOTS[shots[0]].take
     for (let k = 1; k < shots.length; k++) {

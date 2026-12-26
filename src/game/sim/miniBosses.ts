@@ -6,6 +6,9 @@ import { scaleDmg, scaleHp } from '../data/enemies'
 import { newMotion } from '../models/motion'
 import { makeTeleRing, makeBlobShadow } from '../fx/markers'
 import { keepInRoom, shoulderPlayer } from './miniBoss/kit'
+import { dropFoe, stepTug } from './leap'
+import { preyWorld } from './crimson'
+import { TWIN_WARM_LEGACY } from '../engine/screenTarget'
 import { newBodyDyn, stepBodyDyn, WALKER, FLYER } from '../models/bodyDyn'
 
 /**
@@ -52,6 +55,23 @@ export const createMiniBoss = (spec: MiniBossSpec, level: number, x: number, z: 
   }
 }
 
+/**
+ * Everything it will draw beside its body (its fire, its ice, its marks) made
+ * now, with the mission, and kept out of sight: the loading screen compiles
+ * and uploads it. Made as the fight began it linked up to five shaders in the
+ * frame its door shut (0.4–1.6 s on a loaded desktop, 2026-12-26).
+ */
+export const dressMiniBoss = (w: World, e: Enemy): void => {
+  const c = e.challenge
+  const scene = e.root.parent
+  if (!c || !scene || !c.spec.behaviour.dress || TWIN_WARM_LEGACY) return
+  const had = new Set(scene.children)
+  c.mem = c.spec.behaviour.init(e)
+  c.spec.behaviour.dress(w, e, c.mem)
+  c.dressed = scene.children.filter(o => !had.has(o))
+  for (const o of c.dressed) o.visible = false
+}
+
 /** Flux is shut in: the entrance begins. */
 export const startMiniBoss = (e: Enemy): void => {
   if (!e.challenge || e.state === 'dead') return
@@ -60,7 +80,10 @@ export const startMiniBoss = (e: Enemy): void => {
   e.hold = false
   e.state = 'alert'
   e.st = 0
-  e.challenge.mem = e.challenge.spec.behaviour.init(e)
+  const c = e.challenge
+  if (c.dressed) for (const o of c.dressed) o.visible = true
+  else c.mem = c.spec.behaviour.init(e)
+  c.dressed = undefined
 }
 
 /** One tick. */
@@ -80,6 +103,7 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
   if (e.state === 'dead') {
     e.deathT += dt
     e.ring.visible = false
+    dropFoe(w, e, dt)
     if (e.deathT < MINI_SHATTER_AT + 0.5) ai.dying(w, e, c.mem, dt)
     stepBodyDyn(body, e, e.def.fly > 0 ? FLYER : WALKER, dt)
     return
@@ -96,8 +120,11 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
   }
   e.stunAge += dt
   e.stunImmune = Math.max(0, e.stunImmune - dt)
+  stepTug(w, e, dt)
   if (e.state === 'stun') {
     e.ring.visible = false
+    // Cut short in the air: it falls, stunned
+    dropFoe(w, e, dt)
     ai.clear?.(w, e, c.mem)
     ai.reeling?.(w, e, c.mem, dt)
     e.stunT -= dt
@@ -106,10 +133,10 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
       e.st = 0
       e.cd = Math.max(e.cd, 0.5)
     }
-  } else ai.fight(w, e, c.mem, c.room, dt)
-  if (e.state !== 'tele') e.ring.visible = false
-  keepInRoom(e, c.room)
-  if (e.def.fly === 0) shoulderPlayer(w, e)
+  } else ai.fight(e.prey ? (e.preyWorld ??= preyWorld(w, e.prey)) : w, e, c.mem, c.room, dt)
+  if (e.state !== 'tele' && !e.leap) e.ring.visible = false
+  if (!e.leap) keepInRoom(e, c.room)
+  if (e.def.fly === 0 && !e.leap) shoulderPlayer(w, e)
   stepBodyDyn(body, e, e.def.fly > 0 ? FLYER : WALKER, dt)
 }
 

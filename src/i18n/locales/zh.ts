@@ -91,6 +91,7 @@ export default {
     'shade': '暗影',
     'bulwark': '壁垒机兵',
     'scrapling': '迷你拆解者',
+    'iceGolem': '寒冰魔像',
     'ember': '余烬精灵',
     'mite': '爬行无人机',
     'spotter': '探照灯无人机',
@@ -123,6 +124,7 @@ export default {
     'shade': '暗影 | 暗影',
     'bulwark': '壁垒机兵 | 壁垒机兵',
     'scrapling': '迷你拆解者 | 迷你拆解者',
+    'iceGolem': '寒冰魔像 | 寒冰魔像',
     'ember': '余烬精灵 | 余烬精灵',
     'mite': '爬行无人机 | 爬行无人机',
     'spotter': '探照灯无人机 | 探照灯无人机',
@@ -824,6 +826,7 @@ export default {
       'bossSave': '你可别在这儿倒下！',
       'bossSaveGel': '再给你一次机会，我替你用了一个治疗包！',
       'stalk': '它知道我们来了。',
+      'iceGolem': '寒冰魔像！火克冰。烧了它！',
       'noGel': '凝胶用完了。稳着点。',
       'weLow': '武器能量偏低。臂炮不耗能。',
       'weEmpty': '能量见底了。',
@@ -966,6 +969,7 @@ export default {
         'icicles': '地上有影子？是冰锥。快离开圆圈！',
         'pillar': '那根柱子裂了。打碎它，就有捷径了。',
         'slide': '滑冰地板！撞到东西才会停。或者一路打过去绕行。',
+        'flySwitch': '打中飞行开关，光桥就会亮起。只有一会儿，快跑！',
       },
       'volt': {
         // Rail Rush (volt stage)

@@ -1,10 +1,11 @@
+import { behindCurve, curvePieces } from './roundRoom'
 import { BufferGeometry, ExtrudeGeometry, Group, Mesh, Color, Shape, Vector2, type BufferAttribute, type Object3D } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CELL, WALL_H, Cell, Ramp, pitKindOf, type MapData, type Door, type Terrain, type Ladder, type SignPost } from './levelGen'
 import type { Theme } from './themes'
 import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
-import { inkMesh, wallInk, INK_LINE, type InkWall } from './wallInk'
+import { inkMesh, wallInk, type InkWall } from './wallInk'
 import { rcyl, rcone, cap, rbox, xform, paint, paintBy, merge, sph, torus, stripUv, asPlain, lathe } from '../models/kit'
 import { mulberry32 } from './rng'
 import { noSlice, type Slice } from '../engine/slicer'
@@ -68,9 +69,6 @@ const STEPS = 5
 const ISLAND_SLAB = 1.6
 /** Tall walls are built in bands of about a labyrinth wall, so the wall
  *  texture repeats instead of stretching (and each band reads as a storey). */
-/** A window's sill and lintel over the floor (m, #221). */
-export const WIN_SILL = 0.68
-export const WIN_TOP = 3.65
 const BAND = WALL_H
 
 type V3 = [number, number, number]
@@ -126,12 +124,6 @@ export const buildClimbLevel = async (
   // drawn over them (a Sky Docks pipe hid a blue button, a Polarity Works
   // pipe ran across a polarity panel).
   const busy = wallThingFaces(t, W)
-  // Windows (#221): a wall face with an opening between a sill and a lintel.
-  const windowFaces = new Set<string>()
-  for (const w of t.windows ?? []) {
-    const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[w.side]
-    windowFaces.add(`${K(w.i, w.j)}:${d[0]},${d[1]}`)
-  }
   // The level's set dressing (#114): its wall props' faces get no pipe or
   // light strip of their own; the props join each room's decor below.
   const dressing = planDecor(map, theme.id)
@@ -273,8 +265,6 @@ export const buildClimbLevel = async (
     /** Where a pipe or a light strip of room `o` goes: a light build keeps some. */
     const some = (o: number, to: BufferGeometry[][], lite: BufferGeometry[][]): BufferGeometry[] | null =>
       !LITE ? to[o]! : TRIM && trimPick(hung[o]!++) ? lite[o]! : null
-    /** Where a window's frame goes. */
-    const frame = (o: number): BufferGeometry[] | null => !LITE ? decor[o]! : TRIM ? trim[o]! : null
     // Corner pilasters, deduplicated: the lowest foot and highest top seen.
     // Each corner also counts the wall runs meeting at it (`axes`: 1 along x,
     // 2 along z) and whether any of them is a room's: a straight joint inside a
@@ -453,6 +443,8 @@ export const buildClimbLevel = async (
           const rim = walkable(ni, nj) && hidden[K(ni, nj)] !== hidden[k]
           if (rim && isFalseWall(i, j, e.di, e.dj)) continue
           if (!walkable(ni, nj) || rim) {
+            // Behind a round room's own wall (`roundRoom.ts`): never seen from in there
+            const curved = !!map.round && behindCurve(map, mx + e.n[0] * 0.02, mz + e.n[2] * 0.02)
             // Over open sky a gap runs out into the world: no wall on its outer
             // edge, so the islands' walls stand as panels with sky between.
             // (Nothing walks there: the void beyond is solid to bodies.)
@@ -460,62 +452,40 @@ export const buildClimbLevel = async (
             // A wall to the room's top, from the lowest floor at its foot.
             const topY = wallTopOf(k)
             const look = lookOf(k)
-            const win = alongX && windowFaces.has(`${k}:${e.di},${e.dj}`)
-            if (mine && win) {
-              // Under the sill and over the lintel; the opening between is empty.
-              face(b, k, ax, az, bx, bz, e.n, low, () => low + WIN_SILL, 1, look?.low ?? cWallLow, look?.high ?? cWall)
-              face(b, k, ax, az, bx, bz, e.n, low + WIN_TOP, () => topY, 1, look?.low ?? cWallLow, look?.high ?? cWall)
-            } else if (mine) face(b, k, ax, az, bx, bz, e.n, low, () => topY, 1, look?.low ?? cWallLow, look?.high ?? cWall)
+            if (mine && !curved) face(b, k, ax, az, bx, bz, e.n, low, () => topY, 1, look?.low ?? cWallLow, look?.high ?? cWall)
             // Its outside: seen from a lower room over its own walls, from
             // across a gap, from a lift (playtest 2026-10-12).
-            if (mine && !rim && !win) {
+            if (mine && !rim) {
               outerWall(b, ax, az, bx, bz, [-e.n[0], 0, -e.n[2]], t.clouds ? low - ISLAND_SLAB : Math.min(low, ground), topY,
                 outerEnd(walled, walkable, i, j, e.di, e.dj, ax, az), outerEnd(walled, walkable, i, j, e.di, e.dj, bx, bz),
                 look?.low ?? cWallLow, look?.high ?? cWall, !!t.clouds)
             }
-            // No pilaster stands where two cells of one window meet: it would cross the view.
-            const through = (x: number): boolean => win && windowFaces.has(`${K(i + Math.sign(x - mx), j)}:${e.di},${e.dj}`)
-            if (!through(ax)) addCorner(ax, az, o, low, topY, alongX, c !== Cell.Corridor)
-            if (!through(bx)) addCorner(bx, bz, o, low, topY, alongX, c !== Cell.Corridor)
-            if (LITE) {
+            if (!curved) {
+              addCorner(ax, az, o, low, topY, alongX, c !== Cell.Corridor)
+              addCorner(bx, bz, o, low, topY, alongX, c !== Cell.Corridor)
+            }
+            if (LITE && !curved) {
               inkWalls.push({
                 owner: o, ax, az, bx, bz, nx: e.n[0], nz: e.n[2], low, top: topY, foot: t.pit[k] || ramp ? null : t.floor[k]!,
-                ...(win ? { across: [low + WIN_SILL - INK_LINE, low + WIN_TOP] } : {})
               })
             }
             const bands = Math.max(1, Math.ceil((topY - low) / BAND - 0.05))
-            if (mine && win) {
-              // The frame: a lintel bar, a sill, an upright at each end (the next cell's is its neighbour's).
-              const wx = mx + e.n[0] * 0.09
-              const wz = mz + e.n[2] * 0.09
-              const top = low + WIN_TOP
-              const sill = low + WIN_SILL
-              frame(o)?.push(xform(piece('winLintel', () => paint(rbox(CELL, 0.2, 0.28, 0.4), theme.trim)), [wx, top + 0.1, wz]))
-              frame(o)?.push(xform(piece('winSill', () => paint(rbox(CELL + 0.1, 0.14, 0.44, 0.4), theme.trim)), [wx + e.n[0] * 0.07, sill - 0.07, wz + e.n[2] * 0.07]))
-              for (const sx of [-1, 1]) {
-                // (A window of several cells has uprights at its ends only.)
-                if (windowFaces.has(`${K(i + sx, j)}:${e.di},${e.dj}`)) continue
-                frame(o)?.push(xform(piece('winPost', () => paint(rbox(0.18, WIN_TOP - WIN_SILL, 0.28, 0.4), theme.trim)), [wx + sx * (CELL / 2 - 0.09), (top + sill) / 2, wz]))
-              }
-            }
-            if (mine) {
+            if (mine && !curved) {
               if (!LITE) decor[o]!.push(xform(piece('capTop', () => paint(cap(0.2, CELL - 0.4, 10, 3), theme.trim)), [mx, topY, mz], rotAlong))
               if (snowy && !LITE) decor[o]!.push(xform(piece('snowTop', () => paint(rbox(0.62, 0.26, CELL + 0.1, 0.45, 8, 4), '#f7fcff')), [mx, topY + 0.2, mz], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
               // A trim line at every band joint: storeys you can count.
               for (let m = 1; m < bands; m++) {
                 const yb = low + (topY - low) * m / bands
-                // (None across a window's opening.)
-                if (win && yb > low + WIN_SILL - 0.15 && yb < low + WIN_TOP + 0.25) continue
                 if (!LITE) decor[o]!.push(xform(piece('band', () => paint(cap(0.1, CELL - 0.3, 8, 2), theme.pilaster)), [mx + e.n[0] * 0.08, yb, mz + e.n[2] * 0.08], rotAlong))
               }
             }
             if (!t.pit[k]) {
               const fy = t.floor[k]!
-              if (mine && !ramp && !LITE) decor[o]!.push(xform(piece('baseboard', () => paint(baseboardGeo(), theme.wallLow)), [mx + e.n[0] * 0.06, fy + 0.14, mz + e.n[2] * 0.06], rotAlong))
+              if (mine && !curved && !ramp && !LITE) decor[o]!.push(xform(piece('baseboard', () => paint(baseboardGeo(), theme.wallLow)), [mx + e.n[0] * 0.06, fy + 0.14, mz + e.n[2] * 0.06], rotAlong))
               if (busy.has(`${k}:${e.di},${e.dj}`) || propFaces.has(`${k}:${e.di},${e.dj}`)) {
                 // A secret's wall: kept bare for its button / hint (or a prop's).
               } else if (c === Cell.Room && rng() < 0.45) {
-                if (mine) {
+                if (mine && !curved) {
                   const accent = look?.accent ?? theme.accent
                   some(o, glows, trimGlow)?.push(xform(piece(`strip${accent}`, () => paint(cap(0.07, 1.1, 8, 2), accent)), [mx + e.n[0] * 0.12, fy + (ramp ? 3.6 : 2.95), mz + e.n[2] * 0.12], rotAlong))
                 }
@@ -523,7 +493,7 @@ export const buildClimbLevel = async (
                 // Over head height, both ends back in the wall (`wallPipe.ts`);
                 // never through a band's trim line.
                 const py = wallPipeY(fy, topY, rng(), ramp ? t.rise[k]! : 0)
-                if (mine) {
+                if (mine && !curved) {
                   let clear = py !== null
                   for (let m = 1; clear && m < bands; m++) if (Math.abs(low + (topY - low) * m / bands - py!) < 0.3) clear = false
                   if (clear) some(o, decor, trim)?.push(...wallPipe(mx, mz, e.n, py!, alongX, theme.pipe, theme.pilaster))
@@ -603,6 +573,53 @@ export const buildClimbLevel = async (
         if (mine) await slice()
       }
       onProgress((j + 1) / map.h * 0.6)
+    }
+
+    // ── A round room's wall: straight pieces round the curve, the flat top behind
+    // them out to the room's square, a rail along the top, a trim line, a
+    // light strip on every third, a post at each end by a doorway ──
+    for (const q of map.round ?? []) {
+      const o = q.room
+      const rk = K(Math.floor(q.x / CELL), Math.floor(q.z0 / CELL))
+      const low = roomLow[o]!
+      const topY = t.wallTop[o]!
+      const look = lookOf(rk)
+      const [cl, ch] = [look?.low ?? cWallLow, look?.high ?? cWall]
+      const pieces = curvePieces(q)
+      for (const [n, p] of pieces.entries()) {
+        const len = Math.hypot(p.bx - p.ax, p.bz - p.az)
+        if (LITE) inkWalls.push({ owner: o, ax: p.ax, az: p.az, bx: p.bx, bz: p.bz, nx: p.nx, nz: p.nz, low, top: topY, foot: low, soft: true })
+        if (!keep(o)) continue
+        const b = batches[o]!
+        face(b, rk, p.ax, p.az, p.bx, p.bz, [p.nx, 0, p.nz], low, () => topY, 1, cl, ch)
+        // (Its top a hair under the straight walls': their caps stand over it)
+        const y = topY - 0.03
+        const v: V3[] = [[p.ax, y, p.az], [p.bx, y, p.bz], [p.ob[0], y, p.ob[1]], [p.oa[0], y, p.oa[1]]]
+        const up = (p.bz - p.az) * (p.oa[0] - p.ax) - (p.bx - p.ax) * (p.oa[1] - p.az) > 0
+        const [v0, v1, v2, v3] = up ? v : [v[0]!, v[3]!, v[2]!, v[1]!]
+        b.quad(v0!, v1!, v2!, v3!, [0, 1, 0], PLAIN_UV, cl, cl, cl, cl)
+        const mx = (p.ax + p.bx) / 2
+        const mz = (p.az + p.bz) / 2
+        // The y turn that lays a +x bar along the piece
+        const yaw = Math.atan2(-(p.bz - p.az), p.bx - p.ax)
+        const bar = (g: BufferGeometry, off: number, h: number): BufferGeometry => xform(g, [mx + p.nx * off, h, mz + p.nz * off], [0, yaw, 0])
+        if (!LITE) {
+          decor[o]!.push(bar(paint(rbox(len + 0.1, 0.3, 0.36, 0.3), theme.trim), 0, topY + 0.04))
+          decor[o]!.push(bar(paint(rbox(len + 0.03, 0.16, 0.16, 0.4), theme.pilaster), 0.03, low + (topY - low) / 2))
+          decor[o]!.push(bar(paint(rbox(len + 0.03, 0.26, 0.14, 0.3), theme.wallLow), 0.03, low + 0.14))
+        } else if (TRIM) trim[o]!.push(bar(paint(rbox(len + 0.1, 0.3, 0.36, 0.3, 2, 2), theme.trim), 0, topY + 0.04))
+        const strip = xform(rbox(len * 0.7, 0.13, 0.1, 0.5), [0, 0, 0])
+        if (n % 3 === 1) (LITE ? (TRIM ? trimGlow[o]! : null) : glows[o]!)?.push(bar(paint(strip, look?.accent ?? theme.accent), 0.05, low + 3.1))
+        // Where it ends at a doorway's side, or runs into the straight wall
+        const lone = (x: number, z: number): boolean => pieces.filter(w => Math.hypot(w.ax - x, w.az - z) < 0.02 || Math.hypot(w.bx - x, w.bz - z) < 0.02).length < 2
+        for (const [x, z, away] of [[p.ax, p.az, p.az - p.bz], [p.bx, p.bz, p.bz - p.az]] as const) {
+          if (!lone(x, z)) continue
+          // Closed off to the straight wall's line (it stands a hair inside it), or the sky shows through
+          face(b, rk, x, z, q.x + Math.sign(x - q.x) * q.r, z, [0, 0, Math.sign(away)], low, () => topY, 1, cl, ch)
+          if (!LITE) decor[o]!.push(xform(paint(rcyl(0.27, topY - low + 0.2, 0.1, 12), theme.pilaster), [x, low + (topY - low) / 2 + 0.1, z]))
+        }
+      }
+      await slice()
     }
 
     // Pilasters on every wall corner, foot to top — not on a corridor's

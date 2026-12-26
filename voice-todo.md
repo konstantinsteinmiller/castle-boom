@@ -17,18 +17,18 @@ itself, so a new line shows up here as missing until it is voiced.
 
 | Who | Lines | EN voiced | DE voiced | ES voiced | ZH voiced | FR voiced |
 | --- | --- | --- | --- | --- | --- | --- |
-| Atlas | 226 | 226 | 226 | 226 | 226 | 226 |
+| Atlas | 228 | 228 | 228 | 228 | 228 | 228 |
 | Vex | 33 | 33 | 33 | 33 | 33 | 33 |
 | Flux | 45 | 45 | 45 | 45 | 45 | 45 |
 | Gauss | 2 | 2 | 2 | 2 | 2 | 2 |
 | Pip | 56 | 56 | 56 | 56 | 56 | 56 |
-| **All** | **362** | **362** | **362** | **362** | **362** | **362** |
+| **All** | **364** | **364** | **364** | **364** | **364** | **364** |
 
 ## Missing (0)
 
 Nothing: every line has its recordings.
 
-## Every line (362)
+## Every line (364)
 
 | File | Who | Plays when | English | German | Spanish | Chinese | French | EN | DE | ES | ZH | FR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -162,6 +162,7 @@ Nothing: every line has its recordings.
 | `atlas_warn_bossSave` | Atlas | First boss: Flux would go down, no gel left, Atlas saves him | Don't you die on me there! | Stirb mir hier bloß nicht weg! | ¡No te me mueras ahí! | 你可别在这儿倒下！ | Ne me lâche pas maintenant ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_warn_bossSaveGel` | Atlas | Right after the save: Atlas explains it | You get one more chance, I used a heal pack for you! | Du kriegst noch eine Chance, ich habe ein Heilpaket für dich benutzt! | Tienes otra oportunidad, ¡usé un botiquín por ti! | 再给你一次机会，我替你用了一个治疗包！ | Tu as encore une chance, j'ai utilisé une trousse de soin pour toi ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_warn_stalk` | Atlas | Claws punch through the Shield hall wall | It knows we're here. | Es weiß, dass wir hier sind. | Sabe que estamos aquí. | 它知道我们来了。 | Il sait qu'on est là. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
+| `atlas_warn_iceGolem` | Atlas | Flux enters a room with an Ice Golem, every time | Ice golem! Fire is strong against ice. Burn it! | Eisgolem! Feuer ist stark gegen Eis. Brenn ihn nieder! | ¡Gólem de hielo! El fuego es fuerte contra el hielo. ¡Quémalo! | 寒冰魔像！火克冰。烧了它！ | Golem de glace ! Le feu est fort contre la glace. Brûle-le ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_warn_down` | Atlas | Flux goes down | Rebooting… Pip's got you. | Neustart… Pip hat dich. | Reiniciando… Pip se ocupa de ti. | 重启中…有皮普在。 | Redémarrage… Pip s'occupe de toi. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_hardhat` | Atlas | The first sighting of this machine | Hardhat. Shoot when it peeks. | Helmling. Schieß, wenn er rauslugt. | Casquito. Dispara cuando se asome. | 钢盔兵。它探头时再打。 | Casqué. Tire quand il sort la tête. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_trooper` | Atlas | The first sighting of this machine | Shield. Charge through it. | Schild. Mit einer Ladung durchbrechen. | Escudo. Rómpelo con un disparo cargado. | 有护盾。用蓄力弹击穿。 | Bouclier. Perce-le d'un tir chargé. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
@@ -198,6 +199,7 @@ Nothing: every line has its recordings.
 | `atlas_hint_cryo_icicles` | Atlas | Glacier Run: the icicle hall | Shadows on the floor? Icicles. Step out of the ring! | Schatten am Boden? Eiszapfen. Raus aus dem Ring! | ¿Sombras en el suelo? Carámbanos. ¡Sal del círculo! | 地上有影子？是冰锥。快离开圆圈！ | Des ombres au sol ? Des stalactites. Sors du cercle ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_hint_cryo_pillar` | Atlas | Glacier Run: a cracked ice pillar in sight | That pillar's cracked. Shoot it, and there's your shortcut. | Die Säule hat Risse. Schieß drauf – schon hast du eine Abkürzung. | Ese pilar está agrietado. Dispárale y tendrás un atajo. | 那根柱子裂了。打碎它，就有捷径了。 | Ce pilier est fissuré. Tire dessus : voilà ton raccourci. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_hint_cryo_slide` | Atlas | Glacier Run: the ledge over the slide puzzle, a side door to the way round | Slide ice! You only stop when you hit something. Or fight your way round. | Achtung, Glatteis! Du hältst erst an, wenn dich was stoppt. Oder kämpf dich außen herum. | ¡Hielo resbaladizo! Solo paras al chocar con algo. O da un rodeo peleando. | 滑冰地板！撞到东西才会停。或者一路打过去绕行。 | Glace glissante ! Tu ne t'arrêtes qu'en heurtant un obstacle. Ou fais le tour en combattant. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
+| `atlas_hint_cryo_flySwitch` | Atlas | Glacier Run: before the first bridge of light, its switch flying over the gap | Hit the flying switch and a bridge lights up. Only for a moment, so run! | Triff den fliegenden Schalter, dann leuchtet eine Brücke auf. Nur kurz, also lauf! | Dale al interruptor volador y se encenderá un puente. Solo un momento, ¡así que corre! | 打中飞行开关，光桥就会亮起。只有一会儿，快跑！ | Touche l'interrupteur volant et un pont s'allume. Juste un instant, alors cours ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_hint_volt_panels` | Atlas | Rail Rush: first coming up to the electrified floor panels | Those panels pulse. Wait on a dark row, then step. | Die Platten pulsieren. Warte auf einer dunklen Reihe, dann los. | Esos paneles laten. Espera en una fila apagada y avanza. | 这些面板在脉冲放电。在暗的那排等着，再往前走。 | Ces dalles pulsent. Attends sur une rangée éteinte, puis avance. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_hint_volt_board` | Atlas | Rail Rush: the maglev cart sets off with Flux on it | Hands off the controls — I'll drive, you shoot. | Hände weg vom Steuer — ich fahre, du schießt. | Suelta los controles: yo conduzco, tú disparas. | 别碰操纵杆——我来开，你来射。 | Lâche les commandes — je conduis, tu tires. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_hint_gale_leap` | Atlas | Sky Docks: the first one-cell gap between islands | Gap's too wide to walk. Slide off the edge — you'll carry. | Zu breit zum Gehen. Rutsch über die Kante – du fliegst mit. | Demasiado ancho para cruzar andando. Deslízate por el borde: el impulso te lleva. | 太宽了，走不过去。从边缘滑铲出去，惯性会带你过去。 | Trop large pour marcher. Glisse depuis le bord, ton élan fera le reste. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |

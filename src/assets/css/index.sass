@@ -7,6 +7,12 @@
    pan, and a pan in progress made every second thumb's touchstart
    uncancelable. Scroll containers inside (the hub lists, modals) keep
    their own panning: touch-action only reaches up to the nearest one. */
+// The left safe area, less what the page around the game already keeps free
+// there (`--host-left`, CrazyGames only: platforms/crazygames/hostInset.ts).
+// Use this, never env(safe-area-inset-left) itself.
+\:root
+  --safe-left: max(0px, env(safe-area-inset-left, 0px) - var(--host-left, 0px))
+
 html, body
   touch-action: none
   -ms-touch-action: none

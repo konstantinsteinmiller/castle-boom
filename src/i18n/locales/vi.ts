@@ -91,6 +91,7 @@ export default {
     'shade': 'Bóng Đen',
     'bulwark': 'Droid Thành Lũy',
     'scrapling': 'Gã Phế Liệu Tí Hon',
+    'iceGolem': 'Golem Băng',
     'ember': 'Tiểu Quỷ Than Hồng',
     'mite': 'Drone Bò Sát',
     'spotter': 'Drone Đèn Pha',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Bóng Đen | Bóng Đen',
     'bulwark': 'Droid Thành Lũy | Droid Thành Lũy',
     'scrapling': 'Gã Phế Liệu Tí Hon | Gã Phế Liệu Tí Hon',
+    'iceGolem': 'Golem Băng | Golem Băng',
     'ember': 'Tiểu Quỷ Than Hồng | Tiểu Quỷ Than Hồng',
     'mite': 'Drone Bò Sát | Drone Bò Sát',
     'spotter': 'Drone Đèn Pha | Drone Đèn Pha',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Đừng có chết ở đây đấy!',
       'bossSaveGel': 'Cậu còn một cơ hội nữa, tôi đã dùng gói hồi máu cho cậu!',
       'stalk': 'Nó biết chúng ta ở đây.',
+      'iceGolem': 'Golem băng! Lửa khắc băng. Đốt nó đi!',
       'noGel': 'Hết gel rồi. Chơi an toàn nhé.',
       'weLow': 'Năng lượng vũ khí thấp. Pháo thì miễn phí.',
       'weEmpty': 'Bình cạn rồi.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Bóng trên sàn à? Nhũ băng đấy. Ra khỏi vòng tròn!',
         'pillar': 'Cột đó nứt rồi. Bắn nó là có đường tắt.',
         'slide': 'Băng trơn! Chỉ dừng khi đụng thứ gì đó. Hoặc đánh vòng qua bên ngoài.',
+        'flySwitch': 'Bắn trúng công tắc bay thì cây cầu sẽ sáng lên. Chỉ một lát thôi, nên chạy đi!',
       },
       'volt': {
         // Rail Rush (volt stage)

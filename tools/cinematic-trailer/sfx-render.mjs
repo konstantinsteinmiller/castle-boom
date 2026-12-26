@@ -39,7 +39,7 @@ export const renderShotSfx = async (browser, baseUrl, logFile, seconds, outWav) 
   try {
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
-    await page.goto(new URL('/tools/cinematic-trailer/sfx-render.html', baseUrl).href)
+    await page.goto(new URL('/tools/cinematic-trailer/sfx-render.html', baseUrl).href, { timeout: 180_000 })
     await page.waitForFunction(() => window.sfxRenderReady === true, undefined, { timeout: 60_000 })
     const r = await page.evaluate(([ev, s]) => window.renderSfx(ev, s), [events, seconds])
     if (errors.length) throw new Error(`sfx render page errors: ${errors.join(' | ')}`)

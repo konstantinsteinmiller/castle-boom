@@ -91,6 +91,7 @@ export default {
     'shade': 'Bayangan',
     'bulwark': 'Droid Benteng',
     'scrapling': 'Si Rongsok Mini',
+    'iceGolem': 'Golem Es',
     'ember': 'Peri Bara Api',
     'mite': 'Drone Perayap',
     'spotter': 'Drone Sorot',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Bayangan | Bayangan',
     'bulwark': 'Droid Benteng | Droid Benteng',
     'scrapling': 'Si Rongsok Mini | Si Rongsok Mini',
+    'iceGolem': 'Golem Es | Golem Es',
     'ember': 'Peri Bara Api | Peri Bara Api',
     'mite': 'Drone Perayap | Drone Perayap',
     'spotter': 'Drone Sorot | Drone Sorot',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Jangan mati di sini!',
       'bossSaveGel': 'Kamu dapat satu kesempatan lagi, aku pakai paket penyembuh untukmu!',
       'stalk': 'Ia tahu kita di sini.',
+      'iceGolem': 'Golem es! Api kuat melawan es. Bakar!',
       'noGel': 'Gel habis. Main aman.',
       'weLow': 'Energi senjata menipis. Meriam gratis.',
       'weEmpty': 'Energi habis.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Bayangan di lantai? Es runcing. Keluar dari lingkaran!',
         'pillar': 'Pilar itu retak. Tembak, dan itulah jalan pintasmu.',
         'slide': 'Es licin! Kamu baru berhenti saat menabrak sesuatu. Atau bertarung lewat jalan memutar.',
+        'flySwitch': 'Tembak sakelar terbang dan jembatan akan menyala. Cuma sebentar, jadi lari!',
       },
       'volt': {
         // Rail Rush (volt stage)

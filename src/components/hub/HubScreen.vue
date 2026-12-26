@@ -412,7 +412,7 @@ onUnmounted(() => {
   pointer-events: none
   color: #fff
   font-family: var(--font-ui)
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) var(--safe-left)
   // The resting joystick's centre (`Joystick.vue`), as on the mission HUD.
   --joy-home-x: 104px
   --joy-home-y: max(104px, 13vh)
@@ -709,7 +709,7 @@ onUnmounted(() => {
 // it back out, so the column keeps its share of the screen.
 @media (orientation: landscape)
   .panel
-    left: calc(env(safe-area-inset-left, 0px) + clamp(8px, 2vmin, 14px))
+    left: calc(var(--safe-left) + clamp(8px, 2vmin, 14px))
     top: calc((env(safe-area-inset-top, 0px) + clamp(56px, 11vmin, 76px)) / var(--ui-scale, 1))
     bottom: calc((env(safe-area-inset-bottom, 0px) + clamp(8px, 2vmin, 14px)) / var(--ui-scale, 1))
     width: min(calc(56vw / var(--ui-scale, 1)), 620px)
@@ -776,7 +776,7 @@ onUnmounted(() => {
   display: flex
   align-items: center
   gap: 6px
-  max-width: min(280px, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px))
+  max-width: min(280px, calc(100vw - var(--safe-left) - env(safe-area-inset-right, 0px) - 16px))
   padding: 7px 14px
   color: var(--ui-text)
   font-size: clamp(12px, 2.6vmin, 14px)

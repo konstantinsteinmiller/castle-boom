@@ -1353,3 +1353,42 @@ Triangles as built, outline included:
 - Download: a Fortress mission no longer fetches the eight Masters the old giant wore pieces of. Its bosses:
   4.9 MB -> 2.0 MB, on a weak device 2.1 MB -> 0.9 MB, the giant included (before compression).
 - Not measured on a real weak or medium device.
+
+## 2026-12-26 — No shader built during play (#242, kept)
+
+- Question: do the many new sculpts load during play and cause hitches? Every level walked room by room
+  (teleport, foes awake, the boss last), counting shader links, buffer and texture uploads, downloads, long tasks.
+- Downloads during play: no model and no texture atlas, only voice lines (5-16 kB) and the mini-boss face (~10 kB).
+- The hitches were shader links. three.js builds a second program for anything drawn into a render target
+  (linear colour): the boss warm-up, the room uploads and the portrait all paid for programs the screen never uses.
+  The rest: mini-boss effects made at their entrance, a pooled shot's sprite, a Guardroid's flung scrap.
+- Change: off-screen targets that take the screen's programs (`screenTarget`), effects and shots made with the mission
+  and hidden, small files read ahead. Baseline arm: `?perf=twinwarm-legacy`.
+- Desktop 1280x720, headless on the GPU, one run per arm, other work on the machine:
+  | level | programs at start -> end, before | after | links before | worst long tasks before | after |
+  |---|---|---|---|---|---|
+  | Neon | 105 -> 116 | 66 -> 66 | 11 | 658 ms (mini-boss), 228 ms (boss warm-up) | 128 ms |
+  | Fortress | 139 -> 168 | 97 -> 97 | 29 | 637, 454, 421 ms | 79 ms |
+  The other nine story levels after the change: 0 to 2 links each. Those came from the pooled shot sprite and the
+  flung scrap; with both fixed, Blaze, Tide, Magnet, Scrapyard and
+  Fortress were walked again and had none.
+- The cost of a frame is the same: phone size at 3x, three Fortress rooms, two runs each arm in turn: 3.4-4.0 ms
+  before and after in the heaviest, same draws and triangles within the foes' movement.
+- Frames of 100 ms and more remain in these runs with no game code running in them. The machine was busy with other
+  programs, so they are not explained for certain. A phone walk at 4x CPU was too noisy to compare.
+- Not measured on a real weak or medium device.
+
+## 2026-12-26 — The round hall's duel in place of the glass arena (#236, kept)
+
+The red hero and the Steel Hound fight in the room itself now, no arena behind
+glass. Shown and hidden in turn within one run, uncapped frame rate, dev
+server, desktop card (so: the cost of the pair, not a phone's frame time):
+
+| tier | frames | hidden | shown | the duel | triangles | draws |
+| --- | --- | --- | --- | --- | --- | --- |
+| strong, run 1 | 1,040 | 5.02 ms | 5.68 ms | 0.66 ms | 29,740 | 9 |
+| strong, run 2 | 842 | 6.20 ms | 6.94 ms | 0.74 ms | 29,784 | 9 |
+| weak, run 1 | 1,147 | 4.03 ms | 4.65 ms | 0.62 ms | 12,898 | 7 |
+
+The weak tier wears both light models. It lasts about 8 s.
+A second weak run gave no result. Not measured on a real phone.

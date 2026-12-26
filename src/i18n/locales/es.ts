@@ -91,6 +91,7 @@ export default {
     'shade': 'Sombra',
     'bulwark': 'Droide Baluarte',
     'scrapling': 'Mini Chatarrero',
+    'iceGolem': 'Gólem de hielo',
     'ember': 'Duende de brasa',
     'mite': 'Dron rastrero',
     'spotter': 'Dron Reflector',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Sombra | Sombras',
     'bulwark': 'Droide Baluarte | Droides Baluarte',
     'scrapling': 'Mini Chatarrero | Mini Chatarreros',
+    'iceGolem': 'Gólem de hielo | Gólems de hielo',
     'ember': 'Duende de brasa | Duendes de brasa',
     'mite': 'Dron rastrero | Drones rastreros',
     'spotter': 'Dron Reflector | Drones Reflectores',
@@ -824,6 +826,7 @@ export default {
       'bossSave': '¡No te me mueras ahí!',
       'bossSaveGel': 'Tienes otra oportunidad, ¡usé un botiquín por ti!',
       'stalk': 'Sabe que estamos aquí.',
+      'iceGolem': '¡Gólem de hielo! El fuego es fuerte contra el hielo. ¡Quémalo!',
       'noGel': 'No queda gel. Ve con cuidado.',
       'weLow': 'Poca energía de arma. El cañón es gratis.',
       'weEmpty': 'Depósito seco.',
@@ -966,6 +969,7 @@ export default {
         'icicles': '¿Sombras en el suelo? Carámbanos. ¡Sal del círculo!',
         'pillar': 'Ese pilar está agrietado. Dispárale y tendrás un atajo.',
         'slide': '¡Hielo resbaladizo! Solo paras al chocar con algo. O da un rodeo peleando.',
+        'flySwitch': 'Dale al interruptor volador y se encenderá un puente. Solo un momento, ¡así que corre!',
       },
       'volt': {
         // Rail Rush (volt stage)

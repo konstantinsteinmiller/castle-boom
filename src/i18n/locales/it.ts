@@ -91,6 +91,7 @@ export default {
     'shade': 'Ombra',
     'bulwark': 'Droide Baluardo',
     'scrapling': 'Mini Rottamatore',
+    'iceGolem': 'Golem di ghiaccio',
     'ember': 'Folletto di brace',
     'mite': 'Drone Strisciante',
     'spotter': 'Drone Faro',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Ombra | Ombre',
     'bulwark': 'Droide Baluardo | Droidi Baluardo',
     'scrapling': 'Mini Rottamatore | Mini Rottamatori',
+    'iceGolem': 'Golem di ghiaccio | Golem di ghiaccio',
     'ember': 'Folletto di brace | Folletti di brace',
     'mite': 'Drone Strisciante | Droni Striscianti',
     'spotter': 'Drone Faro | Droni Faro',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Non morirmi proprio qui!',
       'bossSaveGel': "Hai un'altra possibilità, ho usato un pacchetto di cure per te!",
       'stalk': 'Sa che siamo qui.',
+      'iceGolem': 'Golem di ghiaccio! Il fuoco è forte contro il ghiaccio. Brucialo!',
       'noGel': 'Niente più gel. Vai sul sicuro.',
       'weLow': 'Energia arma bassa. Il cannone è gratis.',
       'weEmpty': 'Serbatoio a secco.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Ombre sul pavimento? Ghiaccioli. Esci dal cerchio!',
         'pillar': 'Quel pilastro è crepato. Sparagli ed ecco la scorciatoia.',
         'slide': 'Ghiaccio scivoloso! Ti fermi solo contro un ostacolo. Oppure fai il giro combattendo.',
+        'flySwitch': "Colpisci l'interruttore volante e si accende un ponte. Solo per un attimo, quindi corri!",
       },
       'volt': {
         // Rail Rush (volt stage)

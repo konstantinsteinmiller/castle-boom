@@ -1,10 +1,13 @@
 /**
  * One CrazyGames-preview shot. Which one comes from `PV_SHOT` (set by
- * make-previews.mjs); the shots live in `_pv.mjs`. `setup` stages it in real
+ * make-previews.mjs); the shots live in `_pv.mjs` and `_best.mjs`. `setup` stages it in real
  * time, off camera; `record` plays it on the recorder's virtual clock.
  */
-import { SHOTS } from './_pv.mjs'
+import { SHOTS as PV } from './_pv.mjs'
+import { SHOTS as BEST } from './_best.mjs'
 import { play } from './_drive.mjs'
+
+const SHOTS = { ...PV, ...BEST }
 
 const shotFor = () => {
   const id = process.env.PV_SHOT

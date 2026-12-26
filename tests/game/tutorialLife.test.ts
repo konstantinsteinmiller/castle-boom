@@ -638,7 +638,9 @@ describe('the spy cams show themselves on the way on', () => {
         expect(cellAt(s!.x, s!.z), `room ${k}`).toBe(2)
         expect(s!.y).toBe(CAM_Y)
       } else {
-        expect(roomOf(s!.x, s!.z), `room ${k}`).toBe(plan.path[k])
+        // (Over the door's ledge: in the room, or in the one-cell way between two)
+        expect([plan.path[k], -1], `room ${k}`).toContain(roomOf(s!.x, s!.z))
+        expect(map.doors.some(d => Math.hypot((d.i + 0.5) * CELL - s!.x, (d.j + 0.5) * CELL - s!.z) < CELL), `room ${k}`).toBe(true)
         expect(s!.y).toBe(CAM_LEDGE_Y)
       }
     })

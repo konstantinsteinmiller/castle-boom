@@ -91,6 +91,7 @@ export default {
     'shade': 'Schim',
     'bulwark': 'Bolwerkdroid',
     'scrapling': 'Mini-Sloper',
+    'iceGolem': 'IJsgolem',
     'ember': 'Gloeigeest',
     'mite': 'Kruipdrone',
     'spotter': 'Zoeklichtdrone',
@@ -123,6 +124,7 @@ export default {
     'shade': 'Schim | Schimmen',
     'bulwark': 'Bolwerkdroid | Bolwerkdroids',
     'scrapling': 'Mini-Sloper | Mini-Slopers',
+    'iceGolem': 'IJsgolem | IJsgolems',
     'ember': 'Gloeigeest | Gloeigeesten',
     'mite': 'Kruipdrone | Kruipdrones',
     'spotter': 'Zoeklichtdrone | Zoeklichtdrones',
@@ -824,6 +826,7 @@ export default {
       'bossSave': 'Ga hier niet dood, hoor!',
       'bossSaveGel': 'Je krijgt nog één kans, ik heb een medipack voor je gebruikt!',
       'stalk': 'Het weet dat we hier zijn.',
+      'iceGolem': 'IJsgolem! Vuur is sterk tegen ijs. Steek hem in brand!',
       'noGel': 'Geen gel meer. Doe voorzichtig.',
       'weLow': 'Wapenenergie laag. Het kanon is gratis.',
       'weEmpty': 'De tank staat droog.',
@@ -966,6 +969,7 @@ export default {
         'icicles': 'Schaduwen op de vloer? IJspegels. Stap uit de ring!',
         'pillar': 'Die pilaar is gebarsten. Schiet erop en je hebt een kortere weg.',
         'slide': 'Glijijs! Je stopt pas als je ergens tegenaan knalt. Of vecht je eromheen.',
+        'flySwitch': 'Raak de vliegende schakelaar en er licht een brug op. Maar even, dus ren!',
       },
       'volt': {
         // Rail Rush (volt stage)

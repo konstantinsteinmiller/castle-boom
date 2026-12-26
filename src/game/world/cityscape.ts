@@ -10,6 +10,7 @@ import { CELL, WALL_H } from './levelGen'
 import { noSlice, type Slice } from '../engine/slicer'
 import { sceneQuality, type SceneQuality } from '../engine/quality'
 import { SkyTargets } from './skyTargets'
+import { BANNER_H, BANNER_TOP, BLIMP_AD_BELOW, FREIGHTER_AD_BELOW, SCREEN_H, SCREEN_TILT, SCREEN_TOP, AD_ASPECT, blimpAds, buildSkyAds, freighterAds, haulerAds, type SkyAd } from './skyAds'
 import { perfFlag } from '@/use/perfVariants'
 import { deviceTier } from '../engine/sceneTier'
 
@@ -861,9 +862,10 @@ const TRAFFIC_UP = 8
  * gentle ramps (it never dips into a tower it is passing; it rose before it).
  * It climbs over the `traffic` lanes where they pass under it too: a chord
  * lane lifted over a tall tower rose to the blimp's own height over the
- * same tower, and a taxi flew through it.
+ * same tower, and a taxi flew through it. `below`: how far the ship reaches
+ * under its centre (further with Vex's banner, #231).
  */
-export const blimpLane = (cx: number, cz: number, r0: number, y0: number, obstacles: SkyObstacle[], traffic: readonly Lane[] = []): Lane & { peak: number } => {
+export const blimpLane = (cx: number, cz: number, r0: number, y0: number, obstacles: SkyObstacle[], traffic: readonly Lane[] = [], below = BLIMP_BELOW): Lane & { peak: number } => {
   const N = 720
   const MARGIN = 6
   const ang = (i: number) => (i / N) * Math.PI * 2
@@ -908,7 +910,7 @@ export const blimpLane = (cx: number, cz: number, r0: number, y0: number, obstac
     const keep = o.r + BLIMP_REACH + MARGIN + step
     for (let i = 0; i < N; i++) {
       const [px, pz] = pts[i]!
-      if (Math.hypot(px - o.x, pz - o.z) < keep) alt[i] = Math.max(alt[i]!, o.top + BLIMP_BELOW + MARGIN)
+      if (Math.hypot(px - o.x, pz - o.z) < keep) alt[i] = Math.max(alt[i]!, o.top + below + MARGIN)
     }
   }
   // …and over the traffic's lanes near it, sampled every few metres.
@@ -921,7 +923,7 @@ export const blimpLane = (cx: number, cz: number, r0: number, y0: number, obstac
       for (let i = 0; i < N; i++) {
         const [px, pz] = pts[i]!
         if (Math.abs(px - lp.x) < keepT && Math.abs(pz - lp.z) < keepT && Math.hypot(px - lp.x, pz - lp.z) < keepT) {
-          alt[i] = Math.max(alt[i]!, lp.y + TRAFFIC_UP + BLIMP_BELOW + MARGIN)
+          alt[i] = Math.max(alt[i]!, lp.y + TRAFFIC_UP + below + MARGIN)
         }
       }
     }
@@ -1083,6 +1085,33 @@ const freighter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
   light(sph(0.8, 6, 4), '#ff3048', [-12, 0, -8], 0.3),
   light(sph(0.8, 6, 4), '#8dff7a', [12, 0, -8], 0.8)
 ]]
+
+/** What Vex's banner hangs from under the blimp (#231): two struts, a pole
+ *  along its top and a weight along its bottom, longer than the cloth. */
+const bannerRig = (S: Shapes): BufferGeometry[] => {
+  const len = BANNER_H * AD_ASPECT + 1.6
+  return [
+    solid(S.box(0.7, 0.7, len, 0.3), '#ffc93c', [0, BANNER_TOP + 0.3, 0]),
+    solid(S.box(0.7, 0.7, len, 0.3), '#ffc93c', [0, BANNER_TOP - BANNER_H - 0.3, 0]),
+    ...[-1, 1].map(sd => solid(S.box(0.5, 5.2, 0.5, 0.2), '#4a5268', [0, BANNER_TOP + 2.7, sd * 8]))
+  ]
+}
+
+/** The frames of the freighter's two ad screens, hung in a V under its hull. */
+const screenRig = (S: Shapes): BufferGeometry[] => {
+  const w = SCREEN_H * AD_ASPECT
+  const [tx, ty] = SCREEN_TOP
+  const sin = Math.sin(SCREEN_TILT), cos = Math.cos(SCREEN_TILT)
+  const out: BufferGeometry[] = []
+  for (const sd of [-1, 1]) {
+    // A point `d` down the screen from its top edge.
+    const on = (d: number, z: number): V3 => [sd * (tx - sin * d), ty - cos * d, z]
+    const lean: V3 = [0, 0, -sd * SCREEN_TILT]
+    for (const d of [0, SCREEN_H]) out.push(solid(S.box(0.9, 0.9, w + 1.8, 0.2), '#4a5268', on(d, 0), lean))
+    for (const z of [-1, 1]) out.push(solid(S.box(0.9, SCREEN_H - 0.9, 0.9, 0.2), '#4a5268', on(SCREEN_H / 2, z * (w / 2 + 0.45)), lean))
+  }
+  return out
+}
 
 /** An open cone (the kit's attributes: no uv). */
 const cone = (top: number, bottom: number, h: number, segs: number): BufferGeometry => {
@@ -1583,6 +1612,8 @@ export const buildCityscape = async (
     : { k: weak ? WEAK_CITY * 0.4 : low ? 0.4 : 1, taxis: weak ? 1 : low ? 4 : 12, drones: low ? 0 : 16, cruisers: low ? 0 : 3, haulers: low ? 0 : 4, freighters: weak ? 0 : low ? 1 : 2, marks: !low, flat: false }
   const shapes = (low || mediumSky) && !OPENSKY_LEGACY ? PLAIN : SOFT
   const r = lcg(map.seed ^ 0xc17c)
+  // Vex's ads on the big ships (#231): on a strong device only.
+  const ads = !low && !mediumSky && !OPENSKY_LEGACY
   const cx = (map.w * CELL) / 2
   const cz = (map.h * CELL) / 2
   // How far the level reaches from its centre, and how high its walls go.
@@ -1816,6 +1847,16 @@ export const buildCityscape = async (
   const QUAD_BANK = 0.2
   const seedOf = (i: number) => (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296
   const n = (full: number) => (low ? Math.max(1, Math.ceil(full / 2)) : full)
+  // The ships that carry Vex's ads, and each such fleet's first in the list.
+  const adShips: SkyAd[][] = []
+  const adFrom = new Map<Fleet, number>()
+  const carry = (f: Fleet, what: () => SkyAd[]): Fleet => {
+    if (ads) {
+      adFrom.set(f, adShips.length)
+      for (let i = 0; i < f.n; i++) adShips.push(what())
+    }
+    return f
+  }
 
   // Rockets first in the trickle: the spaceport is the sky's showpiece.
   const LAUNCH = 16
@@ -1906,13 +1947,13 @@ export const buildCityscape = async (
   // Cargo haulers on the straight lanes.
   if (plan.haulers) {
     const [b, g] = hauler(shapes)
-    fleets.push(reg(fleet(b, g, plan.haulers, vehMat, (i, t, p, q, s) => {
+    fleets.push(carry(reg(fleet(b, g, plan.haulers, vehMat, (i, t, p, q, s) => {
       const lane = lanes[5 + (i % 2)]!
       along(lane, seedOf(i + 90) * lane.length + t * 11 * (i % 2 ? 1 : -1), p, q)
       if (i % 2 === 0) q.multiply(tmpQ.setFromAxisAngle(YAXIS, Math.PI))
       s.setScalar(1.3)
       return true
-    }), 10, 4, 'hauler'))
+    }), 10, 4, 'hauler'), haulerAds))
   }
   let route: ReturnType<typeof blimpLane>
   // An ad blimp, slow, on the outer ring: on its own route, bent round the
@@ -1920,31 +1961,40 @@ export const buildCityscape = async (
   // it never sails through one (#170).
   {
     const [b, g] = blimp(shapes)
+    if (ads) b.push(...bannerRig(shapes))
+    const under = ads ? BLIMP_AD_BELOW : BLIMP_BELOW
     // Over the lanes that carry traffic (lane 4, on its own ring, carries none).
-    route = blimpLane(cx, cz, reach + 120, y0 + 54, obstacles, [0, 1, 2, 3, 5, 6].map(k => lanes[k]!))
+    route = blimpLane(cx, cz, reach + 120, y0 + 54, obstacles, [0, 1, 2, 3, 5, 6].map(k => lanes[k]!), under)
     const f = fleet(b, g, 1, vehMat, (_i, t, p, q, s) => {
       along(route, t * 4, p, q)
       s.setScalar(1)
       return true
     })
     f.body.name = 'blimp'
-    fleets.push(reg(f, BLIMP_REACH, BLIMP_BELOW, 'blimp'))
+    fleets.push(carry(reg(f, BLIMP_REACH, under, 'blimp'), blimpAds))
   }
   // A freighter crossing high over the far city (and over the blimp, where
   // its route has climbed over a tall tower: they never meet). Not on a weak
   // device.
   if (plan.freighters) {
     const [b, g] = freighter(shapes)
-    const lane = clearLane(chordLane(cx, cz, reach + 150, base + 4.2, Math.max(150, route.peak + BLIMP_BELOW + 14), 230), false, cx, cz, FREIGHTER_CLEAR, 0, obstacles)
-    fleets.push(reg(fleet(b, g, plan.freighters, vehMat, (i, t, p, q, s) => {
+    if (ads) b.push(...screenRig(shapes))
+    const under = ads ? FREIGHTER_AD_BELOW : 6
+    const lane = clearLane(chordLane(cx, cz, reach + 150, base + 4.2, Math.max(150, route.peak + BLIMP_BELOW + 8 + under), 230), false, cx, cz, FREIGHTER_CLEAR, 0, obstacles)
+    fleets.push(carry(reg(fleet(b, g, plan.freighters, vehMat, (i, t, p, q, s) => {
       along(lane, i * 230 + t * 7, p, q)
       s.setScalar(1)
       return true
-    }), FREIGHTER_CLEAR, 6, 'freighter'))
+    }), FREIGHTER_CLEAR, under, 'freighter'), freighterAds))
   }
 
   for (const f of fleets) root.add(f.body)
   if (bars) root.add(bars)
+  const vexAds = adShips.length ? buildSkyAds(adShips, look.fog) : null
+  if (vexAds) {
+    root.add(vexAds.mesh)
+    mats.push(vexAds.material)
+  }
 
   const m = new Matrix4()
   const p = new Vector3()
@@ -2000,6 +2050,7 @@ export const buildCityscape = async (
     targets.tick()
     fleets.forEach((f, fi) => {
       const act = active[fi]!
+      const slot = adFrom.get(f)
       f.body.count = act
       if (bars && f === cops) bars.count = act * 2
       for (let i = 0; i < act; i++) {
@@ -2007,6 +2058,7 @@ export const buildCityscape = async (
         const on = f.place(i, t, p, q, s)
         if (on) m.compose(p, q, s)
         f.body.setMatrixAt(i, on ? m : hidden)
+        if (vexAds && slot !== undefined) vexAds.place(slot + i, on ? m : null)
         if (bars && f === cops) {
           // The light bar rides the cruiser; its halves flash in turn.
           for (let h = 0; h < 2; h++) {
