@@ -17,18 +17,18 @@ itself, so a new line shows up here as missing until it is voiced.
 
 | Who | Lines | EN voiced | DE voiced | ES voiced | ZH voiced | FR voiced |
 | --- | --- | --- | --- | --- | --- | --- |
-| Atlas | 228 | 228 | 228 | 228 | 228 | 228 |
+| Atlas | 229 | 229 | 229 | 229 | 229 | 229 |
 | Vex | 33 | 33 | 33 | 33 | 33 | 33 |
 | Flux | 45 | 45 | 45 | 45 | 45 | 45 |
 | Gauss | 2 | 2 | 2 | 2 | 2 | 2 |
 | Pip | 56 | 56 | 56 | 56 | 56 | 56 |
-| **All** | **364** | **364** | **364** | **364** | **364** | **364** |
+| **All** | **365** | **365** | **365** | **365** | **365** | **365** |
 
 ## Missing (0)
 
 Nothing: every line has its recordings.
 
-## Every line (364)
+## Every line (365)
 
 | File | Who | Plays when | English | German | Spanish | Chinese | French | EN | DE | ES | ZH | FR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -179,6 +179,7 @@ Nothing: every line has its recordings.
 | `atlas_scan_spotter` | Atlas | The first sighting of this machine | Searchlight Drone. Leave its light. Shoot the lamp. | Suchscheinwerfer-Drohne. Raus aus dem Licht. Schieß auf die Lampe. | Dron Reflector. Sal de su luz. Dispara al foco. | 探照灯无人机。快离开光圈，射它的灯。 | Drone Projecteur. Sors de sa lumière. Tire sur le projecteur. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_puffer` | Atlas | The first sighting of this machine | Puffer Mine. Pop it before it swells. | Kugelfischmine. Platz ihn, bevor er anschwillt. | Mina Globo. Reviéntala antes de que se hinche. | 河豚水雷。趁它没胀大先打爆。 | Mine Fugu. Crève-la avant qu'elle gonfle. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_mole` | Atlas | The first sighting of this machine | Mole Driller. Hit it when it pops up. | Maulwurfbohrer. Triff ihn beim Auftauchen. | Topo Taladro. Dale cuando salga del suelo. | 钻地鼹鼠。它一冒头就打。 | Taupe Foreuse. Frappe quand elle sort de terre. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
+| `atlas_scan_bulwark` | Atlas | The first sighting of this machine | This one blocks most of your attacks from afar, get creative! | Der blockt die meisten deiner Angriffe aus der Ferne, werd kreativ! | Este bloquea casi todos tus ataques a distancia. ¡Usa tu ingenio! | 这家伙能挡住你大部分的远程攻击，动动脑筋！ | Celui-là bloque presque toutes tes attaques à distance, sois créatif ! | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_elite` | Atlas | The first sighting of this machine | Gold ring. Elite. Careful. | Goldring. Elite. Vorsicht. | Anillo dorado. Élite. Cuidado. | 金色光圈。精英。小心。 | Anneau doré. Élite. Prudence. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_fire` | Atlas | The first fire-coated machine | Fire-coated. It shrugs off fire. | Feuerbeschichtet. Feuer prallt ab. | Capa de fuego. El fuego le resbala. | 火焰涂层。火对它没用。 | Revêtement de feu. Le feu ne lui fait rien. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |
 | `atlas_scan_ice` | Atlas | The first ice-coated machine | Ice-coated. It shrugs off ice. | Eisbeschichtet. Eis prallt ab. | Capa de hielo. El hielo le resbala. | 寒冰涂层。冰对它没用。 | Revêtement de glace. La glace ne lui fait rien. | elevenlabs | elevenlabs | chatterbox | chatterbox | chatterbox |

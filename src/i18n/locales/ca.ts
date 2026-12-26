@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Surt de la seva llum. Dispara al focus.',
       'puffer': "{enemy}. Rebenta-la abans que s'infli.",
       'mole': '{enemy}. Dispara-li quan surti de terra.',
+      'bulwark': 'Aquest bloqueja gairebé tots els teus atacs de lluny, sigues creatiu!',
       'elite': 'Anell daurat. Elit. Compte.',
       'fire': 'Capa de foc. El foc no li fa res.',
       'ice': 'Capa de gel. El gel no li fa res.',

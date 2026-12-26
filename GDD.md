@@ -500,6 +500,10 @@ throughout.
 
 - **0:00.** Vex's warship hangs over the pad and has dropped two small red drones the
   moment Flux lands, even when the landing is skipped. Then it leaves. A wounded drone trails smoke across the sky and bursts beyond the wall.
+  On a weak device, or one whose intro just ran slowly, the ship stays away for the whole level: the two
+  drones beam in instead.
+- **The first crane.** As Flux steps into the room after the pad, the crane swings its crate across his view
+  and sets it down on the far side: a supply crate with a health capsule in it.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
   for a second and jumps away over the door. The door opens and the scrap pup runs in,
   sits, then leads.
@@ -508,11 +512,24 @@ throughout.
   about 8 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
   help at half damage. Whoever camps on a platform is still hunted. Then he salutes
   and is gone, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
-  a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod has come through the wall.
+  a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod lies at the foot of the wall, clear of it.
+  The hall is a plain drum of 32 flat sides (its two doorways are sides like the others): bare panels, a line of
+  ink along the top and the foot, no rails and no posts, on every device.
+  The hall's walls are 12 m high, higher than any room round it, and close over both doorways: from its floor there is
+  only sky. No tower, no traffic, no screen shows, so none of it is drawn, nor are the walls' outsides. The city
+  fades out in half a second as Flux steps in, and back as he steps out.
 - **Third room.** The Scrapper itself is smashing crates. It turns, stares at Flux,
   scratches its head and leaps away over the wall. **Atlas:** "It knows we're here."
+  He can be shot, like the Blaze Master at his press and the Frost Master at his freezer: same health and armour as
+  in the arena, same bar. They are gone in seconds and the damage goes with them, a nice try. A Flux who is strong
+  enough to bring one down has won the boss fight there and then: bolts, XP and weapon on the spot, an empty
+  arena, and the way to the weapon test and the beam-out open.
 - **From then on.** Distant thuds, dust, its shadow crossing a hall with a roar.
   Five tiny spy cameras watch from the walls. Shooting all five unlocks a Vex-red visor.
+- **The crate golem's hall.** The crane drops the golem straight across from the entrance, so nobody
+  runs past the first enemy that has to be shot open.
+- **The puzzle room.** The first time Flux enters, the button he needs blinks once, with a soft chime.
+- **The first Bulwark.** **Atlas:** "This one blocks most of your attacks from afar, get creative!"
 - **The gate.** Hazard stripes, a klaxon, red light. **Atlas:** "Core Master signal.
   It's… big."
 
@@ -1244,6 +1261,7 @@ Master beaten in seconds makes the next one a little tougher.
 
 - **Levels.** 1 to 40. Each level gives one **Skill Chip** and a choice of three: more health
   ("Frame"), more weapon energy ("Reactor") or more block and slide power ("Servos").
+  A won chip is shown large on the right of the screen, above the action buttons, on a painted plate.
 - **Circuits.** Three boards with 18 skills.
 
 | Cannon | Armor | Core |
@@ -1320,8 +1338,10 @@ there.
   burning, the rest dim behind red laser fences. At the far end the Fortress gate, the Spire in the
   window above it.
 
-The armory is open from the start. The other stations open one by one over the first four missions, so nobody is flooded. When the forge
-opens, a short tour walks the player through the first upgrades.
+The armory is open from the start. The forge opens after the first level, the chip lab once
+the Blaze Master is down, the Hall of Fame after four missions, so nobody is flooded. When the forge
+opens, a short tour walks the player through the first upgrades. Above the upgrade button a green plate
+shows what the next level brings (stat, now › after, the gain); after the click those rows light up.
 
 **The leaderboard** ranks lifetime experience. Nobody has to type a name.
 
@@ -1636,7 +1656,7 @@ Chips are spent on nodes. A node opens when the one before it has a rank. A resp
 
 - 19 base items in six slots: cannon, helmet, frame, boots, two chips.
 - Drop odds: Standard 60 %, Tuned 28 %, Prototype 10 %, Legendary 2 %. Strength ×1, ×1.12, ×1.26, ×1.45. Bonus stats 0, 1, 2, 3.
-- Upgrade: `25 × (item level + upgrades + 1)^1.4` bolts, +8 % each, up to +10. Gear can be salvaged for bolts.
+- Upgrade: `25 × (item level + upgrades + 1)^1.4` bolts, +8 % each, up to +10, and always at least 1 point on the main stat. A chip's upgrades raise its own bonuses by the same 8 %. Gear can be salvaged for bolts.
 - A story Master guarantees a Prototype. A challenge mini-boss gives a Repair Gel, 200 bolts (+15 % per Master beaten beyond the first) and
   an item that is never Standard.
 - Repair Gel: 150 bolts in the workshop.
@@ -1657,7 +1677,7 @@ Chips are spent on nodes. A node opens when the one before it has a rank. A resp
 
 - The coach's icons never time out. Mastery is kept per kind of input, so a keyboard veteran on a phone is taught again.
 - One input per icon. "Shift or right-click" was once read as both together.
-- Lab stations: armory at once, workshop after 2 missions, circuits after 3, leaderboard after 4.
+- Lab stations: armory at once, workshop after the tutorial, circuits after the Blaze Master, leaderboard after 4 missions. Whoever had a station already keeps it.
 - A lingering hint comes back when the player doesn't look around, doesn't shoot in a fight or eats blockable hits.
 
 ### B.8 Ads and platforms

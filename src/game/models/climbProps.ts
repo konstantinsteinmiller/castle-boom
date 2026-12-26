@@ -50,14 +50,14 @@ export interface LiftMesh {
 export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolean): LiftMesh => {
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
-  toon.push(xform(paint(rbox(hw * 2, 0.34, hd * 2, 0.22), theme.pilaster), [0, -0.17, 0]))
-  toon.push(xform(paint(rbox(hw * 1.8, 0.26, hd * 1.8, 0.2, 12, 6), DANGER_BLACK), [0, -0.42, 0]))
+  toon.push(xform(paint(rbox(hw * 2, 0.34, hd * 2, 0.22, 12, 6), theme.pilaster), [0, -0.17, 0]))
+  toon.push(xform(paint(rbox(hw * 1.8, 0.26, hd * 1.8, 0.2, 8, 6), DANGER_BLACK), [0, -0.42, 0]))
   toon.push(skirt(hw + 0.012, hd + 0.012, -0.3, -0.12))
-  toon.push(xform(paint(rbox(hw * 1.4, 0.05, hd * 1.4, 0.2), theme.crateTrim), [0, 0.005, 0]))
+  toon.push(xform(paint(rbox(hw * 1.4, 0.05, hd * 1.4, 0.2, 8, 6), theme.crateTrim), [0, 0.005, 0]))
   for (const [sx, sz] of CORNERS) toon.push(xform(paint(rcyl(0.14, 0.05, 0.015, 12, 1), DANGER_BLACK), [sx * (hw - 0.19), 0.012, sz * (hd - 0.19)]))
   if (!vertical) {
     for (const [sx, sz] of CORNERS) {
-      toon.push(xform(paint(rcone(0.32, 0.22, 0.4), theme.pipe), [sx * hw * 0.55, -0.7, sz * hd * 0.55]))
+      toon.push(xform(paint(rcone(0.32, 0.22, 0.4, 0.04, 10), theme.pipe), [sx * hw * 0.55, -0.7, sz * hd * 0.55]))
       glowG.push(xform(paint(sph(0.2, 10, 6), theme.accent), [sx * hw * 0.55, -0.95, sz * hd * 0.55]))
     }
   }
@@ -72,7 +72,7 @@ export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolea
   let column: Mesh | null = null
   if (vertical) {
     // Unit length from y = 0 down to y = −1 under the deck.
-    const g = paintBy(xform(rcyl(0.5, 1, 0.02, 16), [0, -0.5, 0]), (_x, y) => (Math.floor(-y * 6) & 1 ? theme.pipe : theme.pilaster))
+    const g = paintBy(xform(rcyl(0.5, 1, 0.02, 12, 1), [0, -0.5, 0]), (_x, y) => (Math.floor(-y * 6) & 1 ? theme.pipe : theme.pilaster))
     column = new Mesh(g, toonVC())
     column.position.y = -0.5
     root.add(column)

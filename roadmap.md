@@ -670,6 +670,7 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 - [x] #239 replace the tanky sentinel fight in Vex's Fortress mini-boss fight(the one with 3x normal boss health) with the sentinal prototype mini-boss and keep the tankiness, yet keeping the attack patterns and movement of the sentinel prototype.
   Done: the Gate hall holds a Sentinel Prototype with the old tank's health (scaled as it was), its own attacks and movement. It crashes in as Flux enters, with a health bar and the boss music; the way on opens when it falls. The optional challenge room of the same level still has the ordinary Sentinel Prototype.
 - [x] #240 fix Crazygames mobile app space to the sides in non-fullscreen mode.
+  - 2026-12-26: the CrazyGames build seems to work on an iPhone Air (owner). Still open: the fix on the CrazyGames website from a phone; the owner checks it after the next full release.
   Done: the game takes off its left inset what CrazyGames' page already keeps free beside it (`outerWidth` minus `innerWidth`: the bar in the website and in the app's window, nothing in fullscreen). CrazyGames build only. The goal's card is never narrower than its longest word. Staged check: `node scripts/ios-crazygames-check.mjs`. Not yet seen on a real iPhone (owner, with the QA tool).
 - [x] #241 after dying sometimes the yellow button does not have any text, please check that for all viewports, this bug was already present in version 1.4.2.
   Done: ad blockers hid the label: its CSS class had a name their lists hide. Renamed in 3.0.3 and guarded by a test. Now all of the game's class names were checked against about 13,600 hiding rules of five ad-block lists (none matches), and every button of the defeat screen was measured in 39 languages at 9 screen sizes, with and without the ad: all have their text. One Croatian label stuck out by 3 px on a 320 px phone, shortened.
@@ -687,12 +688,39 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Done: four rotor drones lift off with the first step on the ice, an elite Crate Golem sleeps as a crate on the middle island. The Ice Golem is sculpted (with a light version), has the Icebreaker Brute's moves and an ice breath, takes triple damage from fire; Atlas says so in every room with one (5 voice languages). It stands in the first room after Frost's cameo, as a champion at the end of the icicle hall and as an elite that holds the boss door. A champion Bulwark and a champion Guardroid stand in the last hall before the Gale Master.
 - [x] #248 re-record the glass-arena-scenes for the trailer, shorts and screenshot
   Done: the duel is filmed anew in the open round hall, staged so that every take comes out alike: his lasso, his biggest shot, the hound bursting apart. In the trailer v3, the shorts trailer (both sizes), short 03, two screenshots, the store and App Store pictures and the press kit. The lasso's rope was drawn inside out, seen up close: put right in the game, with a knot where rope and noose meet.
-- [ ] #249
+- [x] #249 allow the player to hit the cameo scrapper, blaze master, frost master bosses, but that damage is not transfered to the boss arena fight, so its a   
+  nice try, but basicly impossible to kill the cameo bosses in the short time   
+  frame(if the player still manages to do it, because he is overpowered in      
+  level and gear, than that should actually make the boss fight obsolete, so no
+  boss spawns and the player can go to the special weapon testing and beam out  
+  room directly). do this after all the other tasks are completed.
+  Done: all three take shots with the health and armour of their arena fight, damage numbers and the boss bar
+  included; once they are over the wall it is all forgotten. Brought down anyway, they fall apart on the spot, pay
+  their bolts, XP and weapon, the arena stays empty and the way to the weapon test is open.
 - [x] #250 I would like to explore the possibility to turn this game into a multiplayer game as a separate game version, that allows CG friendlist invites to a battle Royale game and other game modes.
   before we start on implementing anything, how do you rate the chances of success. My thinking was, the game has a high skill cap with possibilies of dodge, parry, perfect charged shot windows for maximum damage and a leveling system with items for long-term growth.
   How are the chances for such a Battle Royale to be successful and gaining traction on CG or as a Standalone game on Steam. Art style would stay like now, but with slightly better graphics as we will only target desktop players. Open your multi-level evaluation in several domains and based on research and art style approaval of players and also based on play times and like ratio on CG games from similar categories nad tags. Open a brave report with the results.
   Done: reports/multiplayer-chances.html. Battle royale: about 10 % on CrazyGames, about 2 % on Steam (my judgement). Better chance: co-op against the bosses with invited friends plus a duel arena with bots, a battle royale mode only after that. First step would be a network test of dodge and parry.
 - [ ] #250-1, bots fill in slots when no human players are found in the queuing phase, create cloudflare worker or other free server instance for testing. 
+- [ ] #251
+- [ ] #252 
+- [ ] #253
+- [ ] #254 
+- [ ] #255
+- [ ] #256
+- [ ] #257
+- [ ] #258
+- [ ] #259
+- [ ] #261
+- [ ] #262
+- [ ] #263
+- [ ] #264 
+- [ ] #265 
+- [ ] #266 
+- [ ] #267
+- [ ] #268 
+- [ ] #269
+
 - [x] #3d-1 sculpt a higher quality Blaze Master in Blender after the painted cover (max 25k triangles, vertex paint), same behaviour and animations, shown in /boss-lab with its triangle count and all attacks.
   Done: 19,586 triangles + 5,347 for the ink outline = 24,933 (the old one: 17,092), still 3 draw calls, vertex-painted, on the Masters' own 12 bones, so every pose and attack plays as before. Fist on one arm, flame cannon on the other. `#/boss-lab` runs the real boss code, old and new side by side. Not in the game yet. Source and rebuild steps: tools/blender/. Test: tests/game/sculptedBoss.test.ts.
 - [x] #3d-2 review the new Blaze Master in /boss-lab, note what to change on the sculpt (go / no go for the rest)

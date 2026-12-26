@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Uteč z jeho světla. Střílej do lampy.',
       'puffer': '{enemy}. Sestřel ji, než se nafoukne.',
       'mole': '{enemy}. Zasáhni ho, až vyleze.',
+      'bulwark': 'Tenhle blokuje většinu tvých útoků zdálky, vymysli něco chytrého!',
       'elite': 'Zlatý kruh. Elita. Opatrně.',
       'fire': 'Ohnivý povlak. Oheň nezabírá.',
       'ice': 'Ledový povlak. Led nezabírá.',

@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Sors de sa lumière. Tire sur le projecteur.',
       'puffer': "{enemy}. Crève-la avant qu'elle gonfle.",
       'mole': '{enemy}. Frappe quand elle sort de terre.',
+      'bulwark': 'Celui-là bloque presque toutes tes attaques à distance, sois créatif !',
       'elite': 'Anneau doré. Élite. Prudence.',
       'fire': 'Revêtement de feu. Le feu ne lui fait rien.',
       'ice': 'Revêtement de glace. La glace ne lui fait rien.',

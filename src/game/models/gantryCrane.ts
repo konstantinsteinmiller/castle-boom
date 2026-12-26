@@ -1,5 +1,5 @@
-import { Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, Skeleton, SkinnedMesh, Sphere, Uint16BufferAttribute, type Object3D } from 'three'
-import { cap, merge, paint, paintBy, rbox, rcyl, sph, torus, xform } from './kit'
+import { Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Skeleton, SkinnedMesh, Sphere, Uint16BufferAttribute, type Object3D } from 'three'
+import { merge, paint, paintBy, rbox, rcyl, sph, stripUv, torus, xform } from './kit'
 import { toonVC, glowVC, outlineMat, skinTwin, OUTLINE_COLOR } from './toon'
 import { perfFlag } from '@/use/perfVariants'
 
@@ -71,22 +71,23 @@ export interface CranePosts {
   plus: readonly number[]
 }
 
+/** `lite` (a weak or medium device): without the girder's bracing. (Wheels,
+ *  foot plates and a handrail nobody made out from the floor were most of its
+ *  triangles until 2026-12-26.) */
 export const buildGantryCrane = (
-  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts
+  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts, lite = false
 ): GantryCrane => {
   const root = new Group()
   // ── Rails: a girder each side, a running rail on top, end stops ──
   const rails: BufferGeometry[] = []
   for (const s of [-1, 1]) {
     const z = s * span / 2
-    rails.push(xform(paint(rbox(len, 0.32, 0.42, 0.12, 24, 6), IRON), [0, -0.2, z]))
-    rails.push(xform(paint(rbox(len - 0.1, 0.08, 0.12, 0.3, 24, 2), STEEL), [0, 0.0, z]))
+    rails.push(xform(paint(rbox(len, 0.32, 0.42, 0.12, 8, 6), IRON), [0, -0.2, z]))
+    rails.push(xform(paint(rbox(len - 0.1, 0.08, 0.12, 0.3, 8, 2), STEEL), [0, 0.0, z]))
     for (const e of [-1, 1]) rails.push(xform(stripes(rbox(0.3, 0.42, 0.5, 0.2, 8, 6), 'x'), [e * (len / 2 - 0.15), 0.02, z]))
-    // Posts: from the wall's top (a hair into it) up under the girder, each
-    // with a foot plate.
+    // Posts: from the wall's top (a hair into it) up under the girder.
     for (const u of (s < 0 ? posts?.minus : posts?.plus) ?? []) {
-      rails.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06, 6, 4), DARK), [u, GIRDER_BOTTOM - RAIL_POST_H / 2 + 0.03, z]))
-      rails.push(xform(paint(rbox(0.4, 0.08, 0.3, 0.03, 6, 2), IRON), [u, GIRDER_BOTTOM - RAIL_POST_H + 0.03, z]))
+      rails.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06, 4, 2), DARK), [u, GIRDER_BOTTOM - RAIL_POST_H / 2 + 0.03, z]))
     }
   }
   const parts: Array<{ bone: 'rails' | 'bridge' | 'trolley' | 'cable' | 'hook'; geos: BufferGeometry[]; outline: boolean }> = []
@@ -101,19 +102,15 @@ export const buildGantryCrane = (
   ]
   // Cross bracing down both sides of the girder: a zigzag of thin bars.
   const n = Math.max(2, Math.round((span - 1.2) / 0.9))
-  for (let q = 0; q < n; q++) {
+  for (let q = 0; q < (lite ? 0 : n); q++) {
     const z0 = -span / 2 + 0.6 + q * (span - 1.2) / n
     const z1 = z0 + (span - 1.2) / n
-    for (const s of [-1, 1]) bg.push(xform(paint(cap(0.03, Math.hypot(z1 - z0, 0.45) - 0.06, 4, 2), IRON), [s * 0.3, 0.55, (z0 + z1) / 2], [q % 2 ? 0.95 : -0.95, 0, 0]))
+    for (const s of [-1, 1]) bg.push(xform(paint(stripUv(new BoxGeometry(0.06, Math.hypot(z1 - z0, 0.45), 0.06)), IRON), [s * 0.3, 0.55, (z0 + z1) / 2], [q % 2 ? 0.95 : -0.95, 0, 0]))
   }
-  // Walkway handrail on its top.
-  for (const s of [-1, 1]) bg.push(xform(paint(cap(0.025, span - 1.2, 4, 2), STEEL), [s * 0.26, 1.2, 0], [Math.PI / 2, 0, 0]))
-  for (let q = 0; q <= 4; q++) bg.push(xform(paint(cap(0.022, 0.3, 4, 2), STEEL), [0.26, 1.04, -span / 2 + 0.6 + q * (span - 1.2) / 4]))
-  // End trucks, striped, on wheels on the rails.
+  // End trucks, striped, on the rails.
   for (const s of [-1, 1]) {
     const z = s * (span / 2)
     bg.push(xform(stripes(rbox(1.2, 0.42, 0.66, 0.18, 12, 6), 'x'), [0, 0.35, z]))
-    for (const e of [-1, 1]) bg.push(xform(paint(rcyl(0.14, 0.12, 0.03, 12, 2), DARK), [e * 0.4, 0.12, z], [Math.PI / 2, 0, 0]))
   }
   parts.push({ bone: 'bridge', geos: bg, outline: true })
   if (CRANE_LEGACY) bridge.add(toonMesh(bg))
@@ -121,12 +118,11 @@ export const buildGantryCrane = (
   bridge.add(new Mesh(merge([xform(paint(sph(0.09, 10, 8), '#ffb12a'), [0.12, 1.0, 0.4])]), glowVC()))
   root.add(bridge)
 
-  // ── Trolley: a box on four wheels with its cable drum ──
+  // ── Trolley: a box with its cable drum ──
   let trolley: Object3D = new Group()
   const tg = [
-    xform(paint(rbox(1.0, 0.46, 0.9, 0.16, 10, 6), '#3a4458'), [0, 1.12, 0]),
-    xform(paint(rcyl(0.22, 0.7, 0.04, 14, 2), STEEL), [0, 1.42, 0], [0, 0, Math.PI / 2]),
-    ...[-1, 1].flatMap(a => [-1, 1].map(b => xform(paint(rcyl(0.1, 0.08, 0.02, 10, 2), DARK), [a * 0.36, 0.92, b * 0.38], [Math.PI / 2, 0, 0])))
+    xform(paint(rbox(1.0, 0.46, 0.9, 0.16, 8, 6), '#3a4458'), [0, 1.12, 0]),
+    xform(paint(rcyl(0.22, 0.7, 0.04, 12, 1), STEEL), [0, 1.42, 0], [0, 0, Math.PI / 2]),
   ]
   parts.push({ bone: 'trolley', geos: tg, outline: true })
   if (CRANE_LEGACY) trolley.add(toonMesh(tg))
@@ -140,9 +136,9 @@ export const buildGantryCrane = (
   let hook: Object3D = new Group()
   const hookGeos: BufferGeometry[] = [
     xform(paint(rbox(0.36, 0.3, 0.36, 0.3, 8, 6), IRON), [0, 0.15, 0]),
-    xform(paint(rcyl(0.6, 0.3, 0.08, 20, 2), '#c43a2a'), [0, -0.12, 0]),
-    xform(stripes(rcyl(0.62, 0.08, 0.02, 20, 2), 'x'), [0, -0.02, 0]),
-    xform(paint(rcyl(0.48, 0.06, 0.02, 20, 2), '#d8dde6'), [0, -0.3, 0])
+    xform(paint(rcyl(0.6, 0.3, 0.08, 16, 1), '#c43a2a'), [0, -0.12, 0]),
+    xform(stripes(rcyl(0.62, 0.08, 0.02, 16, 1), 'x'), [0, -0.02, 0]),
+    xform(paint(rcyl(0.48, 0.06, 0.02, 16, 1), '#d8dde6'), [0, -0.3, 0])
   ]
   if (carry === 'claw') {
     // The Polarity Works' casting: a claw of three curved prongs.

@@ -11,7 +11,7 @@ import { addXp, ATTR_GAIN, xpToNext, xpToReach } from '../data/progression'
 import type { WeaponId } from '../data/weapons'
 import { WEAPONS } from '../data/weapons'
 import {
-  starterItems, mainStat, BASE_BY_ID, EQUIP_SLOTS, type Item, type EquipSlot
+  starterItems, affixValue, mainStat, BASE_BY_ID, EQUIP_SLOTS, type Item, type EquipSlot
 } from '../data/items'
 import type { Quest } from '../data/quests'
 import type { SectorId } from '../world/themes'
@@ -500,7 +500,7 @@ export const computeStats = (attrs: Record<Attr, number> = profile.hero.attrs, s
     if (!base) continue
     if (it.slot === 'buster') busterMain = mainStat(it)
     else if (it.slot !== 'chip') armor += mainStat(it)
-    const all = [...it.affixes, ...(base.implicit ? [base.implicit] : [])]
+    const all = [...it.affixes.map(a => ({ id: a.id, v: affixValue(it, a) })), ...(base.implicit ? [base.implicit] : [])]
     for (const a of all) aff[a.id] = (aff[a.id] ?? 0) + a.v
   }
   armor += aff.armor ?? 0

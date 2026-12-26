@@ -6,12 +6,13 @@ import type { Nav } from '../world/nav'
 import { floorAt, hasLineOfSight, isSolidAt } from '../world/nav'
 import { staticProp } from '../models/kit'
 import { toonVC, glowVC } from '../models/toon'
-import { cargoPodParts, POD_SMOKE } from '../models/cargoPod'
+import { buildCargoPod, POD_SMOKE } from '../models/cargoPod'
 import { buildScrapPup, posePup, type PupRig } from '../models/scrapPup'
 import { buildGuideRoute, guideAt, guideProgress, guideTarget, GUIDE_GREET_AHEAD, GUIDE_GREET_SIT, GUIDE_LEAP_H, GUIDE_ON_WAY, type GuideRoute } from './pupGuide'
 import { createEnemy, wake } from './enemies'
 import type { Enemy, World, PickupKind } from './world'
 import { ScrapperCameo } from './scrapperCameo'
+import type { CameoBody } from './cameoDuel'
 import { ShadeCameo, shadeDue, shadeGate } from './shadeCameo'
 import type { Crate } from './objectives'
 import type { AtlasLine } from './atlas'
@@ -86,6 +87,8 @@ export interface LifeHost {
   /** How low a crane's hanging load reaches in `room` (null: no crane): a
    *  spy cam there perches under it, never in it. */
   craneLow?(room: number): number | null
+  /** The Scrapper is down for good (absent: never). */
+  bossDown?(): boolean
   /** Has Vex's opening ship flown off (absent: there is none)? It, or a pad
    *  machine down, starts the Shade's pass through the pad (`ShadeCameo`). */
   shipAway?(): boolean
@@ -514,7 +517,8 @@ export class TutorialLife {
     }
     // The Scrapper stands by its crates until Flux walks in; past its hall
     // (a checkpoint farther on) it is not waiting any more.
-    if (this.cameo && !this.cameo.started && k > 3) this.cameo.dispose()
+    // (Nor when he is beaten already: a resume after Flux brought him down here.)
+    if (this.cameo && !this.cameo.started && (k > 3 || this.h.bossDown?.())) this.cameo.dispose()
     if (this.cameo && !this.cameo.started) this.cameo.update(dt, this.h.player.x, this.h.player.z)
     this.stepBeat(dt)
     this.stepCams(dt)
@@ -713,6 +717,11 @@ export class TutorialLife {
     m.visible = false
     this.h.scene.add(m)
     this.bulge = m
+  }
+
+  /** The Scrapper on show, for Flux's shots (`sim/cameoDuel.ts`). */
+  get cameoBody(): CameoBody | null {
+    return this.cameo?.body ?? null
   }
 
   /** #224: the Scrapper by the Shield hall's way out (`ScrapperCameo`),
@@ -935,14 +944,9 @@ export class TutorialLife {
   private buildPod(resumed: boolean): void {
     const spec = this.h.map.cargoPod
     if (!spec) return
-    const parts = cargoPodParts()
-    const g = new Group()
-    const body = staticProp(parts.toon, parts.glow, toonVC(), glowVC(), 0.03)
-    g.add(body)
     const bm = new MeshBasicMaterial({ color: '#ff3048', toneMapped: false })
     this.own.push(bm)
-    const beacon = new Mesh(parts.beacon, bm)
-    g.add(beacon)
+    const { root: g, beacon } = buildCargoPod(toonVC(), glowVC(), bm)
     this.beacon = beacon
     g.traverse(o => { if (o instanceof Mesh) this.own.push(o.geometry) })
     g.position.set(spec.x, 0, spec.z)

@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Sal de su luz. Dispara al foco.',
       'puffer': '{enemy}. Reviéntala antes de que se hinche.',
       'mole': '{enemy}. Dale cuando salga del suelo.',
+      'bulwark': 'Este bloquea casi todos tus ataques a distancia. ¡Usa tu ingenio!',
       'elite': 'Anillo dorado. Élite. Cuidado.',
       'fire': 'Capa de fuego. El fuego le resbala.',
       'ice': 'Capa de hielo. El hielo le resbala.',

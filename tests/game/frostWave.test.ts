@@ -8,7 +8,7 @@ import { VOLT_REACH, VoltWave, voltFeet } from '@/game/fx/voltWave'
 import { WIND_REACH, WindWave, windFeet } from '@/game/fx/wind'
 import { MAGNET_REACH, MagnetWave, magnetFeet } from '@/game/fx/magnetWave'
 import { BREAKER, BREAKER_TALL, DRY_MAX, SWIRL_R, TIDE_REACH, TideWave } from '@/game/fx/tideWave'
-import { BURST_S, SCRAP_REACH, ScrapWave, WHIRL_OUT, scrapFeet } from '@/game/fx/scrapWave'
+import { BURST_S, FEET, SCRAP_REACH, ScrapWave, WHIRL_OUT, scrapFeet } from '@/game/fx/scrapWave'
 import { NeonWave } from '@/game/fx/neonWave'
 import { DrillWave } from '@/game/fx/drillWave'
 import { VexWave } from '@/game/fx/vexWave'
@@ -348,7 +348,7 @@ describe('the scrap', () => {
     // (12: his roar; to its very end)
     expect(SCRAP_REACH).toBeGreaterThan(12)
     expect(SCRAP_REACH).toBeGreaterThan(BOSSES.scrapper.blast.r)
-    for (const per of [0.4, 0.85]) {
+    for (const per of [0.4, FEET]) {
       const s = scrapFeet(per)
       for (let r = 2; r < SCRAP_REACH - 1; r += 1) {
         for (let k = 0; k < 24; k++) {
@@ -359,13 +359,13 @@ describe('the scrap', () => {
     }
   })
 
-  it('stays cheap: a wave of it under the triangles of two bosses, its ink included', () => {
+  it('stays cheap: a wave of it no more than one boss, its ink included', () => {
     const w = new ScrapWave()
     w.cast(0, 0, 12, 10)
     let n = 0
     w.root.children.find(c => c.visible)!.traverse(o => { const g = (o as Mesh).geometry; if (g) n += (g.index?.count ?? g.attributes.position!.count) / 3 })
     expect(n).toBeGreaterThan(2000)
-    expect(n).toBeLessThan(34000)
+    expect(n).toBeLessThan(14000)
   })
 
   it('flies round him while he whirls, inside where it hits, and falls after', () => {

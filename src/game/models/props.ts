@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, AdditiveBlending, Color, CylinderGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute, PlaneGeometry, CanvasTexture, SRGBColorSpace } from 'three'
 import { drawVexFace } from './street'
 import { buildEnemyRig, type EnemyColors } from './enemies'
-import { rcyl, rbox, torus, sph, ell, cap, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
+import { rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
 import { toonVC, glowVC, outlineMat, morphTwin } from './toon'
 import { PAL, RARITY_COLOR } from './palette'
 import type { Theme } from '../world/themes'
@@ -238,18 +238,18 @@ export const buildDoor = (theme: Theme, boss: boolean, approach: 1 | -1 = 1, cha
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
   for (const s of [-1, 1]) {
-    toon.push(xform(paint(rbox(w / 2 - 0.05, h, 0.34, 0.3), leaf.body), [s * (w / 4), h / 2, 0]))
+    toon.push(xform(paint(rbox(w / 2 - 0.05, h, 0.34, 0.3, 8, 6), leaf.body), [s * (w / 4), h / 2, 0]))
     // Chevron stripes on the leading edges (a challenge door's: gold bands)
     toon.push(paintBy(
-      xform(rbox(0.26, h - 0.3, 0.4, 0.3), [s * 0.16, h / 2, 0]),
+      xform(rbox(0.28, h - 0.3, 0.44, 0.3, 4, 12), [s * 0.16, h / 2, 0]),
       (_x, y) => (Math.floor(y * 2.6) & 1 ? leaf.stripe : leaf.trim)
     ))
-    toon.push(xform(paint(ell(0.36, 0.36, 0.08), leaf.disc), [s * (w / 4), h * 0.62, 0.18]))
-    toon.push(xform(paint(ell(0.36, 0.36, 0.08), leaf.disc), [s * (w / 4), h * 0.62, -0.18]))
-    glowG.push(
-      xform(paint(sph(0.12, 10, 8), leaf.glow), [s * (w / 4), h * 0.62, 0.24]),
-      xform(paint(sph(0.12, 10, 8), leaf.glow), [s * (w / 4), h * 0.62, -0.24])
-    )
+    // (Half domes: their backs are inside the leaf)
+    for (const f of [-1, 1]) {
+      const out: [number, number, number] = [f * Math.PI / 2, 0, 0]
+      toon.push(xform(paint(dome(0.36, Math.PI / 2, 14, 2), leaf.disc), [s * (w / 4), h * 0.62, f * 0.17], out, [1, 0.25, 1]))
+      glowG.push(xform(paint(dome(0.12, Math.PI / 2, 12, 2), leaf.glow), [s * (w / 4), h * 0.62, f * 0.24], out))
+    }
   }
   const leaves = assemble([partMorph(merge(toon))], [partMorph(merge(glowG))], 0.025)
   panels.push(leaves.root)
@@ -479,13 +479,13 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
   const slats = 6
   for (let k = 0; k < slats; k++) {
     const y = (k + 0.5) * (h / slats)
-    const slat = xform(rbox(w - 0.1, h / slats - 0.04, 0.5, 0.45), [0, y, 0])
+    const slat = xform(rbox(w - 0.1, h / slats - 0.04, 0.5, 0.45, k % 2 ? 16 : 8, 6), [0, y, 0])
     toon.push(k % 2 ? paintBy(slat, hazard(2.4)) : paint(slat, DANGER_STEEL))
   }
-  toon.push(xform(paint(ell(0.66, 0.66, 0.2), DANGER_BLACK), [0, h * 0.55, 0]))
+  toon.push(xform(paint(ell(0.66, 0.66, 0.2, 14, 6), DANGER_BLACK), [0, h * 0.55, 0]))
   const glowG = [
-    xform(paint(ell(0.5, 0.5, 0.12), PAL.glowRed), [0, h * 0.55, 0.28]),
-    xform(paint(ell(0.5, 0.5, 0.12), PAL.glowRed), [0, h * 0.55, -0.28])
+    xform(paint(ell(0.5, 0.5, 0.12, 12, 6), PAL.glowRed), [0, h * 0.55, 0.28]),
+    xform(paint(ell(0.5, 0.5, 0.12, 12, 6), PAL.glowRed), [0, h * 0.55, -0.28])
   ]
   const shutter = assemble(toon, glowG, 0.03)
   // (A material of its own: it blinks by its colour alone)
@@ -500,10 +500,10 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
   const frame: BufferGeometry[] = []
   const jx = w / 2 - 0.06
   for (const s of [-1, 1]) {
-    frame.push(paintBy(xform(rbox(0.36, h + 0.62, 0.96, 0.2), [s * jx, (h + 0.62) / 2, 0]), hazard(2.2, s)))
+    frame.push(paintBy(xform(rbox(0.36, h + 0.62, 0.96, 0.2, 8, 12), [s * jx, (h + 0.62) / 2, 0]), hazard(2.2, s)))
     frame.push(xform(paint(rcyl(0.2, 0.22, 0.05, 14), DANGER_BLACK), [s * jx, h + 0.73, 0]))
   }
-  frame.push(paintBy(xform(rbox(w + 0.5, 0.62, 1.0, 0.25), [0, h + 0.31, 0]), hazard(2.4)))
+  frame.push(paintBy(xform(rbox(w + 0.5, 0.62, 1.0, 0.25, 16, 6), [0, h + 0.31, 0]), hazard(2.4)))
   const az = approach * 0.52
   // The screen's housing: a dark bezel with a red rim, on two brackets.
   frame.push(xform(paint(rbox(1.72, 1.08, 0.16, 0.12, 4, 2), '#1a0a10'), [0, h + 0.62, az]))

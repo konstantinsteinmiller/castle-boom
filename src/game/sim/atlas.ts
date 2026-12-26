@@ -111,8 +111,9 @@ const prioOf = (l: AtlasLine): number =>
  */
 const CHATTER = /^(scan|arc|idle)\.|^(levelUp|hint\.levelUp|hint\.locator|hint\.upgrade)$/
 /** A scan Atlas should not sit on: a machine that is not what it seems, or
- *  one whose answer is not plain to see (a Searchlight Drone's light). */
-const IMPORTANT: ReadonlySet<string> = new Set(['scan.golem', 'scan.spotter'])
+ *  one whose answer is not plain to see (a Searchlight Drone's light, a
+ *  Bulwark's plates that swallow the shots). */
+const IMPORTANT: ReadonlySet<string> = new Set(['scan.golem', 'scan.spotter', 'scan.bulwark'])
 export const isChatter = (l: AtlasLine): boolean => CHATTER.test(l) && !IMPORTANT.has(l)
 
 /** Stage hints that warn of a danger as it happens: every mission, not once in a save. */

@@ -1,5 +1,5 @@
 import { Group, Mesh, type BufferGeometry, type Object3D } from 'three'
-import { buildBossRig, poseBoss } from '../../models/bosses'
+import { buildHoloBossRig, poseBoss } from '../../models/bosses'
 import { BOSSES } from '../../data/bosses'
 import { dropGeometry, merge, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
 import { buildCrate, type PropMesh } from '../../models/props'
@@ -12,6 +12,7 @@ import { CAMEO_CRATES, CAMEO_QUEUE_GAP, MASTER_LEVER, crateSpots, leverLean, lev
 import { leapTop } from '../scrapperCameo'
 import { PoseEase, poseLever, poseMasterScratch, posePanic } from '../../models/cameoPoses'
 import { CameoGait, walkEase } from '../cameoGait'
+import type { CameoBody } from '../cameoDuel'
 import { BOSS_GAIT } from '../../models/motion'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { PickupKind } from '../world'
@@ -32,7 +33,7 @@ import type { StageFeature } from '../stageFeatures'
  * where it is gone as it lands. A hook to chase it on to its arena, as the
  * Scrapper's is in the tutorial (#224).
  *
- * Pure scenery: nothing hits it and it hits nothing. The room's machines are
+ * It hits nothing, but Flux's shots find it (`sim/cameoDuel.ts`, #249). The room's machines are
  * held asleep while it is there (`Enemy.hold`) and let go as it leaps, so the
  * room's fight starts when the show ends. The machine stays, idle. Placed by
  * the stage (`Terrain.cameo`); appended last in the feature list (the
@@ -253,6 +254,7 @@ export class MasterCameo implements StageFeature {
   private readonly ease = new PoseEase()
 
   constructor(private readonly h: Host, private readonly c: CameoSpec, t: Terrain) {
+    this.found.boss = c.boss
     this.land = cameoLanding(h.map, h.nav, c)
     this.y0 = floorY(h.map, c.x, c.z)
     this.y1 = this.land ? floorY(h.map, this.land[0], this.land[1]) : this.y0
@@ -286,8 +288,8 @@ export class MasterCameo implements StageFeature {
       }
       this.crates.push({ p, x, z, ice, gone: false })
     })
-    // The Master.
-    this.rig = buildBossRig(c.boss)
+    // The Master, by his light sculpt on every device (`cameosReady`).
+    this.rig = buildHoloBossRig(c.boss)
     this.rig.root.scale.setScalar(BOSSES[c.boss].scale)
     this.gait = new CameoGait(BOSS_GAIT[c.boss]!, BOSSES[c.boss].speed, BOSSES[c.boss].scale)
     this.actor.add(this.rig.root)
@@ -303,8 +305,38 @@ export class MasterCameo implements StageFeature {
     this.pose(0)
   }
 
+  /** Struck: it lights up. */
+  private flash = 0
+
+  /** What a shot finds (`CameoDuel`); null once it is gone. */
+  get cameo(): CameoBody | null {
+    if (this.done) return null
+    const p = this.actor.position
+    const b = this.found
+    b.x = p.x
+    b.y = p.y
+    b.z = p.z
+    return b
+  }
+
+  private readonly found = {
+    boss: '', x: 0, y: 0, z: 0,
+    struck: () => { this.flash = 1 },
+    fall: (apart: (model: Object3D) => void) => {
+      if (this.done) return
+      // What is left of the supplies spills, his body falls apart.
+      this.crates.forEach((_, n) => this.burst(n, this.c.machine === 'press' ? '#ffb04a' : '#bfe9ff'))
+      apart(this.actor)
+      this.finish()
+    }
+  }
+
   update(dt: number, _time: number, p: ClimbBody, playing: boolean): void {
     if (this.done) return
+    if (this.flash > 0) {
+      this.flash = Math.max(0, this.flash - dt * 8)
+      this.rig.material.emissive.setScalar(this.flash * 0.5)
+    }
     this.hold()
     if (!playing) return
     if (!this.started) {

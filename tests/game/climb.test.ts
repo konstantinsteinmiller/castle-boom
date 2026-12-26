@@ -357,6 +357,8 @@ describe('the climb on the job board', () => {
     profile.world.bosses = []
     profile.tips = {}
     profile.quests.jobs = []
+    // (A save's seed is random, and the board may roll a second climb by itself)
+    profile.quests.jobSeed = 1
     profile.world.ngPlus = 0
     ensureJobs()
     // No board before the Flame Master (#120): the story comes first.

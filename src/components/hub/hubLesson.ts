@@ -4,14 +4,14 @@ import { behind } from '@/game/sim/adaptive'
 import { canOfferReward } from '@/use/useAdGate'
 import { storyFor } from '@/game/flow'
 import { upgradeCost } from '@/game/data/items'
-import { isUnlocked, unlockCount, type HubTab } from './hubUnlocks'
+import { isUnlocked, type HubTab } from './hubUnlocks'
 
 /**
  * ─── The upgrade tour (the Workshop's first visit) ───────────────────────────
  *
  * The Workshop is full of rows, prices and stats — too much to take in at
  * once. So the first time the player comes home with the Workshop open (it
- * unlocks after two finished missions, `hubUnlocks.ts`), a guide walks them
+ * unlocks with the tutorial, `hubUnlocks.ts`), a guide walks them
  * through the one loop that matters: bolts in, gear up. It never runs while
  * the Workshop is locked.
  *
@@ -39,7 +39,7 @@ const DONE_KEY = 'lesson:upgrade'
 const GRANT_KEY = 'lesson:upgradeGrant'
 
 /** A tab the player may open now (Missions and Flux always). */
-export const tabOpen = (id: HubTab): boolean => isUnlocked(id, unlockCount(profile))
+export const tabOpen = (id: HubTab): boolean => isUnlocked(id, profile)
 
 const openTab = ref<HubTab>('missions')
 /**

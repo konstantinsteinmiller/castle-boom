@@ -18,6 +18,7 @@ import { FIGURE_FACES } from '../models/hdFiles'
 import { BOSS_WARM_LEGACY, compileAhead } from '../engine/compileAhead'
 import type { GameMode } from '../engine/app'
 import { buildCityscape, CITY_BAKED, type Cityscape } from '../world/cityscape'
+import { inRoundRoom } from '../world/roundRoom'
 import { batchDoors, type DoorBatch } from '../models/doorBatch'
 import { buildMoltenCore, type MoltenCore } from '../models/moltenCore'
 import { weakSpotUnderRay } from '../data/weakspots'
@@ -42,7 +43,7 @@ import { getRenderer, fovForAspect } from '../engine/renderer'
 import type { Input } from '../engine/input'
 import { consumeEdges, touchFirst } from '../engine/input'
 import { generateMap, type MapData, type SecretSpec, CELL, WALL_H, pitKindOf } from '../world/levelGen'
-import { createSlicer, type Slice } from '../engine/slicer'
+import { createBuildSlicer, createSlicer, type Slice } from '../engine/slicer'
 import { botHook } from '../bot/hook'
 import { createNav, moveCircle, slipCorner, isSolidAt, hasLineOfSight, floorAt, findPath, smoothPath, type Nav, type Slab } from '../world/nav'
 import { buildSlideMarks } from '../fx/slideMarks'
@@ -152,6 +153,7 @@ import { killCamsEnabled, setKillCamsEnabled } from '@/use/useKillCam'
 import {
   BeamInCamera, beamInPose, newBeamInPose, padPlateLift, lensInBody, BEAM_IN_COLUMN, BEAM_IN_DROP, BEAM_IN_END, BEAM_IN_LAND, BEAM_IN_SKIP_AFTER
 } from './beamIn'
+import { CameoDuel, type CameoBody, type CameoDuelHost } from './cameoDuel'
 import { updateBoss, syncBossVisual, startBossIntro, BOSS_INTRO_T, bossRoomOf } from './bosses'
 import { nearCut } from '../fx/nearCut'
 import { WeaponSystem } from './weapons'
@@ -428,7 +430,7 @@ const LOW_HP_BEAT = 0.25
 export const CRANE_SUPPLY_HP = 0.75
 export const CRANE_SUPPLY_GAP = 18
 /** The machine kinds Atlas has a scan line for (`atlas.scan.<kind>`). */
-const SCAN_KINDS: ReadonlySet<string> = new Set(['hardhat', 'trooper', 'heli', 'hopper', 'roller', 'brute', 'turret', 'golem', 'polar', 'warden', 'hornet', 'stalker', 'spotter', 'puffer', 'mole'])
+const SCAN_KINDS: ReadonlySet<string> = new Set(['hardhat', 'trooper', 'heli', 'hopper', 'roller', 'brute', 'turret', 'golem', 'polar', 'warden', 'hornet', 'stalker', 'spotter', 'puffer', 'mole', 'bulwark'])
 /** The Blaze Master's hits on a first-timer's first run (× what they would be). */
 export const BLAZE_FIRST_DMG = 0.75
 
@@ -590,6 +592,9 @@ const LIFT_CULL_LEGACY = perfFlag('lift-legacy')
 /** Baseline arm (`?perf=backfill-legacy`): the staged level's rooms built
  *  from the landing on, back to back, each uploaded in one render (2.6.2). */
 const BACKFILL_LEGACY = perfFlag('backfill-legacy')
+/** Baseline arm (`?perf=arena-legacy`): the city, the rooms round it and its
+ *  own outside drawn from inside a round room too (3.1.1). */
+const ARENA_LEGACY = perfFlag('arena-legacy')
 /** Baseline arm (`?perf=doors-legacy`): every plain door its own four
  *  meshes, as before 2026-12-21 (`models/doorBatch.ts`). */
 const DOORS_LEGACY = perfFlag('doors-legacy')
@@ -1098,6 +1103,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
   /** The tutorial's golem, held up by its room's crane until Flux comes. */
   private golemDrop: { e: Enemy; crane: RoomCrane; falling: boolean; vy: number; yaw: number; t: number } | null = null
+  /** The crane that has yet to show itself (`stepCraneShow`). */
+  private craneShow: MapData['craneShow'] | null = null
   /** The tutorial's supply drops: when each crane may drop again (`time`). */
   private craneSupplyAt = new Map<RoomCrane, number>()
   /** Vex's Core Descent (`sim/coreDescent.ts`), in the Fortress only. */
@@ -1179,7 +1186,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    */
   static async create(setup: MissionSetup, input: Input, onProgress: (p01: number) => void = () => {}): Promise<Mission> {
     const m = new Mission(setup, input)
-    await m.build(createSlicer(12), onProgress)
+    await m.build(createBuildSlicer(12), onProgress)
     onProgress(1)
     return m
   }
@@ -2875,6 +2882,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.fx.riseRing(p.x, p.y + 0.1, p.z, '#ffd84a', 1.1, 26)
       pushHud({ t: 'flash', color: '#ffd84a', strength: 0.45 })
       pushHud({ t: 'toast', key: 'progress.levelUp', params: { n: profile.level }, color: '#ffd84a' })
+      // (Each level is a Skill Chip too: `chipsAvailable`)
+      pushHud({ t: 'chip', n: gained })
       playtest.levelReached(profile.level)
       // The Hard Hat's level-up act; it plays the sting as it starts.
       pushHud({ t: 'celebrate', kind: 'levelUp' })
@@ -3114,6 +3123,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    */
   private stepCraneSupply(): void {
     if (!this.setup.tutorial || hud.phase !== 'play' || this.combat.dead) return
+    this.stepCraneShow()
     const c = this.combat
     if (c.hp > c.maxHp * CRANE_SUPPLY_HP) return
     const p = this.player
@@ -3124,15 +3134,32 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       const at = this.supplySpot(cr)
       if (!at) continue
       this.craneSupplyAt.set(cr, this.time + CRANE_SUPPLY_GAP)
-      cr.dropLoad(at.x, at.z, at.y, () => {
-        const c = this.objects.addCrate(at.x, at.z, Math.random() * Math.PI, 'crate', at.y)
-        // Breaks to any shot (a hurt Flux needs no charged shot for it).
-        c.supply = true
-        c.soft = true
-        c.hp = 1
-      })
+      cr.dropLoad(at.x, at.z, at.y, () => this.standSupply(at.x, at.y, at.z))
       return
     }
+  }
+
+  /** A crane's supply crate stands on the floor now: any shot breaks it (a
+   *  hurt Flux needs no charged one for it). */
+  private standSupply(x: number, y: number, z: number): void {
+    const c = this.objects.addCrate(x, z, Math.random() * Math.PI, 'crate', y)
+    c.supply = true
+    c.soft = true
+    c.hp = 1
+  }
+
+  /** The crane that shows itself (`MapData.craneShow`): Flux is in its room,
+   *  and it rolls across his view and sets its crate down. Once. */
+  private stepCraneShow(): void {
+    const show = this.craneShow
+    if (!show || !fullyIn(this.map, show.room, this.player.x, this.player.z)) return
+    this.craneShow = null
+    const cr = this.roomCranes.find(c => c.spot.room === show.room)
+    if (!cr) return
+    cr.unpark()
+    const [x, z] = show.to
+    const y = floorAt(this.nav, x, z)
+    cr.dropLoad(x, z, y, () => this.standSupply(x, y, z), true)
   }
 
   /** Where a supply crate may land: open floor under the crane, in its room,
@@ -3186,7 +3213,51 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
   /** A stage's wall buttons (`sim/secrets.ts`, via `ClimbRun.shotStep`). */
   shotHitsStage(s: Shot): boolean {
-    return (this.climb?.shotStep(s) ?? false) || this.shotHitsDecor(s.px, s.py, s.pz, s.x, s.y, s.z, s.radius)
+    return (this.climb?.shotStep(s) ?? false) || this.cameoDuel.shot(s) || this.shotHitsDecor(s.px, s.py, s.pz, s.x, s.y, s.z, s.radius)
+  }
+
+  /** #249: the Master caught at work takes Flux's shots (`sim/cameoDuel.ts`). */
+  private cameoDuel = new CameoDuel(this.cameoHost())
+  private cameoHost(): CameoDuelHost {
+    const self = this
+    return {
+      get nav() { return self.nav },
+      get fx() { return self.fx },
+      get stats() { return self.stats },
+      get hitStop() { return self.hitStop },
+      set hitStop(v) { self.hitStop = v },
+      sfx: (n, x, z) => self.sfx(n, x, z),
+      shake: (a) => self.shake(a),
+      cameo: () => self.life?.cameoBody ?? self.climb?.cameo ?? null,
+      arenaBoss: () => self.bossStarted ? null : self.boss,
+      felled: (c, b) => self.cameoFelled(c, b)
+    }
+  }
+
+  /**
+   * Flux brought a Master down where he was only passing through: that was the
+   * boss fight. The boss of the arena is beaten here and now — his bolts, his
+   * XP, his weapon — and never enters it; the lesson room behind it is open.
+   */
+  private cameoFelled(c: CameoBody, b: Enemy): void {
+    const floor = Math.max(0, floorAt(this.nav, c.x, c.z, c.y))
+    b.x = b.px = c.x
+    b.z = b.pz = c.z
+    b.floor = floor
+    b.y = b.py = Math.max(0, c.y - floor)
+    // (The body that falls apart is the one Flux shot, not the one in the arena)
+    c.fall((model) => { this.fallApart(model, 12, 1.5) })
+    b.shattered = true
+    b.root.visible = false
+    b.shadow.visible = false
+    b.offstage = false
+    this.system.killEnemy(b)
+  }
+
+  /** The Thunder Arc on him (`WeaponHost.arcCameo`). */
+  arcCameo(range: number, dmg: number, weapon: string, color: string): { x: number; y: number; z: number } | null {
+    const p = this.player
+    return this.cameoDuel.arc(p.x, p.z, p.yaw, range, dmg, weapon, color)
   }
 
   /**
@@ -3232,7 +3303,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       else this.system.spawnPickup('hp', 0, x, y, z)
     } else if (drop === 'skillChip') {
       grantSkillChip()
-      pushHud({ t: 'toast', key: 'loot.skillChip', color: '#3cff9a' })
+      pushHud({ t: 'chip', n: 1 })
       sfx('loot')
       this.dirty = true
     } else {
@@ -3282,7 +3353,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.itemsFound.push(it)
       pushHud({ t: 'loot', item: it })
       grantSkillChip()
-      pushHud({ t: 'toast', key: 'loot.skillChip', color: '#3cff9a' })
+      pushHud({ t: 'chip', n: 1 })
       sfx('loot')
     } else if (prize === 'tank') {
       // The tutorial's gels (the Store room's free one, its secret's): the
@@ -3381,6 +3452,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       showCams: (c) => { hud.spyCams = c },
       craneLow: (room) => self.craneLow(room),
       shipAway: () => self.opening?.shipAway ?? true,
+      bossDown: () => self.boss?.state === 'dead',
       onCamCaught: (n) => playtest.spyCam(n)
     }, path, resumed)
   }
@@ -4819,6 +4891,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       else this.fireWeapon((q - 1) as 0 | 1)
     }
     this.system.update(dt)
+    this.cameoDuel.step()
     this.stepShatter(dt)
     if (first) this.stepLava()
     this.fx.update(dt)
@@ -5597,17 +5670,23 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /** `e` breaks into the parts of its own model, here and now (once). */
   private shatterEnemy(e: Enemy, power = 1): void {
     if (e.shattered || !e.root) return
+    e.root.scale.setScalar(e.elite ? 1.18 : 1)
+    if (!this.fallApart(e.root, e.boss ? 12 : 5, power)) return
+    e.shattered = true
+    e.root.visible = false
+  }
+
+  /** A model breaks into its parts where it stands (false: no scene to do it in). */
+  private fallApart(model: Object3D, blocks: number, power: number): boolean {
     if (!this.shatter) {
-      if (!this.scene || !this.nav) return
+      if (!this.scene || !this.nav) return false
       this.shatter = new Shatter(this.scene, {
         floorAt: (x, z, y) => floorAt(this.nav, x, z, y),
         solidAt: (x, z) => isSolidAt(this.nav, x, z)
       })
     }
-    e.root.scale.setScalar(e.elite ? 1.18 : 1)
-    this.shatter.burst(e.root, [], e.boss ? 12 : 5, { x: this.player.x, z: this.player.z }, power)
-    e.shattered = true
-    e.root.visible = false
+    this.shatter.burst(model, [], blocks, { x: this.player.x, z: this.player.z }, power)
+    return true
   }
 
   /** Per step: the pieces; a boss falls apart once its death throes end. */
@@ -6694,6 +6773,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     })
     this.decorTargets = decorTargets(plan.props, n => navOf[n]!)
     this.roomCranes = plan.cranes.map(s => new RoomCrane(this, s, this.theme))
+    this.craneShow = this.map.craneShow ?? null
+    const show = this.craneShow
+    if (show) this.roomCranes.find(c => c.spot.room === show.room)?.park(...show.from)
     // (Owner, 2026-12-15) A room crane never refills: a new crate popping
     // onto an empty hook out of nowhere read as bad design. Each holds the
     // one crate it starts with (a supply drop, `stepCraneSupply`, or a shot
@@ -7505,7 +7587,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.nav.pathBlock[d.cellJ * this.map.w + d.cellI] = 1
     this.shake(0.2)
     this.sfx('door', d.x, d.z)
-    pushHud({ t: 'toast', key: 'mission.bossDoor', color: '#ff7a7a' })
+    // (Beaten on the way: no Master behind it to announce)
+    if (this.boss?.state !== 'dead') pushHud({ t: 'toast', key: 'mission.bossDoor', color: '#ff7a7a' })
   }
 
   private updateDoors(dt: number): void {
@@ -7596,13 +7679,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /**
    * A machine in plain view: Atlas reads it the first time ever its kind is
    * seen (then an elite's gold ring, then an element coat: one line per
-   * sighting). Not in the tutorial (its lessons teach), not over a scene or
+   * sighting). Not in the tutorial (its lessons teach; but its Store room's
+   * Bulwark Droid is the first one ever met, and no lesson is about it), not over a scene or
    * another line (a late scan is noise). A scan is chatter: the director
    * may turn it down (another tip is waiting), and it comes another time.
    */
   private noteSighting(e: Enemy): void {
     const a = this.atlas
-    if (!a || e.boss || this.setup.tutorial || this.storyScene || a.line) return
+    if (!a || e.boss || (this.setup.tutorial && e.kind !== 'bulwark') || this.storyScene || a.line) return
     const lines: AtlasLine[] = []
     if (SCAN_KINDS.has(e.kind)) lines.push(`scan.${e.kind}` as AtlasLine)
     if (e.elite) lines.push('scan.elite')
@@ -7750,6 +7834,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // in full; every other map draws the rooms beyond the next door, and the
     // rooms seen over the walls, as shells (#perf-Analysis 2026-12-19).
     const wide = !!this.map.terrain?.clouds || SIGHT_LEGACY
+    // On a round room's floor (`roundRoom.ts`) its walls hide everything but
+    // what shows through its doors: not the city and its traffic, no room over
+    // the walls, not its own walls' backs (owner, 2026-12-26).
+    const shut = !ARENA_LEGACY && !overWalls && !cine && inRoundRoom(this.map, p.x, p.z)
+    this.city?.setShown(!shut)
+    lv.showOutside?.(!shut)
     if (here < 0 || overWalls || NO_PORTAL) {
       if (NO_PORTAL || SIGHT_LEGACY || here < 0 || this.debugCam) vis.fill(ROOM_FULL)
       else {
@@ -7792,7 +7882,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // Over the walls: the sky levels in full, every other map as shells.
       const over = wide ? ROOM_FULL : ROOM_SHELL
       const sight = this.sight
-      if (!pad) for (const from of [here, camHere]) {
+      // (Behind a shut door the next room's walls: they fill the notches of its leaves)
+      if (shut) for (const d of this.doors) {
+        const o = d.from === here ? d.to : d.to === here ? d.from : -1
+        if (o >= 0 && vis[o] === ROOM_HIDDEN && onScreen(o)) vis[o] = ROOM_SHELL
+      }
+      if (!pad && !shut) for (const from of [here, camHere]) {
         if (from < 0) continue
         for (const r of sight[from] ?? []) if (vis[r] === ROOM_HIDDEN && (SIGHT_LEGACY || onScreen(r))) vis[r] = over
       }
@@ -7823,7 +7918,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // round it was still drawn, so the doorway showed as a hole onto the sky
     // (the Charge room's way out, seen from the start pad, read as open).
     for (const d of this.doors) {
-      d.mesh.root.visible = vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN
+      d.mesh.root.visible = shut ? vis[d.from] === ROOM_FULL || vis[d.to] === ROOM_FULL
+        : vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN
       if (d.frame) d.frame.visible = d.mesh.root.visible
     }
     this.level.syncFrames?.()
@@ -7832,7 +7928,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const lift = this.chestLift
     if (lift && !LIFT_CULL_LEGACY) lift.show(vis[cellOwner(lift.x, lift.z)] === ROOM_FULL)
     for (const e of this.enemies) {
-      const alive = e.state !== 'dead' || e.deathT < 0.2
+      const alive = !e.shattered && (e.state !== 'dead' || e.deathT < 0.2)
       const away = Math.hypot(e.x - p.x, e.z - p.z)
       const near = away < far
       const o = cellOwner(e.x, e.z)
@@ -8270,7 +8366,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         this.city.bake(getRenderer(), px)
       }
     }
-    this.city?.update(this.time, cam.position)
+    this.city?.update(this.time, cam.position, _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)))
     this.city?.sinking(this.skySmoke)
 
     for (const e of this.enemies) {

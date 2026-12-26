@@ -5,13 +5,13 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { bossModelsReady, figuresIn, figuresReady, holoModelsReady, mastersIn, projectionReady } from '@/game/models/bossModels'
+import { bossModelsReady, cameosIn, cameosReady, figuresIn, figuresReady, holoModelsReady, mastersIn, projectionReady } from '@/game/models/bossModels'
 import { FIGURE_FACES, FIGURE_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from '@/game/models/hdFiles'
 import { Group, Scene, Vector3, type Mesh } from 'three'
 import { GATE_HOLO_H, HOLO_BOB, HOLO_LIFT, PAD_TOP, holoSpot } from '@/game/models/hubHall'
 import { GATE_DEPTH, GATE_HALF, HALL_END, POIS } from '@/game/world/hubLayout'
 import { VexHologram } from '@/game/fx/vexHologram'
-import { hasSmallRig, isHdBoss, useHdRig, useHoloRig, useSmallRig, type BossId } from '@/game/models/bosses'
+import { buildBossRig, buildHoloBossRig, hasSmallRig, isHdBoss, useHdRig, useHoloRig, useSmallRig, type BossId } from '@/game/models/bosses'
 import { buildMasterHolo } from '@/game/models/hubHolo'
 import { figureRig, useFigureRig } from '@/game/models/figureRigs'
 import { STEEL_HOUND } from '@/game/sim/miniBoss/steelHound'
@@ -376,6 +376,28 @@ describe('the Lab hall', () => {
       expect(isHdBoss(id), id).toBe(false)
       useHoloRig(id, null)
     }
+  })
+})
+
+describe('a Master caught at work in his level', () => {
+  it('is his light sculpt on a strong device too; the fight keeps the full one (owner, 2026-12-26)', async () => {
+    setDeviceTier('strong')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => answer(url.replace(/^\//, '').replace(/\?.*$/, ''))))
+    for (const [sector, tutorial, id] of [['scrapyard', true, 'scrapper'], ['cryo', false, 'frostMaster']] as const) {
+      expect(cameosIn(sector, tutorial)).toEqual([id])
+      await cameosReady(sector, tutorial)
+      await bossModelsReady([id])
+      const tris = (r: Rig): number => r.mesh.geometry.index!.count / 3
+      expect(tris(buildHoloBossRig(id)), id).toBeLessThan(10500)
+      expect(tris(buildBossRig(id)), id).toBeGreaterThan(tris(buildHoloBossRig(id)) * 1.8)
+      useHoloRig(id, null)
+      useHdRig(id, null)
+    }
+    // (His light file never comes in this file: a test above hangs it for good)
+    expect(cameosIn('blaze', false)).toEqual(['blazeMaster'])
+    // Nobody is at work in the others, nor in the Scrapyard's later missions
+    expect(cameosIn('volt', false)).toEqual([])
+    expect(cameosIn('scrapyard', false)).toEqual([])
   })
 })
 

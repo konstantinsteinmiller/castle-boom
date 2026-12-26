@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Keluar dari cahayanya. Tembak lampunya.',
       'puffer': '{enemy}. Letuskan sebelum mengembang.',
       'mole': '{enemy}. Hantam saat dia muncul.',
+      'bulwark': 'Yang ini menangkis hampir semua seranganmu dari jauh, ayo kreatif!',
       'elite': 'Lingkaran emas. Elit. Hati-hati.',
       'fire': 'Berlapis api. Api tak mempan.',
       'ice': 'Berlapis es. Es tak mempan.',

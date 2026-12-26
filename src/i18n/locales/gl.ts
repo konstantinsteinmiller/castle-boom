@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Sae da súa luz. Dispara ao foco.',
       'puffer': '{enemy}. Rebéntaa antes de que inche.',
       'mole': '{enemy}. Dálle cando saia do chan.',
+      'bulwark': 'Este bloquea case todos os teus ataques de lonxe, sé creativo!',
       'elite': 'Anel dourado. Elite. Coidado.',
       'fire': 'Capa de lume. O lume non lle fai nada.',
       'ice': 'Capa de xeo. O xeo non lle fai nada.',

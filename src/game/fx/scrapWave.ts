@@ -40,10 +40,10 @@ export const scrapPiece = (kind: number, rnd: () => number): Chunk => {
     for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) - (p.getX(i) > 0 ? 0.32 : 0))
     return [[g, pick(WOOD)]]
   }
-  // The corner of a crate: two boards and the post they are nailed to
+  // The corner of a crate: a board and the post it is nailed to
   if (kind === 1) {
     return [
-      [at(new BoxGeometry(0.7, 0.24, 0.08), 0.28, 0.18, 0.06), WOOD[0]], [at(new BoxGeometry(0.46, 0.24, 0.08), 0.16, -0.18, 0.06, 0, 0, 0.12), WOOD[1]],
+      [at(new BoxGeometry(0.7, 0.34, 0.08), 0.28, 0.1, 0.06, 0, 0, 0.08), pick(WOOD)],
       [at(new BoxGeometry(0.14, 0.86, 0.16), -0.06, 0, -0.04), TRIM]
     ]
   }
@@ -64,15 +64,18 @@ export const scrapPiece = (kind: number, rnd: () => number): Chunk => {
       const k = Math.round((Math.atan2(p.getX(i), p.getZ(i)) / (Math.PI * 2)) * 16 + 16) % 4
       if (k < 2) p.setXYZ(i, p.getX(i) * 0.74, p.getY(i), p.getZ(i) * 0.74)
     }
-    return [[g.toNonIndexed(), rnd() < 0.5 ? BRASS : METAL[0]], [new CylinderGeometry(0.15, 0.15, 0.26, 6), TRIM]]
+    return [[g.toNonIndexed(), rnd() < 0.5 ? BRASS : METAL[0]]]
   }
   if (kind === 4) return [[new CylinderGeometry(0.3, 0.3, 0.24, 6), pick(METAL)]]
-  return [[new CylinderGeometry(0.1, 0.1, 0.95, 7), pick(METAL)]]
+  return [[new CylinderGeometry(0.1, 0.1, 0.95, 5), pick(METAL)]]
 }
 /** How often each kind comes: wood before all, it is his crates that break. */
 const MIX = [0, 1, 2, 0, 3, 1, 0, 4, 2, 5, 0, 1] as const
 const scrap = (k: number, rnd: () => number): Chunk => scrapPiece(MIX[k % MIX.length]!, rnd)
 
+/** Pieces a square metre on a device that is not weak. (0.85 with rounder ones
+ *  was 25,000 triangles a wave, up to three at once: owner, 2026-12-26) */
+export const FEET = 0.55
 /** Where the wave's pieces lie, `per` a square metre: no gap to stand in. */
 export const scrapFeet = (per: number): Array<{ x: number; z: number; d: number }> => {
   const n = Math.round(Math.PI * SCRAP_REACH * SCRAP_REACH * per)
@@ -118,7 +121,7 @@ export class ScrapWave extends GroundWave {
   constructor() {
     const low = sceneQuality() === 'low'
     const rnd = noise(71)
-    const geo = pieces(scrapFeet(low ? 0.4 : 0.85).map(f => ({ foot: [f.x, f.z, f.d, rnd()] as const, size: 0.26 + rnd() * 0.28 })), 17, scrap)
+    const geo = pieces(scrapFeet(low ? 0.4 : FEET).map(f => ({ foot: [f.x, f.z, f.d, rnd()] as const, size: 0.26 + rnd() * 0.28 })), 17, scrap)
     const dust = dustRoll(low)
     const uniforms = (): Record<string, IUniform> => ({ uFront: { value: 0 }, uReach: { value: SCRAP_REACH }, uWake: { value: 1 } })
     super(geo, () => [

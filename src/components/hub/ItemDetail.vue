@@ -15,7 +15,7 @@
       span.delta(v-if="compare && delta !== 0" :class="delta > 0 ? 'up' : 'down'") {{ delta > 0 ? '▲' : '▼' }}{{ Math.abs(delta) }}
     ul.affixes
       li.implicit(v-if="base?.implicit") {{ affixText(base.implicit) }}
-      li(v-for="(a, i) in item.affixes" :key="i") {{ affixText(a) }}
+      li(v-for="(a, i) in item.affixes" :key="i") {{ affixText({ id: a.id, v: affixValue(item, a) }) }}
       li.none(v-if="!base?.implicit && !item.affixes.length") {{ t('gear.noAffixes') }}
     //- What switching to this piece would change, every stat, gains first (#197).
     div.vs(v-if="chips.length") {{ t('loot.vsEquipped') }}
@@ -29,7 +29,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
-import { BASE_BY_ID, mainStat, type Item, type Affix } from '@/game/data/items'
+import { affixValue, BASE_BY_ID, mainStat, type Item, type Affix } from '@/game/data/items'
 import { RARITY_COLOR } from '@/game/models/palette'
 import { compareItems } from '@/game/data/itemCompare'
 import { SLOT_ICON, formatAffix, formatStatDelta } from './gearFormat'

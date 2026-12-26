@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Kom ud af lyset. Skyd lampen.',
       'puffer': '{enemy}. Spræng den, før den svulmer.',
       'mole': '{enemy}. Ram den, når den dukker op.',
+      'bulwark': 'Den her blokerer de fleste af dine angreb på afstand, vær kreativ!',
       'elite': 'Guldring. Elite. Forsigtig.',
       'fire': 'Ildbelagt. Ild bider ikke på den.',
       'ice': 'Isbelagt. Is bider ikke på den.',

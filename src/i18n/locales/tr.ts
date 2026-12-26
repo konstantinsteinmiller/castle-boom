@@ -867,6 +867,7 @@ export default {
       'spotter': '{enemy}. Işığından çık. Lambayı vur.',
       'puffer': '{enemy}. Şişmeden patlat.',
       'mole': '{enemy}. Yüzeye çıkınca vur.',
+      'bulwark': 'Bu, uzaktan saldırılarının çoğunu engelliyor, yaratıcı ol!',
       'elite': 'Altın halka. Elit. Dikkatli ol.',
       'fire': 'Ateş kaplı. Ateş işlemez.',
       'ice': 'Buz kaplı. Buz işlemez.',

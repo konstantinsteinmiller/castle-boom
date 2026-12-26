@@ -21,6 +21,7 @@ import { PLAYER_R, ACCEL } from './constants'
 import type { EncounterTable } from './spawn'
 import type { AtlasLine } from './atlas'
 import { buildStageFeatures, AtlasCue, type StageFeature, type MoveMod } from './stageFeatures'
+import type { CameoBody } from './cameoDuel'
 
 /**
  * ─── The climb at run time ───────────────────────────────────────────────────
@@ -591,6 +592,12 @@ export class ClimbRun {
   shotStep(s: Shot): boolean {
     for (const f of this.features) if (f.shot?.(s)) return true
     return false
+  }
+
+  /** The Core Master on show on this stage (`sim/cameoDuel.ts`), or null. */
+  get cameo(): CameoBody | null {
+    for (const f of this.features) if (f.cameo) return f.cameo
+    return null
   }
 
   /** A feature has the body (a rail cart): the stick waits. */

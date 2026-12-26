@@ -50,6 +50,8 @@ import { cine, cineLive, resetCine, setGateHandler, setSkipHandler, skipHold } f
 import { consumeResetGate } from '../state/resetMarker'
 import { holdProgress, stepHold } from './holdSkip'
 import { sceneQuality, type SceneQuality } from '../engine/quality'
+import { noteIntroPace } from '../engine/sceneTier'
+import { ladderHeadStart } from '../engine/qualityLadder'
 import { buildAtlas, animateAtlas } from '../models/atlas'
 import { poseStreetFlux, newStreetFlux, DASH_RUN, D1_AT } from './streetFlux'
 import { Shatter } from '../fx/shatter'
@@ -362,6 +364,8 @@ export class IntroMode implements GameMode {
   t = 0
   private started = false
   private ended = false
+  /** Its frame times (ms): how this device copes (`noteIntroPace`). */
+  private readonly pace: number[] = []
   /** The start gate is up and the film's opening plays behind it, silent and
    *  looping (#Event-Analysis P1, 2026-12-08: ~30 % of fresh sessions never
    *  pressed a gate over a dark backdrop). The press starts it from the top. */
@@ -748,6 +752,7 @@ export class IntroMode implements GameMode {
   private end(skipped: boolean): void {
     if (this.ended) return
     this.ended = true
+    if (!this.opts.replay && noteIntroPace(this.pace)) ladderHeadStart()
     if (skipped) stopVoice()
     cine.skip = false
     cine.vex = ''
@@ -897,6 +902,7 @@ export class IntroMode implements GameMode {
   render(alpha: number, dt: number): void {
     this.frameDt = dt
     const live = this.started || this.preview
+    if (this.started && !this.ended && dt > 0) this.pace.push(dt * 1000)
     const t = this.ended || !this.started ? this.t : Math.min(INTRO_END, this.t + alpha * STEP)
     const shot = SHOTS[shotIndexAt(t)]!.id
     // The valley opens it (its set and the cut-in's first); the lab's from

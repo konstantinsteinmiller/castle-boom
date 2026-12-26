@@ -324,6 +324,7 @@ export const TONES: Readonly<Record<string, Tone>> = {
   'atlas.scan.spotter': 'neutral',
   'atlas.scan.puffer': 'neutral',
   'atlas.scan.mole': 'neutral',
+  'atlas.scan.bulwark': 'neutral',
   'atlas.scan.elite': 'neutral',
   'atlas.scan.fire': 'neutral',
   'atlas.scan.ice': 'neutral',

@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Ieși din lumina lui. Trage în lampă.',
       'puffer': '{enemy}. Sparge-o înainte să se umfle.',
       'mole': '{enemy}. Lovește-o când iese.',
+      'bulwark': 'Ăsta blochează majoritatea atacurilor tale de la distanță, fii creativ!',
       'elite': 'Inel auriu. Elită. Ai grijă.',
       'fire': 'Înveliș de foc. Focul nu-i face nimic.',
       'ice': 'Înveliș de gheață. Gheața nu-i face nimic.',

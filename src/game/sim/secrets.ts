@@ -1,10 +1,10 @@
-import type { Group, Mesh, MeshBasicMaterial, Object3D } from 'three'
+import { Color, type Group, type Mesh, type MeshBasicMaterial, type Object3D } from 'three'
 import { CELL, Cell, type SecretSpec, type Terrain } from '../world/levelGen'
 import { BUTTON_Y, secretDoorFace } from '../world/stages/builder'
 import {
   buildButton, buildPanel, buildKeyFrame, buildPrize, buildLightShaft, iconGeometry, setLamp, blinkRepairKit,
   buildSequencePanel, buildMapPanel, buildBeamLamp, buildBeamTarget, buildMirror, buildFloorPlate, buildBeamLeg, beamMaterial,
-  BUTTON_R, DIM, LAMP, MIRROR_R, type LampMesh, type MirrorMesh
+  BUTTON_R, DIM, LAMP, LIGHT_ON, MIRROR_R, type LampMesh, type MirrorMesh
 } from '../models/secretProps'
 import type { ClimbBody, ClimbHost } from './climb'
 import type { StageFeature, StageRun } from './stageFeatures'
@@ -70,6 +70,12 @@ const SOLVED_BLINK = 1.4
 const FLASH_T = 0.18
 /** A wrong shot's (a stray step's) blink on the panel (s). */
 const MISS_T = 0.6
+/** The first secret of the tutorial calls once: Flux has walked into its room
+ *  (GREET_IN s ago, so he looks about him by then), and its buttons light up
+ *  and fade, one long blink (s). */
+const GREET_IN = 0.7
+export const GREET_T = 0.9
+const GREET_LAMP = new Color()
 /** A sequence panel's running light: a step (s), and the dark beats after
  *  the last step before it runs again. */
 const CHASE_STEP = 0.45
@@ -277,6 +283,8 @@ interface SecretRt {
   solved: boolean
   taken: boolean
   hinted: boolean
+  /** The call's clock (s, `GREET_T`): below 0 it waits; null: no call (left). */
+  greet: number | null
   /** Solved blink left (s); the sink's progress 0..1 (−1: not started). */
   blink: number
   sink: number
@@ -420,7 +428,7 @@ export class SecretsFeature implements StageFeature {
         spec, n, state: initialState(spec), buttons, flash: new Float32Array(pieces),
         hintAt: Float32Array.from(spots.flatMap(s => [s.x, s.z, s.floor])),
         panel: panel.lamps, wall, wallH, prize, shaft: shaft.root, shaftMat: shaft.mat, fx, fz,
-        solved: false, taken: false, hinted: false, blink: 0, sink: -1, miss: 0, chase: 0,
+        solved: false, taken: false, hinted: false, greet: spec.greets ? -GREET_IN : null, blink: 0, sink: -1, miss: 0, chase: 0,
         lamp, mirrors, turn: new Float32Array(mirrors.length), legs, beam: [], beamMats, plates, on: -1
       }
       for (let i = 0; i < mirrors.length; i++) mirrors[i]!.pivot.rotation.y = mirrorYaw(rt.state[i]!)
@@ -518,7 +526,9 @@ export class SecretsFeature implements StageFeature {
     }
     const v = rt.state[i]!
     if (kind === 'lights') {
-      setLamp(m.lampMat, v ? LAMP.on : LAMP.off, 1, w)
+      const call = !v && rt.greet !== null && rt.greet > 0 ? Math.sin(rt.greet / GREET_T * Math.PI) : 0
+      if (call > 0) setLamp(m.lampMat, GREET_LAMP.copy(LAMP.off).lerp(LAMP.on, call), 1, w)
+      else setLamp(m.lampMat, v ? LAMP.on : LAMP.off, 1, w)
       m.icon.visible = false
     } else if (kind === 'color' || kind === 'sequence') {
       // (A sequence's buttons are its colours at rest: the panel keeps the score.)
@@ -715,11 +725,28 @@ export class SecretsFeature implements StageFeature {
     h.say('secret.solved')
   }
 
+  /** The one blink as Flux first walks into the room (`SecretSpec.greets`). */
+  private greet(rt: SecretRt, dt: number, p: ClimbBody): void {
+    const was = rt.greet!
+    if (rt.solved) { rt.greet = null; return }
+    const map = this.host.map
+    if (was <= -GREET_IN && map.room[Math.floor(p.z / CELL) * map.w + Math.floor(p.x / CELL)] !== rt.spec.room) return
+    rt.greet = was + dt
+    if (rt.greet <= 0) return
+    if (was <= 0) for (const b of rt.spec.buttons) {
+      this.host.fx.emit({ x: b.x + b.nx * 0.2, y: b.y, z: b.z + b.nz * 0.2, color: LIGHT_ON, size: 0.7, sizeEnd: 1.9, life: GREET_T })
+      this.host.sfx('relayChime', b.x, b.z)
+    }
+    if (rt.greet >= GREET_T) rt.greet = null
+    for (let i = 0; i < rt.buttons.length; i++) this.paintButton(rt, i)
+  }
+
   // ─── Per step ──────────────────────────────────────────────────────────────
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
     for (const rt of this.list) {
       if (!rt.hinted && !rt.solved && playing) this.hint(rt, p)
+      if (rt.greet !== null && playing) this.greet(rt, dt, p)
       const kind = rt.spec.kind
       if (kind === 'tiles' && !rt.solved && playing) this.walk(rt, p)
       let paint = false
@@ -866,6 +893,7 @@ export class SecretsFeature implements StageFeature {
       }
       const f = typeof e.f === 'number' ? e.f : 0
       rt.hinted = (f & 4) !== 0
+      if (rt.hinted || rt.solved) rt.greet = null
       rt.taken = (f & 2) !== 0
       if (f & 1) {
         rt.solved = true

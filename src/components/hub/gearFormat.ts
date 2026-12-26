@@ -17,6 +17,28 @@ export const formatAffix = (t: (k: string, p?: Record<string, unknown>) => strin
   return t(`affix.${a.id}`, { v: `+${v}` })
 }
 
+type T = (k: string, p?: Record<string, unknown>) => string
+
+/** A stat's bare name ("Damage", "critical chance"), out of its affix line. */
+export const statName = (t: T, key: StatKey): string =>
+  key === 'damage' || key === 'armor' ? t(`gear.${key}`) : t(`affix.${key}`, { v: '' }).replace(/\s+/g, ' ').trim()
+
+/** Two values of one stat, before and after an upgrade, and the gain between
+ *  them: with as many decimals as it takes for the two to differ. */
+export const formatGain = (key: StatKey, from: number, to: number, locale = 'en'): { from: string; to: string; gain: string } => {
+  const pct = PERCENT.includes(key as AffixId)
+  const show = (v: number, d: number): string => {
+    if (!pct) return `${Math.round(v)}`
+    return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: d, numberingSystem: 'latn' }).format(v)
+  }
+  let d = 1
+  while (pct && d < 3 && (show(from, d) === show(to, d) || show(to - from, d) === show(0, d))) d++
+  return { from: show(from, d), to: show(to, d), gain: `+${show(to - from, d)}` }
+}
+
+/** The icon beside a stat. */
+export const STAT_ICON: Partial<Record<StatKey, GameIconName>> = { damage: 'buster', armor: 'armor' }
+
 /** A stat CHANGE, signed: "+3 armor", "−2% critical chance". The main stats
  *  read as their affix twins (`affix.armor`, `affix.damage`). */
 export const formatStatDelta = (t: (k: string, p?: Record<string, unknown>) => string, key: StatKey, delta: number, locale = 'en'): string => {

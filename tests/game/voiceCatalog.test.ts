@@ -101,7 +101,8 @@ describe('the voice catalog', () => {
       expect(scenes.has(l.scene), l.key).toBe(true)
       expect(l.direction[0] && l.direction[1], l.key).toBeTruthy()
       expect(l.max, l.key).toBeGreaterThan(0.2)
-      expect(l.max, l.key).toBeLessThanOrEqual(3.5)
+      // (The owner's own sentence for the Bulwark, 2026-12-26, is the long one)
+      expect(l.max, l.key).toBeLessThanOrEqual(l.key === 'atlas.scan.bulwark' ? 4.4 : 3.5)
     }
   })
 

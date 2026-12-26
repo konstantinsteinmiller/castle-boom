@@ -16,6 +16,7 @@
 import { deviceClass } from '@/use/deviceProfile'
 import { sceneQuality } from './quality'
 import { touchFirst } from './input'
+import { perfFlag } from '@/use/perfVariants'
 
 const param = (name: string): string | null => {
   try { return new URLSearchParams(window.location.search).get(name) } catch { return null }
@@ -65,6 +66,33 @@ export const deviceTier = (): DeviceTier => {
 }
 /** Test seam. */
 export const setDeviceTier = (v: DeviceTier | null): void => { tier = v }
+
+/**
+ * The intro ran slower than this (median, fps): the device is slow whatever
+ * its GPU is called. A laptop's Iris Xe on a 2x screen, "strong" by name,
+ * showed the first level at 12-18 fps (Poki, 2026-12-26).
+ */
+export const SLOW_INTRO_FPS = 24
+/** Fewer frames than this say nothing (a film skipped at once). */
+const INTRO_FRAMES_MIN = 12
+let slowIntro = false
+/** The intro is over: its frame times (ms). Returns whether it was slow. */
+export const noteIntroPace = (ms: readonly number[]): boolean => {
+  if (ms.length < INTRO_FRAMES_MIN) return slowIntro
+  const a = [...ms].sort((x, y) => x - y)
+  slowIntro = 1000 / a[a.length >> 1]! < SLOW_INTRO_FPS
+  return slowIntro
+}
+/** Test seam. */
+export const setSlowIntro = (v: boolean): void => { slowIntro = v }
+
+/**
+ * Dr. Vex's warship over the tutorial (owner, 2026-12-26: none of it on weak
+ * devices): not on a weak device, nor on one whose intro just ran slowly. The
+ * drones it would drop beam in instead. `?perf=ship-weak-legacy`: always.
+ */
+const SHIP_WEAK_LEGACY = perfFlag('ship-weak-legacy')
+export const tutorialShipOn = (): boolean => SHIP_WEAK_LEGACY || (deviceTier() !== 'weak' && !slowIntro)
 
 /**
  * The red hero's duel with a Steel Hound in the tutorial's round hall (#236):

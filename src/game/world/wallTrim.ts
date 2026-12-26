@@ -68,6 +68,49 @@ export const wallTrim = (
   return out
 }
 
+/**
+ * A full build's rails, every device's walls (owner, 2026-12-26: 240,000
+ * triangles in one view, 97,000 of them the trim of two rooms): the cap along
+ * the top, the skirting along the foot and, with `storey`, a rail at every
+ * storey. One piece a wall, not one a cell with its two round ends (140
+ * triangles every 3 m for the cap alone). The ends stand in the corner posts.
+ */
+export const wallRails = (
+  walls: readonly InkWall[], keep: (owner: number) => boolean,
+  colors: { trim: string; pilaster: string; wallLow: string }, storey: number | null = null, snowy = false
+): Map<number, BufferGeometry[]> => {
+  const mine = walls.filter(w => !w.soft && keep(w.owner))
+  const out = new Map<number, BufferGeometry[]>()
+  /** Rails along the walls `at` gives heights for, `off` m into the room. */
+  const lay = (at: (w: InkWall) => number[], off: number, make: (len: number) => BufferGeometry, turn = true): void => {
+    for (const { w, len, y0 } of joinRuns(mine.flatMap(w => at(w).map(y => ({ w, y0: y, y1: y }))))) {
+      const L = Math.hypot(w.bx - w.ax, w.bz - w.az)
+      const alongX = Math.abs(w.nz) > 0.5
+      const x = w.ax + (w.bx - w.ax) / L * len / 2 + w.nx * off
+      const z = w.az + (w.bz - w.az) / L * len / 2 + w.nz * off
+      const r: V3 = turn ? (alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]) : (alongX ? [0, Math.PI / 2, 0] : [0, 0, 0])
+      const l = out.get(w.owner) ?? []
+      l.push(xform(make(len), [x, y0, z], r))
+      out.set(w.owner, l)
+    }
+  }
+  lay(w => [w.top], 0, len => paint(cap(0.2, len - 0.4, 10, 1), colors.trim))
+  if (snowy) lay(w => [w.top + 0.2], 0, len => paint(rbox(0.62, 0.26, len + 0.1, 0.45, 8, 4), '#f7fcff'), false)
+  lay(w => (w.foot === null ? [] : [w.foot + 0.14]), 0.06, len => paint(cap(0.13, len - 0.3, 8, 1), colors.wallLow))
+  if (storey) {
+    lay(w => {
+      const n = Math.max(1, Math.ceil((w.top - w.low) / storey - 0.05))
+      return Array.from({ length: n - 1 }, (_, m) => w.low + (w.top - w.low) * (m + 1) / n)
+    }, 0.08, len => paint(cap(0.1, len - 0.3, 8, 1), colors.pilaster))
+  }
+  return out
+}
+
+/** A corner post `h` m tall (centred) and its ball. The post is an open tube:
+ *  its ends are in the floor and in the ball. */
+export const postGeo = (h: number): BufferGeometry => tube(0.3, 0.3, h, 12)
+export const postBall = (): BufferGeometry => sph(0.34, 12, 6)
+
 /** A merged mesh whose tail, from index `from` on, is a light build's trim. */
 export interface TrimRange { geo: BufferGeometry; from: number }
 

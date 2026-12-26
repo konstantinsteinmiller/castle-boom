@@ -70,6 +70,9 @@ export interface CraneSpot {
   /** The rails' height (on the walls' tops) and the floor under them (m). */
   y: number
   floor: number
+  /** Extra cable (m): over a round room's taller walls, so that its crate
+   *  hangs where any crane's does. */
+  cable?: number
   /** What hangs on its hook while it idles. */
   carry: 'crate' | 'claw' | 'none'
   /** Where the girders stand on a wall (#216): the crane's local u of each
@@ -491,8 +494,9 @@ const planDecorFull = (map: MapData, sector: SectorId, t: Terrain): DecorPlan =>
         if (wallBeyond(room.x0, j, -1, 0)) posts.plus.push(u)
       }
     }
+    const cable = map.round?.some(q => q.room === r) ? Math.max(0, (t.wallTop[r] ?? 0) - floor - 5) : 0
     return {
-      room: r, alongX, x0: room.x0 * CELL, z0: room.z0 * CELL, x1: (room.x0 + room.w) * CELL, z1: (room.z0 + room.h) * CELL,
+      ...(cable ? { cable } : {}), room: r, alongX, x0: room.x0 * CELL, z0: room.z0 * CELL, x1: (room.x0 + room.w) * CELL, z1: (room.z0 + room.h) * CELL,
       y: (t.wallTop[r] ?? floor + 5) + 0.36 + RAIL_POST_H, floor, carry: sector === 'magnet' ? 'claw' : 'crate', posts
     }
   }

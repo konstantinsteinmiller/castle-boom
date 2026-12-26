@@ -4,10 +4,11 @@
 // delivery.
 import { describe, expect, it } from 'vitest'
 import { Group } from 'three'
-import { RoomCrane, type RoomCraneHost } from '@/game/sim/roomCrane'
+import { RoomCrane, SHOW_TRAVEL, type RoomCraneHost } from '@/game/sim/roomCrane'
 import { THEMES } from '@/game/world/themes'
 import { planDecor, type CraneSpot } from '@/game/world/decor'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
+import { createNav, isSolidAt } from '@/game/world/nav'
 import { EYE_H, PITCH_MAX } from '@/game/sim/constants'
 
 const spot = (carry: CraneSpot['carry']): CraneSpot =>
@@ -68,6 +69,38 @@ describe('a room crane\'s hanging crate', () => {
     delivering.deliver(new Group(), 8, 6, 0, 1.15)
     for (let k = 0; k < 60 * 60; k++) delivering.update(1 / 60, k / 60)
     expect(delivering.loadAt()).toBeNull()
+  })
+
+  // (Owner, 2026-12-26) The tutorial's first crane was "hard to notice at
+  // all": as Flux walks in it rolls to the far side and sets its crate down.
+  it('the training pad\'s crane shows its crate all the way across, to open floor by the wall opposite', () => {
+    for (const seed of [1, 2, 3, 7]) {
+      const map = generateWakeUpCall(seed)
+      const show = map.craneShow!
+      const sp = planDecor(map, 'scrapyard').cranes.find(c => c.room === show.room)!
+      expect(sp.carry, `seed ${seed}`).toBe('crate')
+      const host = makeHost()
+      const blinks: Array<{ x: number; z: number }> = []
+      host.fx = { ...host.fx, emit: (o: { x: number; z: number }) => { blinks.push({ x: o.x, z: o.z }) } } as unknown as RoomCraneHost['fx']
+      const c = new RoomCrane(host, sp, THEMES.scrapyard)
+      expect(c.covers(...show.from)).toBe(true)
+      expect(c.covers(...show.to)).toBe(true)
+      expect(Math.hypot(show.from[0] - show.to[0], show.from[1] - show.to[1])).toBeGreaterThan(8)
+      const nav = createNav(map)
+      for (let a = 0; a < 8; a++) expect(isSolidAt(nav, show.to[0] + Math.cos(a * Math.PI / 4) * 0.8, show.to[1] + Math.sin(a * Math.PI / 4) * 0.8)).toBe(false)
+      c.park(...show.from)
+      for (let k = 0; k < 600; k++) c.update(1 / 60, k / 60)
+      c.unpark()
+      let landed = -1
+      expect(c.dropLoad(show.to[0], show.to[1], 0, () => { landed = 1 }, true)).toBe(true)
+      let t = 0
+      for (; landed < 0 && t < 10; t += 1 / 60) c.update(1 / 60, t)
+      expect(t).toBeGreaterThan(SHOW_TRAVEL)
+      expect(t).toBeLessThan(SHOW_TRAVEL + 1.5)
+      // It blinks and clacks on the way, from the one side to the other.
+      expect(host.sounds.filter(n => n === 'trapClick').length).toBeGreaterThanOrEqual(5)
+      expect(Math.hypot(blinks[0]!.x - blinks.at(-1)!.x, blinks[0]!.z - blinks.at(-1)!.z)).toBeGreaterThan(5)
+    }
   })
 
   it('a crane with nothing on its hook has nothing to hit', () => {

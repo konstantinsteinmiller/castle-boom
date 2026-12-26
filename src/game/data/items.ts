@@ -147,12 +147,28 @@ export const rollItem = (seed: number, ilvl: number, opts: { rarity?: Rarity; sl
   return { id: newItemId(), base: base.id, slot: base.slot, rarity, ilvl, upg: 0, affixes }
 }
 
-/** The item's main stat (damage for busters, armour for armour). */
+/** What one Workshop upgrade adds, as a share of the un-upgraded stat. */
+export const UPG_GAIN = 0.08
+
+/** The item's main stat (damage for busters, armour for armour). Every
+ *  upgrade adds at least 1: a starter helmet used to go from 4 to 4. */
 export const mainStat = (it: Item): number => {
   const b = BASE_BY_ID[it.base]
-  if (!b) return 0
-  return Math.round(b.main * lvlScale(it.ilvl) * RARITY_MUL[it.rarity] * (1 + it.upg * 0.08))
+  if (!b || !b.main) return 0
+  const raw = b.main * lvlScale(it.ilvl) * RARITY_MUL[it.rarity]
+  return Math.max(Math.round(raw * (1 + it.upg * UPG_GAIN)), Math.round(raw) + it.upg)
 }
+
+/** What a rolled affix gives now. A chip has no main stat, so its affixes grow
+ *  with its upgrades (until 2026-12-26 a chip's upgrades cost bolts and gave
+ *  nothing); on every other piece they stay as rolled. */
+export const affixValue = (it: Item, a: Affix): number => {
+  if (it.slot !== 'chip' || !it.upg) return a.v
+  const v = a.v * (1 + it.upg * UPG_GAIN)
+  return FLAT_AFFIX.has(a.id) ? Math.max(Math.round(v), Math.round(a.v) + it.upg) : v
+}
+/** The affixes counted in whole points; the rest are shares. */
+const FLAT_AFFIX: ReadonlySet<AffixId> = new Set<AffixId>(['hp', 'armor', 'we', 'power'])
 
 /** Rough power rating for sorting / comparisons in the UI. */
 export const itemPower = (it: Item): number => {

@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Uit zijn licht. Schiet op de lamp.',
       'puffer': '{enemy}. Knal hem stuk voor hij opzwelt.',
       'mole': '{enemy}. Raak hem als hij opduikt.',
+      'bulwark': 'Deze blokt de meeste aanvallen van een afstand, wees creatief!',
       'elite': 'Gouden ring. Elite. Voorzichtig.',
       'fire': 'Vuurcoating. Vuur deert hem niet.',
       'ice': 'IJscoating. IJs deert hem niet.',

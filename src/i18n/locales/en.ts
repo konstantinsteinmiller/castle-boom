@@ -972,6 +972,7 @@ export default {
       'spotter': '{enemy}. Leave its light. Shoot the lamp.',
       'puffer': '{enemy}. Pop it before it swells.',
       'mole': '{enemy}. Hit it when it pops up.',
+      'bulwark': 'This one blocks most of your attacks from afar, get creative!',
       'elite': 'Gold ring. Elite. Careful.',
       'fire': 'Fire-coated. It shrugs off fire.',
       'ice': 'Ice-coated. It shrugs off ice.',

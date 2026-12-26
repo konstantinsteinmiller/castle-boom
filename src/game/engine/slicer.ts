@@ -34,14 +34,41 @@ export const yieldToBrowser = (): Promise<void> => {
   })
 }
 
+/** The slice while a loading screen hides the game (ms): only its bar and its
+ *  little game have to keep up, so the build takes most of every turn. */
+export const COVERED_SLICE_MS = 32
+/** Behind a scene that is slow by itself, a level's build takes this share of
+ *  a frame's time (ms at most): at 5 fps the usual 12 ms between two frames of
+ *  200 were a twentieth of the time, and the whole build still lay ahead when
+ *  the player skipped the intro (Poki, 2026-12-26). */
+export const SLOW_FRAME_MS = 45
+export const SLOW_SHARE = 0.5
+export const SLOW_SLICE_MAX = 80
+let covered = false
+let paceMs = 0
+let roomMs = 0
+const room = (): void => {
+  roomMs = Math.max(covered ? COVERED_SLICE_MS : 0, !covered && paceMs > SLOW_FRAME_MS ? Math.min(SLOW_SLICE_MAX, paceMs * SLOW_SHARE) : 0)
+}
+/** A loading screen is up (true): a level's build may take longer turns. */
+export const setSliceRoom = (on: boolean): void => { covered = on; room() }
+/** The scene's frame time now (ms, smoothed; 0: no say). */
+export const setSlicePace = (ms: number): void => { paceMs = ms; room() }
+
 /**
  * A slice gate: returns nothing (keep going) while the budget lasts, and a
  * promise that yields once it is spent. Call it often; it is one clock read.
  */
-export const createSlicer = (budgetMs = 12): Slice => {
+export const createSlicer = (budgetMs = 12): Slice => gate(() => budgetMs)
+
+/** The gate for a level built behind a loading screen or the intro: longer
+ *  turns while nobody would feel them (`setSliceRoom`, `setSlicePace`). */
+export const createBuildSlicer = (budgetMs = 12): Slice => gate(() => budgetMs > roomMs ? budgetMs : roomMs)
+
+const gate = (budget: () => number): Slice => {
   let start = performance.now()
   return () => {
-    if (performance.now() - start < budgetMs) return
+    if (performance.now() - start < budget()) return
     return yieldToBrowser().then(() => { start = performance.now() })
   }
 }

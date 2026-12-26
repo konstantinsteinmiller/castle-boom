@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Ra khỏi vùng sáng. Bắn vào đèn.',
       'puffer': '{enemy}. Bắn nổ trước khi nó phồng.',
       'mole': '{enemy}. Bắn khi nó trồi lên.',
+      'bulwark': 'Con này chặn hầu hết đòn tấn công từ xa của bạn, sáng tạo lên nào!',
       'elite': 'Vòng vàng. Tinh anh. Cẩn thận.',
       'fire': 'Phủ lửa. Lửa không ăn thua.',
       'ice': 'Phủ băng. Băng không ăn thua.',

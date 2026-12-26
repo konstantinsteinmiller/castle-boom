@@ -1,4 +1,5 @@
 import type { Profile } from '@/game/state/profile'
+import type { BossId } from '@/game/models/bosses'
 
 /**
  * ─── The lab's menus open one at a time ──────────────────────────────────────
@@ -9,12 +10,12 @@ import type { Profile } from '@/game/state/profile'
  * missions (the tutorial counts; deaths and retreats do not):
  *
  *   missions, hero  → always
- *   workshop        → 2
- *   circuits        → 3
+ *   workshop        → 1   (home from the tutorial; owner, 2026-12-26: was 2)
+ *   circuits        → the Blaze Master is beaten (was: 3 missions)
  *   leaderboard     → 4   (the top-bar pill)
  *
- * A locked menu stays on screen, dimmed, with a lock and a hint that says how
- * many missions are left (`HubScreen.vue`). The settings cog is never locked,
+ * A locked menu stays on screen, dimmed, with a lock and a hint that says what
+ * opens it (`HubScreen.vue`, `lockHint`). The settings cog is never locked,
  * and the level, XP and Bolts are status, not menus.
  *
  * Everything here is pure: it reads a profile and returns an answer. The
@@ -26,20 +27,21 @@ export type HubTab = 'missions' | 'hero' | 'circuits' | 'workshop'
 export type HubMenu = HubTab | 'leaderboard'
 
 /** The unlock table, in the order the menus open. */
-export const HUB_UNLOCKS: ReadonlyArray<{ id: HubMenu; need: number }> = [
+export const HUB_UNLOCKS: ReadonlyArray<{ id: HubMenu; need: number; boss?: BossId }> = [
   { id: 'missions', need: 0 },
   { id: 'hero', need: 0 },
-  { id: 'workshop', need: 2 },
-  { id: 'circuits', need: 3 },
+  { id: 'workshop', need: 1 },
+  { id: 'circuits', need: 2, boss: 'blazeMaster' },
   { id: 'leaderboard', need: 4 }
 ]
 
-/** Missions a menu needs finished before it opens. */
+/** Missions a menu needs finished before it opens (0: open from the start). */
 export const needFor = (id: HubMenu): number => HUB_UNLOCKS.find(m => m.id === id)?.need ?? 0
 /** The count at which every menu is open. */
 export const ALL_OPEN = Math.max(...HUB_UNLOCKS.map(m => m.need))
 
-export const isUnlocked = (id: HubMenu, finished: number): boolean => finished >= needFor(id)
+/** The Core Master whose fall opens a menu, if it waits for one. */
+export const bossFor = (id: HubMenu): BossId | undefined => HUB_UNLOCKS.find(m => m.id === id)?.boss
 /** How many more missions a locked menu waits for (0 once it is open). */
 export const missionsLeft = (id: HubMenu, finished: number): number => Math.max(0, needFor(id) - finished)
 
@@ -99,15 +101,36 @@ export const unlockFloor = (p: UnlockProfile): number => {
 /** The count the menus unlock by. */
 export const unlockCount = (p: UnlockProfile): number => Math.max(finishedMissions(p), unlockFloor(p))
 
+/** Whether a menu is open for this player. One that waits for a Master's fall
+ *  stays open for good once it was (a save from when missions opened it, a
+ *  New Game+ whose Masters stand again). */
+export const isUnlocked = (id: HubMenu, p: UnlockProfile): boolean => {
+  const boss = bossFor(id)
+  if (!boss) return unlockCount(p) >= needFor(id)
+  return unlockFloor(p) >= ALL_OPEN || p.world.bosses.includes(boss) || !!p.tips[unlockedTip(id)] || !!p.tips[openedTip(id)]
+}
+
+/** What opens a locked menu, in the player's words. */
+export const lockHint = (t: (key: string, params: Record<string, unknown>, n?: number) => string, id: HubMenu, p: UnlockProfile): string => {
+  const boss = bossFor(id)
+  if (boss) return t('circuits.requiresBoss', { name: t(`boss.${boss}`, {}) })
+  const n = missionsLeft(id, unlockCount(p))
+  return t('hub.unlock.hint', { n }, n)
+}
+/** A locked menu's spoken name: `name` and what opens it. */
+export const lockAria = (t: (key: string, params: Record<string, unknown>, n?: number) => string, id: HubMenu, name: string, p: UnlockProfile): string => {
+  if (bossFor(id)) return `${name}: ${lockHint(t, id, p)}`
+  const n = missionsLeft(id, unlockCount(p))
+  return t('hub.unlock.aria', { name, n }, n)
+}
+
 /** Open now, announced, and not opened since: it wears the "new" badge. */
 export const isFresh = (p: UnlockProfile, id: HubMenu): boolean =>
-  isUnlocked(id, unlockCount(p)) && !!p.tips[unlockedTip(id)] && !p.tips[openedTip(id)]
+  isUnlocked(id, p) && !!p.tips[unlockedTip(id)] && !p.tips[openedTip(id)]
 
 /** Menus (of `ids`) that are open and whose unlock has not been announced yet. */
-export const toAnnounce = (p: UnlockProfile, ids: readonly HubMenu[]): HubMenu[] => {
-  const n = unlockCount(p)
-  return ids.filter(id => needFor(id) > 0 && isUnlocked(id, n) && !p.tips[unlockedTip(id)])
-}
+export const toAnnounce = (p: UnlockProfile, ids: readonly HubMenu[]): HubMenu[] =>
+  ids.filter(id => needFor(id) > 0 && isUnlocked(id, p) && !p.tips[unlockedTip(id)])
 
 // ─── The lock hint's spot ────────────────────────────────────────────────────
 

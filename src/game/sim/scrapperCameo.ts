@@ -1,5 +1,5 @@
 import { Group, Quaternion, type Mesh, type Object3D, type Scene } from 'three'
-import { buildBossRig, isHdBoss, poseBoss } from '../models/bosses'
+import { buildHoloBossRig, hasHoloRig, isHdBoss, poseBoss } from '../models/bosses'
 import { dropGeometry, pose, type Rig } from '../models/kit'
 import { buildCrate, type PropMesh } from '../models/props'
 import { makeBlobShadow } from '../fx/markers'
@@ -7,6 +7,7 @@ import { THEMES } from '../world/themes'
 import type { Particles } from '../fx/particles'
 import type { PickupKind } from './world'
 import { CameoGait } from './cameoGait'
+import type { CameoBody } from './cameoDuel'
 import { BOSS_GAIT, smoothstep } from '../models/motion'
 import { BOSSES } from '../data/bosses'
 
@@ -23,8 +24,8 @@ import { BOSSES } from '../data/bosses'
  * the next room, where it is gone the moment it lands (a thud through the
  * wall). A hook, to pull the player on through the level (owner, 2026-12-16).
  *
- * Pure scenery: it is no machine (nothing hits it, it hits nothing, it holds
- * no door), so it cannot be fought here. Everything it builds it disposes.
+ * It is no machine (it hits nothing, it holds no door), but Flux's shots find
+ * it (`sim/cameoDuel.ts`, #249). Everything it builds it disposes.
  */
 
 /** The beats (s from Flux's first step in): the crates broken one by one,
@@ -108,7 +109,7 @@ const SCRATCH_EASE = 0.22
  *  The sculpt does it with a tip of its magnet, the hammer being in the other
  *  fist: an arm pose searched on the model itself, so the tip lies on the dome
  *  and nothing goes through anything (tests/game/scrapperSculpt.test.ts). */
-export const poseScratch = (rig: Rig, t: number, k = 1, sculpted = isHdBoss('scrapper')): void => {
+export const poseScratch = (rig: Rig, t: number, k = 1, sculpted = isHdBoss('scrapper') || hasHoloRig('scrapper')): void => {
   if (k < 1) for (const n in rig.bones) _idle.set(n, (_idle.get(n) ?? new Quaternion()).copy(rig.bones[n]!.quaternion))
   scratch(rig, t, sculpted)
   if (k < 1) for (const n in rig.bones) rig.bones[n]!.quaternion.slerpQuaternions(_idle.get(n)!, _q.copy(rig.bones[n]!.quaternion), k)
@@ -163,7 +164,8 @@ export class ScrapperCameo {
     this.layout = cameoLayout(exit, nx, nz, cx, cz)
     this.to = land(this.layout.aim[0], this.layout.aim[1])
     this.top = leapTop(this.layout.boss, this.to, wallH, solid)
-    this.rig = buildBossRig('scrapper')
+    // (The light sculpt on every device: `cameosReady`)
+    this.rig = buildHoloBossRig('scrapper')
     this.root.add(this.rig.root)
     const [bx, bz] = this.layout.boss
     this.root.position.set(bx, 0, bz)
@@ -193,6 +195,36 @@ export class ScrapperCameo {
     this.started = true
   }
 
+  /** Struck: it lights up (it fades in `update`). */
+  private flash = 0
+  private glow(dt: number): void {
+    if (this.flash <= 0) return
+    this.flash = Math.max(0, this.flash - dt * 8)
+    this.rig.material.emissive.setScalar(this.flash * 0.5)
+  }
+
+  /** What a shot finds (`CameoDuel`); null once it is gone. */
+  get body(): CameoBody | null {
+    if (this.done) return null
+    const p = this.root.position
+    const b = this.found
+    b.x = p.x
+    b.y = p.y
+    b.z = p.z
+    return b
+  }
+
+  private readonly found = {
+    boss: 'scrapper', x: 0, y: 0, z: 0,
+    struck: () => { this.flash = 1 },
+    fall: (apart: (model: Object3D) => void) => {
+      if (this.done) return
+      for (let n = 0; n < this.crates.length; n++) this.smash(n)
+      apart(this.root)
+      this.dispose()
+    }
+  }
+
   /** Where it comes down, past the wall. */
   get landing(): readonly [number, number] {
     return this.to
@@ -201,6 +233,7 @@ export class ScrapperCameo {
   /** One step; `px`, `pz` where Flux is. Before `start`, it stands by its crates. */
   update(dt: number, px: number, pz: number): void {
     if (this.done) return
+    this.glow(dt)
     if (!this.started) {
       this.idleT += dt
       this.gait.step(this.root.position.x, this.root.position.z, this.yaw, dt)

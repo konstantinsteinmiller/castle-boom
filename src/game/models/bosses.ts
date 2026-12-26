@@ -311,7 +311,9 @@ export const hasSmallRig = (id: BossId): boolean => smallRigs.has(id)
 export const buildSmallBossRig = (id: BossId): Rig => smallRigs.get(id)?.() ?? drawnBossRig(id)
 
 /** The Lab hall's holograms: ten of them at once, see-through and in one colour,
- *  so always the light sculpts, whatever the device (owner, 2026-12-23). */
+ *  so always the light sculpts, whatever the device (owner, 2026-12-23). The
+ *  Masters caught at work in a level (their cameos) are the same: seen from
+ *  across a room for a few seconds, 15,000 triangles less (owner, 2026-12-26). */
 const holoRigs = new Map<BossId, () => Rig>()
 export const useHoloRig = (id: BossId, build: (() => Rig) | null): void => {
   if (build) holoRigs.set(id, build)

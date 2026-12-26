@@ -1,5 +1,6 @@
 import type { Object3D } from 'three'
 import { buildGantryCrane, HOOK_DROP, type GantryCrane } from '../models/gantryCrane'
+import { deviceTier } from '../engine/sceneTier'
 import { buildCrate } from '../models/props'
 import type { CraneSpot } from '../world/decor'
 import type { Theme } from '../world/themes'
@@ -30,6 +31,10 @@ export interface RoomCraneHost {
 
 /** Rolling to a spot (s), and the fall's pull (m/s²). */
 const TRAVEL = 1.3
+/** A shown delivery (`dropLoad`'s `show`): slow enough to be followed by eye,
+ *  an amber blink and a clack off the trolley every SHOW_BEAT s. */
+export const SHOW_TRAVEL = 2.4
+const SHOW_BEAT = 0.4
 export const CRANE_G = 22
 /** The idle wander: a new spot every IDLE_EVERY..+IDLE_JITTER s. */
 const IDLE_EVERY = 7
@@ -49,6 +54,9 @@ interface Delivery {
   groundY: number
   height: number
   onLand?: () => void
+  /** How long the way there takes (s), and whether it says so (`dropLoad`). */
+  travel: number
+  show: boolean
   t: number
   from: { u: number; v: number }
   to: { u: number; v: number }
@@ -76,6 +84,8 @@ export class RoomCrane {
   private wanderT = 2
   private wander = { from: { u: 0, v: 0 }, to: { u: 0, v: 0 }, t: 1 }
   private readonly tipY: number
+  /** The cable out while it idles (m). */
+  private readonly rest: number
 
   constructor(private readonly host: RoomCraneHost, readonly spot: CraneSpot, private readonly theme: Theme) {
     this.alongX = spot.alongX
@@ -85,14 +95,15 @@ export class RoomCrane {
     const span = spot.alongX ? spot.z1 - spot.z0 : spot.x1 - spot.x0
     // The girders run along the walls' tops: on the wall slab's middle (the
     // room's edge, 0.1 out), over the corners (#216).
-    this.crane = buildGantryCrane(len + 0.4, span + 0.2, spot.carry === 'claw' ? 'claw' : 'none', spot.posts)
+    this.crane = buildGantryCrane(len + 0.4, span + 0.2, spot.carry === 'claw' ? 'claw' : 'none', spot.posts, deviceTier() !== 'strong')
+    this.rest = HOOK_DROP + (spot.cable ?? 0)
     const r = this.crane.root
     r.position.set(this.cx, spot.y, this.cz)
     // Local x along the rails: turned onto z when they run that way.
     r.rotation.y = spot.alongX ? 0 : -Math.PI / 2
     host.propParent(this.cx, this.cz).add(r)
     // The hook tip's height over the rails at rest (its local y chain).
-    this.tipY = spot.y + 0.9 - HOOK_DROP - 0.34
+    this.tipY = spot.y + 0.9 - this.rest - 0.34
     if (spot.carry === 'crate') {
       this.idleLoad = buildCrate(theme).root
       this.crane.hookTip.add(this.idleLoad)
@@ -167,8 +178,10 @@ export class RoomCrane {
    * the real, breakable crate there in its place (the carried one is only
    * its look in flight: no solid, no target, while it swings overhead).
    * False when it has no crate to drop right now.
+   * `show`: the tutorial's first crane, which players walked under without
+   * a look up: slower, blinking and clacking all the way.
    */
-  dropLoad(x: number, z: number, groundY: number, onLand: () => void): boolean {
+  dropLoad(x: number, z: number, groundY: number, onLand: () => void, show = false): boolean {
     if (!this.canDrop) return false
     const obj = buildCrate(this.theme).root
     this.host.propParent(x, z).add(obj)
@@ -182,7 +195,7 @@ export class RoomCrane {
       this.host.sfx('bonk', x, z)
       obj.removeFromParent()
       onLand()
-    })
+    }, show)
     return true
   }
 
@@ -223,7 +236,7 @@ export class RoomCrane {
    * it rides under the hook while the crane rolls over, then falls and lands
    * where it stands. `onLand` once it is down.
    */
-  deliver(obj: Object3D, x: number, z: number, groundY: number, height: number, onLand?: () => void): void {
+  deliver(obj: Object3D, x: number, z: number, groundY: number, height: number, onLand?: () => void, show = false): void {
     this.parked = false
     // The crane hands its own crate down: the hook is empty after the
     // delivery (2026-12-15: it used to hide its crate while it carried and
@@ -231,7 +244,7 @@ export class RoomCrane {
     this.emptyHook()
     if (this.idleLoad) this.idleLoad.visible = false
     this.job = {
-      obj, x, z, groundY, height, onLand, t: 0, from: { u: this.crane.u, v: this.crane.v }, to: this.uv(x, z),
+      obj, x, z, groundY, height, onLand, show, travel: show ? SHOW_TRAVEL : TRAVEL, t: 0, from: { u: this.crane.u, v: this.crane.v }, to: this.uv(x, z),
       falling: false, y: this.tipY - height - 0.02, vy: 0
     }
     obj.position.set(this.hookAt().x, this.tipY - height - 0.02, this.hookAt().z)
@@ -246,16 +259,21 @@ export class RoomCrane {
       else if (this.refillT <= 0) this.refillT = 0.5
     }
     // (Still while it holds the golem, which hangs where it was hung)
-    c.setDrop(HOOK_DROP + (this.parked ? 0 : Math.sin(time * 0.7 + this.cx) * 0.05))
+    c.setDrop(this.rest + (this.parked ? 0 : Math.sin(time * 0.7 + this.cx) * 0.05))
     const j = this.job
     if (j) {
       if (!j.falling) {
+        const beat = Math.floor(j.t / SHOW_BEAT)
         j.t += dt
-        const k = Math.min(1, j.t / TRAVEL)
+        const k = Math.min(1, j.t / j.travel)
         const e = k * k * (3 - 2 * k)
         c.at(j.from.u + (j.to.u - j.from.u) * e, j.from.v + (j.to.v - j.from.v) * e)
         const h = this.hookAt()
         j.obj.position.set(h.x, j.y, h.z)
+        if (j.show && Math.floor(j.t / SHOW_BEAT) !== beat) {
+          this.host.fx.emit({ x: h.x, y: h.y + 0.5, z: h.z, color: '#ffb52e', size: 1.5, sizeEnd: 0.3, life: 0.3 })
+          this.host.sfx('trapClick', h.x, h.z)
+        }
         if (k >= 1) {
           j.falling = true
           this.host.sfx('alert', j.x, j.z)

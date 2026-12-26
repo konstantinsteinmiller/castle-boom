@@ -4,7 +4,7 @@
 // is drawn only while the lens is above the walls.
 
 import { describe, expect, it } from 'vitest'
-import { BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Mesh, type BufferGeometry } from 'three'
+import { BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Mesh, type BufferGeometry, Box3, PerspectiveCamera, Vector3 } from 'three'
 import { generateMap, WALL_H } from '@/game/world/levelGen'
 import { generateStage } from '@/game/world/stages'
 import { THEMES } from '@/game/world/themes'
@@ -111,8 +111,53 @@ describe('the skyline, merged and culled', () => {
     stage.stream(Infinity)
     stage.update(1, { x: 0, y: 1.4, z: 0 })
     stage.root.traverse((o) => {
-      if (o.name === 'skyline') expect((o as Mesh).geometry.drawRange.count).toBe((o as Mesh).geometry.index!.count)
+      // (Listed twice over, `sliceSkyline`)
+      if (o.name === 'skyline') expect((o as Mesh).geometry.drawRange.count).toBe((o as Mesh).geometry.index!.count / 2)
     })
     stage.dispose()
   })
+
+  it('draws the slices a camera looks at, whichever way it turns: every triangle in view, far fewer than all', async () => {
+    const stage = await buildCityscape(generateStage('blaze', 3), THEMES.blaze, undefined, 'full', false)
+    stage.stream(Infinity)
+    const sky: Mesh[] = []
+    stage.root.traverse((o) => { if (o.name === 'skyline') sky.push(o as Mesh) })
+    expect(sky.length).toBeGreaterThan(0)
+    const cam = new PerspectiveCamera(60, 16 / 9, 0.1, 5000)
+    cam.rotation.order = 'YXZ'
+    const mid = new Box3().setFromObject(sky[0]!).getCenter(new Vector3())
+    const v = new Vector3()
+    let drawn = 0
+    let whole = 0
+    for (let k = 0; k < 24; k++) {
+      cam.position.set(mid.x + (k % 5 - 2) * 9, 1.5, mid.z + (k % 3 - 1) * 14)
+      cam.rotation.set([0, 0.4, 1.2, -0.3][k % 4]!, k * Math.PI / 12, 0)
+      cam.updateMatrixWorld()
+      for (const m of sky) {
+        m.updateMatrixWorld()
+        m.onBeforeRender(null as never, null as never, cam, null as never, null as never, null as never)
+        const g = m.geometry
+        const pos = g.getAttribute('position')
+        const n = g.index!.count / 2
+        const from = g.drawRange.start
+        const to = from + g.drawRange.count
+        expect(to).toBeLessThanOrEqual(n * 2)
+        expect(g.drawRange.count).toBeLessThanOrEqual(n)
+        if (k % 4 === 0) { drawn += g.drawRange.count; whole += n }
+        // Any corner on screen: its triangle is in the run (in one of its two places)
+        let missed = 0
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(pos, g.index!.getX(i))
+          // (The ground's middle lies under the level)
+          if (Math.hypot(v.x - mid.x, v.z - mid.z) < 3) continue
+          v.project(cam)
+          if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue
+          if (!((i >= from && i < to) || (i + n >= from && i + n < to))) missed++
+        }
+        expect(missed).toBe(0)
+      }
+    }
+    expect(drawn / whole).toBeLessThan(0.55)
+    stage.dispose()
+  }, 30000)
 })

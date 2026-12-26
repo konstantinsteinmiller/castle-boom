@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Izađi iz njegova svjetla. Pucaj u lampu.',
       'puffer': '{enemy}. Raznesi je prije nego nabubri.',
       'mole': '{enemy}. Pogodi je kad izroni.',
+      'bulwark': 'Ovaj blokira većinu tvojih napada izdaleka, budi kreativan!',
       'elite': 'Zlatni prsten. Elita. Oprezno.',
       'fire': 'Vatreni premaz. Vatra ne djeluje.',
       'ice': 'Ledeni premaz. Led ne djeluje.',

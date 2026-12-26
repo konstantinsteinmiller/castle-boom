@@ -1,4 +1,4 @@
-import { behindCurve } from '../roundRoom'
+import { behindCurve, ROUND_WALL } from '../roundRoom'
 import {
   CELL, Cell, Ramp, cellCenter, type MapData, type Room, type RoomRole, type Door, type Terrain, type SectionKind,
   type Ladder, type Lift, type Crusher, type RollerLane, type Checkpoint, type RewardSpot, type FoePost,
@@ -821,7 +821,7 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
         lo = Math.min(lo, b.floor[k]!)
       }
     }
-    wallTop.push(b.sections[id] === 'arena' ? ARENA_WALL : hi + WALL_OVER)
+    wallTop.push(b.sections[id] === 'arena' ? ARENA_WALL : b.round.some(q => q.room === id) ? lo + ROUND_WALL : hi + WALL_OVER)
     pitBottom.push(lo - PIT_DEPTH)
   })
 

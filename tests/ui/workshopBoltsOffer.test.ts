@@ -74,3 +74,32 @@ describe('the Workshop bolts offers', () => {
     }
   })
 })
+
+describe('what the upgrade button raises', () => {
+  const gains = (wr: VueWrapper) => wr.findAll('.gain').map(g => g.text())
+  it('names the stat, its value now and after, and the gain, and lights it up once bought', async () => {
+    setup(0, 1e9, true)
+    const b = profile.inv.items.find(i => i.slot === 'buster')!
+    b.ilvl = 1
+    const wr = await open()
+    expect(gains(wr)).toEqual(['Damage1011+1'])
+    expect(wr.find('.landed').exists()).toBe(false)
+    await wr.get('.upgrade').trigger('click')
+    expect(b.upg).toBe(1)
+    expect(gains(wr)).toEqual(['Damage1112+1'])
+    expect(wr.find('.landed').exists()).toBe(true)
+  })
+
+  it('a chip: its own bonuses', async () => {
+    setup(0, 1e9, true)
+    profile.inv.items.push({ id: 'c', base: 'chip_logic', slot: 'chip', rarity: 'standard', ilvl: 1, upg: 0, affixes: [{ id: 'crit', v: 0.03 }] })
+    const wr = await open()
+    await wr.findAll('.row').at(-1)!.trigger('click')
+    expect(gains(wr)).toEqual(['critical chance3%3.2%+0.2%'])
+  })
+
+  it('fully upgraded: nothing more is promised', async () => {
+    setup(10, 1e9, true)
+    expect(gains(await open())).toEqual([])
+  })
+})

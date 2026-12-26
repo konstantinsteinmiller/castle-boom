@@ -621,47 +621,58 @@ export const halfThickness = (geo: BufferGeometry): Float32Array => {
   const n = pos.count
   const out = new Float32Array(n)
   if (!nor) return out
-  // Unique positions only: the seams of a merged part repeat them.
+  // Unique positions only: the seams of a merged part repeat them. (Plain
+  // arrays: the double loop below is a tenth of a level's whole build.)
+  const P = new Float64Array(n * 3)
+  const N = new Float64Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    P[i * 3] = pos.getX(i)
+    P[i * 3 + 1] = pos.getY(i)
+    P[i * 3 + 2] = pos.getZ(i)
+    N[i * 3] = nor.getX(i)
+    N[i * 3 + 1] = nor.getY(i)
+    N[i * 3 + 2] = nor.getZ(i)
+  }
+  const at = new Int32Array(n)
+  const U = new Float64Array(n * 3)
   const keyOf = new Map<string, number>()
-  const ux: number[] = []
-  const uy: number[] = []
-  const uz: number[] = []
+  let m = 0
   for (let i = 0; i < n; i++) {
-    const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`
-    if (keyOf.has(k)) continue
-    keyOf.set(k, ux.length)
-    ux.push(pos.getX(i))
-    uy.push(pos.getY(i))
-    uz.push(pos.getZ(i))
-  }
-  const m = ux.length
-  for (let i = 0; i < n; i++) {
-    const px = pos.getX(i)
-    const py = pos.getY(i)
-    const pz = pos.getZ(i)
-    const nx = nor.getX(i)
-    const ny = nor.getY(i)
-    const nz = nor.getZ(i)
-    let best = Infinity
-    for (let j = 0; j < m; j++) {
-      const dx = px - ux[j]!
-      const dy = py - uy[j]!
-      const dz = pz - uz[j]!
-      const along = dx * nx + dy * ny + dz * nz
-      if (along <= 1e-5 || along >= best) continue
-      const side2 = dx * dx + dy * dy + dz * dz - along * along
-      // Within a cone of ~35° around the inward line.
-      if (side2 <= along * along * 0.5) best = along
+    const k = `${Math.round(P[i * 3]! * 1e4)},${Math.round(P[i * 3 + 1]! * 1e4)},${Math.round(P[i * 3 + 2]! * 1e4)}`
+    let q = keyOf.get(k)
+    if (q === undefined) {
+      q = m++
+      keyOf.set(k, q)
+      U[q * 3] = P[i * 3]!
+      U[q * 3 + 1] = P[i * 3 + 1]!
+      U[q * 3 + 2] = P[i * 3 + 2]!
     }
-    out[i] = Number.isFinite(best) ? best / 2 : 0
+    at[i] = q
   }
+  const end = m * 3
   // Copies of one position (a seam) must slide alike, or the hull cracks open
   // along the seam: each takes the thinnest of them.
   const thin = new Float32Array(m).fill(Infinity)
-  const at = new Int32Array(n)
   for (let i = 0; i < n; i++) {
-    at[i] = keyOf.get(`${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`)!
-    thin[at[i]!] = Math.min(thin[at[i]!]!, out[i]!)
+    const px = P[i * 3]!
+    const py = P[i * 3 + 1]!
+    const pz = P[i * 3 + 2]!
+    const nx = N[i * 3]!
+    const ny = N[i * 3 + 1]!
+    const nz = N[i * 3 + 2]!
+    let best = Infinity
+    for (let j = 0; j < end; j += 3) {
+      const dx = px - U[j]!
+      const dy = py - U[j + 1]!
+      const dz = pz - U[j + 2]!
+      const along = dx * nx + dy * ny + dz * nz
+      if (along <= 1e-5 || along >= best) continue
+      // Within a cone of ~35° around the inward line.
+      if (dx * dx + dy * dy + dz * dz <= along * along * 1.5) best = along
+    }
+    const h = best < Infinity ? best / 2 : 0
+    const q = at[i]!
+    if (h < thin[q]!) thin[q] = h
   }
   for (let i = 0; i < n; i++) out[i] = thin[at[i]!]!
   return out

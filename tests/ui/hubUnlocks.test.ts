@@ -2,8 +2,8 @@
 // ─── The lab's stations open one at a time ───────────────────────────────────
 //
 // Every lab menu was open from the first visit, which was a lot to take in
-// after one mission. Now the Workshop opens after two finished missions,
-// Circuits after three and the leaderboard after four (`hubUnlocks.ts`). In
+// after one mission. Now the Workshop opens with the tutorial, Circuits when
+// the Blaze Master falls and the leaderboard after four missions (`hubUnlocks.ts`). In
 // the walkable lab (#173) each of them is a station in the Deployment Hall,
 // with a label floating over it: until it opens, the station stands dark and
 // its label stays where it is, dimmed, with a lock. A tap on it answers with
@@ -121,7 +121,8 @@ const tap = async (el: ReturnType<VueWrapper['get']>) => {
 const player = (n: number, extraTips: Record<string, true | number> = {}) => {
   profile.questsDone = n
   profile.story = 0
-  profile.world.bosses = []
+  // (The story's first two: the tutorial's Scrapper, then the Blaze Master)
+  profile.world.bosses = ['scrapper', 'blazeMaster'].slice(0, n) as typeof profile.world.bosses
   profile.world.tutorialDone = n > 0
   profile.inv.items = starterItems()
   profile.inv.fresh = []
@@ -153,7 +154,8 @@ describe('a locked station', () => {
     const wr = await mountHub()
     expect(station(wr, 'hero').classes()).not.toContain('locked')
     expect(station(wr, 'hero').find('.m-lock').exists()).toBe(false)
-    for (const id of ['workshop', 'circuits', 'records']) {
+    expect(station(wr, 'workshop').classes()).not.toContain('locked')
+    for (const id of ['circuits', 'records']) {
       const s = station(wr, id)
       expect(s.classes()).toContain('locked')
       expect(s.attributes('aria-disabled')).toBe('true')
@@ -161,8 +163,7 @@ describe('a locked station', () => {
       // Its own glyph and name are still there: it is dimmed, not hidden.
       expect(s.find('.m-name').text()).not.toBe('')
     }
-    expect(station(wr, 'workshop').attributes('aria-label')).toBe('Forge, locked: complete 1 more mission')
-    expect(station(wr, 'circuits').attributes('aria-label')).toBe('Chip Lab, locked: complete 2 more missions')
+    expect(station(wr, 'circuits').attributes('aria-label')).toBe('Chip Lab: Defeat the Blaze Master first')
     expect(station(wr, 'records').attributes('aria-label')).toBe('Hall of Fame, locked: complete 3 more missions')
     expect(pill(wr).classes()).toContain('locked')
     expect(pill(wr).find('.lock').exists()).toBe(true)
@@ -174,11 +175,11 @@ describe('a locked station', () => {
   it('cannot be opened: a tap plays the "no" sound, and Flux only walks over to its lock', async () => {
     player(1)
     const wr = await mountHub()
-    await tap(station(wr, 'workshop'))
+    await tap(station(wr, 'circuits'))
     expect(hubTab.value).toBe('missions')
-    expect(wr.find('.panel-workshop').exists()).toBe(false)
+    expect(wr.find('.panel-circuits').exists()).toBe(false)
     expect(sfxCalls('denied')).toBe(1)
-    expect(hub.goTo).toHaveBeenCalledWith('workshop', false)
+    expect(hub.goTo).toHaveBeenCalledWith('circuits', false)
     await tap(pill(wr))
     expect(wr.find('.board-open').exists()).toBe(false)
     expect(sfxCalls('denied')).toBe(2)
@@ -213,7 +214,7 @@ describe('the lock hint', () => {
     await station(wr, 'circuits').trigger('pointerenter', { pointerType: 'mouse' })
     await nextTick()
     expect(tips(wr)).toHaveLength(1)
-    expect(tips(wr)[0]!.text()).toBe('Complete 2 more missions to unlock')
+    expect(tips(wr)[0]!.text()).toBe('Defeat the Blaze Master first')
     expect(tips(wr)[0]!.attributes('role')).toBe('tooltip')
     await station(wr, 'circuits').trigger('pointerleave', { pointerType: 'mouse' })
     expect(tips(wr)).toHaveLength(0)
@@ -227,13 +228,13 @@ describe('the lock hint', () => {
     player(1)
     const wr = await mountHub()
     // A finger's pointerenter is not a hover.
-    await station(wr, 'workshop').trigger('pointerenter', { pointerType: 'touch' })
+    await station(wr, 'records').trigger('pointerenter', { pointerType: 'touch' })
     expect(tips(wr)).toHaveLength(0)
-    await tap(station(wr, 'workshop'))
+    await tap(station(wr, 'records'))
     expect(tips(wr)).toHaveLength(1)
-    expect(tips(wr)[0]!.text()).toBe('Complete 1 more mission to unlock')
+    expect(tips(wr)[0]!.text()).toBe('Complete 3 more missions to unlock')
     // The finger lifting off is not "leaving".
-    await station(wr, 'workshop').trigger('pointerleave', { pointerType: 'touch' })
+    await station(wr, 'records').trigger('pointerleave', { pointerType: 'touch' })
     vi.advanceTimersByTime(2999)
     await nextTick()
     expect(tips(wr)).toHaveLength(1)
@@ -245,7 +246,7 @@ describe('the lock hint', () => {
   it('leaves on the next tap anywhere', async () => {
     player(1)
     const wr = await mountHub()
-    await tap(station(wr, 'workshop'))
+    await tap(station(wr, 'records'))
     expect(tips(wr)).toHaveLength(1)
     await wr.get('.topbar').trigger('pointerdown', { pointerType: 'touch' })
     expect(tips(wr)).toHaveLength(0)
@@ -255,7 +256,7 @@ describe('the lock hint', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     player(1)
     const wr = await mountHub()
-    await tap(station(wr, 'workshop'))
+    await tap(station(wr, 'records'))
     vi.advanceTimersByTime(2000)
     await tap(pill(wr))
     expect(tips(wr)).toHaveLength(1)
@@ -268,7 +269,7 @@ describe('the lock hint', () => {
     await station(wr, 'circuits').trigger('pointerenter', { pointerType: 'mouse' })
     await nextTick()
     expect(tips(wr)).toHaveLength(1)
-    expect(tips(wr)[0]!.text()).toBe('Complete 2 more missions to unlock')
+    expect(tips(wr)[0]!.text()).toBe('Defeat the Blaze Master first')
   })
 
   it('answers the keyboard like a tap (it would never see a hover)', async () => {
@@ -293,10 +294,10 @@ describe('the lock hint', () => {
     try {
       player(1)
       const wr = await mountHub()
-      // The Forge's label near a portrait phone's bottom-right corner.
-      const el = station(wr, 'workshop').element
+      // The Hall of Fame's label near a portrait phone's bottom-right corner.
+      const el = station(wr, 'records').element
       el.getBoundingClientRect = () => ({ left: 316, top: 700, width: 88, height: 60, right: 404, bottom: 760, x: 316, y: 700, toJSON: () => ({}) })
-      await tap(station(wr, 'workshop'))
+      await tap(station(wr, 'records'))
       await nextTick()
       const tip = tips(wr)[0]!
       expect(tip.classes()).toContain('placed')
@@ -311,7 +312,7 @@ describe('the lock hint', () => {
 
 describe('the unlock moment', () => {
   it('the first visit with the Forge open: a "new" chip and one fanfare', async () => {
-    player(2, { [FLOOR_TIP]: 0 })
+    player(1, { [FLOOR_TIP]: 0 })
     const wr = await mountHub()
     const s = station(wr, 'workshop')
     expect(s.classes()).toContain('fresh')
@@ -322,7 +323,7 @@ describe('the unlock moment', () => {
   })
 
   it('the chip stays until the station is used, then is gone for good, across reloads', async () => {
-    player(2, { [FLOOR_TIP]: 0 })
+    player(1, { [FLOOR_TIP]: 0 })
     await mountHub().then(x => x.unmount())
     // Back in the lab without having used it: still new, but no second fanfare.
     vi.mocked(sfx).mockClear()
@@ -358,7 +359,7 @@ describe('the unlock moment', () => {
   })
 
   it('waits for the level-up pick to close, so the moment is seen', async () => {
-    player(3, { [FLOOR_TIP]: 0, [unlockedTip('workshop')]: true, [openedTip('workshop')]: true })
+    player(2, { [FLOOR_TIP]: 0, [unlockedTip('workshop')]: true, [openedTip('workshop')]: true })
     profile.hero.pendingAttrs = 1
     const wr = await mountHub()
     expect(flow.modal).toBe('levelUp')
@@ -390,7 +391,7 @@ describe('returning players keep their stations', () => {
     await mountHub().then(x => x.unmount())
     expect(profile.tips[FLOOR_TIP]).toBe(0)
     expect(saved()[FLOOR_TIP]).toBe(0)
-    // Two missions later: the Forge (and the tour) were used.
+    // A mission later: the Forge (and the tour) were used.
     profile.questsDone = 2
     profile.tips['lesson:upgrade'] = true
     profile.inv.items[0]!.upg = 1
@@ -461,9 +462,9 @@ describe('the requirement, in every language', () => {
     player(0)
     let wr = await mountHub('ru', ru as Messages)
     // The station's own name in Russian, in the locked sentence.
-    expect(station(wr, 'workshop').attributes('aria-label')).toBe(`${(ru as M).hub.place.workshop}, закрыто: выполните ещё 2 миссии`)
-    await tap(station(wr, 'circuits'))
-    expect(tips(wr)[0]!.text()).toBe('Выполните ещё 3 миссии, чтобы открыть')
+    expect(station(wr, 'workshop').attributes('aria-label')).toBe(`${(ru as M).hub.place.workshop}, закрыто: выполните ещё 1 миссию`)
+    await tap(pill(wr))
+    expect(tips(wr)[0]!.text()).toBe('Выполните ещё 4 миссии, чтобы открыть')
     wr.unmount()
     player(1)
     wr = await mountHub('de', de as Messages)

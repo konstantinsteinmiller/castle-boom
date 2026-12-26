@@ -1,5 +1,5 @@
 <template lang="pug">
-  Transition(name="beam")
+  Transition(name="beam" @after-enter="app.setCovered(true)" @before-leave="app.setCovered(false)")
     div.mission-loading.no-os-ui(v-if="flow.loading || flow.loadingLab")
       //- The boot loader's night blue and grid (#117), opaque: the intro's
       //- last frame (its white beam flash) showed through when the
@@ -33,6 +33,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { flow } from '@/game/flow'
+import { app } from '@/game/engine/app'
 import MasterPortrait from '@/components/atoms/MasterPortrait.vue'
 import SplashBackdrop from '@/components/atoms/SplashBackdrop.vue'
 import LoaderMiniGame from '@/components/atoms/LoaderMiniGame.vue'

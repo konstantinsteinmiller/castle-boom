@@ -52,7 +52,7 @@ import { figuresReady, holoModelsReady, pupReady } from '../models/bossModels'
 import { fluxSculpt } from '../models/figureRigs'
 import { flow, jobsOpen, startDebrief, briefingToReplay, deployFromPad, padQuest, type HubArrival } from '../flow'
 import { hubTab, hubLesson, type HubTab } from '@/components/hub/hubLesson'
-import { isUnlocked, unlockCount } from '@/components/hub/hubUnlocks'
+import { isUnlocked } from '@/components/hub/hubUnlocks'
 import { isAnyModalOpen } from '@/use/useModalState'
 import { boardModalEnabled } from '@/use/useLeaderboard'
 import { hubSceneUi } from '../story/hubSceneUi'
@@ -710,17 +710,16 @@ export class HubMode implements GameMode {
   }
 
   private placeInputs(): PlaceInputs {
-    const n = unlockCount(profile)
     return {
       unlocked: profile.world.unlocked,
       bosses: profile.world.bosses,
       jobs: profile.quests.jobs,
       jobsOpen: jobsOpen(),
       menus: {
-        hero: isUnlocked('hero', n),
-        workshop: isUnlocked('workshop', n),
-        circuits: isUnlocked('circuits', n),
-        leaderboard: isUnlocked('leaderboard', n)
+        hero: isUnlocked('hero', profile),
+        workshop: isUnlocked('workshop', profile),
+        circuits: isUnlocked('circuits', profile),
+        leaderboard: isUnlocked('leaderboard', profile)
       },
       liveBoard: boardModalEnabled.value
     }

@@ -44,6 +44,9 @@ export interface WeaponHost {
   time: number
   sfx(name: string, x?: number, z?: number): void
   shake(a: number): void
+  /** The Thunder Arc on a Master caught at work, in front and within `range`:
+   *  where it struck, or null (`sim/cameoDuel.ts`). */
+  arcCameo?(range: number, dmg: number, weapon: string, color: string): { x: number; y: number; z: number } | null
 }
 
 export class WeaponSystem {
@@ -191,6 +194,13 @@ export class WeaponSystem {
       case 'thunderArc': {
         const first = tgt ?? this.nearestInFront()
         if (!first) {
+          // Nothing else to arc to: a Master on show takes it (#249).
+          const at = h.arcCameo?.(18, dmg, id, '#fff27a')
+          if (at) {
+            this.bolt(mx, my, mz, at.x, at.y, at.z)
+            h.shake(0.12)
+            break
+          }
           h.combat.we += cost
           this.cooldown[i] = 0
           return 'none'

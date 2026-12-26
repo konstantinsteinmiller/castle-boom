@@ -24,6 +24,7 @@
   Joystick
   ContextButtons
   ActionButtons
+  ChipGain
   TutorialChecklist
   LessonPointer
   LessonGlyph
@@ -57,6 +58,7 @@ import LevelUpPop from '@/components/hud/LevelUpPop.vue'
 import TopStatus from '@/components/hud/TopStatus.vue'
 import Joystick from '@/components/hud/Joystick.vue'
 import ContextButtons from '@/components/hud/ContextButtons.vue'
+import ChipGain from '@/components/hud/ChipGain.vue'
 import ActionButtons from '@/components/hud/ActionButtons.vue'
 import TutorialChecklist from '@/components/hud/TutorialChecklist.vue'
 import LessonPointer from '@/components/hud/LessonPointer.vue'

@@ -100,7 +100,7 @@
       :style="hintStyle"
     )
       GameIcon.lt-ico(name="lock")
-      span.lt-text {{ t('hub.unlock.hint', left(hint.id)) }}
+      span.lt-text {{ lockHint(t, hint.id, profile) }}
     HubLesson
     PipNotice
     HubSceneLayer
@@ -126,8 +126,8 @@ import KeyCap from '@/components/hud/KeyCap.vue'
 import HubSceneLayer from '@/components/story/HubSceneLayer.vue'
 import { hubTab } from './hubLesson'
 import {
-  HUB_UNLOCKS, FLOOR_TIP, isFresh, isUnlocked, missionsLeft, needFor, openedTip, placeTip, toAnnounce,
-  unlockCount, unlockFloor, unlockedTip, type HubMenu
+  ALL_OPEN, HUB_UNLOCKS, FLOOR_TIP, isFresh, isUnlocked, lockAria, lockHint, needFor, openedTip, placeTip, toAnnounce,
+  unlockFloor, unlockedTip, type HubMenu
 } from './hubUnlocks'
 import { usePipSupplies } from './pipSupplies'
 import { profile, xp01, lifetimeXp, saveProfile, markTip } from '@/game/state/profile'
@@ -219,12 +219,10 @@ const openPip = (): void => {
 }
 
 // ── Unlocks ──
-const count = computed(() => unlockCount(profile))
-const locked = (id: HubMenu) => !isUnlocked(id, count.value)
+const locked = (id: HubMenu) => !isUnlocked(id, profile)
 // The live board, once per page load (cached, idempotent): the pill's rank is
 // fresh rather than the build's snapshot. Only once the pill is open.
 watch(() => boardModalEnabled.value && !locked('leaderboard'), (on) => { if (on) void ensureBoard() }, { immediate: true })
-const left = (id: HubMenu) => missionsLeft(id, count.value)
 const fresh = (id: HubMenu) => isFresh(profile, id)
 const menuClass = (id: HubMenu) => ({ locked: locked(id), fresh: fresh(id) })
 /** Menus this build shows that open later (the pill only with a live board). */
@@ -232,7 +230,7 @@ const LATER = HUB_UNLOCKS
   .map(m => m.id)
   .filter(id => needFor(id) > 0 && (id !== 'leaderboard' || boardModalEnabled.value))
 
-const lockedAria = (id: HubMenu, name: string) => t('hub.unlock.aria', { name, n: left(id) }, left(id))
+const lockedAria = (id: HubMenu, name: string) => lockAria(t, id, name, profile)
 
 /**
  * The first lab visit under the unlock rules decides the floor, once. A save
@@ -245,7 +243,7 @@ const settleFloor = () => {
   const floor = unlockFloor(profile)
   profile.tips[FLOOR_TIP] = floor
   for (const m of HUB_UNLOCKS) {
-    if (m.need > 0 && isUnlocked(m.id, floor)) {
+    if (m.need > 0 && floor >= ALL_OPEN) {
       profile.tips[unlockedTip(m.id)] = true
       profile.tips[openedTip(m.id)] = true
     }

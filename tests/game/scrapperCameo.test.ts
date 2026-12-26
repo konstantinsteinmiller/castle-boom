@@ -10,9 +10,10 @@ import { Group, Scene } from 'three'
 
 // The real rigs bake canvas textures jsdom cannot draw: a bare stand-in.
 vi.mock('@/game/models/bosses', () => ({
-  buildBossRig: () => ({ root: new Group(), material: { dispose: () => {} }, glowMaterial: { dispose: () => {} }, bones: {}, rest: {} }),
+  buildHoloBossRig: () => ({ root: new Group(), material: { dispose: () => {} }, glowMaterial: { dispose: () => {} }, bones: {}, rest: {} }),
   poseBoss: () => {},
-  isHdBoss: () => false
+  isHdBoss: () => false,
+  hasHoloRig: () => false
 }))
 // The blob shadow paints a canvas gradient jsdom cannot draw.
 vi.mock('@/game/fx/markers', async (orig) => {

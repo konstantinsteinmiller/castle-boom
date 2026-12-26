@@ -73,9 +73,27 @@
             //- One block: what the upgrade buys, and the button that buys it
             //- (the upgrade tour lights both).
             div.upg-block(data-lesson="upgrade")
-              div.upg-line(v-if="selected.slot !== 'chip'")
-                span {{ t('workshop.next') }}
-                span.v {{ mainStat(selected) }} → {{ nextMain }}
+              //- Which stats the button raises, by name and by how much: they
+              //- light up as the upgrade lands.
+              div.gains(v-if="gains.length")
+                div.g-head
+                  span {{ t('workshop.next') }}
+                  span.g-lv +{{ selected.upg }}
+                    GameIcon.g-to(name="right" aria-hidden="true")
+                    b +{{ selected.upg + 1 }}
+                div.gain(
+                  v-for="g in gains"
+                  :key="`${g.key}:${selected.id}:${selected.upg}`"
+                  :class="{ landed: landed === selected.id }"
+                  :data-stat="g.key"
+                )
+                  GameIcon.g-ico(:name="g.icon" aria-hidden="true")
+                  span.g-name {{ g.name }}
+                  span.g-vals
+                    span.g-from {{ g.from }}
+                    GameIcon.g-to(name="right" aria-hidden="true")
+                    b.g-now {{ g.to }}
+                  span.g-plus {{ g.gain }}
               button.btn.upgrade(
                 type="button"
                 :disabled="selected.upg >= MAX_UPG || profile.bolts < upgradeCost(selected)"
@@ -93,23 +111,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RewardAdBadge from '@/components/atoms/RewardAdBadge.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import ItemDetail from './ItemDetail.vue'
-import { SLOT_ICON } from './gearFormat'
+import { formatGain, SLOT_ICON, STAT_ICON, statName } from './gearFormat'
 import { profile, saveProfile, computeStats, isEquipped, upgradeItem, itemById, equipItem } from '@/game/state/profile'
 import { currentHub } from '@/game/boot'
-import { itemPower, mainStat, upgradeCost, MAX_UPG } from '@/game/data/items'
+import { itemPower, upgradeCost, MAX_UPG } from '@/game/data/items'
+import { upgradeLines } from '@/game/data/itemCompare'
 import { RARITY_COLOR } from '@/game/models/palette'
 import { sfx } from '@/game/audio/sfx'
 import { usePipSupplies, mmss } from './pipSupplies'
 import { workshopSel } from './hubLesson'
 
 /** The Workshop: Repair Tanks, and upgrading gear with bolts (+1 … +10,
- *  +8 % main stat per level). Equipped gear is listed first. */
-const { t } = useI18n()
+ *  +8 % main stat per level, a chip's own bonuses). Equipped gear is listed first. */
+const { t, locale } = useI18n()
 const TANK_PRICE = 150
 
 // The rewarded bolts (the supply drop or the upgrade top-up): Pip's offer,
@@ -123,11 +142,13 @@ const items = computed(() => [...profile.inv.items]
 const selId = workshopSel
 selId.value = profile.inv.equipped.buster
 const selected = computed(() => itemById(selId.value))
-const nextMain = computed(() => {
-  const s = selected.value
-  if (!s) return 0
-  return mainStat({ ...s, upg: Math.min(MAX_UPG, s.upg + 1) })
-})
+/** What the button raises: each stat's name, now, after, and the gain. */
+const gains = computed(() => (selected.value ? upgradeLines(selected.value) : []).map(l => ({
+  key: l.key, icon: STAT_ICON[l.key] ?? 'chip', name: statName(t, l.key), ...formatGain(l.key, l.from, l.to, locale.value)
+})))
+/** The piece just upgraded: its stats light up (until another is picked). */
+const landed = ref<string | null>(null)
+watch(selId, () => { landed.value = null })
 const equip = () => {
   if (!selected.value) return
   equipItem(selected.value.id)
@@ -143,8 +164,10 @@ const buyTank = () => {
 }
 const upgrade = () => {
   const s = selected.value
-  if (s && upgradeItem(s.id, upgradeCost(s), MAX_UPG)) sfx('levelUp')
-  else sfx('denied')
+  if (s && upgradeItem(s.id, upgradeCost(s), MAX_UPG)) {
+    landed.value = s.id
+    sfx('levelUp')
+  } else sfx('denied')
 }
 </script>
 
@@ -250,13 +273,86 @@ const upgrade = () => {
   display: flex
   flex-direction: column
   gap: 8px
-.upg-line
+// The stats the button raises: a green plate right on top of it.
+.gains
+  display: flex
+  flex-direction: column
+  gap: 6px
+  padding: 8px 10px
+  font-family: var(--font-ui)
+  +tech-plate(var(--ui-ok), linear-gradient(180deg, #0f3d31, #0a2028), 0.5rem, var(--ui-edge), false)
+.g-head
   display: flex
   justify-content: space-between
-  font-size: clamp(12px, 2.6vmin, 14px)
-  .v
-    font-weight: 700
-    color: var(--ui-ok)
+  align-items: center
+  gap: 8px
+  font-size: clamp(11px, 2.3vmin, 13px)
+  color: var(--ui-dim)
+  b
+    color: var(--ui-gold-hi)
+.g-lv
+  display: inline-flex
+  align-items: center
+  gap: 4px
+.gain
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 4px 8px
+  font-size: clamp(13px, 2.9vmin, 17px)
+  font-weight: 700
+  color: var(--ui-text)
+.g-ico
+  flex: none
+  width: 1.4em
+  height: 1.4em
+  color: var(--ui-ok-hi)
+.g-name
+  flex: 1 1 5em
+  // (A chip's stats come out of a sentence: "critical chance")
+  &::first-letter
+    text-transform: uppercase
+  min-width: 0
+  overflow-wrap: anywhere
+.g-vals
+  display: inline-flex
+  align-items: center
+  gap: 5px
+  white-space: nowrap
+.g-from
+  color: var(--ui-dim)
+.g-to
+  flex: none
+  width: 0.8em
+  height: 0.8em
+  color: var(--ui-ok-hi)
+.g-now
+  font-size: 1.2em
+  color: #ffffff
+.g-plus
+  flex: none
+  padding: 1px 8px
+  color: #06231a
+  font-weight: 800
+  white-space: nowrap
+  +tech-plate(#8dffc4, linear-gradient(180deg, #8dffc4, #3fdc92), 0.3rem, 1px, false)
+.landed
+  animation: gain-row 0.7s ease-out
+  .g-from
+    display: inline-block
+    animation: gain-pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1)
+@keyframes gain-row
+  0%, 30%
+    background: rgba(141, 255, 196, 0.45)
+  100%
+    background: transparent
+@keyframes gain-pop
+  0%, 45%
+    color: #ffffff
+    transform: scale(1.6)
+@media (prefers-reduced-motion: reduce)
+  .landed .g-from
+    animation: none
 .btn
   min-height: 2.5rem
   padding: 9px 14px
@@ -270,6 +366,8 @@ const upgrade = () => {
     filter: grayscale(0.8) brightness(0.7)
 .upgrade
   color: var(--ui-gold-hi)
+  .bi
+    margin-inline: 0.4em 0.15em
 // The Hero tab's equip button, under the upgrade.
 .equip
   --plate-edge: var(--ui-cyan)

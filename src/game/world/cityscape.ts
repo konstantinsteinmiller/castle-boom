@@ -1,9 +1,9 @@
 import {
-  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CubeCamera, Scene, SphereGeometry, SRGBColorSpace, WebGLCubeRenderTarget, type WebGLRenderer, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
-  Quaternion, ShaderMaterial, Vector3, type Material
+  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CubeCamera, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group,
+  IcosahedronGeometry, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, Sphere, SphereGeometry, Vector3, WebGLCubeRenderTarget, type WebGLRenderer
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { sph, ell, torus, dome, cap, rcyl, rbox, xform, paint, type V3 } from '../models/kit'
+import { sph, ell, torus, dome, tube, rbox, xform, paint, type V3 } from '../models/kit'
 import type { Theme } from './themes'
 import type { MapData } from './levelGen'
 import { CELL, WALL_H } from './levelGen'
@@ -255,9 +255,10 @@ const finish = (g: BufferGeometry, windows = false, blink = 0, shade = true): Bu
  * A prism or frustum with `sides` flat walls (4 = a box, 12+ reads round),
  * radius `r0` at the base and `r1` at the top, `h` tall, turned `yaw`. Walls
  * carry the window grid (each wall its own vertices, its arc length in `aW`);
- * the roof is a flat cap without windows. Base at y = 0.
+ * the roof is a flat cap without windows (`lid` false: none, for a band round
+ * a wall or a roof nothing stands over). Base at y = 0.
  */
-const prism = (sides: number, r0: number, r1: number, h: number, hex: string, yaw = 0, windows = true): BufferGeometry => {
+const prism = (sides: number, r0: number, r1: number, h: number, hex: string, yaw = 0, windows = true, lid = true): BufferGeometry => {
   const pos: number[] = []
   const nor: number[] = []
   const aw: number[] = []
@@ -301,7 +302,7 @@ const prism = (sides: number, r0: number, r1: number, h: number, hex: string, ya
     aw.push(0, 0)
     v++
   }
-  for (let s = 0; s < sides; s++) idx.push(c0, c0 + 2 + s, c0 + 1 + s)
+  if (lid) for (let s = 0; s < sides; s++) idx.push(c0, c0 + 2 + s, c0 + 1 + s)
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new Float32BufferAttribute(nor, 3))
@@ -360,6 +361,10 @@ const flatSea = (cx: number, cz: number, c: Color): BufferGeometry => {
   return g
 }
 
+const bare = (g: BufferGeometry): BufferGeometry => { g.deleteAttribute('uv'); return g }
+/** A plain box: 12 triangles. */
+const plank = (w: number, h: number, d: number): BufferGeometry => bare(new BoxGeometry(w, h, d))
+
 /** Place a geometry (translate, rotate, scale), as the kit's `xform`. */
 const at = (g: BufferGeometry, p: V3, r: V3 = [0, 0, 0], s: V3 | number = 1): BufferGeometry => xform(g, p, r, s)
 
@@ -391,9 +396,18 @@ interface Kit {
 const BODY = ['#e4e9f0', '#c3ccd8', '#9aa6b8', '#6d7890', '#4a5268', '#8fa2b8', '#d6d0c4']
 const GLOWS = ['#7ff4ff', '#ff5fd0', '#ffd27a', '#8dff7a', '#b48cff']
 
+// The city is far off and hazed: its round things are drawn with few sides and
+// large faces, its rings of light as flat bands (owner, 2026-12-26).
+
+/** A lit band round a tower of `sides` walls, centred on (x, y, z). */
+const band = (sides: number, r: number, h: number, hex: string, p: V3, yaw = 0): BufferGeometry =>
+  light(prism(sides, r, r, h, '#ffffff', yaw, false, false), hex, [p[0], p[1] - h / 2, p[2]])
+/** A mast `h` tall from (x, y, z) up: three faces. */
+const mast = (r: number, h: number, hex: string, p: V3): BufferGeometry => at(prism(3, r, r * 0.6, h, hex, 0, false, false), p)
+
 /** A red beacon on a roof, blinking. */
 const beacon = (k: Kit, x: number, y: number, z: number): void => {
-  k.glow.push(light(sph(0.7, 6, 4), '#ff3048', [x, y, z], 0.05 + k.r() * 0.9))
+  k.glow.push(light(sph(0.8, 4, 2), '#ff3048', [x, y, z], 0.05 + k.r() * 0.9))
 }
 
 type Builder = (k: Kit, x: number, z: number, h: number, w: number) => void
@@ -409,10 +423,10 @@ const setback: Builder = (k, x, z, h, w) => {
     const th = (h / tiers) * (t === 0 ? 1.3 : 0.85)
     k.body.push(at(prism(4, r, r, th, col, yaw), [x, y, z]))
     y += th
-    k.glow.push(light(prism(4, r * 1.02, r * 1.02, 0.8, '#ffffff', yaw, false), k.accent, [x, y - 0.8, z]))
+    k.glow.push(light(prism(4, r * 1.02, r * 1.02, 0.8, '#ffffff', yaw, false, false), k.accent, [x, y - 0.8, z]))
     r *= 0.72
   }
-  k.body.push(solid(cap(0.4, h * 0.18, 4, 1), '#9aa6b8', [x, y + h * 0.09, z]))
+  k.body.push(mast(0.5, h * 0.2, '#9aa6b8', [x, y, z]))
   beacon(k, x, y + h * 0.2, z)
 }
 
@@ -424,22 +438,22 @@ const round: Builder = (k, x, z, h, w) => {
   for (let i = 1; i <= 3; i++) {
     const y = h * (0.3 * i)
     const rr = w - (w * 0.18) * (y / h)
-    k.glow.push(light(torus(rr + 0.4, 0.45, 4, 18), g, [x, y, z], 0, [Math.PI / 2, 0, 0]))
+    k.glow.push(band(k.round, rr * 1.01 + 0.3, 0.9, g, [x, y, z]))
   }
-  k.body.push(at(prism(k.round, w * 0.82, 0.5, h * 0.18, col, 0, false), [x, h, z]))
+  k.body.push(at(prism(k.round, w * 0.82, 0.5, h * 0.18, col, 0, false, false), [x, h, z]))
   beacon(k, x, h * 1.18 + 0.5, z)
 }
 
 /** A twisting tower: square floors turning a quarter turn on the way up. */
 const twist: Builder = (k, x, z, h, w) => {
-  const n = 12
+  const n = 7
   const col = k.wall()
   const turn = (0.5 + k.r() * 0.6) * Math.PI / 2
   for (let i = 0; i < n; i++) {
     const s = 1 - 0.3 * (i / n)
     k.body.push(at(prism(4, w * s, w * s, h / n * 0.94, col, (i / n) * turn), [x, (h / n) * i, z]))
   }
-  k.glow.push(light(prism(4, w * 0.72, w * 0.72, 0.9, '#ffffff', turn, false), k.accent, [x, h - 0.4, z]))
+  k.glow.push(light(prism(4, w * 0.74, w * 0.74, 0.9, '#ffffff', turn * (n - 1) / n, false, false), k.accent, [x, h - 0.4, z]))
   beacon(k, x, h + 1, z)
 }
 
@@ -449,9 +463,9 @@ const needle: Builder = (k, x, z, h, w) => {
   const nw = w * 0.55
   k.body.push(at(prism(6, nw, nw * 0.45, h, col), [x, 0, z]))
   const dy = h * (0.62 + k.r() * 0.2)
-  k.body.push(solid(rcyl(nw * 2.4, 3, 1.2, 18), '#e4e9f0', [x, dy, z]))
-  k.glow.push(light(torus(nw * 2.4, 0.35, 4, 22), GLOWS[Math.floor(k.r() * GLOWS.length)]!, [x, dy, z], 0, [Math.PI / 2, 0, 0]))
-  k.body.push(solid(cap(0.3, h * 0.3, 4, 1), '#c3ccd8', [x, h + h * 0.15, z]))
+  k.body.push(at(prism(8, nw * 1.5, nw * 2.4, 1.5, '#c3ccd8', 0, false, false), [x, dy - 1.5, z]), at(prism(8, nw * 2.4, nw * 1.5, 1.5, '#e4e9f0', 0, false), [x, dy, z]))
+  k.glow.push(band(8, nw * 2.4 + 0.2, 0.7, GLOWS[Math.floor(k.r() * GLOWS.length)]!, [x, dy, z]))
+  k.body.push(mast(0.45, h * 0.3, '#c3ccd8', [x, h, z]))
   beacon(k, x, h * 1.3 + 0.6, z)
 }
 
@@ -465,8 +479,8 @@ const twins: Builder = (k, x, z, h, w) => {
   k.body.push(at(prism(4, w * 0.7, w * 0.62, h, col, yaw), [x - dx, 0, z - dz]))
   k.body.push(at(prism(4, w * 0.7, w * 0.62, h * 0.9, col, yaw), [x + dx, 0, z + dz]))
   const by = h * 0.68
-  k.body.push(solid(rbox(gap, 3, 4, 0.2), '#dfe6ee', [x, by, z], [0, -yaw, 0]))
-  k.glow.push(light(rbox(gap * 0.9, 0.6, 4.3, 0.2), k.accent, [x, by, z], 0, [0, -yaw, 0]))
+  k.body.push(solid(plank(gap, 3, 4), '#dfe6ee', [x, by, z], [0, -yaw, 0]))
+  k.glow.push(light(plank(gap * 0.9, 0.6, 4.3), k.accent, [x, by, z], 0, [0, -yaw, 0]))
   beacon(k, x - dx, h + 0.7, z - dz)
 }
 
@@ -476,8 +490,8 @@ const domes: Builder = (k, x, z, _h, w) => {
     const r = w * (0.9 + k.r() * 0.9)
     const ox = (k.r() - 0.5) * w * 3
     const oz = (k.r() - 0.5) * w * 3
-    k.body.push(solid(dome(r, Math.PI / 2, 16, 6), '#dfe8f2', [x + ox, 0, z + oz]))
-    k.glow.push(light(torus(r, 0.35, 4, 20), GLOWS[i % GLOWS.length]!, [x + ox, 0.4, z + oz], 0, [Math.PI / 2, 0, 0]))
+    k.body.push(solid(dome(r, Math.PI / 2, 8, 3), '#dfe8f2', [x + ox, 0, z + oz]))
+    k.glow.push(band(8, r * 1.02 + 0.2, 0.7, GLOWS[i % GLOWS.length]!, [x + ox, 0.4, z + oz]))
   }
 }
 
@@ -502,24 +516,24 @@ const arcology = (k: Kit, x: number, z: number): void => {
     const th = 16 - t
     k.body.push(at(prism(4, r, r * 0.88, th, '#cfd6e0', Math.PI / 4), [x, y, z]))
     y += th
-    k.glow.push(light(prism(4, r * 0.89, r * 0.89, 0.7, '#ffffff', Math.PI / 4, false), k.accent, [x, y - 0.7, z]))
+    k.glow.push(light(prism(4, r * 0.89, r * 0.89, 0.7, '#ffffff', Math.PI / 4, false, false), k.accent, [x, y - 0.7, z]))
     r *= 0.78
   }
-  k.body.push(solid(sph(r * 0.9, 12, 8), '#9fe6ff', [x, y, z]))
+  k.body.push(solid(sph(r * 0.9, 10, 6), '#9fe6ff', [x, y, z]))
   beacon(k, x, y + r, z)
 }
 
 /** A tower wearing a halo: a huge lit ring on spokes round its crown. */
 const halo = (k: Kit, x: number, z: number): void => {
   const h = 150
-  k.body.push(at(prism(16, 9, 6, h, '#dfe6ee'), [x, 0, z]))
-  k.body.push(solid(cap(0.8, 30, 4, 1), '#c3ccd8', [x, h + 15, z]))
+  k.body.push(at(prism(10, 9, 6, h, '#dfe6ee'), [x, 0, z]))
+  k.body.push(mast(1, 31, '#c3ccd8', [x, h, z]))
   const hy = h - 16
-  k.glow.push(light(torus(30, 1.6, 6, 48), '#7ff4ff', [x, hy, z], 0, [Math.PI / 2, 0, 0]))
-  k.body.push(solid(torus(30, 2.6, 6, 48), '#9aa6b8', [x, hy - 2.4, z], [Math.PI / 2, 0, 0]))
+  k.glow.push(light(torus(30, 1.6, 3, 20), '#7ff4ff', [x, hy, z], 0, [Math.PI / 2, 0, 0]))
+  k.body.push(solid(torus(30, 2.6, 4, 20), '#9aa6b8', [x, hy - 2.4, z], [Math.PI / 2, 0, 0]))
   for (let s = 0; s < 4; s++) {
     const a = (s / 4) * Math.PI * 2
-    k.body.push(solid(rbox(24, 1.4, 1.4, 0.2), '#c3ccd8', [x + Math.cos(a) * 18, hy, z + Math.sin(a) * 18], [0, -a, 0]))
+    k.body.push(solid(plank(24, 1.4, 1.4), '#c3ccd8', [x + Math.cos(a) * 18, hy, z + Math.sin(a) * 18], [0, -a, 0]))
   }
   beacon(k, x, h + 31, z)
 }
@@ -540,24 +554,24 @@ const arch = (k: Kit, x: number, z: number, yaw: number): void => {
     g.translate(bx, 0, bz)
     k.body.push(g)
   }
-  k.body.push(solid(rbox(16, 12, 12, 0.3), '#e4e9f0', [x, h * Math.cos(lean) + 2, z], [0, -yaw, 0]))
-  k.glow.push(light(rbox(16.5, 1, 12.5, 0.2), '#ff5fd0', [x, h * Math.cos(lean) + 5, z], 0, [0, -yaw, 0]))
+  k.body.push(solid(rbox(16, 12, 12, 0.3, 8, 6), '#e4e9f0', [x, h * Math.cos(lean) + 2, z], [0, -yaw, 0]))
+  k.glow.push(light(plank(16.5, 1, 12.5), '#ff5fd0', [x, h * Math.cos(lean) + 5, z], 0, [0, -yaw, 0]))
   beacon(k, x, h * Math.cos(lean) + 9, z)
 }
 
 /** A floating district: a disc of towers on an inverted cone, lit beneath. */
 const floating = (k: Kit, x: number, z: number): void => {
   const y = 70
-  k.body.push(at(prism(18, 3, 26, 22, '#8e9bb0', 0, false), [x, y - 22, z]))
-  k.body.push(solid(rcyl(27, 3, 1, 24), '#dfe6ee', [x, y + 1.5, z]))
-  k.glow.push(light(torus(26.5, 0.8, 4, 36), '#7ff4ff', [x, y - 0.2, z], 0, [Math.PI / 2, 0, 0]))
-  k.glow.push(light(sph(3, 10, 6), '#bff3ff', [x, y - 23, z]))
+  k.body.push(at(prism(12, 3, 26, 22, '#8e9bb0', 0, false, false), [x, y - 22, z]))
+  k.body.push(at(prism(12, 27, 27, 3, '#dfe6ee', 0, false), [x, y, z]))
+  k.glow.push(band(12, 27.4, 1.2, '#7ff4ff', [x, y + 0.6, z]))
+  k.glow.push(light(sph(3, 6, 4), '#bff3ff', [x, y - 23, z]))
   const r = lcg(71)
   for (let i = 0; i < 7; i++) {
     const a = r() * Math.PI * 2
     const d = r() * 17
     const h = 8 + r() * 26
-    k.body.push(at(prism(i % 2 ? 4 : 10, 3 + r() * 2, 2.5, h, BODY[i % BODY.length]!, a), [x + Math.cos(a) * d, y + 3, z + Math.sin(a) * d]))
+    k.body.push(at(prism(i % 2 ? 4 : 8, 3 + r() * 2, 2.5, h, BODY[i % BODY.length]!, a), [x + Math.cos(a) * d, y + 3, z + Math.sin(a) * d]))
   }
 }
 
@@ -569,14 +583,14 @@ const orb = (k: Kit, x: number, z: number): void => {
     const bx = x + Math.cos(a) * 18
     const bz = z + Math.sin(a) * 18
     const len = Math.hypot(18, y)
-    const g = prism(6, 2.2, 1.6, len, '#c3ccd8', 0, false)
+    const g = prism(5, 2.2, 1.6, len, '#c3ccd8', 0, false, false)
     const tilt = Math.atan2(18, y)
     g.applyMatrix4(new Matrix4().makeRotationAxis(new Vector3(-Math.sin(a), 0, Math.cos(a)), tilt))
     g.translate(bx, 0, bz)
     k.body.push(g)
   }
-  k.body.push(solid(sph(20, 20, 14), '#e4e9f0', [x, y + 8, z]))
-  k.glow.push(light(torus(20.2, 0.9, 4, 36), '#ffd27a', [x, y + 8, z], 0, [Math.PI / 2, 0, 0]))
+  k.body.push(solid(sph(20, 14, 8), '#e4e9f0', [x, y + 8, z]))
+  k.glow.push(light(torus(20, 1, 3, 14), '#ffd27a', [x, y + 8, z], 0, [Math.PI / 2, 0, 0]))
   beacon(k, x, y + 29, z)
 }
 
@@ -584,17 +598,17 @@ const orb = (k: Kit, x: number, z: number): void => {
  *  climbers on it and a station ring at the top of what can be seen. */
 const tether = (k: Kit, x: number, z: number): void => {
   const top = 225
-  k.body.push(solid(rcyl(2, top, 0.5, 8), '#9aa6b8', [x, top / 2, z]))
-  k.body.push(solid(rcyl(10, 8, 2, 16), '#c3ccd8', [x, 4, z]))
-  for (let i = 0; i < 5; i++) k.glow.push(light(sph(1.6, 6, 4), '#bff3ff', [x, 30 + i * 40, z], 0.1 + i * 0.17))
-  k.body.push(solid(torus(12, 2, 6, 28), '#dfe6ee', [x, top - 12, z], [Math.PI / 2, 0, 0]))
-  k.glow.push(light(torus(12, 0.8, 4, 28), '#7ff4ff', [x, top - 9.5, z], 0, [Math.PI / 2, 0, 0]))
+  k.body.push(at(prism(6, 2, 2, top, '#9aa6b8', 0, false, false), [x, 0, z]))
+  k.body.push(at(prism(8, 10, 8, 8, '#c3ccd8', 0, false), [x, 0, z]))
+  for (let i = 0; i < 5; i++) k.glow.push(light(sph(1.6, 4, 2), '#bff3ff', [x, 30 + i * 40, z], 0.1 + i * 0.17))
+  k.body.push(solid(torus(12, 2, 4, 14), '#dfe6ee', [x, top - 12, z], [Math.PI / 2, 0, 0]))
+  k.glow.push(light(torus(12, 0.8, 3, 14), '#7ff4ff', [x, top - 9.5, z], 0, [Math.PI / 2, 0, 0]))
 }
 
 /** The spaceport: a launch pad with a gantry (the rockets are traffic). */
 const spaceport = (k: Kit, x: number, z: number): void => {
-  k.body.push(solid(rcyl(22, 2, 0.6, 24), '#6d7890', [x, 1, z]))
-  k.glow.push(light(torus(21, 0.6, 4, 32), '#ffd27a', [x, 2.1, z], 0, [Math.PI / 2, 0, 0]))
+  k.body.push(at(prism(14, 22, 21.4, 2, '#6d7890', 0, false), [x, 0, z]))
+  k.glow.push(light(torus(20.6, 0.6, 3, 14), '#ffd27a', [x, 2.1, z], 0, [Math.PI / 2, 0, 0]))
   for (const s of [-1, 1]) {
     k.body.push(at(prism(4, 3, 2.5, 46, '#8e9bb0', 0, false), [x + s * 11, 2, z]))
     beacon(k, x + s * 11, 49, z)
@@ -969,6 +983,8 @@ export const blimpLane = (cx: number, cz: number, r0: number, y0: number, obstac
 interface Fleet {
   body: InstancedMesh
   n: number
+  /** Round one of them, ads and all, in its own frame. */
+  reach: Sphere
   place(i: number, t: number, p: Vector3, q: Quaternion, s: Vector3): boolean
 }
 
@@ -992,7 +1008,8 @@ const fleet = (
   const body = new InstancedMesh(parts.length > 1 ? mergeGeometries(parts) : parts[0]!, mat, n)
   body.instanceMatrix.setUsage(DynamicDrawUsage)
   body.frustumCulled = false
-  return { body, n, place }
+  body.geometry.computeBoundingSphere()
+  return { body, n, reach: body.geometry.boundingSphere!.clone(), place }
 }
 
 const YAXIS = new Vector3(0, 1, 0)
@@ -1000,20 +1017,54 @@ const ZAXIS = new Vector3(0, 0, 1)
 
 // ── Vehicle models (low detail: seen from 60 m and more) ──
 
-/** What they are made of: soft-edged on a strong device, plain boxes and
- *  six-sided drums on any other (a kit box is 352 triangles, a plain one 12). */
+/** What they are made of: plain boxes and six-sided drums (a kit box is 80
+ *  triangles, a plain one 12); on a strong device the two big ships' hulls and
+ *  the taxis a little rounder. */
 interface Shapes { box: (w: number, h: number, d: number, round: number) => BufferGeometry; drum: (r: number, h: number, bevel: number) => BufferGeometry; egg: (x: number, y: number, z: number) => BufferGeometry }
-const bare = (g: BufferGeometry): BufferGeometry => { g.deleteAttribute('uv'); return g }
 const SOFT: Shapes = {
-  box: (w, h, d, round) => rbox(w, h, d, round, 8, 6),
-  drum: (r, h, bevel) => rcyl(r, h, bevel, 10, 2),
-  egg: (x, y, z) => ell(x, y, z, 12, 8)
+  box: (w, h, d) => plank(w, h, d),
+  drum: (r, h) => bare(new CylinderGeometry(r, r, h, 8)),
+  egg: (x, y, z) => ell(x, y, z, 10, 6)
 }
 const PLAIN: Shapes = {
-  box: (w, h, d) => bare(new BoxGeometry(w, h, d)),
+  box: (w, h, d) => plank(w, h, d),
   drum: (r, h) => bare(new CylinderGeometry(r, r, h, 6)),
   egg: (x, y, z) => ell(x, y, z, 8, 6)
 }
+
+/** A car's body `w` x `h` x `l`, every long edge and both ends bevelled by
+ *  `b`: flat faces, 60 triangles (the egg it was and its round pods made a
+ *  taxi 1,136; owner, 2026-12-26). */
+const hull = (w: number, h: number, l: number, b: number): BufferGeometry => {
+  const ring = (k: number, z: number): V3[] => {
+    const x = w / 2 - k
+    const y = h / 2 - k
+    return [[x, -y + b], [x, y - b], [x - b, y], [-x + b, y], [-x, y - b], [-x, -y + b], [-x + b, -y], [x - b, -y]].map(([a, c]) => [a!, c!, z])
+  }
+  const rings = [ring(b * 0.6, -l / 2), ring(0, -l / 2 + b), ring(0, l / 2 - b), ring(b * 0.6, l / 2)]
+  const pos: number[] = []
+  // (It is convex round its middle: every face looks away from there)
+  const tri = (p: V3, q: V3, r: V3): void => {
+    const u = q.map((v, i) => v - p[i]!), v = r.map((c, i) => c - p[i]!)
+    const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
+    const out = n.reduce((a, c, i) => a + c * (p[i]! + q[i]! + r[i]!), 0) > 0
+    pos.push(...p, ...(out ? q : r), ...(out ? r : q))
+  }
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8
+    tri(rings[k]![i]!, rings[k]![j]!, rings[k + 1]![i]!)
+    tri(rings[k]![j]!, rings[k + 1]![j]!, rings[k + 1]![i]!)
+  }
+  for (const e of [rings[0]!, rings[3]!]) for (let i = 1; i < 7; i++) tri(e[0]!, e[i]!, e[i + 1]!)
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.computeVertexNormals()
+  g.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i))
+  return g
+}
+/** A car's glass cabin: a box narrowing to its roof, 12 triangles. */
+const cabin = (w: number, h: number, l: number, p: V3): BufferGeometry =>
+  at(prism(4, w * Math.SQRT1_2, w * Math.SQRT1_2 * 0.68, h, '#1d2438', 0, false), p, [0, 0, 0], [1, 1, l / w])
 
 const quadcopter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
   solid(S.box(1.4, 0.5, 1.4, 0.3), '#3c4458', [0, 0, 0]),
@@ -1022,13 +1073,13 @@ const quadcopter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
   ...[0, 1, 2, 3].map(i => solid(S.drum(0.75, 0.08, 0.02), '#9aa6b8', [Math.cos(Math.PI / 4 + i * Math.PI / 2) * 1.2, 0.3, Math.sin(Math.PI / 4 + i * Math.PI / 2) * 1.2])),
   solid(S.box(0.8, 0.5, 0.8, 0.3), '#c68a3e', [0, -0.55, 0])
 ], [
-  light(sph(0.25, 6, 4), '#8dff7a', [1.2, 0.2, 1.2]),
-  light(sph(0.25, 6, 4), '#ff3048', [-1.2, 0.2, 1.2])
+  light(sph(0.3, 4, 2), '#8dff7a', [1.2, 0.2, 1.2]),
+  light(sph(0.3, 4, 2), '#ff3048', [-1.2, 0.2, 1.2])
 ]]
 
 const taxi = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(S.egg(1.5, 1.0, 2.8), '#ffc21a', [0, 0, 0]),
-  solid(S.egg(1.25, 0.7, 1.6), '#1d2438', [0, 0.55, 0.3]),
+  solid(hull(2.8, 1.5, 5.4, 0.45), '#ffc21a', [0, -0.05, 0]),
+  cabin(2.1, 0.6, 2.9, [0, 0.68, 0.2]),
   solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
   solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [-1.7, -0.2, 1.3], [0, 0, Math.PI / 2]),
   solid(S.drum(0.7, 0.5, 0.15), '#3c4458', [1.7, -0.2, -1.3], [0, 0, Math.PI / 2]),
@@ -1036,13 +1087,13 @@ const taxi = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
 ], [
   light(S.box(2.2, 0.2, 0.2, 0.3), '#fff4c8', [0, 0, 2.75]),
   light(S.box(2.2, 0.2, 0.2, 0.3), '#ff3048', [0, 0.1, -2.75]),
-  light(S.box(0.8, 0.3, 0.5, 0.3), '#7ff4ff', [0, 1.1, 0.2])
+  light(S.box(0.8, 0.3, 0.5, 0.3), '#7ff4ff', [0, 1.4, 0.2])
 ]]
 
 const cruiser = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(S.box(2.6, 1.0, 5.4, 0.4), '#f4f7ff', [0, 0, 0]),
-  solid(S.box(2.62, 0.5, 2.4, 0.4), '#1f3b8a', [0, -0.1, -0.2]),
-  solid(S.egg(1.1, 0.55, 1.6), '#1d2438', [0, 0.6, 0.5]),
+  solid(hull(2.6, 1.0, 5.4, 0.3), '#f4f7ff', [0, 0, 0]),
+  solid(S.box(2.7, 0.36, 2.4, 0.4), '#1f3b8a', [0, -0.05, -0.2]),
+  cabin(1.9, 0.55, 2.8, [0, 0.48, 0.4]),
   solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
   solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [-1.6, -0.2, 1.8], [0, 0, Math.PI / 2]),
   solid(S.drum(0.55, 0.4, 0.1), '#3c4458', [1.6, -0.2, -1.8], [0, 0, Math.PI / 2]),
@@ -1058,7 +1109,7 @@ const lightbar = (S: Shapes): BufferGeometry[] => [light(S.box(0.7, 0.3, 0.35, 0
 const hauler = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
   solid(S.box(4, 3, 12, 0.2), '#8e9bb0', [0, 0, 0]),
   solid(S.box(3.6, 2.4, 3, 0.3), '#e4e9f0', [0, 0.3, 6.6]),
-  ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => solid(torus(1.3, 0.35, 4, 12), '#4a5268', [sx! * 3.2, 0.4, sz! * 4.2], [Math.PI / 2, 0, 0])),
+  ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => solid(torus(1.3, 0.35, 3, 8), '#4a5268', [sx! * 3.2, 0.4, sz! * 4.2], [Math.PI / 2, 0, 0])),
   solid(S.box(3.4, 2.2, 7, 0.2), '#ff8a1f', [0, -2.4, -1])
 ], [
   light(S.box(3, 0.25, 0.2, 0.3), '#fff4c8', [0, 0.3, 8.2]),
@@ -1082,8 +1133,8 @@ const freighter = (S: Shapes): [BufferGeometry[], BufferGeometry[]] => [[
   solid(S.box(6, 4, 8, 0.3), '#dfe6ee', [0, 3.5, 14])
 ], [
   ...[-4, 0, 4].map(x => light(S.drum(1.6, 0.6, 0.1), '#bff3ff', [x, 0, -20.5], 0, [Math.PI / 2, 0, 0])),
-  light(sph(0.8, 6, 4), '#ff3048', [-12, 0, -8], 0.3),
-  light(sph(0.8, 6, 4), '#8dff7a', [12, 0, -8], 0.8)
+  light(sph(0.9, 4, 2), '#ff3048', [-12, 0, -8], 0.3),
+  light(sph(0.9, 4, 2), '#8dff7a', [12, 0, -8], 0.8)
 ]]
 
 /** What Vex's banner hangs from under the blimp (#231): two struts, a pole
@@ -1121,14 +1172,14 @@ const cone = (top: number, bottom: number, h: number, segs: number): BufferGeome
 }
 
 const rocket = (): [BufferGeometry[], BufferGeometry[]] => [[
-  solid(rcyl(2.2, 26, 0.4, 12), '#f4f7ff', [0, 13, 0]),
-  solid(sph(2.2, 12, 8), '#f4f7ff', [0, 26, 0], [0, 0, 0], [1, 2.2, 1]),
-  ...[0, 1, 2].map(i => solid(rbox(0.4, 5, 3, 0.2), '#3c4458', [Math.cos(i * 2.1) * 2.4, 2.5, Math.sin(i * 2.1) * 2.4], [0, -i * 2.1, 0]))
+  solid(tube(2.2, 2.2, 26, 10), '#f4f7ff', [0, 13, 0]),
+  solid(sph(2.2, 10, 6), '#f4f7ff', [0, 26, 0], [0, 0, 0], [1, 2.2, 1]),
+  ...[0, 1, 2].map(i => solid(plank(0.4, 5, 3), '#3c4458', [Math.cos(i * 2.1) * 2.4, 2.5, Math.sin(i * 2.1) * 2.4], [0, -i * 2.1, 0]))
 ], [
-  light(sph(2.4, 10, 6), '#fff0cc', [0, -2.5, 0], 0, [0, 0, 0], [1, 2.6, 1]),
+  light(sph(2.4, 8, 4), '#fff0cc', [0, -2.5, 0], 0, [0, 0, 0], [1, 2.6, 1]),
   // The thrust cone: wide at the nozzles, a hot point below.
-  light(cone(2.1, 0.35, 10, 12), '#ffb03a', [0, -5.5, 0]),
-  light(cone(1.2, 0.2, 6, 10), '#fff6d8', [0, -3.6, 0])
+  light(cone(2.1, 0.35, 10, 8), '#ffb03a', [0, -5.5, 0]),
+  light(cone(1.2, 0.2, 6, 6), '#fff6d8', [0, -3.6, 0])
 ]]
 
 /** The smoke a launch leaves: a short unit-tall column (narrow end at the
@@ -1462,7 +1513,7 @@ export interface Cityscape {
   /** Place the traffic, tick the beacons, fade in what streamed (s, the
    *  mission clock). `eye`: the lens this frame (what the walls hide is
    *  drawn only while it is above them; none: as if at Flux's eye). */
-  update(t: number, eye?: { x: number; y: number; z: number }): void
+  update(t: number, eye?: { x: number; y: number; z: number }, view?: Frustum): void
   /** Experiment (`CITY_BAKED`): bake the still skyline into a cube map
    *  (`size` px a face) seen from the level's centre, and draw that as a
    *  backdrop round the lens instead. Once; the traffic stays 3D. */
@@ -1475,6 +1526,10 @@ export interface Cityscape {
    * True once everything is in.
    */
   stream(budgetMs: number): boolean
+  /** Draw it, or not (a room whose walls hide it, `world/roundRoom.ts`): it
+   *  sinks into the haze and out of it again over SHOW_S, and while it is gone
+   *  nothing of it is drawn, placed, hit or lured. */
+  setShown(on: boolean): void
   /** The windows' light, 0 (a blackout) .. 1 (as built). */
   setLight(k01: number): void
   /** A player shot at (x, y, z), radius `r`, over the walls (#169): true if
@@ -1561,6 +1616,104 @@ export const mergeSkyline = (
   return { geo, seen: seen.length, high: high.length, dropped }
 }
 
+/** The skyline is cut like a cake into this many slices round the level. */
+export const SKY_SLICES = 16
+
+/**
+ * Draw only the slices of `mesh`'s skyline a camera looks at (owner,
+ * 2026-12-26: its 28,000 triangles stood all round the level, two thirds of
+ * them behind the player). Its triangles are sorted by their bearing from
+ * (cx, cz) and listed twice over, so whichever slices are in view are one
+ * unbroken run: still one draw call. The run is picked for every camera as it
+ * draws (`onBeforeRender`). Only the view's four sides count, not its depth:
+ * what lies past the far plane is the caller's business.
+ */
+export const sliceSkyline = (mesh: Mesh, cx: number, cz: number): void => {
+  const geo = mesh.geometry
+  const pos = geo.getAttribute('position')
+  const old = geo.index!
+  const lists: number[][] = Array.from({ length: SKY_SLICES }, () => [])
+  const cell = Math.PI * 2 / SKY_SLICES
+  /** Each slice's reach: how far its triangles stand over its two edges (rad),
+   *  how near and far, how low and high. */
+  const reach = lists.map(() => ({ a0: 0, a1: 0, r0: Infinity, r1: 0, y0: Infinity, y1: -Infinity }))
+  for (let t = 0; t < old.count; t += 3) {
+    let x = 0
+    let z = 0
+    for (let k = 0; k < 3; k++) { x += pos.getX(old.getX(t + k)) / 3; z += pos.getZ(old.getX(t + k)) / 3 }
+    const s = Math.floor((Math.atan2(z - cz, x - cx) / (Math.PI * 2) + 1) * SKY_SLICES) % SKY_SLICES
+    const b = reach[s]!
+    for (let k = 0; k < 3; k++) {
+      const i = old.getX(t + k)
+      lists[s]!.push(i)
+      const dx = pos.getX(i) - cx
+      const dz = pos.getZ(i) - cz
+      const y = pos.getY(i)
+      const r = Math.hypot(dx, dz)
+      // (The ground's middle, under the level's own floor)
+      if (r < 1) continue
+      let a = Math.atan2(dz, dx) - (s + 0.5) * cell
+      a -= Math.round(a / (Math.PI * 2)) * Math.PI * 2
+      b.a0 = Math.min(b.a0, a)
+      b.a1 = Math.max(b.a1, a)
+      b.r0 = Math.min(b.r0, r)
+      b.r1 = Math.max(b.r1, r)
+      b.y0 = Math.min(b.y0, y)
+      b.y1 = Math.max(b.y1, y)
+    }
+  }
+  /** The corners of a body round each slice: near and far, left, middle and right. */
+  const corners = reach.map((b, s) => {
+    if (!lists[s]!.length) return []
+    const mid = (s + 0.5) * cell + (b.a0 + b.a1) / 2
+    const half = (b.a1 - b.a0) / 2
+    const out: Vector3[] = []
+    for (const y of [b.y0, b.y1]) for (const a of [mid - half, mid + half]) out.push(new Vector3(cx + Math.cos(a) * b.r0 * Math.cos(half), y, cz + Math.sin(a) * b.r0 * Math.cos(half)))
+    // (Two flat pieces round the outer arc)
+    for (const y of [b.y0, b.y1]) for (const a of [mid - half, mid - half / 2, mid, mid + half / 2, mid + half]) {
+      const r = b.r1 / Math.cos(half / 2)
+      out.push(new Vector3(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r))
+    }
+    return out
+  })
+  const n = old.count
+  const idx = pos.count > 65535 ? new Uint32Array(n * 2) : new Uint16Array(n * 2)
+  /** Where each slice starts, both rounds; the end last. */
+  const at: number[] = []
+  let to = 0
+  for (let round = 0; round < 2; round++) for (const l of lists) { at.push(to); idx.set(l, to); to += l.length }
+  at.push(to)
+  geo.setIndex(new BufferAttribute(idx, 1))
+  geo.setDrawRange(0, n)
+  const m = new Matrix4()
+  const view = new Frustum()
+  const seen = corners.map(() => true)
+  mesh.onBeforeRender = (_r, _s, cam) => {
+    view.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(mesh.matrixWorld))
+    let any = false
+    for (let s = 0; s < SKY_SLICES; s++) {
+      const c = corners[s]!
+      let on = c.length > 0
+      for (let k = 0; on && k < 4; k++) {
+        const p = view.planes[k]!
+        on = c.some(v => p.distanceToPoint(v) >= 0)
+      }
+      seen[s] = on
+      any ||= on
+    }
+    if (!any) { geo.setDrawRange(0, 0); return }
+    // All but the longest gap
+    let gap = 0
+    let after = 0
+    for (let s = 0; s < SKY_SLICES; s++) {
+      let l = 0
+      while (l < SKY_SLICES && !seen[(s + l) % SKY_SLICES]) l++
+      if (l > gap) { gap = l; after = (s + l) % SKY_SLICES }
+    }
+    geo.setDrawRange(at[after]!, at[after + SKY_SLICES - gap]! - at[after]!)
+  }
+}
+
 const NIGHT: Record<string, number> = { scrapyard: 0.15, blaze: 0.45, cryo: 0.1, volt: 1, gale: 0.1, magnet: 0.55, drill: 0.35, tide: 0.1, neon: 1, rotor: 0.05, fortress: 0.9 }
 
 /** How much city stands round a level, and how much flies in it. `k`: the
@@ -1578,6 +1731,8 @@ const OPEN_SKY: Record<'strong' | 'medium' | 'low' | 'weak', SkyPlan> = {
 const TRICKLE = 0.3
 /** Seconds a streamed piece of skyline takes to rise out of the haze. */
 const REVEAL = 2.5
+/** …and the whole city goes and comes back over this (s, `setShown`). */
+export const SHOW_S = 0.5
 
 /**
  * Build the city for a map. What the loader builds (time-sliced, `slice`
@@ -1648,7 +1803,7 @@ export const buildCityscape = async (
     glow: [],
     r,
     accent: theme.accent,
-    round: weak ? 6 : low ? 8 : 14,
+    round: weak ? 6 : 8,
     wall: () => `#${new Color(BODY[Math.floor(r() * BODY.length)]!).lerp(tint, 0.18).getHexString()}`
   })
   const kit = newKit()
@@ -1764,6 +1919,7 @@ export const buildCityscape = async (
     mesh.renderOrder = 1
     mesh.name = 'skyline'
     root.add(mesh)
+    if (below === null && !CITY_BAKED) sliceSkyline(mesh, cx, cz)
     skyline.push({ mesh, seen: sk.seen, high: sk.high })
   }
   addSkyline(kit.body, kit.glow, bodyMat, glowMat)
@@ -2027,9 +2183,18 @@ export const buildCityscape = async (
   }
 
   let placedAt = -Infinity
+  /** `setShown`: wanted, and how far there (0 gone .. 1 as ever). */
+  let shown = true
+  let show = 1
   let backdrop: Mesh | null = null
-  const update = (t: number, eye?: { x: number; y: number; z: number }): void => {
+  const ball = new Sphere()
+  const update = (t: number, eye?: { x: number; y: number; z: number }, view?: Frustum): void => {
+    const dt = Math.max(0, t - lastT)
     lastT = t
+    const was = show
+    show = shown ? Math.min(1, show + dt / SHOW_S) : Math.max(0, show - dt / SHOW_S)
+    root.visible = show > 0
+    if (!show) return
     if (backdrop && eye) backdrop.position.set(eye.x, eye.y, eye.z)
     // What the walls hide is drawn only while the lens is above them.
     if (below !== null) {
@@ -2039,7 +2204,10 @@ export const buildCityscape = async (
     for (const mat of mats) if (mat.uniforms.uTime) mat.uniforms.uTime.value = t
     for (const rv of reveals) {
       const kr = Math.min(1, (t - rv.at) / REVEAL)
-      for (const mat of rv.mats) mat.uniforms.uReveal!.value = kr * kr * (3 - 2 * kr)
+      for (const mat of rv.mats) mat.uniforms.uReveal!.value = kr * kr * (3 - 2 * kr) * show
+    }
+    if (show !== was || show < 1) {
+      for (const mat of mats) if (mat.uniforms.uReveal && !reveals.some(rv => rv.mats.includes(mat))) mat.uniforms.uReveal.value = show
     }
     // The low tier moves its traffic at 30 Hz: far off, the steps never show,
     // and the matrices upload half as often.
@@ -2048,28 +2216,39 @@ export const buildCityscape = async (
     placedAt = t
     countActive()
     targets.tick()
+    // With `view`, only the vehicles in it are drawn, and a kind with none there
+    // is no draw call. (Not on the low tier: it moves them too seldom for that.)
+    const seen = low ? undefined : view
     fleets.forEach((f, fi) => {
       const act = active[fi]!
+      let n = 0
       const slot = adFrom.get(f)
-      f.body.count = act
-      if (bars && f === cops) bars.count = act * 2
       for (let i = 0; i < act; i++) {
         s.set(1, 1, 1)
         const on = f.place(i, t, p, q, s)
         if (on) m.compose(p, q, s)
-        f.body.setMatrixAt(i, on ? m : hidden)
-        if (vexAds && slot !== undefined) vexAds.place(slot + i, on ? m : null)
+        const draw = on && (!seen || seen.intersectsSphere(ball.copy(f.reach).applyMatrix4(m)))
+        if (vexAds && slot !== undefined) vexAds.place(slot + i, draw ? m : null)
+        if (seen && !draw) continue
+        f.body.setMatrixAt(n, on ? m : hidden)
         if (bars && f === cops) {
           // The light bar rides the cruiser; its halves flash in turn.
           for (let h = 0; h < 2; h++) {
             barM.multiplyMatrices(m, h ? barR : barL)
-            bars.setMatrixAt(i * 2 + h, on ? barM : hidden)
+            bars.setMatrixAt(n * 2 + h, on ? barM : hidden)
             const phase = Math.floor(t * 6 + i) % 2
-            bars.setColorAt(i * 2 + h, phase === h ? (h ? blue : red) : off)
+            bars.setColorAt(n * 2 + h, phase === h ? (h ? blue : red) : off)
           }
         }
+        n++
       }
-      if (act) f.body.instanceMatrix.needsUpdate = true
+      f.body.count = n
+      f.body.visible = n > 0 || !seen
+      if (n) f.body.instanceMatrix.needsUpdate = true
+      if (bars && f === cops) {
+        bars.count = n * 2
+        bars.visible = f.body.visible
+      }
     })
     if (bars) {
       bars.instanceMatrix.needsUpdate = true
@@ -2140,9 +2319,10 @@ export const buildCityscape = async (
     stream,
     // `look.lit` is the one colour every city material's `uLit` points at.
     setLight: (k01: number) => { look.lit.copy(litBase).multiplyScalar(Math.max(0, Math.min(1, k01))) },
-    shotHits: (x, y, z, r, out) => targets.hit(x, y, z, r, lastT, out),
-    lure: (x, y, z, vx, vy, vz, range) => targets.lure(x, y, z, vx, vy, vz, range, lastT),
-    sinking: (emit) => targets.sinking(lastT, emit),
+    setShown: (on) => { shown = on },
+    shotHits: (x, y, z, r, out) => show > 0 && targets.hit(x, y, z, r, lastT, out),
+    lure: (x, y, z, vx, vy, vz, range) => show > 0 && targets.lure(x, y, z, vx, vy, vz, range, lastT),
+    sinking: (emit) => { if (show > 0) targets.sinking(lastT, emit) },
     obstacles,
     probe: (t, emit) => {
       for (const [f, [r, below, kind]] of reachOf) {

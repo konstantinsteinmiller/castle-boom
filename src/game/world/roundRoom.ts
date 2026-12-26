@@ -47,16 +47,38 @@ export const holdInCurve = (map: MapData, r: number, out: [number, number]): voi
   }
 }
 
-/** The curved wall stands this far inside the line (m): never flush with a straight one it touches. */
-const PROUD = 0.1
-/** Degrees of arc a piece of it spans, about. */
-const PIECE = 9
+/**
+ * How tall a round room's walls are (m over its floor), a third storey on the
+ * grid's two (owner, 2026-12-26). They stand higher than every room round it
+ * and close over its doorways (`DOOR_HEAD`), so from in there nothing of the
+ * level or the city shows over them: the mission draws neither
+ * (`Mission.updateRoomCulling`).
+ */
+export const ROUND_WALL = 12
+/** The wall over a doorway starts this high (m): at the walls' first storey, so
+ *  its panels line up with theirs. */
+export const DOOR_HEAD = ROUND_WALL / 3
+/** The room is a drum of this many flat sides: its doorways and the cells of its
+ *  straight stretches are sides like any other (owner, 2026-12-26). */
+export const ROUND_SIDES = 32
+
+/** Is (x, z) on a round room's own floor (a corridor it owns is not)? */
+export const inRoundRoom = (map: MapData, x: number, z: number): boolean => {
+  if (!map.round) return false
+  const i = Math.floor(x / CELL)
+  const j = Math.floor(z / CELL)
+  if (i < 0 || j < 0 || i >= map.w || j >= map.h) return false
+  const r = map.room[j * map.w + i]!
+  return map.round.some(q => q.room === r)
+}
 
 export interface CurvePiece { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; /** Out behind it, on the room's square. */ oa: [number, number]; ob: [number, number] }
 
-/** The curve as straight pieces, each with its normal into the room; none across a doorway. */
+/** The curve as flat sides, each with its normal into the room; none across a doorway. */
 export const curvePieces = (q: RoundRoom): CurvePiece[] => {
-  const r = q.r - PROUD
+  const r = q.r
+  // What a quarter without a doorway gets of ROUND_SIDES: all but the straight stretches' cells
+  const each = Math.PI * 2 / (ROUND_SIDES - 2 * Math.round((q.z1 - q.z0) / CELL))
   const out: CurvePiece[] = []
   // Where a ray from a half circle's middle leaves the cells: the square's side, or the corner cell cut out
   const edge = (c: number, s: number): number => {
@@ -73,15 +95,8 @@ export const curvePieces = (q: RoundRoom): CurvePiece[] => {
       const past = sz < 0 ? cz - (d.z - HALF) : d.z + HALF - cz
       if (past > 0) from = Math.max(from, Math.asin(Math.min(1, past / r)))
     }
-    // (The corner cell's edges are corners of the outline too)
-    const notch = [Math.atan2(q.r - CELL, q.r), Math.PI / 4, Math.atan2(q.r, q.r - CELL)]
-    const at = [from, Math.PI / 2, ...notch.filter(a => a > from + 0.01)]
-    const n = Math.round((Math.PI / 2 - from) / (PIECE * Math.PI / 180))
-    for (let k = 1; k < n; k++) {
-      const a = from + (Math.PI / 2 - from) * k / n
-      if (!at.some(b => Math.abs(b - a) < 0.06)) at.push(a)
-    }
-    at.sort((a, b) => a - b)
+    const n = Math.round((Math.PI / 2 - from) / each)
+    const at = Array.from({ length: n + 1 }, (_, k) => from + (Math.PI / 2 - from) * k / n)
     const p = (a: number, d: number): [number, number] => [q.x + sx * Math.cos(a) * d, cz + sz * Math.sin(a) * d]
     for (let k = 0; k + 1 < at.length; k++) {
       const [a, b] = [at[k]!, at[k + 1]!]

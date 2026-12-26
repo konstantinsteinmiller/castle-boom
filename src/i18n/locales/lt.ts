@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Išeik iš jo šviesos. Šauk į lempą.',
       'puffer': '{enemy}. Susprogdink, kol neišsipūtė.',
       'mole': '{enemy}. Pataikyk, kai išlenda.',
+      'bulwark': 'Šitas blokuoja daugumą tavo atakų iš toli, būk kūrybingas!',
       'elite': 'Auksinis žiedas. Elitinis. Atsargiai.',
       'fire': 'Ugnies danga. Ugnis neveikia.',
       'ice': 'Ledo danga. Ledas neveikia.',

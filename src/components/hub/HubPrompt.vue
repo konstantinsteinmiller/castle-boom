@@ -60,7 +60,7 @@ import { hud } from '@/game/state/hud'
 import { isAnyModalOpen } from '@/use/useModalState'
 import { sfx } from '@/game/audio/sfx'
 import { hubTab } from './hubLesson'
-import { missionsLeft, unlockCount, type HubMenu } from './hubUnlocks'
+import { lockHint, type HubMenu } from './hubUnlocks'
 import { usePipSupplies } from './pipSupplies'
 import { placeStateNow } from './placeView'
 
@@ -113,7 +113,7 @@ const lockedText = computed(() => {
   const p = poi.value
   if (!p) return ''
   const menu = MENU[p.id]
-  if (menu) return t('hub.unlock.hint', { n: missionsLeft(menu, unlockCount(profile)) }, missionsLeft(menu, unlockCount(profile)))
+  if (menu) return lockHint(t, menu, profile)
   if (p.kind === 'job') return t('hub.jobsLocked', { boss: t('boss.blazeMaster') })
   const s = p.sector ? SECTOR_BY_ID[p.sector] : null
   const prev = s?.after ? SECTOR_BY_ID[s.after].boss : ''

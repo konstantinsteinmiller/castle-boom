@@ -1,6 +1,6 @@
 import { BufferGeometry, Group, Mesh, type Material, type Scene } from 'three'
 import { ell, rbox, rcyl, rcone, sph, dome, torus, lathe, atFullDetail, paint, xform, staticProp, type V3, type Rig } from '../models/kit'
-import { deviceTier } from '../engine/sceneTier'
+import { deviceTier, tutorialShipOn } from '../engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
 import { toonVC, glowVC } from '../models/toon'
 import { buildEnemyRig } from '../models/enemies'
@@ -404,6 +404,9 @@ export class TutorialOpening {
   private hoverDone = false
   /** 0–1: how far it has climbed into its hanging spot. */
   private lift = 0
+  /** The warship flies here at all (`tutorialShipOn`): asked again as it is due
+   *  (this is built behind the intro, whose pace has its say). */
+  private shipOn = tutorialShipOn()
   /** Vex himself, projected under the hanging ship (hidden until then). */
   private holo: VexHologram | null = null
 
@@ -414,9 +417,11 @@ export class TutorialOpening {
     /** What it passes over on its way off; none: it leaves straight away from him. */
     private readonly way: ShipWay | null = null
   ) {
-    const g = buildVexShip()
-    g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
-    this.ship.add(g)
+    if (this.shipOn) {
+      const g = buildVexShip()
+      g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
+      this.ship.add(g)
+    }
     // On the outer group: the hologram's lens (ship-local) shrinks with it.
     this.ship.scale.setScalar(SHIP_SCALE)
     this.ship.visible = false
@@ -424,7 +429,7 @@ export class TutorialOpening {
     this.drone = buildEnemyRig('heli', { main: '#6d7486', deep: '#3b4152', accent: '#ff9a3a', eye: '#ff6a3a', metal: '#7f8ba3' })
     this.drone.root.visible = false
     this.scene.add(this.drone.root)
-    for (let k = 0; k < AMBUSH_DROPS; k++) {
+    for (let k = 0; this.shipOn && k < AMBUSH_DROPS; k++) {
       const r = buildEnemyRig('heli', AMBUSH_COLORS)
       r.root.visible = false
       this.scene.add(r.root)
@@ -433,7 +438,7 @@ export class TutorialOpening {
     // Vex's projection, hidden until the ship hangs over the Crossing hall:
     // built with the mission so the loader's precompile links its programs
     // (built there, in room 4, it compiled two mid-play: 2026-12-18).
-    this.holo = new VexHologram(this.scene)
+    if (this.shipOn) this.holo = new VexHologram(this.scene)
   }
 
   /**
@@ -524,6 +529,14 @@ export class TutorialOpening {
     this.flight = 'gone'
   }
 
+  /** No ship on this device after all: its meshes and Vex's projection go. */
+  private dropShip(): void {
+    this.shipOn = false
+    this.ship.removeFromParent()
+    this.holo?.dispose()
+    this.holo = null
+  }
+
   /** Each play step from the landing on. */
   update(dt: number, c: Ctx): void {
     const t0 = this.t
@@ -531,13 +544,21 @@ export class TutorialOpening {
     const t = this.t
     // The opening's ship (#223): its own flight, the drop, the park.
     if (!this.encored && t0 < SHIP_AT && t >= SHIP_AT) {
-      this.needsDrop = true
-      this.sfx('vexGlitch')
+      if (this.shipOn && !tutorialShipOn()) this.dropShip()
+      if (this.shipOn) {
+        this.needsDrop = true
+        this.sfx('vexGlitch')
+      }
+    }
+    // No ship: the drones beam in at the moment its two would have landed.
+    if (!this.shipOn && this.flight === 'wait' && t >= AMBUSH_AT) {
+      this.flight = 'gone'
+      this.ambushDue = !this.ambushSent
     }
     if (this.flight !== 'wait' && this.flight !== 'gone') this.stepFlight(dt, c)
     // Never an ambush that does not come: no drop asked for in time, they beam in.
     if (!this.ambushSent && !this.ambushDue && t >= AMBUSH_AT + 1.5) this.ambushDue = true
-    if (this.encored && t0 < this.shipAt && t >= this.shipAt) {
+    if (this.shipOn && this.encored && t0 < this.shipAt && t >= this.shipAt) {
       this.shipFrame = frame(c)
       this.ship.visible = true
       this.shipS = t - this.shipAt

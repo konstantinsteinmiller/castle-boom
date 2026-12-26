@@ -30,7 +30,7 @@ export interface InkWall {
   low: number; top: number
   /** The floor's height at its foot; null where there is none to draw on (a pit, a ramp). */
   foot: number | null
-  /** A piece of a curve: no line up its ends. */
+  /** A side of a round room: no line up its ends, no trim. */
   soft?: boolean
 }
 

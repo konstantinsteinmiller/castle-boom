@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Ut ur ljuset. Skjut på lampan.',
       'puffer': '{enemy}. Spräck den innan den sväller.',
       'mole': '{enemy}. Träffa den när den dyker upp.',
+      'bulwark': 'Den här blockerar de flesta av dina attacker på avstånd, var kreativ!',
       'elite': 'Guldring. Elit. Försiktigt.',
       'fire': 'Eldbelagd. Eld biter inte på den.',
       'ice': 'Isbelagd. Is biter inte på den.',

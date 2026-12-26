@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Esci dalla sua luce. Spara al faro.',
       'puffer': '{enemy}. Falla scoppiare prima che si gonfi.',
       'mole': '{enemy}. Colpiscila quando spunta.',
+      'bulwark': 'Questo blocca quasi tutti i tuoi attacchi da lontano, usa la fantasia!',
       'elite': "Anello d'oro. Élite. Attento.",
       'fire': 'Rivestimento di fuoco. Il fuoco non fa effetto.',
       'ice': 'Rivestimento di ghiaccio. Il ghiaccio non fa effetto.',

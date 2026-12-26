@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Uning nuridan chiq. Chiroqni ot.',
       'puffer': '{enemy}. Shishmasidan oldin yor.',
       'mole': '{enemy}. Yuzaga chiqqanda ur.',
+      'bulwark': 'Bu uzoqdan qilgan hujumlaringning ko‘pini to‘sadi, ijodkor bo‘l!',
       'elite': 'Oltin halqa. Elita. Ehtiyot boʻl.',
       'fire': 'Olov qoplamali. Olov taʼsir qilmaydi.',
       'ice': 'Muz qoplamali. Muz taʼsir qilmaydi.',

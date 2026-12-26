@@ -89,18 +89,18 @@ const frameParts = (): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
   // Four bars round the plate, ink-dark steel with amber stripes laid on
   // their tops as separate raised strips (2 cm proud: no shared plane).
   for (const [x, z, rot] of [[0, o, 0], [0, -o, 0], [o, 0, Math.PI / 2], [-o, 0, Math.PI / 2]] as const) {
-    toon.push(xform(paint(rbox(len, BAR_H, BAR_W, 0.2), '#2b2f3c'), [x, BAR_H / 2, z], [0, rot, 0]))
+    toon.push(xform(paint(rbox(len, BAR_H, BAR_W, 0.2, 8, 6), '#2b2f3c'), [x, BAR_H / 2, z], [0, rot, 0]))
     for (let n = -3; n <= 3; n++) {
       const along = n * (len / 7.5)
       const sx = rot ? x : x + along
       const sz = rot ? z + along : z
-      toon.push(xform(paint(rbox(0.12, 0.02, BAR_W * 0.7, 0.2), '#ffb02a'), [sx, BAR_H + 0.01, sz], [0, rot + 0.6, 0]))
+      toon.push(xform(paint(rbox(0.12, 0.02, BAR_W * 0.7, 0.2, 4, 3), '#ffb02a'), [sx, BAR_H + 0.01, sz], [0, rot + 0.6, 0]))
     }
   }
   // A lamp on each corner (glow), on a small block.
   for (const [x, z] of [[o, o], [o, -o], [-o, o], [-o, -o]] as const) {
-    toon.push(xform(paint(rbox(BAR_W * 1.3, BAR_H + 0.03, BAR_W * 1.3, 0.25), '#3a3f50'), [x, (BAR_H + 0.03) / 2, z]))
-    glow.push(xform(paint(rbox(0.1, 0.06, 0.1, 0.4), '#ff6a3a'), [x, BAR_H + 0.03 + 0.03, z]))
+    toon.push(xform(paint(rbox(BAR_W * 1.3, BAR_H + 0.03, BAR_W * 1.3, 0.25, 8, 6), '#3a3f50'), [x, (BAR_H + 0.03) / 2, z]))
+    glow.push(xform(paint(rbox(0.1, 0.06, 0.1, 0.4, 6, 4), '#ff6a3a'), [x, BAR_H + 0.03 + 0.03, z]))
   }
   return { toon, glow }
 }
@@ -109,12 +109,12 @@ const plateParts = (): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
   const toon: BufferGeometry[] = []
   const glow: BufferGeometry[] = []
   const w = PLATE_HW * 2
-  toon.push(xform(paint(rbox(w, PLATE_H, w, 0.12), '#4a5266'), [0, -PLATE_H / 2, 0]))
+  toon.push(xform(paint(rbox(w, PLATE_H, w, 0.12, 8, 6), '#4a5266'), [0, -PLATE_H / 2, 0]))
   // The ram under it, long enough to fill the hatch all the way down.
-  toon.push(xform(paint(rbox(0.5, 2.6, 0.5, 0.2), '#30364a'), [0, -PLATE_H - 1.3, 0]))
+  toon.push(xform(paint(rbox(0.5, 2.6, 0.5, 0.2, 8, 6), '#30364a'), [0, -PLATE_H - 1.3, 0]))
   // A glowing ring inset in the plate's top, 1.5 cm proud.
   for (const [x, z, a] of [[0, PLATE_HW * 0.62, 0], [0, -PLATE_HW * 0.62, 0], [PLATE_HW * 0.62, 0, Math.PI / 2], [-PLATE_HW * 0.62, 0, Math.PI / 2]] as const) {
-    glow.push(xform(paint(rbox(PLATE_HW * 1.3, 0.03, 0.07, 0.3), '#ff6a3a'), [x, 0.015, z], [0, a, 0]))
+    glow.push(xform(paint(rbox(PLATE_HW * 1.3, 0.03, 0.07, 0.3, 4, 3), '#ff6a3a'), [x, 0.015, z], [0, a, 0]))
   }
   return { toon, glow }
 }

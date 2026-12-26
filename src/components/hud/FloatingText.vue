@@ -6,7 +6,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { addHudTicker, hudEvents } from '@/game/state/hud'
-import { screenFx, pushToast, pushLoot } from '@/game/state/screenFx'
+import { screenFx, pushChips, pushToast, pushLoot } from '@/game/state/screenFx'
 import { currentMission } from '@/game/boot'
 import { pushCelebration, resetCelebrations } from '@/game/state/celebrate'
 import { KRANCK_LIFE, kranckTransform } from './kranck'
@@ -96,6 +96,8 @@ onMounted(() => {
         pushToast(e.key, e.params ?? {}, e.color)
       } else if (e.t === 'loot') {
         pushLoot(e.item)
+      } else if (e.t === 'chip') {
+        pushChips(e.n)
       } else if (e.t === 'celebrate') {
         pushCelebration(e.kind)
       }

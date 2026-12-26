@@ -152,6 +152,10 @@ export interface MapData {
   /** (Owner, 2026-12-15) The tutorial's other lesson rooms' wall screens, the
    *  Perfect Block screen's family (`fx/lessonScreen.ts`): the move, its
    *  room, the panel's middle and facing, and its stand-off from the wall. */
+  /** A crane that shows itself (the tutorial's first): it waits with its crate
+   *  at `from`, and as Flux walks into its room it rolls across to `to` and
+   *  sets the crate down there, a supply (`Mission.stepCraneShow`). x, z (m). */
+  craneShow?: { room: number; from: readonly [number, number]; to: readonly [number, number] }
   /** Rooms (by id) whose cast machines stand at a cell of their own and hold
    *  it (`Enemy.post`), by kind: [i, j]. The rest are placed by the doorway. */
   castPosts?: Record<number, Partial<Record<string, readonly [number, number]>>>
@@ -681,6 +685,8 @@ export interface SecretSpec {
   /** Once per save: the loot key (`lootTaken`) its prize is recorded under.
    *  A save that took it finds the wall open and the alcove empty. */
   once?: string
+  /** Its buttons blink once as Flux first walks into the room (the tutorial's). */
+  greets?: boolean
 }
 
 /**

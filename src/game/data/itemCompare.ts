@@ -1,4 +1,4 @@
-import { BASE_BY_ID, itemPower, mainStat, type AffixId, type Item } from './items'
+import { affixValue, BASE_BY_ID, itemPower, mainStat, MAX_UPG, type AffixId, type Item } from './items'
 
 /**
  * ─── Is it an upgrade? ───────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ export const itemStats = (it: Item | null): Map<StatKey, number> => {
   const add = (k: StatKey, v: number) => m.set(k, (m.get(k) ?? 0) + v)
   const imp = BASE_BY_ID[it.base]?.implicit
   if (imp) add(imp.id, imp.v)
-  for (const a of it.affixes) add(a.id, a.v)
+  for (const a of it.affixes) add(a.id, affixValue(it, a))
   return m
 }
 
@@ -57,6 +57,16 @@ export const compareItems = (it: Item, vs: Item | null): Comparison => {
     if (Math.abs(delta) > EPS) lines.push({ key, delta })
   }
   return { vs, upgrade: !vs || itemPower(it) > itemPower(vs), lines }
+}
+
+export interface UpgradeLine { key: StatKey; from: number; to: number }
+
+/** What the next Workshop upgrade raises: each stat, now and after. */
+export const upgradeLines = (it: Item): UpgradeLine[] => {
+  if (it.upg >= MAX_UPG) return []
+  const now = itemStats(it)
+  const then = itemStats({ ...it, upg: it.upg + 1 })
+  return [...then].map(([key, to]) => ({ key, from: now.get(key) ?? 0, to })).filter(l => l.to - l.from > EPS)
 }
 
 /** The piece a found item would replace, from what is equipped. */

@@ -56,8 +56,10 @@ beforeEach(() => {
 
 describe('when the tour runs', () => {
   it('once the Workshop is open, never while it is locked', () => {
-    // Back from the tutorial: one finished mission, the Workshop still locked.
-    profile.questsDone = 1
+    // Before the tutorial is finished the Workshop is locked.
+    profile.questsDone = 0
+    profile.world.tutorialDone = false
+    profile.world.bosses = []
     profile.tips[FLOOR_TIP] = 0
     expect(wantsHubLesson()).toBe(false)
     // A death or a retreat is not a finished mission.
@@ -117,7 +119,9 @@ describe('the wallet top-up', () => {
 
 describe('a locked tab cannot be opened', () => {
   it('by anyone who sets the open tab, the tour included', () => {
-    profile.questsDone = 1
+    profile.questsDone = 0
+    profile.world.tutorialDone = false
+    profile.world.bosses = []
     profile.tips[FLOOR_TIP] = 0
     expect(tabOpen('workshop')).toBe(false)
     hubTab.value = 'workshop'
@@ -135,7 +139,9 @@ describe('a locked tab cannot be opened', () => {
 
   it('and a tab that locks under an open panel (a cloud save loaded on top) reads as Missions', () => {
     hubTab.value = 'workshop'
-    profile.questsDone = 1
+    profile.questsDone = 0
+    profile.world.tutorialDone = false
+    profile.world.bosses = []
     profile.tips[FLOOR_TIP] = 0
     expect(hubTab.value).toBe('missions')
   })
@@ -325,7 +331,9 @@ describe('the tour on screen', () => {
   })
 
   it('waits for the Workshop: nothing starts in a lab where it is still locked', async () => {
-    profile.questsDone = 1
+    profile.questsDone = 0
+    profile.world.tutorialDone = false
+    profile.world.bosses = []
     profile.tips[FLOOR_TIP] = 0
     const w = await startTour()
     expect(hubLesson.step).toBeNull()

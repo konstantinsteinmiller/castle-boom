@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Eliru el ĝia lumo. Pafu la lampon.',
       'puffer': '{enemy}. Krevigu ĝin, antaŭ ol ĝi ŝvelas.',
       'mole': '{enemy}. Trafu ĝin, kiam ĝi elsaltas.',
+      'bulwark': 'Ĉi tiu blokas la plimulton de viaj atakoj de malproksime, estu kreema!',
       'elite': 'Ora ringo. Elito. Singarde.',
       'fire': 'Fajre tegita. Fajro ne efikas.',
       'ice': 'Glacie tegita. Glacio ne efikas.',

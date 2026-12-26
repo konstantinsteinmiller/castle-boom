@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Pois sen valosta. Ammu lamppua.',
       'puffer': '{enemy}. Puhkaise se ennen kuin se paisuu.',
       'mole': '{enemy}. Osu, kun se nousee esiin.',
+      'bulwark': 'Tämä torjuu useimmat hyökkäyksesi kaukaa, ole luova!',
       'elite': 'Kultarengas. Eliitti. Varovasti.',
       'fire': 'Tulipinnoite. Tuli ei tehoa.',
       'ice': 'Jääpinnoite. Jää ei tehoa.',

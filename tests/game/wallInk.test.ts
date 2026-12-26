@@ -80,7 +80,8 @@ describe('the ink on bare walls', () => {
     expect(tris(lines[0]![0]!.geometry)).toBeLessThan(400)
     setLiteDecor(false)
     const full = await buildClimbLevel(generateWakeUpCall(1), THEMES.scrapyard)
-    expect(full.rooms.flatMap(r => inks(r))).toEqual([])
+    // (But for the round hall, which has lines alone on every device)
+    expect(full.rooms.flatMap((r, i) => (inks(r).length ? [i] : []))).toEqual([2])
   })
 
   it('a room built later has the same lines as one built at once', async () => {

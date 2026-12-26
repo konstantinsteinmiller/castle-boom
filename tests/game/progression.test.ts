@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { xpToNext, addXp, MAX_LEVEL } from '@/game/data/progression'
 import { rollItem, mainStat, upgradeCost, RARITY_AFFIXES, BASE_BY_ID, MAX_UPG, RARITIES } from '@/game/data/items'
+import { upgradeLines } from '@/game/data/itemCompare'
+import { formatGain } from '@/components/hub/gearFormat'
 import { rollJob, storyQuest, tutorialQuest } from '@/game/data/quests'
 import { SECTORS, SECTOR_BY_ID } from '@/game/data/regions'
 
@@ -63,6 +65,24 @@ describe('loot', () => {
       expect(upgradeCost(up)).toBeGreaterThan(prevCost)
       prevStat = mainStat(up)
       prevCost = upgradeCost(up)
+    }
+  })
+
+  // (2026-12-26) A starter helmet's first upgrade went from 4 to 4, and a
+  // chip's upgrades cost bolts for nothing at all.
+  it('every upgrade of every piece raises at least one stat, and the Forge names it', () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const it = rollItem(seed, 1 + seed % 30)
+      for (let u = 0; u < MAX_UPG; u++) {
+        const lines = upgradeLines({ ...it, upg: u })
+        expect(lines.length, `${it.base} +${u}`).toBeGreaterThan(0)
+        for (const l of lines) {
+          const g = formatGain(l.key, l.from, l.to)
+          expect(g.from, `${it.base} +${u} ${l.key}`).not.toBe(g.to)
+          expect(g.gain).toMatch(/[1-9]/)
+        }
+      }
+      expect(upgradeLines({ ...it, upg: MAX_UPG })).toEqual([])
     }
   })
 })

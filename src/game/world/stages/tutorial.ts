@@ -30,7 +30,7 @@ import { Builder, finish, YAW_PX, YAW_NX, YAW_PZ } from './builder'
  *                      eyes (#236); platforms with prizes behind it. Then a
  *                      Hardhat, whose fall opens the door (#223); the glowing
  *                      crate (charge's second use) lights as a bonus; a
- *                      burning cargo pod in the north wall holds the flame
+ *                      burning cargo pod at the north wall holds the flame
  *                      capsule (Event-Analysis 2.1.3)
  *   3 Shield hall      a Shield Trooper: block. In its south wall, right of
  *                      the way on, the optional Perfect Block room's training
@@ -95,8 +95,11 @@ const H = 38
  *  rows further south than it used to: the band under the first row of rooms
  *  holds the optional Perfect Block training room off the Shield hall. */
 export const S = 6
-/** How far in front of the cargo pod's wall its capsule floats (m: `POD_MOUTH`). */
+/** How far in front of the cargo pod's middle its capsule floats (m: `POD_MOUTH`). */
 export const POD_MOUTH_Z = 1.7
+/** …and that middle in front of the round hall's north line (m): the wall is
+ *  0.1 inside the line, and curves in to either side of the pod. */
+const POD_OFF = 1.6
 /** A row of the lower part of the map (the Store room on), shifted by `S`. */
 const L = (j: number): number => j + S
 
@@ -278,7 +281,10 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // The first secret: one lamp button on the bare north wall, a false wall
   // in the south one (off the way from door to door). One shot opens it: a
   // Tuned buster and a Skill Chip, once per save.
-  b.secret(10, 'lights', [25, L(24), 25, L(25)], { i: 25, j: L(24), axis: 'z' }, [[25, L(19), 'n']], [1], 'gear').once = TUTORIAL_SECRET
+  // (Owner, 2026-12-26) Its lamp blinks once as Flux first walks in: seen, not told.
+  const first = b.secret(10, 'lights', [25, L(24), 25, L(25)], { i: 25, j: L(24), axis: 'z' }, [[25, L(19), 'n']], [1], 'gear')
+  first.once = TUTORIAL_SECRET
+  first.greets = true
 
   // ── 11 Cliff hall (#215) ──────────────────────────────────────────────────
   b.addRoom(30, L(18), 12, 8, 'combat', 'hall', y)
@@ -392,7 +398,15 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // Flux is in (they followed him out and stacked up in the doorway).
   // …and the round hall's Hardhat, the machine that holds its door, stands by it
   // (it waits for the duel to end, `sim/crimsonRooms.ts`).
-  map.castPosts = { 2: { hardhat: [22, 5] }, 4: { shade: [38, 5] }, 8: { roller: [14, L(10)], trooper: [14, L(14)] } }
+  // …and the golem's crane holds it straight across from the way in, level
+  // with the way on (owner, 2026-12-26: dropped off to the right, a player
+  // turned left for the door and ran past the new machine).
+  map.castPosts = { 2: { hardhat: [22, 5] }, 4: { shade: [38, 5] }, 8: { roller: [14, L(10)], trooper: [14, L(14)] }, 9: { golem: [13, L(21)] } }
+  // (Owner, 2026-12-26) The Charge room's crane was a dull thing overhead
+  // nobody looked up at. It waits on the left with its crate; as Flux comes
+  // in it rolls right across his view and sets the crate down on the right,
+  // clear of the training drones: a supply with a health capsule in it.
+  map.craneShow = { room: 1, from: [12.6 * CELL, 2.9 * CELL], to: [13 * CELL, 6.4 * CELL] }
   map.roomStyle = TUTORIAL_ROOM_STYLE
   // The charge lesson's pose (its drones are placed ahead of it, its demo
   // shot plays from it): just inside the charge room's door, facing in.
@@ -406,8 +420,9 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // (Event-Analysis 2.1.3) The flame capsule waits in Vex's cargo pod, which
   // crashes through the round hall's north wall in the first seconds: its
   // smoke column and beacon are seen from the first rooms (`sim/tutorialLife.ts`).
-  map.cargoPod = { x: cellCenter(19), z: 1 * CELL, yaw: 0, room: 2 }
-  map.teaseCapsule = { x: cellCenter(19), z: 1 * CELL + POD_MOUTH_Z, room: 2, weapon: 'flameWave' }
+  // It stands at the curved wall's farthest point, clear of it (`POD_BACK`).
+  map.cargoPod = { x: 20 * CELL, z: 1 * CELL + POD_OFF, yaw: 0, room: 2 }
+  map.teaseCapsule = { x: 20 * CELL, z: 1 * CELL + POD_OFF + POD_MOUTH_Z, room: 2, weapon: 'flameWave' }
   // (#Event-Analysis 2026-12-07) A second Master's power in the Shield hall,
   // reached ~2.5 min in: the Cryo Master's Ice Lance, against the north wall
   // off the way from door to door. A borrowed weapon cannot hold the block

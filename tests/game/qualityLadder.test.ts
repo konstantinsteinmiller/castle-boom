@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ladderVerdict, windowFps, sampleLadderFrame, ladderPlaying, ladderRoomEntry, qualityStep,
-  __resetQualityLadder, initQualityLadder, LADDER_MIN_FPS, LADDER_TOP, OUTLINE_KEEP_FPS, WEAK_OUTLINE_KEEP_FPS
+  __resetQualityLadder, initQualityLadder, ladderHeadStart, LADDER_MIN_FPS, LADDER_TOP, OUTLINE_KEEP_FPS, WEAK_OUTLINE_KEEP_FPS
 } from '@/game/engine/qualityLadder'
 import * as profile from '@/use/deviceProfile'
 import { liteDecor, setLiteDecor } from '@/game/engine/sceneTier'
@@ -22,6 +22,18 @@ describe('the quality ladder', () => {
     })
   })
   afterEach(() => { __resetQualityLadder(); setLiteDecor(null); setOutlinesVisible(true); store.clear(); vi.unstubAllGlobals() })
+
+  it('a slow intro starts the first level on the first rung, unremembered; a device settled or further down stays', () => {
+    __resetQualityLadder()
+    setLiteDecor(null)
+    ladderHeadStart()
+    expect(qualityStep()).toBe(1)
+    expect(liteDecor()).toBe(true)
+    expect(store.size).toBe(0)
+    __resetQualityLadder(2)
+    ladderHeadStart()
+    expect(qualityStep()).toBe(2)
+  })
 
   it('the verdict: down under 50 fps, keep a rung that lifted 8 %, undo one that did not', () => {
     expect(ladderVerdict(LADDER_MIN_FPS - 1, 0, null)).toBe('down')

@@ -65,6 +65,16 @@ export const holoModelsReady = async (capMs = 15000): Promise<void> => {
   if (want.length) await capped(m => m.loadHoloBosses(want), capMs)
 }
 
+/** The Master at work in the middle of this level, seen before his fight (his cameo). */
+export const cameosIn = (sector: SectorId, tutorial: boolean): BossId[] =>
+  tutorial ? ['scrapper'] : sector === 'blaze' ? ['blazeMaster'] : sector === 'cryo' ? ['frostMaster'] : []
+
+/** The same wait for his light sculpt: a cameo wears it on every device. */
+export const cameosReady = async (sector: SectorId, tutorial: boolean, capMs = 8000): Promise<void> => {
+  const want = DRAWN ? [] : cameosIn(sector, tutorial).filter(id => LITE_SCULPTS[id])
+  if (want.length) await capped(m => m.loadHoloBosses(want), capMs)
+}
+
 /** The same for Dr. Vex, projected under his ship in the tutorial. */
 export const projectionReady = async (capMs = 5000): Promise<void> => {
   if (!DRAWN && LITE_SCULPTS.vexMk1) await capped(m => m.loadHoloBosses(['vexMk1']), capMs)

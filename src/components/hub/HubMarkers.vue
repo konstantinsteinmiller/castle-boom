@@ -68,7 +68,7 @@ import { flow } from '@/game/flow'
 import { isAnyModalOpen } from '@/use/useModalState'
 import { sfx } from '@/game/audio/sfx'
 import { hubTab, hubLesson } from './hubLesson'
-import { missionsLeft, unlockCount, type HubMenu } from './hubUnlocks'
+import { lockAria, type HubMenu } from './hubUnlocks'
 import { QUEST_ICON, questTitle } from './questFormat'
 import { STATION_MENU, placeFreshNow, placeStateNow } from './placeView'
 
@@ -132,8 +132,7 @@ const views = computed<View[]>(() => hubUi.places.map((pl) => {
     if (pl.id === 'circuits' && !base.fresh && chipsAvailable() > 0) badge = String(chipsAvailable())
   }
   // A locked station is spoken as locked, with what it waits for.
-  const n = base.menu ? missionsLeft(base.menu, unlockCount(profile)) : 0
-  const aria = state === 'locked' && base.menu ? t('hub.unlock.aria', { name, n }, n) : t('hub.walkTo', { place: name })
+  const aria = state === 'locked' && base.menu ? lockAria(t, base.menu, name, profile) : t('hub.walkTo', { place: name })
   return {
     ...base, name, sub, aria, icon: STATION_ICON[pl.id] ?? 'info', boss: null, face: 'plain' as PortraitState, badge,
     // The upgrade tour points at the stations by their old tab anchors.

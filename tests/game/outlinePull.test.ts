@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { sph, torus, halfThickness, pullFor, tagOutlinePull } from '@/game/models/kit'
+import type { BufferGeometry } from 'three'
+import { sph, torus, rbox, rcyl, xform, halfThickness, pullFor, tagOutlinePull } from '@/game/models/kit'
 import { buildHero } from '@/game/models/hero'
 import { buildPip } from '@/game/models/npc'
 import { buildEnemyRig } from '@/game/models/enemies'
@@ -65,5 +66,41 @@ describe('the pull', () => {
     expect(toon).toMatch(/mvPosition\.xyz \+= toEye \* pull/)
     expect(toon).toMatch(/smoothstep\([^)]*facing\)/)
     expect(toon).toMatch(/\.outlinePull = \[0\]/)
+  })
+})
+
+describe('the measure is the one it always was', () => {
+  /** The measure as first written (2026-12): every vertex against every position. */
+  const plain = (geo: BufferGeometry): number[] => {
+    const p = geo.attributes.position!
+    const q = geo.attributes.normal!
+    const n = p.count
+    const raw = Array.from({ length: n }, (_, i) => {
+      let best = Infinity
+      for (let j = 0; j < n; j++) {
+        const d = [p.getX(i) - p.getX(j), p.getY(i) - p.getY(j), p.getZ(i) - p.getZ(j)] as const
+        const along = d[0] * q.getX(i) + d[1] * q.getY(i) + d[2] * q.getZ(i)
+        if (along <= 1e-5 || along >= best) continue
+        if (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - along * along <= along * along * 0.5) best = along
+      }
+      return best < Infinity ? best / 2 : 0
+    })
+    const key = (i: number): string => [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e4)).join()
+    const thin = new Map<string, number>()
+    raw.forEach((h, i) => thin.set(key(i), Math.min(thin.get(key(i)) ?? Infinity, h)))
+    return raw.map((_, i) => thin.get(key(i))!)
+  }
+  it.each([
+    ['a rounded box', () => rbox(1.2, 0.4, 0.7, 0.1, 12, 6)],
+    ['a rounded cylinder', () => rcyl(0.3, 1.1, 0.05, 14)],
+    ['a ball, turned and moved', () => xform(sph(0.4, 14, 10), [1, 2, 3], [0.4, 0.2, 0.1])],
+    ['a ring', () => torus(0.6, 0.12, 8, 20)]
+  ] as Array<[string, () => BufferGeometry]>)('%s', (_, make) => {
+    const g = make()
+    const want = plain(g)
+    const got = halfThickness(g)
+    let worst = 0
+    for (let i = 0; i < want.length; i++) worst = Math.max(worst, Math.abs(want[i]! - got[i]!))
+    expect(worst).toBeLessThan(2e-4)
   })
 })

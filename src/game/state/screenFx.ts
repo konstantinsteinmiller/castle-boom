@@ -100,3 +100,14 @@ export const pushLoot = (item: Item): void => {
   lootQueue.push(item)
   if (lootQueue.length > LOOT_MAX) lootQueue.splice(1, 1)
 }
+
+/**
+ * Skill Chips just gained (a level-up, a find), for the Chip Lab card
+ * (`ChipGain.vue`). More of them while the card is up count on it; `id`
+ * changes with every gain, and the card starts its time again.
+ */
+export const chipGain = reactive({ n: 0, id: 0 })
+export const pushChips = (n: number): void => {
+  chipGain.n += n
+  chipGain.id++
+}

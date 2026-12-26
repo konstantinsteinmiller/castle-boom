@@ -1392,3 +1392,83 @@ server, desktop card (so: the cost of the pair, not a phone's frame time):
 
 The weak tier wears both light models. It lasts about 8 s.
 A second weak run gave no result. Not measured on a real phone.
+
+## 2026-12-26 — The wait after the intro on slow devices (kept, small gain)
+
+- Question: two Poki recordings of 3.1.1 left within seconds. An Adreno 506 phone (1-5 fps) and an Iris Xe
+  laptop (15-18 fps).
+- What the recordings show: the phone skipped the intro at 1.9 s and `mission_start` came at 20.2 s. In between it
+  stood on one frozen picture. The tutorial was still being built behind the opaque loading screen, with 12 ms of
+  each 200-300 ms frame, while the finished intro scene was still drawn at full resolution underneath. The laptop waited
+  4-6 s the same way, then played with Vex's ship at 12-27 fps.
+- Changes: nothing is drawn while the loading screen covers it; a level build takes half of a slow frame (up to
+  80 ms) instead of 12 ms; the outline's thickness measure does the same sum on plain arrays; no Vex ship, no
+  projection and no drop drones on the weak class or after an intro under 24 fps; such a device also starts the
+  first level on the first quality rung. Baseline arms: `?perf=cover-legacy`, `ship-weak-legacy`.
+- Measured: production build, headless on the desktop GPU, CPU throttled 4x from the intro's start, phone size
+  640x294 at 2x, weak class, arms in turn, 14 runs each, another project's jobs on the machine. Medians (range):
+  | | before | after |
+  |---|---|---|
+  | intro start to playable | 13.8 s (6.5-44.1) | 12.4 s (6.5-19.3) |
+  | wait on the loading screen | 8.3 s | 6.8 s |
+  | fps on the loading screen | 6.0 | 7.5 |
+  | shaders / warm-up | 2.4 / 2.4 s | 1.9 / 1.6 s |
+  | fps in the first seconds of play | 20.1 | 20.0 |
+  The ranges overlap: a small gain, not proven beyond the noise.
+- Outline thickness measure alone (CPU profile of one level build, dev server, unthrottled): 98 ms -> 61-64 ms. It and the
+  first-rung start came after the table's build and are not in its numbers.
+- Not measured: a slow GPU, where not drawing the covered scene and the ship should count most. The desktop card
+  hides both. Check the next Poki recordings of phones.
+
+## 2026-12-26 — The round hall on weak and medium devices (kept)
+
+- Question: is the hall of the Crimson's duel too detailed for a weak device? Yes. The curve's trim was one rounded box
+  for every 2 m, drawn twice with its outline, the light strips were at full detail on every tier, and
+  the city behind the walls was drawn all the time.
+- Changes: walls 12 m instead of 8, closed over the doorways; from the hall's floor the city and its traffic, the
+  rooms over the walls and the walls' outside are not drawn; the trim is one skin along the curve; no rail on top on weak
+  and medium; plain light strips; the cranes without their small parts on weak and medium.
+- Triangles of one frame, exact, seen from the west door with room 1 behind it open:
+  | | before | after |
+  |---|---|---|
+  | weak | 207,216 | 128,862 (-38 %) |
+  | medium | 211,710 | 191,855 (-9 %) |
+  | strong | 347,372 | 209,187 (-40 %) |
+  (The "before" of medium was taken with the light level, which a medium device wears only when it is slow; its
+  "after" is with the full trim. Like for like the gain is larger.) A few thousand either way come from the fight.
+- The hidden city and outsides alone, in the middle of the hall with the doors shut, drawn and not drawn in turn within one run
+  (120 frames each): weak 111,861 -> 77,473 triangles, 88 -> 78 draw calls; medium 145,906 -> 114,934, 96 -> 87.
+  Frame time on the desktop card: 4.0 -> 3.8 ms and 3.0 -> 3.0 ms, no real difference there.
+- Baseline arm: `?perf=arena-legacy` (city, neighbours and outsides drawn as before; the new trim and walls stay).
+- Not measured: a real slow phone. The next Poki recordings must show it.
+
+## 2026-12-26 — 250,000 triangles a frame on strong devices (kept)
+
+- Reported by the owner with the readout on: 245,000 from room 0 to the open door, 237,000 from room 1 to the hall,
+  270,000 to 300,000 in the cliff rooms. The zeppelin and its banner were suspected; they are 888 triangles together.
+- What it was, by object (each solid is drawn twice, with its outline):
+  - wall trim, a capsule with two round ends for every 3 m of cap, storey rail and skirting: 97,000 for two rooms;
+  - the cliff hall's 216 round spikes with lit tips: 87,000 (the weak device's cheap bed was not used elsewhere);
+  - every door of the level in that direction, 6,100 each with its frame: 60,000 from the first cliff room;
+  - the sky city, drawn all round whichever way the lens looked: 28,000, and its traffic 9,000 to 20,000;
+  - two gantry cranes 40,000; the frame of the chest lift, 2 m wide, 25,000.
+- Changes, on every tier: one rail a wall (`wallRails`), open posts; six bare faces a spike; doors of 1,100; the round
+  hall as 32 flat sides without trim; the crane without wheels, plates and handrail; the city's towers of 8 sides, its
+  rings of light flat bands, its masts three faces, vehicles of plain boxes and a bevelled hull (a taxi 1,136 -> 236);
+  the skyline sorted by bearing, only the part in view drawn, still one draw call (`sliceSkyline`); only the vehicles
+  in view placed, a kind with none in view is no draw call.
+- Triangles of one frame, exact, strong device:
+  | | before | after |
+  |---|---|---|
+  | room 0 to the open door | 247,115 | 134,131 (-46 %) |
+  | room 1 to the round hall | 283,853 | 165,911 (-42 %) |
+  | cliff hall, worst of 8 directions | 278,217 | 195,518 (-30 %) |
+  | first cliff room, worst of 8 | 275,918 | 193,199 (-30 %) |
+  | the city alone, from room 0 | 37,700 | 3,206 (-91 %) |
+  Vex's ship, 17,800 of each "after" and "before", hangs there only because the harness skips the opening. The cliff
+  rooms' "before" already had the new wall trim, so the real gain there is larger.
+- Not measured: frame time on a real device.
+- Afterwards, the same day: a wave of the Scrapper's scrap 25,000 -> about half (451 pieces -> 292, no hub on a cog, one board
+  less on a crate's corner, pipes of 5 sides; still nowhere to stand between them); a Master caught at work in his level
+  wears his light sculpt on every device, 20,000 -> 9,087. His fight keeps the full one, so a strong device
+  downloads 177 KB more for the first level.

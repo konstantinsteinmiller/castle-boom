@@ -88,7 +88,8 @@ describe('the cityscape', () => {
       // The whole sea in the skyline's own mesh, and with it about what the
       // full city of a level that hides most of it costs (2026-12-23).
       expect(sky.body, q).toBeLessThan(q === 'low' ? flat.body : 20000)
-      expect(sky.all, q).toBeLessThan(flat.all * 1.1)
+      // (The city itself is cheap since 2026-12-26: the sea is counted, not weighed against it)
+      expect(sky.all, q).toBeLessThan(q === 'low' ? flat.all * 1.1 : 20000)
     }
   })
 
@@ -108,7 +109,8 @@ describe('the cityscape', () => {
         const m = o as Mesh
         if (!m.isMesh) return
         const g = m.geometry
-        const n = (g.index ? g.index.count : g.attributes.position!.count) / 3
+        // (The skyline's index holds it twice over, `sliceSkyline`)
+        const n = (g.index ? g.index.count : g.attributes.position!.count) / 3 / (m.name === 'skyline' ? 2 : 1)
         if (m instanceof InstancedMesh) { if (m.name !== 'vex-ads') cars += m.count; tris += n * m.count; return }
         tris += n
         const pos = g.attributes.position!

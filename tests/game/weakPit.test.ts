@@ -29,15 +29,16 @@ const levelTris = async (): Promise<number> => {
 }
 
 describe('the spike pit on a weak device', () => {
-  it('about a tenth of the spikes\' triangles; nothing else changes', async () => {
+  it('four spikes a cell for nine; and no device pays much for a spike', async () => {
     setDeviceTier('strong')
     const full = await levelTris()
     setDeviceTier('weak')
     const weak = await levelTris()
     setDeviceTier(null)
-    // The full bed: 24 pit cells × 9 spikes × (spike + tip) ≈ 48 k (outline shares them).
-    expect(full - weak).toBeGreaterThan(40_000)
-    expect(full - weak).toBeLessThan(50_000)
+    // 24 pit cells, 9 spikes and 4, a spike and its tip six faces each. (Round
+    // ones were 80 each: 35,000 triangles more, the owner's cliff hall at
+    // 270,000 a frame, 2026-12-26)
+    expect(full - weak).toBe(24 * (9 - 4) * 12)
   })
 })
 

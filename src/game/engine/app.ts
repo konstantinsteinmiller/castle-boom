@@ -2,10 +2,14 @@ import { PerspectiveCamera, Scene, WebGLRenderTarget, MeshBasicMaterial } from '
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
 import { sampleOutlineFrame } from './outlineWatch'
 import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
+import { setSlicePace, setSliceRoom } from './slicer'
+import { perfFlag } from '@/use/perfVariants'
 import { frameStart, frameEnd, phaseStart, phaseEnd, isPerfProbeEnabled } from '@/use/usePerfProbe'
 
 /** Probe runs only: publish the last frame's draw calls and triangles. */
 const COUNT_DRAWS = isPerfProbeEnabled()
+/** Baseline arm (`?perf=cover-legacy`): the scene drawn on under a loading screen that hides it. */
+const COVER_LEGACY = perfFlag('cover-legacy')
 
 /**
  * ─── The game loop ───────────────────────────────────────────────────────────
@@ -51,6 +55,7 @@ class GameApp {
   private acc = 0
   private wants = false
   private suspended = false
+  private covered = false
   private container: HTMLElement | null = null
   private ro: ResizeObserver | null = null
   /** Rolling frame stats for the perf meter. */
@@ -99,6 +104,7 @@ class GameApp {
     if (COUNT_DRAWS) performance.mark("app:setMode")
     if (this.mode && this.mode !== mode) this.mode.dispose()
     this.mode = mode
+    this.setCovered(false)
     if (mode) {
       mode.camera.aspect = this.width / this.height
       mode.camera.fov = fovForAspect(mode.camera.aspect)
@@ -119,6 +125,19 @@ class GameApp {
   setSuspended(on: boolean): void {
     this.suspended = on
     this.sync()
+  }
+
+  /**
+   * A loading screen hides the whole canvas (true): nothing is drawn under it,
+   * and the build behind it gets the time (`setSliceRoom`). On a phone at
+   * 200 ms a frame the intro's last picture, drawn over and over unseen, took
+   * most of the wait for the first level (Poki, 2026-12-26). The next mode is
+   * drawn from its first frame on.
+   */
+  setCovered(on: boolean): void {
+    if (COVER_LEGACY) return
+    this.covered = on
+    setSliceRoom(on)
   }
 
   get running(): boolean {
@@ -151,6 +170,7 @@ class GameApp {
     const dtMs = now - this.last
     this.last = now
     this.frameMs = this.frameMs * 0.9 + dtMs * 0.1
+    if (!COVER_LEGACY) setSlicePace(this.frameMs)
     const dt = Math.min(0.1, Math.max(0, dtMs / 1000))
     const mode = this.mode
     if (!mode) return
@@ -169,6 +189,7 @@ class GameApp {
     }
     phaseEnd('step')
     if (n === MAX_STEPS) this.acc = 0
+    if (this.covered) { frameEnd(); return }
     phaseStart('draw')
     if (COUNT_DRAWS) getRenderer().info.reset()
     mode.render(this.acc / STEP, dt)

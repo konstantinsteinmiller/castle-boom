@@ -8,7 +8,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## English (en)
 
-364 files: 0 approved, 364 not yet approved, 0 rejected.
+365 files: 0 approved, 365 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.noWeak` | not yet approved | d184af8cee |  |  |
 | `atlas.plate` | not yet approved | 7ac8f72e95 |  |  |
 | `atlas.scan.brute` | not yet approved | b342c359a8 |  |  |
+| `atlas.scan.bulwark` | not yet approved | ffe98862bf |  |  |
 | `atlas.scan.elite` | not yet approved | 40b8a6811d |  |  |
 | `atlas.scan.fire` | not yet approved | 5f2bdc3902 |  |  |
 | `atlas.scan.golem` | not yet approved | 5c5fd1891c |  |  |
@@ -379,7 +380,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 
 ## German (de)
 
-322 files: 0 approved, 322 not yet approved, 0 rejected.
+323 files: 0 approved, 323 not yet approved, 0 rejected.
 
 | Key | Status | Hash | Note | History |
 | --- | --- | --- | --- | --- |
@@ -493,6 +494,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.noWeak` | not yet approved | 23a097da85 |  |  |
 | `atlas.plate` | not yet approved | e284ff4105 |  |  |
 | `atlas.scan.brute` | not yet approved | 2573c53928 |  |  |
+| `atlas.scan.bulwark` | not yet approved | dff018a1f6 |  |  |
 | `atlas.scan.elite` | not yet approved | 04e7abcc71 |  |  |
 | `atlas.scan.fire` | not yet approved | a5b2480b54 |  |  |
 | `atlas.scan.golem` | not yet approved | e9d3adfe38 |  |  |

@@ -22,6 +22,7 @@ import { DrawbridgeFeature } from './stages/drawbridge'
 import { LeverFeature } from './stages/levers'
 import { DummyDrones } from './stages/dummyDrones'
 import { MasterCameo } from './stages/masterCameo'
+import type { CameoBody } from './cameoDuel'
 import { VexDrop } from './stages/vexDrop'
 import { SlideIceFeature } from './stages/slideIce'
 
@@ -77,6 +78,8 @@ export interface StageFeature {
   /** A player shot's step, from (px, py, pz) to (x, y, z), before the walls
    *  stop it: true when the feature caught it (the shot ends there). */
   shot?(s: Shot): boolean
+  /** A Core Master on show here, for Flux's shots (`sim/cameoDuel.ts`). */
+  readonly cameo?: CameoBody | null
   save?(): unknown
   restore?(s: unknown): void
   dispose?(): void

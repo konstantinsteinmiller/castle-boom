@@ -1,6 +1,6 @@
 // The lab's menus open one at a time (src/components/hub/hubUnlocks.ts): the
-// first visit shows Missions and Flux; the Workshop opens after two finished
-// missions, Circuits after three, the leaderboard pill after four. Only
+// first visit shows Missions and Flux; the Workshop opens with the tutorial,
+// Circuits when the Blaze Master falls, the leaderboard pill after four missions. Only
 // successes count (the tutorial is one), and a player from before the
 // unlocks keeps every menu they had.
 //
@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  HUB_UNLOCKS, ALL_OPEN, FLOOR_TIP, isUnlocked, missionsLeft, needFor, finishedMissions, usedOldLab,
+  HUB_UNLOCKS, ALL_OPEN, FLOOR_TIP, isUnlocked, lockAria, lockHint, missionsLeft, needFor, finishedMissions, usedOldLab,
   unlockFloor, unlockCount, isFresh, toAnnounce, unlockedTip, openedTip, placeTip,
   type HubMenu, type UnlockProfile
 } from '@/components/hub/hubUnlocks'
@@ -29,15 +29,16 @@ const make = (over: Partial<UnlockProfile> = {}): UnlockProfile => ({
   ...over
 })
 const MENUS: HubMenu[] = ['missions', 'hero', 'workshop', 'circuits', 'leaderboard']
-const openAt = (n: number) => MENUS.filter(id => isUnlocked(id, n))
+const openFor = (p: UnlockProfile) => MENUS.filter(id => isUnlocked(id, p))
+const openAt = (n: number, bosses: string[] = []) => openFor(make({ questsDone: n, world: { bosses, tutorialDone: n > 0 } }))
 
 describe('the unlock table', () => {
-  it('is Missions and Flux from the start, then Workshop 2, Circuits 3, leaderboard 4', () => {
+  it('is Missions and Flux from the start, then Workshop 1, Circuits with the Blaze Master, leaderboard 4', () => {
     expect(HUB_UNLOCKS).toEqual([
       { id: 'missions', need: 0 },
       { id: 'hero', need: 0 },
-      { id: 'workshop', need: 2 },
-      { id: 'circuits', need: 3 },
+      { id: 'workshop', need: 1 },
+      { id: 'circuits', need: 2, boss: 'blazeMaster' },
       { id: 'leaderboard', need: 4 }
     ])
     expect(ALL_OPEN).toBe(4)
@@ -45,21 +46,29 @@ describe('the unlock table', () => {
 
   it('opens each menu exactly at its threshold', () => {
     expect(openAt(0)).toEqual(['missions', 'hero'])
-    expect(openAt(1)).toEqual(['missions', 'hero'])
-    expect(openAt(2)).toEqual(['missions', 'hero', 'workshop'])
-    expect(openAt(3)).toEqual(['missions', 'hero', 'workshop', 'circuits'])
-    expect(openAt(4)).toEqual(MENUS)
-    expect(openAt(40)).toEqual(MENUS)
-    for (const { id, need } of HUB_UNLOCKS) {
-      expect(needFor(id)).toBe(need)
-      if (need > 0) expect(isUnlocked(id, need - 1)).toBe(false)
-      expect(isUnlocked(id, need)).toBe(true)
-    }
+    expect(openAt(1, ['scrapper'])).toEqual(['missions', 'hero', 'workshop'])
+    expect(openAt(2, ['scrapper', 'blazeMaster'])).toEqual(['missions', 'hero', 'workshop', 'circuits'])
+    expect(openAt(4, ['scrapper', 'blazeMaster'])).toEqual(MENUS)
+    expect(openAt(40, ['scrapper', 'blazeMaster'])).toEqual(MENUS)
+  })
+
+  it('keeps the Chip Lab shut until the Blaze Master falls, however many jobs are done, and open for good after', () => {
+    expect(openAt(9, ['scrapper'])).not.toContain('circuits')
+    // A New Game+ (its Masters stand again), a save from when missions opened it.
+    expect(openFor(make({ questsDone: 3, tips: { [FLOOR_TIP]: 0, [unlockedTip('circuits')]: true } }))).toContain('circuits')
+  })
+
+  it('says what opens a locked menu: the missions left, or the Master to beat', () => {
+    const t = (k: string, p: Record<string, unknown>) => `${k}(${Object.values(p).join()})`
+    const p = make({ questsDone: 1 })
+    expect(lockHint(t, 'leaderboard', p)).toBe('hub.unlock.hint(3)')
+    expect(lockHint(t, 'circuits', p)).toBe('circuits.requiresBoss(boss.blazeMaster())')
+    expect(lockAria(t, 'circuits', 'Chip Lab', p)).toBe('Chip Lab: circuits.requiresBoss(boss.blazeMaster())')
   })
 
   it('counts down the missions a locked menu still waits for', () => {
-    expect(missionsLeft('workshop', 0)).toBe(2)
-    expect(missionsLeft('workshop', 1)).toBe(1)
+    expect(missionsLeft('workshop', 0)).toBe(1)
+    expect(missionsLeft('workshop', 1)).toBe(0)
     expect(missionsLeft('leaderboard', 1)).toBe(3)
     expect(missionsLeft('circuits', 3)).toBe(0)
     expect(missionsLeft('hero', 0)).toBe(0)
@@ -96,7 +105,7 @@ describe('players from before the unlocks keep their menus', () => {
     const p = make({ questsDone: 1, world: { bosses: ['scrapper'], tutorialDone: true }, ...over })
     expect(usedOldLab(p)).toBe(true)
     expect(unlockFloor(p)).toBe(ALL_OPEN)
-    expect(openAt(unlockCount(p))).toEqual(MENUS)
+    expect(openFor(p)).toEqual(MENUS)
   })
 
   it('a new player has no floor: the table alone decides', () => {
@@ -106,11 +115,11 @@ describe('players from before the unlocks keep their menus', () => {
   })
 
   it('the floor, once decided on the first lab visit, is what counts from then on', () => {
-    // A new player who later upgrades (the Workshop is open at 2) is not
-    // mistaken for a returning one: Circuits still waits for mission 3.
+    // A new player who later upgrades (the Workshop is open) is not
+    // mistaken for a returning one: Circuits still waits for the Blaze Master.
     const p = make({ questsDone: 2, tips: { [FLOOR_TIP]: 0 }, inv: { items: [{ upg: 1 }] } })
     expect(unlockCount(p)).toBe(2)
-    expect(isUnlocked('circuits', unlockCount(p))).toBe(false)
+    expect(isUnlocked('circuits', p)).toBe(false)
     // …and a returning player's floor stays whatever else changes.
     expect(unlockCount(make({ tips: { [FLOOR_TIP]: ALL_OPEN } }))).toBe(ALL_OPEN)
   })
@@ -132,7 +141,7 @@ describe('the "new" badge flags', () => {
   })
 
   it('never announces the menus that are always open', () => {
-    expect(toAnnounce(make({ questsDone: 4, tips: { [FLOOR_TIP]: 0 } }), MENUS)).toEqual(['workshop', 'circuits', 'leaderboard'])
+    expect(toAnnounce(make({ questsDone: 4, tips: { [FLOOR_TIP]: 0 }, world: { bosses: ['scrapper', 'blazeMaster'], tutorialDone: true } }), MENUS)).toEqual(['workshop', 'circuits', 'leaderboard'])
   })
 })
 
@@ -177,20 +186,20 @@ describe('the lock hint stays on screen', () => {
 
 describe('a /levels test run counts nothing', () => {
   it('its finished mission never reaches the save, so no menu opens from it', () => {
-    profile.questsDone = 1
+    profile.questsDone = 3
     saveProfile()
     setSaveSandbox(true)
     try {
       // What finishMission does on a success, on the sandbox.
       profile.questsDone++
       saveProfile()
-      expect(getState(QUESTS_DONE_KEY)).toBe(1)
+      expect(getState(QUESTS_DONE_KEY)).toBe(3)
     } finally {
       setSaveSandbox(false)
     }
     // Leaving the run re-reads the save (`endTestRun` → `loadProfile`).
     loadProfile()
-    expect(profile.questsDone).toBe(1)
-    expect(isUnlocked('workshop', unlockCount(profile))).toBe(false)
+    expect(profile.questsDone).toBe(3)
+    expect(isUnlocked('leaderboard', profile)).toBe(false)
   })
 })

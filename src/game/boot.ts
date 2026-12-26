@@ -1,7 +1,7 @@
 import { getRenderer } from './engine/renderer'
 import { createInput } from './engine/input'
 import { fightShowOn } from './engine/sceneTier'
-import { afterPaint, createSlicer, yieldToBrowser, type Slice } from './engine/slicer'
+import { afterPaint, createBuildSlicer, createSlicer, yieldToBrowser, type Slice } from './engine/slicer'
 import type { Camera, Material, Mesh, Object3D, Scene } from 'three'
 import { bakeTextures, loadTextureOverrides } from './world/textures'
 import type { Mission } from './sim/mission'
@@ -16,7 +16,7 @@ import { registerModeFactories, createBootMode, ensureJobs, bootTarget, INTRO_EN
 import { installSynth, loadSfxOverrides } from './audio/synth'
 import { BOSS_WARM_LEGACY } from './engine/compileAhead'
 import { onePass, TWOPASS_LEGACY } from './engine/visibleMatrices'
-import { bossModelsReady, figuresIn, figuresReady, mastersIn, projectionReady, pupReady } from './models/bossModels'
+import { bossModelsReady, cameosReady, figuresIn, figuresReady, mastersIn, projectionReady, pupReady } from './models/bossModels'
 import { loadDebriefModule, loadEndingModule, loadIntroModule, loadMissionModule, preloadUiChunks } from './lazy'
 
 /**
@@ -175,18 +175,19 @@ registerModeFactories(
     // so entering his room costs nothing.
     const [{ Mission, setupFromQuest }] = await Promise.all([
       loadMission(), bossModelsReady(mastersIn(quest.sector), 8000, quest.template !== 'tutorial'),
+      cameosReady(quest.sector, quest.template === 'tutorial'),
       // (The two behind the first level's window, the challenge room's hound: here before either is in view)
       figuresReady(figuresIn(quest.sector, quest.template === 'tutorial', fightShowOn(), quest.template === 'tutorial' || quest.kind === 'story')), ...(quest.template === 'tutorial' ? [pupReady(), projectionReady()] : [])
     ])
     const m = await Mission.create(setupFromQuest(quest, snapshot), input, (p) => onProgress?.(p * 0.82))
     performance.mark('mb:created')
-    await precompile(m, createSlicer(12), (f) => onProgress?.(0.82 + f * 0.1), { scene: m.vmScene, camera: m.vmCamera })
+    await precompile(m, createBuildSlicer(12), (f) => onProgress?.(0.82 + f * 0.1), { scene: m.vmScene, camera: m.vmCamera })
     performance.mark('mb:compiled')
     // GPU uploads now, behind the loader, not on the first live frame.
     try {
-      await m.warmUp(createSlicer(12), (f) => onProgress?.(0.92 + f * 0.08))
+      await m.warmUp(createBuildSlicer(12), (f) => onProgress?.(0.92 + f * 0.08))
     } catch (e) { console.warn('[boot] warm-up render failed', e) }
-    await settlePrograms(createSlicer(12))
+    await settlePrograms(createBuildSlicer(12))
     onProgress?.(1)
     return m
   },

@@ -55,14 +55,14 @@ export const wallPipe = (
   const along: V3 = alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
   // A stub: out of the wall, along the normal (a capsule's y turned onto it).
   const out: V3 = n[0] ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
-  const parts: BufferGeometry[] = [xform(paint(cap(PIPE_R, len, 8, 2), color), [mx + ox, y, mz + oz], along)]
+  const parts: BufferGeometry[] = [xform(paint(cap(PIPE_R, len, 8, 1), color), [mx + ox, y, mz + oz], along)]
   for (const s of [-1, 1]) {
     const ex = alongX ? s * len / 2 : 0
     const ez = alongX ? 0 : s * len / 2
     // From just inside the wall to the run's axis: the elbow into the wall.
-    parts.push(xform(paint(cap(PIPE_R, PIPE_OFF, 8, 2), color), [mx + ex + ox / 2, y, mz + ez + oz / 2], out))
+    parts.push(xform(paint(cap(PIPE_R, PIPE_OFF, 8, 1), color), [mx + ex + ox / 2, y, mz + ez + oz / 2], out))
   }
   // The clamp round its middle.
-  parts.push(xform(paint(torus(PIPE_R + 0.025, 0.03, 6, 14), clamp), [mx + ox, y, mz + oz], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
+  parts.push(xform(paint(torus(PIPE_R + 0.025, 0.03, 4, 10), clamp), [mx + ox, y, mz + oz], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
   return parts
 }

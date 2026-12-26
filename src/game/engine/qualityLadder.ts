@@ -163,6 +163,15 @@ export const sampleLadderFrame = (ms: number): void => {
   }
 }
 
+/**
+ * The intro just ran slowly (`noteIntroPace`): the first rung now, not after
+ * five slow seconds of the first level (a laptop's player left after nine,
+ * Poki 2026-12-26). Not remembered: the windows of play judge from there.
+ */
+export const ladderHeadStart = (): void => {
+  if (step === 0 && !settled) apply(1)
+}
+
 /** At boot: the rung this device ended on last time. */
 export const initQualityLadder = (): void => {
   const n = load()

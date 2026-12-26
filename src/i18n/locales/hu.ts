@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Lépj ki a fényéből. Lőj a lámpára.',
       'puffer': '{enemy}. Lődd ki, mielőtt felfúvódik.',
       'mole': '{enemy}. Találd el, amikor felbukkan.',
+      'bulwark': 'Ez a legtöbb távoli támadásodat blokkolja, légy kreatív!',
       'elite': 'Aranygyűrű. Elit. Óvatosan.',
       'fire': 'Tűzbevonat. A tűz lepereg róla.',
       'ice': 'Jégbevonat. A jég lepereg róla.',

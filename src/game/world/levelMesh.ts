@@ -12,7 +12,7 @@ import { wallPipe, wallPipeY } from './wallPipe'
 import { noSlice, type Slice } from '../engine/slicer'
 import { liteDecor } from '../engine/sceneTier'
 import { trimFits } from '../engine/trimWatch'
-import { showTrimRange, trimPick, trimRange, wallTrim, type TrimRange } from './wallTrim'
+import { showTrimRange, postBall, postGeo, trimPick, trimRange, wallRails, wallTrim, type TrimRange } from './wallTrim'
 
 /**
  * ─── Static level geometry ───────────────────────────────────────────────────
@@ -58,6 +58,9 @@ export interface LevelMeshes {
   /** Draw a light build's wall trim, or not (`wallTrim.ts`; rooms built later
    *  follow). Absent on a full build. */
   showTrim?: (on: boolean) => void
+  /** A round room's outside faces (its walls' backs and tops), drawn or not:
+   *  nobody inside it sees them. */
+  showOutside?: (on: boolean) => void
   /** A staged build (`buildClimbLevel`'s `hot`): the rooms not built yet. */
   pending?: Set<number>
   /** Build these rooms' meshes into their (empty) groups, time-sliced. */
@@ -82,6 +85,17 @@ export class QuadBatch {
     this.uv.push(...uvs)
     for (const cl of [ca, cb, cc, cd]) this.col.push(cl.r, cl.g, cl.b)
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  }
+
+  /** Everything of `o` behind what is in here. */
+  append(o: QuadBatch): void {
+    const base = this.pos.length / 3
+    const add = (to: number[], from: number[]): void => { for (const v of from) to.push(v) }
+    add(this.pos, o.pos)
+    add(this.nor, o.nor)
+    add(this.uv, o.uv)
+    add(this.col, o.col)
+    for (const i of o.idx) this.idx.push(base + i)
   }
 
   build(): BufferGeometry | null {
@@ -327,16 +341,10 @@ export const buildLevel = async (
         const mx = (ax + bx) / 2
         const mz = (az + bz) / 2
         const alongX = Math.abs(bx - ax) > 0.1
-        const inset = 0.06
-        const ox = e.n[0] * inset
-        const oz = e.n[2] * inset
-        if (LITE) inkWalls.push({ owner: o, ax, az, bx, bz, nx: e.n[0], nz: e.n[2], low: 0, top: WALL_H, foot: 0 })
-        // Rounded top cap + baseboard (the "no hard edges" rule for walls).
-        if (!LITE) decor[o]!.push(xform(piece('capTop', () => paint(cap(0.2, CELL - 0.4, 10, 3), theme.trim)), [mx, WALL_H, mz], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
-        if (!LITE) decor[o]!.push(xform(piece('baseboard', () => paint(baseboardGeo(), theme.wallLow)), [mx + ox, 0.14, mz + oz], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
+        inkWalls.push({ owner: o, ax, az, bx, bz, nx: e.n[0], nz: e.n[2], low: 0, top: WALL_H, foot: 0 })
         // Light strips in rooms, pipes now and then.
         if (c === Cell.Room && rng() < 0.45) {
-          some(o, glows, trimGlow)?.push(xform(piece('strip', () => paint(cap(0.07, 1.1, 8, 2), theme.accent)), [mx + e.n[0] * 0.12, 2.95, mz + e.n[2] * 0.12], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
+          some(o, glows, trimGlow)?.push(xform(piece('strip', () => paint(cap(0.07, 1.1, 6, 2), theme.accent)), [mx + e.n[0] * 0.12, 2.95, mz + e.n[2] * 0.12], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
         } else if (rng() < 0.25) {
           // Over head height, both ends back in the wall (`wallPipe.ts`).
           const py = wallPipeY(0, WALL_H, rng())
@@ -348,10 +356,13 @@ export const buildLevel = async (
     onProgress((j + 1) / map.h * 0.7)
   }
 
+  // Rounded top caps and baseboards (the "no hard edges" rule for walls).
+  if (!LITE) for (const [o, gs] of wallRails(inkWalls, () => true, theme)) decor[o]!.push(...gs)
+
   // Pilasters on every wall corner.
   for (const { x, z, owner: o } of LITE ? [] : corners.values()) {
     decor[o]!.push(xform(piece('pilaster', () => paint(wallPilasterGeo(), theme.pilaster)), [x, (WALL_H + 0.25) / 2, z]))
-    decor[o]!.push(xform(piece('pilasterCap', () => paint(sph(0.34, 14, 8), theme.trim)), [x, WALL_H + 0.25, z]))
+    decor[o]!.push(xform(piece('pilasterCap', () => paint(postBall(), theme.trim)), [x, WALL_H + 0.25, z]))
     await slice()
   }
 
@@ -364,7 +375,7 @@ export const buildLevel = async (
     const [fx, fz] = doorFramePos(d)
     const along = d.axis === 'x' ? 'z' : 'x'
     const lintel = paintBy(
-      xform(rbox(along === 'x' ? CELL + 0.4 : 0.8, 0.7, along === 'z' ? CELL + 0.4 : 0.8, 0.3), [fx, WALL_H - 0.55, fz]),
+      xform(rbox(along === 'x' ? CELL + 0.4 : 0.8, 0.7, along === 'z' ? CELL + 0.4 : 0.8, 0.3, 16, 6), [fx, WALL_H - 0.55, fz]),
       (x, y, z) => {
         const t = along === 'x' ? x : z
         return Math.floor((t + y) * 2.2) & 1 ? theme.hazard : theme.crateTrim
@@ -374,7 +385,7 @@ export const buildLevel = async (
     for (const s of [-1, 1]) {
       const px = along === 'x' ? fx + s * (CELL / 2) : fx
       const pz = along === 'z' ? fz + s * (CELL / 2) : fz
-      doorDecor.push(xform(paint(rcyl(DOOR_POST_R, WALL_H, DOOR_POST_BEVEL, 16), d.boss ? theme.trim : theme.pilaster), [px, WALL_H / 2, pz]))
+      doorDecor.push(xform(paint(rcyl(DOOR_POST_R, WALL_H, DOOR_POST_BEVEL, 12, 1), d.boss ? theme.trim : theme.pilaster), [px, WALL_H / 2, pz]))
     }
     // Hazard stripes on the floor under the door.
     doorStripe(doorBatch, d, fx, fz, 0, cHaz)
@@ -394,7 +405,7 @@ export const buildLevel = async (
   const rooms: Group[] = []
   const bounds: LevelMeshes['bounds'] = []
   const floorMat = toonVCMap(levelAtlas())
-  const ink = wallInk(inkWalls, () => true)
+  const ink = wallInk(LITE ? inkWalls : [], () => true)
   if (TRIM) for (const [o, gs] of wallTrim(inkWalls, () => true, theme)) trim[o]!.push(...gs)
   const trims: TrimRange[] = []
   for (let r = 0; r < nRooms; r++) {
@@ -458,10 +469,10 @@ export const doorFramePos = (d: Door): [number, number] => {
 }
 
 /** A wall-corner pilaster (centred on its height, WALL_H + 0.25). */
-export const wallPilasterGeo = (): BufferGeometry => rcyl(0.3, WALL_H + 0.25, 0.12, 14)
+export const wallPilasterGeo = (): BufferGeometry => postGeo(WALL_H + 0.25)
 /** A wall's baseboard along its edge (centred, along Y before turning):
  *  both rounded ends tuck inside the corner pilasters. */
-export const baseboardGeo = (): BufferGeometry => cap(0.13, CELL - 0.3, 8, 2)
+export const baseboardGeo = (): BufferGeometry => cap(0.13, CELL - 0.3, 8, 1)
 
 /** A door post's radius and bevel (m). */
 export const DOOR_POST_R = 0.4
@@ -516,11 +527,11 @@ export const buildWallPlug = (theme: Theme, axis: 'x' | 'z', n: 1 | -1, h = WALL
   const rot: [number, number, number] = alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
   const out = (d: number, y: number): [number, number, number] => [axis === 'x' ? d * n : 0, y, axis === 'z' ? d * n : 0]
   const parts = [
-    xform(paint(cap(0.2, CELL - 0.4, 10, 3), theme.trim), [0, h, 0], rot),
+    xform(paint(cap(0.2, CELL - 0.4, 10, 1), theme.trim), [0, h, 0], rot),
     xform(paint(baseboardGeo(), theme.wallLow), out(0.06, 0.14), rot)
   ]
   // The rail between two bands, as on a stage's tall walls.
-  for (let m = 1; m < bands; m++) parts.push(xform(paint(cap(0.1, CELL - 0.3, 8, 2), theme.pilaster), out(0.08, h * m / bands), rot))
+  for (let m = 1; m < bands; m++) parts.push(xform(paint(cap(0.1, CELL - 0.3, 8, 1), theme.pilaster), out(0.08, h * m / bands), rot))
   const decor = merge(parts)
   const g = new Group()
   g.add(new Mesh(b.build()!, toonVCMap(levelAtlas())))

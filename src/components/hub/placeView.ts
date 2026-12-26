@@ -2,7 +2,7 @@ import { profile } from '@/game/state/profile'
 import { hubUi } from '@/game/state/hubUi'
 import type { PoiId } from '@/game/world/hubLayout'
 import type { PlaceState } from '@/game/sim/hubPlaces'
-import { isFresh, isUnlocked, unlockCount, type HubMenu } from './hubUnlocks'
+import { isFresh, isUnlocked, type HubMenu } from './hubUnlocks'
 
 /** The menu behind each station of the hall (its lock rules, `hubUnlocks.ts`). */
 export const STATION_MENU: Partial<Record<PoiId, HubMenu>> = {
@@ -13,7 +13,7 @@ export const STATION_MENU: Partial<Record<PoiId, HubMenu>> = {
  *  save loaded on top can change them); the rest is as the hall lit it. */
 export const placeStateNow = (id: PoiId): PlaceState => {
   const menu = STATION_MENU[id]
-  if (menu) return isUnlocked(menu, unlockCount(profile)) ? 'open' : 'locked'
+  if (menu) return isUnlocked(menu, profile) ? 'open' : 'locked'
   return hubUi.places.find(p => p.id === id)?.state ?? 'open'
 }
 

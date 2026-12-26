@@ -889,6 +889,7 @@ export default {
       'spotter': '{enemy}. Izej no tā gaismas. Šauj lampā.',
       'puffer': '{enemy}. Sašauj to, pirms tā uzpūšas.',
       'mole': '{enemy}. Trāpi, kad tas izlien.',
+      'bulwark': 'Šis bloķē lielāko daļu tavu uzbrukumu no tālienes, esi radošs!',
       'elite': 'Zelta gredzens. Elite. Uzmanīgi.',
       'fire': 'Uguns pārklājums. Uguns neiedarbojas.',
       'ice': 'Ledus pārklājums. Ledus neiedarbojas.',

@@ -35,7 +35,7 @@ import { Builder, finish, mirrorX, secretDoorFace, YAW_PX } from '@/game/world/s
 import { THEMES } from '@/game/world/themes'
 import { SECTOR_BY_ID } from '@/game/data/regions'
 import { ClimbRun, type ClimbBody, type ClimbHost } from '@/game/sim/climb'
-import { SecretsFeature, press, solved, initialState, targetOf, traceBeam, hintSpots, plateMap, SINK_T, HINT_R } from '@/game/sim/secrets'
+import { SecretsFeature, press, solved, initialState, targetOf, traceBeam, hintSpots, plateMap, SINK_T, HINT_R, GREET_T } from '@/game/sim/secrets'
 import { CombatSystem, type CombatHost } from '@/game/sim/combat'
 import {
   iconGeometry, buildBeamLamp, buildBeamTarget, buildFloorPlate, buildMapPanel, buildMirror, buildSequencePanel
@@ -719,5 +719,45 @@ describe('the later puzzles\' props', () => {
     face.geometry.computeBoundingBox()
     expect(face.geometry.boundingBox!.max.y).toBeGreaterThan(0.03)
     expect(face.geometry.boundingBox!.min.y).toBeLessThan(0)
+  })
+})
+
+// (Owner, 2026-12-26) "make that puzzle button blink once when the player
+// enters the puzzle room the first time in the tutorial level".
+describe('the tutorial puzzle calls once', () => {
+  const lampOf = (r: Rig): number => {
+    const u = (r.sec as unknown as { list: Array<{ buttons: Array<{ lampMat: { color: { r: number; g: number; b: number } } }> }> }).list[0]!.buttons[0]!.lampMat.color
+    return u.r + u.g + u.b
+  }
+  const watch = (r: Rig, s: number, p: ClimbBody): number[] => {
+    const out: number[] = []
+    for (let n = 0; n < Math.round(s / DT); n++) { r.run.update(DT, n * DT, p, true); out.push(lampOf(r)) }
+    return out
+  }
+  it('only the tutorial\'s first secret is told to', () => {
+    expect(generateWakeUpCall(1).terrain!.secrets!.filter(s => s.greets).map(s => s.once)).toEqual([TUTORIAL_SECRET])
+  })
+  it('its lamp glows up and fades once as Flux walks in, and never again', () => {
+    const map = secretMap()
+    map.terrain!.secrets![0]!.greets = true
+    const r = rig(map)
+    const dark = lampOf(r)
+    const seen = watch(r, 3, body(cellCenter(1), cellCenter(3)))
+    const lit = seen.map(v => Math.abs(v - dark) > 0.05)
+    expect(lit.some(Boolean)).toBe(true)
+    // One stretch of light, about GREET_T long.
+    expect(lit.filter((v, i) => v && !lit[i - 1])).toHaveLength(1)
+    expect(lit.filter(Boolean).length * DT).toBeLessThanOrEqual(GREET_T)
+    expect(lampOf(r)).toBeCloseTo(dark, 3)
+    expect(watch(r, 5, body(cellCenter(1), cellCenter(3))).some(v => Math.abs(v - dark) > 0.05)).toBe(false)
+  })
+  it('waits while he is elsewhere; a puzzle that is not told to stays dark', () => {
+    const map = secretMap()
+    map.terrain!.secrets![0]!.greets = true
+    const r = rig(map)
+    const dark = lampOf(r)
+    expect(watch(r, 3, body(cellCenter(8), cellCenter(4))).every(v => Math.abs(v - dark) < 0.05)).toBe(true)
+    const q = rig(secretMap())
+    expect(watch(q, 3, body(cellCenter(1), cellCenter(3))).every(v => Math.abs(v - lampOf(q)) < 0.05)).toBe(true)
   })
 })

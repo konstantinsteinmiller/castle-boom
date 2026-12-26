@@ -58,6 +58,8 @@ export interface Diorama {
   /** The Spire's tip (for Vex's hologram and bubble). */
   spireTip: { x: number; y: number; z: number }
   scrapyard: { x: number; y: number; z: number }
+  /** The skyscrapers outside the bowl: middle and width of each (diorama space). */
+  skyline: ReadonlyArray<readonly [x: number, z: number, w: number]>
   /** Solid look: the Red Signal. `reach` 0..1 of the ring's roll; `flash`
    *  0..1 the Spire tip's red flash. */
   setSignal(reach: number, flash: number): void
@@ -151,13 +153,38 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   // ── Ground: the valley floor, the rim of hills, the Spire's cliff ──
   toon.add(column(48, DIORAMA_R * 1.3, DIORAMA_R * 1.3, 0.4).at(0, -0.4, 0), '#1c2450')
   const rr = lcg(99)
+  // Every hill and mountain (its middle, half its width and depth, its
+  // height, its turn), for what may stand where. (Owner, 2026-12-26:
+  // skyscrapers stuck out of the mountains' flanks, their lower floors cut off.)
+  const stood: Array<[number, number, number]> = []
+  const slopes: Array<{ x: number; z: number; rx: number; rz: number; h: number; c: number; s: number }> = []
+  const slope = (a: number, r: number, foot: number, wide: number, h: number): void => {
+    // (A crag's foot reaches at most 1.1 × its radius, `crag`)
+    slopes.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, rx: foot * wide * 1.1, rz: foot * 1.1, h, c: Math.cos(a), s: Math.sin(a) })
+  }
+  /** How high the slopes climb round (x, z), under a building `half` a
+   *  diagonal wide (m): 0 where it stands clear of every foot. */
+  const slopeAt = (x: number, z: number, half: number): number => {
+    let top = 0
+    for (const h of slopes) {
+      const dx = x - h.x
+      const dz = z - h.z
+      const q = Math.hypot((dx * h.c + dz * h.s) / (h.rx + half), (dz * h.c - dx * h.s) / (h.rz + half))
+      // (A crag's flank: foot, shoulder, summit)
+      if (q < 1) top = Math.max(top, h.h * (q > 0.55 ? (1 - q) * 0.8 : 0.36 + (0.55 - q) * 1.17))
+    }
+    return top
+  }
   const hills = low ? 14 : 24
   for (let k = 0; k < hills; k++) {
     const a = (k / hills) * Math.PI * 2 + rr() * 0.16
     const r = DIORAMA_R * (1.16 + rr() * 0.12)
     // Low hills to the south (the camera's side), higher to the north.
     const north = Math.max(0, -Math.sin(a))
-    toon.add(crag(k + 3, (2.1 + rr() * 1.1) * (24 / hills), 0.7 + north * 2.6 + rr() * 0.8, 8, 1.25).at(Math.cos(a) * r, -0.05, Math.sin(a) * r, -a), rr() < 0.5 ? '#3c4580' : '#343c74', 0.45)
+    const foot = (2.1 + rr() * 1.1) * (24 / hills)
+    const rise = 0.7 + north * 2.6 + rr() * 0.8
+    slope(a, r, foot, 1.25, rise)
+    toon.add(crag(k + 3, foot, rise, 8, 1.25).at(Math.cos(a) * r, -0.05, Math.sin(a) * r, -a), rr() < 0.5 ? '#3c4580' : '#343c74', 0.45)
   }
   toon.add(column(9, 3.5, 2.0, cliffH).at(sx, 0, sz), '#3a4276', 0.45)
   for (let k = 0; k < 6; k++) {
@@ -521,6 +548,8 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
       const mid = 1 - Math.min(1, (q - 3) / (DIORAMA_R - 4))
       const h = 0.4 + (0.35 + 0.65 * mid) * g * g * 2.5 + mid * 0.35
       const w = 0.42 + cr() * 0.24
+      // (Out at the rim: none half buried in a hill)
+      if (slopeAt(x, z, 0) > h * 0.3) continue
       let best: Exclude<SectorId, 'fortress'> = 'scrapyard'
       let bd = Infinity
       for (const s of SECTORS) {
@@ -590,14 +619,18 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
       const r = DIORAMA_R * 1.55 + or() * 10
       const south = Math.max(0, Math.sin(a))
       const s = (4 + or() * 3) * (1 - 0.45 * south)
-      toon.add(crag(k + 40, s, s * (0.2 + (1 - south) * 0.34 + or() * 0.12), 8, 1.3).at(Math.cos(a) * r, -0.2, Math.sin(a) * r, -a), '#2d3468', 0.45)
+      const rise = s * (0.2 + (1 - south) * 0.34 + or() * 0.12)
+      slope(a, r, s, 1.3, rise)
+      toon.add(crag(k + 40, s, rise, 8, 1.3).at(Math.cos(a) * r, -0.2, Math.sin(a) * r, -a), '#2d3468', 0.45)
     }
     const peaks = low ? 12 : 22
     for (let k = 0; k < peaks; k++) {
       const a = (k / peaks) * Math.PI * 2 + or() * 0.2
       const r = 66 + or() * 18
       const s = 13 + or() * 8
-      toon.add(crag(k + 70, s, s * (0.9 + or() * 0.8), 9, 1.2).at(Math.cos(a) * r, -0.3, Math.sin(a) * r, -a), '#2a3164', 0.4)
+      const rise = s * (0.9 + or() * 0.8)
+      slope(a, r, s, 1.2, rise)
+      toon.add(crag(k + 70, s, rise, 9, 1.2).at(Math.cos(a) * r, -0.3, Math.sin(a) * r, -a), '#2a3164', 0.4)
     }
     // The skyscrapers: the city's own shapes, grown up.
     const WIN = ['#ffd98a', '#7fe8ff', '#ff7ad8', '#b8a6ff']
@@ -615,13 +648,17 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
       const h = (2 + far * 8 + or() * or() * 6) * (1 - 0.75 * south)
       const w = 1.3 + or() * 1.3
       const win = WIN[Math.floor(or() * WIN.length)]!
+      const [kind, tint] = [Math.min(0.91, or()), or()]
+      // On flat ground only, clear of every hill's and mountain's foot, and of the others.
+      if (slopeAt(x, z, w * 0.8) > 0 || stood.some(([ox, oz, ow]) => Math.hypot(x - ox, z - oz) < (w + ow) * 0.75)) continue
+      stood.push([x, z, w])
       built++
       // (Built small and scaled: the panes grow with the tower, so they still read from afar)
       const S = 2.6
       tower(
         (p, c) => toon.add(scaled(p, S).at(x, -0.2, z, a), c, 0.4),
         p => outerGlow.add(scaled(p, S).at(x, -0.2, z, a), win, 1),
-        w / S, h / S, Math.min(0.91, or()), built, or() < 0.5 ? '#2f3772' : '#3b437c', '#56629a'
+        w / S, h / S, kind, built, tint < 0.5 ? '#2f3772' : '#3b437c', '#56629a'
       )
     }
   }
@@ -731,6 +768,7 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
     root,
     spire,
     spireTip,
+    skyline: stood,
     scrapyard: { x: pos.scrapyard[0], y: 0, z: pos.scrapyard[1] },
     reach,
     sectorPos: (id) => ({ x: pos[id][0], y: id === 'fortress' ? cliffH : 0, z: pos[id][1] }),

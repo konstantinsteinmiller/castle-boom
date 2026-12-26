@@ -248,6 +248,8 @@ export type HudEvent =
   | { t: 'kranck'; x: number; y: number; z: number; key?: string }
   /** An item found in the mission: its card (`LootCard.vue`). */
   | { t: 'loot'; item: Item }
+  /** Skill Chips gained, by a level-up or found: the Chip Lab card (`ChipGain.vue`). */
+  | { t: 'chip'; n: number }
   /** A HUD celebration (`state/celebrate.ts`): it plays its own sting. */
   | { t: 'celebrate'; kind: 'levelUp' | 'objective' }
 

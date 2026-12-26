@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Raus aus dem Licht. Schieß auf die Lampe.',
       'puffer': '{enemy}. Platz ihn, bevor er anschwillt.',
       'mole': '{enemy}. Triff ihn beim Auftauchen.',
+      'bulwark': 'Der blockt die meisten deiner Angriffe aus der Ferne, werd kreativ!',
       'elite': 'Goldring. Elite. Vorsicht.',
       'fire': 'Feuerbeschichtet. Feuer prallt ab.',
       'ice': 'Eisbeschichtet. Eis prallt ab.',

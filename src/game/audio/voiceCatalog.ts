@@ -533,6 +533,7 @@ const ATLAS_PLAN: VoiceLine[] = [
     ['spotter', '{enemy}. Leave its light. Shoot the lamp.', '{enemy}. Raus aus dem Licht. Schieß auf die Lampe.', 2.4],
     ['puffer', '{enemy}. Pop it before it swells.', '{enemy}. Platz ihn, bevor er anschwillt.', 1.6],
     ['mole', '{enemy}. Hit it when it pops up.', '{enemy}. Triff ihn beim Auftauchen.', 1.8],
+    ['bulwark', 'This one blocks most of your attacks from afar, get creative!', 'Der blockt die meisten deiner Angriffe aus der Ferne, werd kreativ!', 4.4],
     ['elite', 'Gold ring. Elite. Careful.', 'Goldring. Elite. Vorsicht.', 1.6]
   ] as const).map(([e, en, de, max]) => ship(`atlas.scan.${e}`, 'atlas', 'scan', max, {
     when: ['The first sighting of this machine', 'Die erste Sichtung dieser Maschine'],

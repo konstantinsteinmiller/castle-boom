@@ -865,6 +865,7 @@ export default {
       'spotter': '{enemy}. Wyjdź z jego światła. Strzel w lampę.',
       'puffer': '{enemy}. Zestrzel ją, zanim spuchnie.',
       'mole': '{enemy}. Traf go, gdy się wynurzy.',
+      'bulwark': 'Ten blokuje większość ataków z daleka, wykaż się pomysłowością!',
       'elite': 'Złoty pierścień. Elita. Ostrożnie.',
       'fire': 'Powłoka ognia. Ogień nie działa.',
       'ice': 'Powłoka lodu. Lód nie działa.',
