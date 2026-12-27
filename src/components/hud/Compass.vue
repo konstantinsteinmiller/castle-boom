@@ -125,7 +125,7 @@ onUnmounted(() => window.removeEventListener('resize', measure))
 .dist
   position: absolute
   top: 100%
-  margin-top: 2px
+  margin-top: 0
   font-family: var(--font-pixel)
   font-size: 8px
   color: #fff

@@ -93,7 +93,7 @@ const close = (): void => {
 .say
   padding: 0.65em 1.1em
   color: var(--ui-text)
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   +tech-plate(#b46cff, tech-fill(#b46cff, 22%), 0.6rem, var(--ui-edge), false)
 .row
   display: flex
@@ -121,14 +121,14 @@ const close = (): void => {
   flex: 1
   min-width: 0
 .n
-  font-size: clamp(14px, 3vmin, 17px)
+  font-size: max(var(--type-min), clamp(14px, 3vmin, 17px))
   &.ok
     color: var(--ui-ok)
 .d
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: var(--ui-dim)
 .c
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: var(--ui-cyan-hi)
 .claim
   display: flex
@@ -139,7 +139,7 @@ const close = (): void => {
   color: var(--ui-cyan-hi)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 12px
+  font-size: max(var(--type-min), 12px)
   cursor: pointer
   +tech-plate(var(--ui-cyan), tech-fill(var(--ui-cyan), 26%), 0.5rem, var(--ui-edge), false)
   &:disabled

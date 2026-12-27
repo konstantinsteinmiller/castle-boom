@@ -15,10 +15,13 @@ describe('nothing shares the row of the locked machine\'s name', () => {
     expect(cams).not.toMatch(/position:|top:|margin-top/)
   })
 
-  it('the name steps down under the track, wide and upright', () => {
+  it('the name steps down under the track, wide, upright and on a phone held sideways', () => {
     const src = read('TargetFrame')
     const upright = src.slice(src.lastIndexOf('@media (max-aspect-ratio: 1/1)'))
-    expect(src.match(/\.target\.under-track\n/g)?.length).toBe(2)
+    expect(src.match(/\.target\.under-track\n/g)?.length).toBe(3)
+    // There the compass itself stands where the name used to be: it goes under it, track or none
+    const sideways = src.slice(src.indexOf('@media (min-aspect-ratio: 1/1) and (max-width: 1100px)'))
+    expect(sideways).toMatch(/^.*\n {2}\.target\n {4}top: calc\(.*clamp\(36px, 8vmin, 48px\)/)
     expect(upright).toContain('.target.under-track')
   })
 })

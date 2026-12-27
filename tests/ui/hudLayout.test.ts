@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  BUBBLE_FLOOR, FIGHT_FROM, ZONE_GAP, bossBarShown, callOutY, coachHushed, intersects, placeBubble, placePlate, stackColumn, type Rect
+  BUBBLE_FLOOR, COLUMN, COLUMN_FIXED, FIGHT_FROM, ZONE_GAP, bossBarShown, callOutY, coachHushed, intersects, placeBubble, placePlate, stackColumn, type Rect
 } from '@/components/hud/hudLayout'
 import { compassLabelsShown } from '@/components/hud/compassLabels'
 import { TOAST_MS, TOAST_SHOWN, pushToast, toasts, toastsWaiting } from '@/game/state/screenFx'
@@ -30,6 +30,20 @@ describe('the top-centre column', () => {
       { top: 20, height: 100, on: false },
       { top: 30, height: 20, on: true }
     ], 8)).toEqual([0, 0, 18])
+  })
+
+  it("a refused press's toast goes under the target's health, which stays where it is (2026-12-27)", () => {
+    // Compass, level track tight under it, target, toast at its own height.
+    expect(stackColumn([
+      { top: 10, height: 18, on: true, fixed: true },
+      { top: 30, height: 14, on: true, fixed: true },
+      { top: 48, height: 40, on: true, fixed: true },
+      { top: 70, height: 26, on: true }
+    ], 8)).toEqual([0, 0, 0, 26])
+    for (const z of ['level-track', 'target'] as const) {
+      expect(COLUMN_FIXED).toContain(z)
+      expect(COLUMN.indexOf(z)).toBeLessThan(COLUMN.indexOf('loot'))
+    }
   })
 })
 

@@ -39,7 +39,7 @@ const rig = (dist: number, split = W) => {
     player: { x: 2 * CELL + dist, z: 10 * CELL, yaw: 0, pitch: 0, y: 0 },
     combat: { iframes: 1e9 } as unknown as World['combat'], enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop }, shocks: { spawn: noop, spawnLinear: noop },
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
     hitPlayer: () => 'miss', shake: noop, sfx: noop, onEnemyKilled: noop
   } as unknown as World

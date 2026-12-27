@@ -275,7 +275,7 @@ onUnmounted(() => {
   text-shadow: var(--ui-text-outline)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(13px, 2.8vmin, 17px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 17px))
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 24%), 0.6em, var(--ui-edge), false)
   pointer-events: none
   z-index: 3
@@ -379,7 +379,7 @@ onUnmounted(() => {
   color: #141a33
   +tech-plate(#7a4a00, linear-gradient(180deg, #fff3a0, #ffd23a), 0.5em, 2px, false)
   font-family: var(--font-pixel)
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   animation: grant-rise 1.8s ease-out forwards
   .gi
     width: 16px

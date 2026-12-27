@@ -197,23 +197,23 @@ const upgrade = () => {
 .tank-info
   flex: 1
 .tn
-  font-size: clamp(14px, 3vmin, 17px)
+  font-size: max(var(--type-min), clamp(14px, 3vmin, 17px))
 .td
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: var(--ui-dim)
 .tc
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: var(--ui-cyan-hi)
 .buy
   display: flex
   align-items: center
   gap: 4px
-  min-height: 2.5rem
+  min-height: max(2.5rem, var(--tap))
   padding: 8px 16px
   color: var(--ui-gold-hi)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 12px
+  font-size: max(var(--type-min), 12px)
   text-transform: uppercase
   letter-spacing: 0.05em
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 26%), 0.5rem, var(--ui-edge), false)
@@ -243,13 +243,15 @@ const upgrade = () => {
   display: flex
   align-items: center
   gap: 8px
+  min-height: calc(var(--tap) - 4px)
+  flex: none
   padding: 6px 10px
   border-inline-start: var(--ui-rim-w) solid var(--rc)
   background: rgba(7, 13, 28, 0.55)
   color: var(--ui-text)
   text-align: left
   font-family: var(--font-ui)
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   &.sel
     background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 28%, transparent), rgba(7, 13, 28, 0.55))
 .r-ico
@@ -286,7 +288,7 @@ const upgrade = () => {
   justify-content: space-between
   align-items: center
   gap: 8px
-  font-size: clamp(11px, 2.3vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.3vmin, 13px))
   color: var(--ui-dim)
   b
     color: var(--ui-gold-hi)
@@ -299,7 +301,7 @@ const upgrade = () => {
   flex-wrap: wrap
   align-items: center
   gap: 4px 8px
-  font-size: clamp(13px, 2.9vmin, 17px)
+  font-size: max(var(--type-min), clamp(13px, 2.9vmin, 17px))
   font-weight: 700
   color: var(--ui-text)
 .g-ico
@@ -354,13 +356,13 @@ const upgrade = () => {
   .landed .g-from
     animation: none
 .btn
-  min-height: 2.5rem
+  min-height: max(2.5rem, var(--tap))
   padding: 9px 14px
   font-family: var(--font-ui)
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 26%), 0.55rem)
   &:disabled
     filter: grayscale(0.8) brightness(0.7)
@@ -376,7 +378,7 @@ const upgrade = () => {
 .eq-tag
   text-align: center
   font-family: var(--font-ui)
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   color: var(--ui-ok)
 @media (orientation: portrait)
   .cols

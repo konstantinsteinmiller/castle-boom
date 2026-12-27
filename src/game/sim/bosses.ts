@@ -1,5 +1,6 @@
 import { NG_FOLLOW_CD } from './ngPlus'
 import { bossCanStart } from './attackReach'
+import { HARMLESS, SHOTS, aimRush, arrives, rushRing, toFlux } from './rush'
 import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
 import { TELE_RED } from '../fx/teleRing'
 import { makeBossShield, setBossShield } from '../fx/bossShield'
@@ -672,8 +673,11 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
         blowDown(w, e)
       } else if (e.attack === 'downdraft') blowDown(w, e)
       if (e.bossId === 'drillMaster') headFirst(w, e, e.st / e.teleDur, dt)
-      const pw = Math.min(0.5, PARRY_WINDOW / e.teleDur)
-      setTeleRing(e.ring, e.st / e.teleDur, e.teleRed, pw, 1.4 * def.scale)
+      layLane(w, e, d)
+      const eta = bossEta(e, d)
+      if (eta !== null) rushRing(e, eta, PARRY_WINDOW, 1.4 * def.scale)
+      else if (HARMLESS.has(e.attack) && !e.teleRed) e.ring.visible = false
+      else setTeleRing(e.ring, e.st / e.teleDur, e.teleRed, SHOTS.has(e.attack) ? 0 : Math.min(0.5, PARRY_WINDOW / e.teleDur), 1.4 * def.scale)
       if (e.st >= e.teleDur) {
         e.state = 'act'
         e.st = 0
@@ -708,6 +712,75 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
     }
   }
   if (e.state !== 'tele') e.ring.visible = false
+  // A blow that rushes in: its ring closes as he arrives, not as he sets off
+  if (e.state === 'act') {
+    const eta = bossEta(e, Math.hypot(w.player.x - e.x, w.player.z - e.z))
+    if (eta !== null) rushRing(e, eta, PARRY_WINDOW, 1.4 * def.scale)
+  }
+}
+
+/** His rushes: how fast (m/s), how long at most (s), how near they stop and how
+ *  far the blow at the end reaches (m). The lane reads the same numbers. */
+const CHARGE_V = 13
+const CHARGE_T = 1.6
+const CHARGE_HIT = 0.2
+const SLASH_V = 17
+const SLASH_T = 0.55
+const SLASH_STOP = 1.9
+const SLASH_REACH = 2.6
+const PUNCH_V = 10
+const PUNCH_T = 0.5
+const PUNCH_STOP = 2.6
+const PUNCH_REACH = 3.2
+const DIVE_T = 0.45
+const DIVE_REACH = 2.4
+const GHOST_V = 18
+const GHOST_T = 0.45
+
+/** Seconds until a rush a block takes is there, once it goes (null: no such rush). */
+const bossEta = (e: Enemy, d: number): number | null => {
+  const act = e.state === 'act'
+  if (act && e.step > 0 && e.attack !== 'spinLunge') return null
+  switch (e.attack) {
+    case 'dashSlash': return Math.min(act ? SLASH_T - e.st : SLASH_T, Math.max(0, d - SLASH_STOP) / SLASH_V)
+    case 'magnetPunch': return Math.min(act ? PUNCH_T - e.st : PUNCH_T, Math.max(0, d - PUNCH_STOP) / PUNCH_V)
+    case 'dive': return act ? DIVE_T - e.st : DIVE_T
+    case 'spinLunge': return act && e.st >= LUNGE_T ? 0 : arrives(d, BLADE_OUT, LUNGE_V * 0.8)
+  }
+  return null
+}
+
+/** Whose blast is marked in red, not in his own colour: it is the colour of his
+ *  floor (the tide's water, the drill's rock, the magnet's strips). */
+const RED_BLAST: ReadonlySet<string> = new Set(['tideMaster', 'drillMaster', 'magnetMaster'])
+
+/** The way his rush will take, on the floor: laid while he winds up, and
+ *  carried along by those that go after Flux (`k` 1: he is on it). */
+const layLane = (w: World, e: Enemy, d: number, k = Math.min(1, e.st / e.teleDur)): void => {
+  const to = toFlux(w, e)
+  switch (e.attack) {
+    case 'charge':
+      return aimRush(w, e, to, CHARGE_V * CHARGE_T, e.def.radius + CHARGE_HIT, k)
+    case 'whirlwind':
+      return aimRush(w, e, to, d + WIND_R, WIND_R, k)
+    case 'boreFlight':
+      return aimRush(w, e, e.yaw, Math.min(BORE_MAX, d + BORE_PAST), BORE_WIDE, k, false, BORE_TIP)
+    case 'dashSlash':
+      return aimRush(w, e, to, Math.min(Math.max(0, d - SLASH_STOP), SLASH_V * SLASH_T), 0.7, k, true, SLASH_REACH, 1.9)
+    case 'magnetPunch':
+      return aimRush(w, e, to, Math.min(Math.max(0, d - PUNCH_STOP), PUNCH_V * PUNCH_T), 0.9, k, true, PUNCH_REACH, 2.2)
+    case 'spinLunge':
+      return aimRush(w, e, to, Math.min(Math.max(0, d - LUNGE_STOP), LUNGE_V * LUNGE_T * 0.7), BLADE_OUT, k, true)
+    case 'afterimage':
+      // (Only from where he blinks in: `runOne`)
+      if (k >= 1) aimRush(w, e, to, Math.min(Math.max(0, d - SLASH_STOP), GHOST_V * GHOST_T), 0.7, k, true, SLASH_REACH, 1.9)
+      return
+    case 'dive': {
+      // Down onto the spot he picked as he began: wide where he lands
+      const far = Math.hypot(e.tx - e.x, e.tz - e.z)
+      return aimRush(w, e, far > 0.5 ? Math.atan2(e.tx - e.x, e.tz - e.z) : e.yaw, far, 0.8, k, true, DIVE_REACH, 2.2)
+    }
+  }
 }
 
 // ─── Patterns ────────────────────────────────────────────────────────────────
@@ -911,10 +984,11 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         e.step = 1
         w.sfx('dash', e.x, e.z)
       }
-      const frac = step(w, e, e.tx * 13 * dt, e.tz * 13 * dt)
+      const frac = step(w, e, e.tx * CHARGE_V * dt, e.tz * CHARGE_V * dt)
+      w.markers.keep(e)
       // What lies in his way flies up behind him
       if (Math.floor(e.st / KICK_S) !== Math.floor((e.st - dt) / KICK_S)) w.scrap?.burst(e.x - e.tx, 0.15, e.z - e.tz, 1.15)
-      if (!e.hitPlayer && d < e.def.radius + PLAYER_R + 0.2) {
+      if (!e.hitPlayer && d < e.def.radius + PLAYER_R + CHARGE_HIT) {
         e.hitPlayer = true
         // A perfect block stops the charge cold: the parry stuns the boss (#172).
         if (w.hitPlayer(e, Math.round(e.dmg * 1.2), { blockable: false, parryable: true, fromX: e.x, fromZ: e.z, kind: 'melee' }) === 'parry') return false
@@ -930,7 +1004,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         pushHud({ t: 'text', x: e.x, y: 2.8, z: e.z, key: 'combat.dizzy', color: '#ffe07a' })
         return false
       }
-      return e.st > 1.6
+      return e.st > CHARGE_T
     }
     case 'scrapToss':
     case 'lobBarrage': {
@@ -963,10 +1037,11 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         const dx = p.x - e.x
         const dz = p.z - e.z
         const l = Math.hypot(dx, dz) || 1
-        if (l > 2.6) step(w, e, (dx / l) * 10 * dt, (dz / l) * 10 * dt)
-        if (l <= 2.6 || e.st > 0.5) {
+        layLane(w, e, l, 1)
+        if (l > PUNCH_STOP) step(w, e, (dx / l) * PUNCH_V * dt, (dz / l) * PUNCH_V * dt)
+        if (l <= PUNCH_STOP || e.st > PUNCH_T) {
           e.step = 1
-          melee(w, e, 3.2, 1.4)
+          melee(w, e, PUNCH_REACH, 1.4)
           w.scrap?.burst(e.x + Math.sin(e.yaw) * 1.9, 0.3, e.z + Math.cos(e.yaw) * 1.9, 1)
         }
         return false
@@ -1061,6 +1136,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         e.yaw = e.a + e.b * Math.PI * 4
         w.neon?.spin()
         if (k < 1) {
+          w.markers.keep(e)
           bladeCircle(w, e, 1.15, true)
           return false
         }
@@ -1120,6 +1196,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         const sz = Math.cos(e.a)
         const got = step(w, e, sx * BORE_V * dt, sz * BORE_V * dt)
         e.b -= BORE_V * dt
+        w.markers.keep(e)
         const y = def.aimY + 0.15
         w.drill?.bore(e, e.x, y, e.z, e.a)
         if (Math.random() < 0.6) w.fx.emit({ x: e.x + sx * BORE_TIP, y, z: e.z + sz * BORE_TIP, vx: (Math.random() - 0.5) * 5 - sx * 3, vy: (Math.random() - 0.3) * 4, vz: (Math.random() - 0.5) * 5 - sz * 3, color: '#ffd35a', size: 0.16, sizeEnd: 0.04, life: 0.3 })
@@ -1266,13 +1343,14 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         const dx = p.x - e.x
         const dz = p.z - e.z
         const l = Math.hypot(dx, dz) || 1
-        if (l > 1.9) step(w, e, (dx / l) * 17 * dt, (dz / l) * 17 * dt)
+        layLane(w, e, l, 1)
+        if (l > SLASH_STOP) step(w, e, (dx / l) * SLASH_V * dt, (dz / l) * SLASH_V * dt)
         // (The Tide Master throws up water)
         if (e.bossId === 'tideMaster') for (let k = 0; k < 2; k++) spray(w.fx, e.x + (Math.random() - 0.5) * s, e.z + (Math.random() - 0.5) * s, (-dx / l) * 4, (-dz / l) * 4, w.tide?.waterline)
         else if (Math.random() < 0.7) w.fx.emit({ x: e.x, y: 0.8 * s, z: e.z, color: def.color, size: 0.9, sizeEnd: 0.1, life: 0.25 })
-        if (l <= 1.9 || e.st > 0.55) {
+        if (l <= SLASH_STOP || e.st > SLASH_T) {
           e.step = 1
-          melee(w, e, 2.6, 1.1)
+          melee(w, e, SLASH_REACH, 1.1)
           if (e.bossId === 'neonMaster') w.neon?.slash(e.x, 0.95 * s, e.z, e.yaw, 1, NEON_VIOLET)
         }
         return false
@@ -1505,6 +1583,8 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       const sp = Math.min(WIND_V, 2.5 + e.st * 3.5)
       const got = step(w, e, Math.sin(e.a) * sp * dt, Math.cos(e.a) * sp * dt)
       e.yaw += WIND_SPIN * dt
+      // His blades' reach goes with him
+      w.markers.aim(e, e.x, e.z, 0, 1, { r: WIND_R, calm: true })
       w.scrap?.whirl(e.x, e.z)
       if (Math.random() < (w.scrap ? 0.3 : 0.9)) {
         const a = Math.random() * Math.PI * 2
@@ -1724,10 +1804,11 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         if (e.a === 1) {
           e.b += dt
           const dd = Math.hypot(p.x - e.x, p.z - e.z) || 1
-          if (dd > 1.9) step(w, e, ((p.x - e.x) / dd) * 18 * dt, ((p.z - e.z) / dd) * 18 * dt)
+          layLane(w, e, dd, 1)
+          if (dd > SLASH_STOP) step(w, e, ((p.x - e.x) / dd) * GHOST_V * dt, ((p.z - e.z) / dd) * GHOST_V * dt)
           if (Math.random() < 0.8) w.fx.emit({ x: e.x, y: 0.8 * s, z: e.z, color: def.color, size: 0.9, sizeEnd: 0.1, life: 0.25 })
-          if (dd <= 1.9 || e.b > 0.45) {
-            melee(w, e, 2.6, k < GHOSTS - 1 ? 0.4 : 1.2)
+          if (dd <= SLASH_STOP || e.b > GHOST_T) {
+            melee(w, e, SLASH_REACH, k < GHOSTS - 1 ? 0.4 : 1.2)
             w.neon?.slash(e.x, 0.95 * s, e.z, e.yaw, k % 2 ? -1 : 1, k % 2 ? NEON_PINK : NEON_VIOLET)
             e.a = 0
             e.step++
@@ -1810,9 +1891,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       if (e.step === 0) {
         e.step = 1
         e.bossShield = charge
-        // (The Tide Master's blue is lost on his own water)
-        w.markers.spawn(e.x, e.z, r, charge, e, e.bossId === 'tideMaster' ? TELE_RED : blastColor(def.color), { blast: true })
-        pushHud({ t: 'text', x: e.x, y: e.y + topOf(e) + 0.9, z: e.z, key: 'combat.getClear', color: def.color })
+        // (The Tide Master's blue is lost on his own water, the Drill Master's brown on his rock)
+        w.markers.spawn(e.x, e.z, r, charge, e, RED_BLAST.has(e.bossId ?? '') ? TELE_RED : blastColor(def.color), { blast: true })
+        pushHud({ t: 'text', x: e.x, y: e.y + topOf(e) + 0.9, z: e.z, key: 'combat.getClear', color: def.color, danger: true })
         w.sfx('alert', e.x, e.z)
       }
       if (e.step === 1) {
@@ -1875,7 +1956,8 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
     }
     case 'dive': {
       if (e.step === 0) {
-        const k = Math.min(1, e.st / 0.45)
+        const k = Math.min(1, e.st / DIVE_T)
+        w.markers.keep(e)
         const nx = e.sx + (e.tx - e.sx) * k
         const nz = e.sz + (e.tz - e.sz) * k
         step(w, e, nx - e.x, nz - e.z)
@@ -1883,7 +1965,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         e.y = 4 * (1 - k) + (e.bossId === 'vexMk1' ? VEX_DIVE_Y : 0.6) * k
         if (k >= 1) {
           e.step = 1
-          melee(w, e, 2.4, 1.25)
+          melee(w, e, DIVE_REACH, 1.25)
           const wave = e.bossId === 'galeMaster' || e.bossId === 'rotorMaster' || e.bossId === 'vexMk1' ? elementWave(w, e) : null
           if (wave) wave.cast(e.x, e.z, 2.6, 10)
           else w.shocks.spawn(e.x, 0.05, e.z, 2.6, def.color, 0.35)

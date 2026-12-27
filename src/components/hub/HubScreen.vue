@@ -425,7 +425,7 @@ onUnmounted(() => {
   pointer-events: auto
   // A small screen draws the Lab's blocks at a share of their size
   // (`use/useUiScale.ts`); the tour's overlay stays unscaled and measures them.
-  zoom: var(--ui-scale, 1)
+  +ui-zoom
   display: flex
   align-items: center
   gap: clamp(6px, 1.4vmin, 10px)
@@ -461,14 +461,14 @@ onUnmounted(() => {
   color: #c8fff4
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   +tech-hex(#3fe6c6, linear-gradient(180deg, #14554f, #0a2530), var(--ui-edge))
 .lv-col
   display: flex
   flex-direction: column
   gap: 3px
 .lv-label
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   font-weight: 700
   letter-spacing: 0.06em
   text-transform: uppercase
@@ -491,7 +491,7 @@ onUnmounted(() => {
   --pill-tone: var(--ui-cyan)
   color: var(--ui-text)
   font-weight: 700
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   isolation: isolate
   &::before
     content: ''
@@ -500,6 +500,7 @@ onUnmounted(() => {
     z-index: -1
     pointer-events: none
     +tech-plate(var(--pill-tone), tech-fill(var(--pill-tone), 18%), 0.55rem, var(--ui-edge), false)
+  +tap-area
   .pi
     width: clamp(16px, 3.6vmin, 22px)
     height: clamp(16px, 3.6vmin, 22px)
@@ -518,13 +519,23 @@ onUnmounted(() => {
   --pill-tone: var(--ui-gold)
   .pi
     color: var(--ui-gold)
-// A portrait phone: the row is full (a 360 px screen pushed the cog off it), so
-// the pill docks just under the bar's right end, below the cog.
+// An upright phone: the row is full (a ranked player's plate pushed the cog
+// off the screen), so the rank docks just under the bar's right end, below the
+// cog, and Kongregate's pill under that. The pending level-up docks under the
+// level it belongs to.
 @media (orientation: portrait) and (max-width: 560px)
-  .kong
+  .topbar .attr
+    position: absolute
+    top: 100%
+    left: clamp(8px, 2vmin, 14px)
+  .topbar .ranks, .kong
     position: absolute
     top: 100%
     right: clamp(8px, 2vmin, 14px)
+  .kong
+    top: calc(100% + 52px)
+  .topbar .xp
+    width: 56px
 .ranks
   position: relative
   --pill-tone: var(--ui-gold)
@@ -560,13 +571,13 @@ onUnmounted(() => {
   color: #fff6d8
   font-family: var(--font-ui)
   font-weight: 800
-  font-size: clamp(13px, 2.9vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.9vmin, 16px))
   text-shadow: var(--ui-text-outline)
 .rk-of
   color: #ffe08a
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(9px, 2vmin, 11px)
+  font-size: max(var(--type-min), clamp(9px, 2vmin, 11px))
   text-shadow: var(--ui-text-outline)
 .rk-glint
   position: absolute
@@ -599,13 +610,13 @@ onUnmounted(() => {
   animation: pill-pulse 1.2s ease-in-out infinite
 .pip-bang
   font-family: var(--font-pixel)
-  font-size: 12px
+  font-size: max(var(--type-min), 12px)
 .pip-key
   margin-left: 2px
-  font-size: 0.85em
+  font-size: max(var(--type-min), 0.85em)
 .pip-open
   font-family: var(--font-ui)
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
 @keyframes pill-pulse
   50%
     transform: scale(1.06)
@@ -619,7 +630,7 @@ onUnmounted(() => {
   position: absolute
   z-index: 4
   pointer-events: auto
-  zoom: var(--ui-scale, 1)
+  +ui-zoom
   display: flex
   flex-direction: column
   min-height: 0
@@ -656,13 +667,13 @@ onUnmounted(() => {
   flex-direction: column
   line-height: 1.1
 .ph-title
-  font-size: clamp(14px, 3vmin, 18px)
+  font-size: max(var(--type-min), clamp(14px, 3vmin, 18px))
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.08em
   text-shadow: var(--ui-text-outline)
 .ph-sub
-  font-size: clamp(10px, 2.2vmin, 12px)
+  font-size: max(var(--type-min), clamp(10px, 2.2vmin, 12px))
   color: var(--ui-dim)
 // The plate is the ::before: a clip-path on the button itself also clips the
 // area that takes the click, and a press on a cut corner or the very edge of
@@ -689,7 +700,7 @@ onUnmounted(() => {
   &::after
     content: ''
     position: absolute
-    inset: -6px
+    inset: min(-6px, calc((100% - var(--tap)) / 2))
   &:active::before
     transform: translateY(2px)
 .panel-enter-active, .panel-leave-active
@@ -754,7 +765,7 @@ onUnmounted(() => {
   color: var(--ui-ink)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 9px
+  font-size: max(var(--type-min), 9px)
   line-height: 12px
   +tech-plate(var(--ui-gold), linear-gradient(180deg, var(--ui-gold-hi), var(--ui-gold)), 0.25rem, 1px, false)
   white-space: nowrap
@@ -777,7 +788,7 @@ onUnmounted(() => {
   max-width: min(280px, calc(100vw - var(--safe-left) - env(safe-area-inset-right, 0px) - 16px))
   padding: 7px 14px
   color: var(--ui-text)
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   line-height: 1.25
   filter: drop-shadow(0 0 0.6em rgba(77, 232, 255, 0.3))
   pointer-events: none
@@ -829,8 +840,10 @@ onUnmounted(() => {
     animation: none
 
 // A phone on its side: the level goes to the bottom-right corner, out of the
-// panel's way.
+// panel's way, and the small pills stand a finger apart.
 @media (orientation: landscape) and (max-height: 540px)
+  .topbar
+    gap: calc(var(--tap) * 0.42)
   .who
     position: fixed
     right: calc(env(safe-area-inset-right, 0px) + clamp(8px, 2vmin, 14px))

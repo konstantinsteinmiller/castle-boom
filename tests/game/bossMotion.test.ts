@@ -145,7 +145,7 @@ const openWorld = (enemies: Enemy[]): World => {
     combat: { iframes: 1e9 } as World['combat'],
     enemies,
     fx: { sparks: noop, emit: noop, orbBurst: noop, riseRing: noop } as unknown as World['fx'],
-    markers: { spawn: noop, lane: noop } as unknown as World['markers'],
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop } as unknown as World['markers'],
     shocks: { spawn: noop } as unknown as World['shocks'],
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
     hitPlayer: () => 'miss', shake: noop, sfx: noop

@@ -225,6 +225,20 @@ export class FloorTell {
     return this.form(2, [long, half, halfEnd, plain ? 1 : 0], [Math.max(half, halfEnd) + PAD, -PAD, long + PAD, 0])
   }
 
+  /** The rectangle of floor it covers, as it lies now: `out` = x0, z0, x1, z1. */
+  covers(out: [number, number, number, number]): void {
+    const [hx, z0, z1] = this.u.uBox!.value as [number, number, number]
+    const { x, z } = this.mesh.position
+    const s = Math.sin(this.mesh.rotation.y)
+    const c = Math.cos(this.mesh.rotation.y)
+    const ex = hx * Math.abs(c)
+    const ez = hx * Math.abs(s)
+    out[0] = x + Math.min(z0 * s, z1 * s) - ex
+    out[2] = x + Math.max(z0 * s, z1 * s) + ex
+    out[1] = z + Math.min(z0 * c, z1 * c) - ez
+    out[3] = z + Math.max(z0 * c, z1 * c) + ez
+  }
+
   look(kind: TellKind, color: Color): this {
     this.u.uKind!.value = KIND[kind]
     ;(this.u.uColor!.value as Color).copy(color)

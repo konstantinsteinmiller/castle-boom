@@ -43,3 +43,7 @@ export const FREEZE_SLOW_BOSS = 0.15
  *  this many quick shots do what one perfect charged shot does (2026-12-14,
  *  for impatient players who never hold the button). */
 export const QUICK_HITS_PER_CHARGE = 17
+
+/** The top of the highest thin plate on a floor (magnet strips, shock panels),
+ *  the arrows on it included (m): warning marks lie above it. */
+export const PLATE_TOP = 0.095

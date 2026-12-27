@@ -434,7 +434,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   color: var(--ui-text)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(9px, 2vmin, 12px)
+  font-size: max(var(--type-min), clamp(9px, 2vmin, 12px))
   +tech-plate(var(--ui-danger), tech-fill(var(--ui-danger), 50%), 0.4em, var(--ui-edge), false)
   animation: lu-pop 0.4s cubic-bezier(0.2, 1.8, 0.4, 1) both
 .pips
@@ -451,7 +451,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   place-items: center
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(8px, 1.9vmin, 11px)
+  font-size: max(var(--type-min), clamp(8px, 1.9vmin, 11px))
   +tech-plate(var(--ui-slate), tech-fill(var(--ui-slate), 14%), 0.4em, var(--ui-edge), false)
 .pip
   width: var(--s)
@@ -477,7 +477,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
     color: var(--ui-cyan-hi)
 .sub
   margin: 0
-  font-size: clamp(13px, 2.8vmin, 17px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 17px))
 
 // ─── Stat readout + cards (one 3-column grid, so each stat tops its card) ───
 .readout, .cards
@@ -494,7 +494,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   padding: 4px 0.9em
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(10px, 2.2vmin, 14px)
+  font-size: max(var(--type-min), clamp(10px, 2.2vmin, 14px))
   white-space: nowrap
   +tech-plate(var(--glow), tech-fill(var(--glow), 12%), 0.55em, var(--ui-edge), false)
   &.bump
@@ -573,7 +573,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   color: var(--ui-cyan-hi)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 11px
+  font-size: max(var(--type-min), 11px)
   text-shadow: none
   +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-1), var(--ui-deep-2)), 0.4em, var(--ui-edge), false)
 // Keycaps only where a keyboard is the likely input.
@@ -584,16 +584,16 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   width: clamp(26px, 6vmin, 36px)
   height: clamp(26px, 6vmin, 36px)
 .name
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   text-align: center
 .gain
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(14px, 3.2vmin, 20px)
+  font-size: max(var(--type-min), clamp(14px, 3.2vmin, 20px))
   color: var(--ui-gold-hi)
   text-shadow: var(--ui-text-outline)
 .desc
-  font-size: clamp(9px, 2vmin, 12px)
+  font-size: max(var(--type-min), clamp(9px, 2vmin, 12px))
   opacity: 0.9
   text-align: center
   line-height: 1.2
@@ -601,7 +601,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   display: flex
   align-items: center
   gap: 6px
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: var(--ui-cyan-hi)
 .c-ico
   width: 1.3em
@@ -649,7 +649,7 @@ $attrs: (hp: (#ff8a8a, #d0303f, #ff6b7a), we: (#8ad8ff, #1f7fd0, #5cc8ff), power
   color: var(--ui-text)
   font-weight: 700
   font-family: var(--font-ui)
-  font-size: clamp(10px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(10px, 2.4vmin, 14px))
   white-space: nowrap
   pointer-events: none
   animation: lu-fly var(--fly, 380ms) cubic-bezier(0.45, 0, 0.6, 1) both

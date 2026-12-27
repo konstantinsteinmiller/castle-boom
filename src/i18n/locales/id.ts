@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel Perbaikan',
     'noEnergy': 'Energi senjata tidak cukup',
     'noGel': 'Gel Perbaikan habis',
+    'gelFull': 'Kesehatan sudah penuh',
+    'noWeapon': 'Tidak ada senjata di slot ini',
     'beamNotYet': 'Teleport keluar setelah tujuan selesai',
     'beamFight': 'Menangkan pertarungan dulu, lalu teleport keluar',
     'beamGrandMaster': 'Kalahkan {boss} dulu, lalu teleport keluar',

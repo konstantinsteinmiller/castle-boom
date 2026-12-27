@@ -79,19 +79,19 @@ const chips = computed(() => deltaChips(cmp.value, props.compact ? 3 : 4))
   flex-wrap: wrap
   gap: 6px
 .l-name
-  font-size: clamp(15px, 3.4vmin, 20px)
+  font-size: max(var(--type-min), clamp(15px, 3.4vmin, 20px))
   color: var(--rc)
   text-shadow: var(--ui-text-outline)
   line-height: 1.1
 .compact .l-name
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
 .l-badge
   display: inline-flex
   align-items: center
   gap: 3px
   padding: 2px 9px 2px 5px
   color: #0e2a14
-  font-size: clamp(11px, 2.3vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.3vmin, 13px))
   font-weight: 700
   white-space: nowrap
   +tech-plate(#3fcf5a, linear-gradient(180deg, #b8ff9a, #3fcf5a), 0.35em, 1px, false)
@@ -101,13 +101,13 @@ const chips = computed(() => deltaChips(cmp.value, props.compact ? 3 : 4))
 .l-sub
   display: flex
   gap: 8px
-  font-size: clamp(11px, 2.3vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.3vmin, 13px))
   color: #cfe0ff
 .l-rar
   color: var(--rc)
 .l-vs
   margin-top: 4px
-  font-size: clamp(10px, 2.1vmin, 12px)
+  font-size: max(var(--type-min), clamp(10px, 2.1vmin, 12px))
   color: #9fb3d8
   text-transform: uppercase
   letter-spacing: 0.04em
@@ -124,7 +124,7 @@ const chips = computed(() => deltaChips(cmp.value, props.compact ? 3 : 4))
     white-space: nowrap
   .chip
     padding: 1px 8px
-    font-size: clamp(11px, 2.3vmin, 13px)
+    font-size: max(var(--type-min), clamp(11px, 2.3vmin, 13px))
     line-height: 1.5
     +tech-plate(var(--ui-slate), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 0.35em, 1px, false)
   .plus

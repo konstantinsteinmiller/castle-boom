@@ -62,6 +62,7 @@ const onMute = (): void => {
     z-index: -1
     pointer-events: none
     +tech-plate(var(--chip-tone), tech-fill(var(--chip-tone), 24%), 0.55rem, var(--ui-edge), false)
+  +tap-area
   &.muted
     color: #ff9a8a
     &::before

@@ -94,12 +94,12 @@ const params = computed(() => ({
   background: rgba(192, 16, 31, 0.55)
   color: #ffe0e0
 .q-title
-  font-size: clamp(14px, 3vmin, 18px)
+  font-size: max(var(--type-min), clamp(14px, 3vmin, 18px))
   font-weight: 700
   letter-spacing: 0.04em
   text-shadow: var(--ui-text-outline)
 .q-desc
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: var(--ui-dim)
   line-height: 1.25
 .q-meta
@@ -115,7 +115,7 @@ const params = computed(() => ({
   background: rgba(7, 13, 28, 0.6)
   border-inline-start: var(--ui-edge) solid currentColor
   font-weight: 700
-  font-size: clamp(9px, 2vmin, 12px)
+  font-size: max(var(--type-min), clamp(9px, 2vmin, 12px))
   &.xp
     color: #9dff5a
   &.bolt
@@ -141,12 +141,12 @@ const params = computed(() => ({
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 28%), 0.55rem)
   &:active
     transform: translateY(2px)
 .k
-  font-size: 0.9em
+  font-size: max(var(--type-min), 0.9em)
 .reroll
   align-self: center
   width: 30px

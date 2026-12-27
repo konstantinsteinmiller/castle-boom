@@ -46,7 +46,7 @@ const world = (answer: 'hit' | 'parry' = 'hit') => {
     player: { x: 15 * CELL, z: 15 * CELL, y: 0, yaw: 0, pitch: 0 },
     combat: { iframes: 0 } as World['combat'],
     enemies: [] as Enemy[],
-    fx: stubs(), markers: { spawn: noop, lane: noop }, shocks: stubs(),
+    fx: stubs(), markers: { spawn: noop, lane: noop, aim: noop, keep: noop }, shocks: stubs(),
     fireEnemyShot: (_e: Enemy, _x: number, _y: number, _z: number, dx: number, _dy: number, dz: number) => { shots.push({ t: w.time, a: Math.atan2(dx, dz) }) },
     lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop, pull: noop, slowPlayer: noop,
     addEnemy: (e: Enemy) => { w.enemies.push(e) },

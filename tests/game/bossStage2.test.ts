@@ -72,7 +72,7 @@ const arena = (e: Enemy, dist: number, o: { pillars?: Pillar[]; crates?: Array<{
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: () => { c.markers++ }, lane: () => { c.markers++ } }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: () => { c.markers++ }, lane: () => { c.markers++ }, aim: noop, keep: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { chargeTimeMul: 1 }, hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
     fireEnemyShot: (_e: Enemy, x: number, _y: number, z: number) => { c.shots.push({ x, z }) },
     fireOrb: noop, lobShell: () => { c.rings += 0 },
@@ -154,7 +154,10 @@ describe('the rotation below half health', () => {
       expect(seen.length, id).toBeGreaterThan(30)
       expect(seen[0], id).toBe(attack)
       for (let i = 1; i < seen.length; i++) if (seen[i] === attack) expect(seen[i - 1], id).not.toBe(attack)
-      const share = seen.filter(a => a === attack).length / seen.length
+      // (Four fights together: Neon Master's is about 20 %, and a single one
+      // fell under 15 % by the dice alone, 2026-12-27)
+      const all = [seen, picks(id as BossId, 240), picks(id as BossId, 240), picks(id as BossId, 240)].flat()
+      const share = all.filter(a => a === attack).length / all.length
       expect(share, `${id} ${(share * 100).toFixed(0)}%`).toBeGreaterThan(0.15)
       expect(share, `${id} ${(share * 100).toFixed(0)}%`).toBeLessThan(0.6)
     }

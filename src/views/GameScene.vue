@@ -58,6 +58,7 @@ import { input, adoptBootMode, currentMission, currentHub } from '@/game/boot'
 import { flow, startMission, storyFor, goHub, replayIntro, startEnding, INTRO_ENABLED } from '@/game/flow'
 import { botActive } from '@/game/bot/state'
 import { toggleHelp } from '@/game/help'
+import { mouseBack, mouseReleased } from '@/game/playtestLog'
 import { hud } from '@/game/state/hud'
 import { profile } from '@/game/state/profile'
 import { chargeHum } from '@/game/audio/synth'
@@ -237,6 +238,8 @@ onMounted(async () => {
     // the player off the page while captured; a lost capture keeps the
     // guard a moment longer, since the stroke that broke it may still end.
     onLockChange: (locked, asked) => {
+      if (locked) mouseBack(performance.now())
+      else if (!asked && !botActive.value && flow.screen === 'mission' && hud.phase === 'play' && !flow.modal) mouseReleased(performance.now())
       if (locked) armNavigationGuard()
       else if (playLive.value) armNavigationGuard(false)
       else disarmNavigationGuard(asked ? 0 : LOCK_LOSS_GRACE_MS)

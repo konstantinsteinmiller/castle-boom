@@ -75,6 +75,9 @@ export interface StageFeature {
   hazardNear?(x: number, z: number, r: number): boolean
   /** How high the water stands over the floor `y` at (x, z) (m; 0: dry). */
   waterOver?(x: number, y: number, z: number): number
+  /** How high a thin plate of this feature's stands on the floor `y` anywhere
+   *  in x0..x1, z0..z1 (m; 0: none): the marks lie on top of it. */
+  plateOver?(x0: number, z0: number, x1: number, z1: number, y: number): number
   /** A player shot's step, from (px, py, pz) to (x, y, z), before the walls
    *  stop it: true when the feature caught it (the shot ends there). */
   shot?(s: Shot): boolean

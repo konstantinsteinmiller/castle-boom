@@ -57,7 +57,8 @@ const spawn = (x: number, y: number, z: number, text: string, cls: string, life:
   it.t = 0
   it.life = life
   it.rise = 0.9 + Math.random() * 0.3
-  it.jitter = (Math.random() - 0.5) * 36
+  // (A warning on its plate stays where it is)
+  it.jitter = cls.includes('danger') ? 0 : (Math.random() - 0.5) * 36
   it.scale = scale
   it.kranck = cls === 'kranck'
   it.el.textContent = text
@@ -86,7 +87,8 @@ onMounted(() => {
       } else if (e.t === 'kranck') {
         spawn(e.x, e.y, e.z, t(e.key ?? 'combat.kranck'), 'kranck', KRANCK_LIFE, 1)
       } else if (e.t === 'text') {
-        spawn(e.x, e.y, e.z, t(e.key, e.params ?? {}), 'call', 1.0, 1, e.color)
+        if (e.danger) spawn(e.x, e.y, e.z, t(e.key, e.params ?? {}), 'call danger', 1.5, 1)
+        else spawn(e.x, e.y, e.z, t(e.key, e.params ?? {}), 'call', 1.0, 1, e.color)
       } else if (e.t === 'hurt') {
         screenFx.hurt = Math.min(1, screenFx.hurt + 0.55 + e.strength * 0.45)
       } else if (e.t === 'flash') {
@@ -145,6 +147,7 @@ onUnmounted(() => {
 
 <style lang="sass">
 @use './kranck'
+@use '@/assets/css/tech' as *
 .ft-layer
   position: absolute
   inset: 0
@@ -174,4 +177,13 @@ onUnmounted(() => {
     font-family: var(--font-ui)
     font-size: clamp(14px, 3vmin, 22px)
     letter-spacing: 0.02em
+  // A warning: cream on the kit's dark plate with a red edge, the same over
+  // every boss (his own colour was lost on his crown and on his floor).
+  .danger
+    padding: 0.34em 1.1em 0.4em
+    color: #fff3d6
+    font-weight: 700
+    font-size: clamp(16px, 3.6vmin, 26px)
+    text-shadow: var(--ui-text-outline)
+    +tech-plate(var(--ui-danger), linear-gradient(180deg, #4a1220, #2a0a14), 0.55em, var(--ui-edge), false)
 </style>

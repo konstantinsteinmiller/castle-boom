@@ -355,7 +355,7 @@ span
   +tech-cut(0.5em)
 .bind-name
   color: #fff
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   line-height: 1.2
 .bind-key
   min-width: 2.4em
@@ -364,7 +364,7 @@ span
   color: var(--ui-cyan-hi)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 12px
+  font-size: max(var(--type-min), 12px)
   text-shadow: none
   cursor: pointer
   +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-1), var(--ui-deep-2)), 0.4em, var(--ui-edge), false)
@@ -379,7 +379,7 @@ span
   color: var(--ui-text)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 11px
+  font-size: max(var(--type-min), 11px)
   letter-spacing: 0.04em
   text-transform: uppercase
   cursor: pointer

@@ -55,7 +55,7 @@ export type AnalyticsEvent =
   // Event-Analysis 2.3.1 (`game/playtestLog.ts`)
   | 'tutorial_nudge'
   | 'move_alarm'
-  | 'spy_cam'
+  | 'spy_cam' | 'mouse_released' | 'mouse_back'
   | 'slide_shield'
   | 'intro_start'
   | 'intro_end'

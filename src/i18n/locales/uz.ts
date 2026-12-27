@@ -62,6 +62,8 @@ export default {
     'tank': 'Taʼmir geli',
     'noEnergy': 'Qurol energiyasi yetarli emas',
     'noGel': 'Taʼmir geli qolmadi',
+    'gelFull': 'Salomatlik allaqachon toʻla',
+    'noWeapon': 'Bu uyada qurol yoʻq',
     'beamNotYet': 'Vazifa bajarilgach teleport qiling',
     'beamFight': 'Avval jangda yuting, keyin teleport qiling',
     'beamGrandMaster': 'Avval {boss}ni yeng, keyin teleport qiling',

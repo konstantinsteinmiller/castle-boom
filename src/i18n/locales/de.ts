@@ -62,6 +62,8 @@ export default {
     'tank': 'Reparaturgel',
     'noEnergy': 'Nicht genug Waffenenergie',
     'noGel': 'Kein Reparaturgel mehr',
+    'gelFull': 'Gesundheit ist schon voll',
+    'noWeapon': 'Keine Waffe in diesem Platz',
     'beamNotYet': 'Rausbeamen, sobald der Auftrag erfüllt ist',
     'beamFight': 'Erst den Kampf gewinnen, dann rausbeamen',
     'beamGrandMaster': 'Erst den {boss} besiegen, dann rausbeamen',

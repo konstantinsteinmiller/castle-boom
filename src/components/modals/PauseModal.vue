@@ -77,20 +77,20 @@ const abandon = () => {
   font-weight: 700
   letter-spacing: 0.04em
 .q-sector
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: var(--ui-cyan-hi)
 .q-obj
   margin-top: 6px
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
 .c-title
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: #ffd84a
   text-transform: uppercase
   letter-spacing: 0.05em
 ul
   margin: 4px 0 0
   padding-left: 18px
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   line-height: 1.5
   color: #dfe7ff
 .confirm
@@ -102,7 +102,7 @@ ul
   margin: 0
   color: #ffd0d0
   font-family: var(--font-ui)
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   text-align: center
 .actions
   display: flex

@@ -57,7 +57,7 @@ const arena = (spec: (typeof MINI_BOSSES)[keyof typeof MINI_BOSSES]) => {
   const w = {
     map, nav: createNav(map), time: 0, player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 }, combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: stub, lane: stub, release: stub, cancelIf: stub }, shocks: { spawn: stub, spawnLinear: stub },
+    markers: { spawn: stub, lane: stub, aim: stub, keep: stub, release: stub, cancelIf: stub }, shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: () => 'hit', slowPlayer: stub, pull: stub, addEnemy: (d: Enemy) => { w.enemies.push(d) },
     shake: stub, sfx: stub, fireEnemyShot: stub, lobShell: stub, spawnWave: stub, spawnRing: stub, fireOrb: stub
   } as unknown as World & { enemies: Enemy[] }

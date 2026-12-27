@@ -115,7 +115,7 @@ describe('his dive', () => {
       const w = {
         scene: new Scene(), map, nav: createNav(map), time: 0, player: { x: 60, z: 60, yaw: Math.PI, pitch: 0, y: 0 },
         combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 }, enemies: [], stats: { chargeTimeMul: 1 }, hitStop: 0,
-        fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop }, markers: { spawn: noop, lane: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
+        fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop }, markers: { spawn: noop, lane: noop, aim: noop, keep: noop, release: noop }, shocks: { spawn: noop, spawnLinear: noop },
         shake: noop, sfx: noop, hitPlayer: () => 'miss'
       } as unknown as World
       const e = createBoss('vexMk1', 1, w.player.x, w.player.z - 6, 0, rig)

@@ -95,7 +95,7 @@ describe('her bounce', () => {
       combat: {}, enemies: [e],
       fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
       // (Her route's marks are hers; a mine arming meanwhile has its own)
-      markers: { spawn: (_x: number, _z: number, r: number, _d: number, by?: unknown) => { if (by === e && e.state === 'tele' && e.attack === 'bounce') markR.push(r) } }, shocks: { spawn: stub, spawnLinear: stub },
+      markers: { spawn: (_x: number, _z: number, r: number, _d: number, by?: unknown) => { if (by === e && e.state === 'tele' && e.attack === 'bounce') markR.push(r) }, aim: () => {}, keep: () => {} }, shocks: { spawn: stub, spawnLinear: stub },
       hitPlayer: (_s: unknown, _d: number, h: { parryable?: boolean; kind?: string }) => {
         if (e.state === 'act' && e.attack === 'bounce' && h.kind === 'melee') {
           contact++

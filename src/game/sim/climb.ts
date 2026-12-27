@@ -582,6 +582,13 @@ export class ClimbRun {
     return d
   }
 
+  /** How high a thin plate stands on the floor `y` in x0..x1, z0..z1 (m). */
+  plateOver(x0: number, z0: number, x1: number, z1: number, y: number): number {
+    let h = 0
+    for (const f of this.features) h = Math.max(h, f.plateOver?.(x0, z0, x1, z1, y) ?? 0)
+    return h
+  }
+
   shotHits(x: number, y: number, z: number, r: number, charge: number): boolean {
     for (const f of this.features) if (f.shotHits?.(x, y, z, r, charge)) return true
     return false

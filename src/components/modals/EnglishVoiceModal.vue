@@ -42,7 +42,7 @@ const answer = (yes: boolean) => {
   color: #fff
   font-family: var(--font-ui)
   line-height: 1.45
-  margin: 0
+  margin: 0 auto
   max-width: 34em
 .actions
   display: flex

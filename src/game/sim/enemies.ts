@@ -1,4 +1,5 @@
 import { fightTwin } from './twinMasters'
+import { HARMLESS, SHOTS, aimRush, arrives, freeRun, rushRing, toFlux } from './rush'
 import { dropFoe, stepTug } from './leap'
 import { preyWorld } from './crimson'
 import { buildBossRig, poseBoss, type BossId } from '../models/bosses'
@@ -1188,6 +1189,8 @@ export const ROLLER_LUNGE_MAX = 6.5
 export const ROLLER_LUNGE_TELE = 0.5
 export const ROLLER_LUNGE_TIME = 0.5
 export const ROLLER_LUNGE_SPEED = 15
+/** How far it gets (m): the ramp of `rollerLunge` summed up. */
+const ROLLER_LUNGE_RUN = ROLLER_LUNGE_SPEED * ROLLER_LUNGE_TIME * (0.25 + 0.75 * (1 - 1 / 4.4))
 export const ROLLER_LUNGE_HOP = 0.45
 export const ROLLER_LUNGE_RECOVER = 0.85
 
@@ -1236,22 +1239,34 @@ const startTele = (e: Enemy, attack: string, dur: number, red: boolean): void =>
   enterState(e, 'tele')
 }
 
-/** How far a body can run from e along (dx, dz), up to `max`: to a wall, a prop
- *  or a floor's edge. */
-const freeRun = (w: World, e: Enemy, dx: number, dz: number, max: number): number => {
-  const y = groundAt(w.map, e.x, e.z)
-  const r = e.def.radius
-  let s = 0
-  while (s < max) {
-    const n = Math.min(max, s + 0.3)
-    for (const o of [-r, 0, r]) {
-      const x = e.x + dx * (n + r) - dz * o
-      const z = e.z + dz * (n + r) + dx * o
-      if (isSolidAt(w.nav, x, z) || Math.abs(groundAt(w.map, x, z) - y) > STEP_UP) return s
-    }
-    s = n
-  }
-  return s
+/** The small machines' rushes: how fast (m/s), how long at most (s), how far
+ *  round the body they hit (m). The lane on the floor reads the same numbers. */
+const SWOOP_V = 11
+const SWOOP_T = 0.9
+const SWOOP_HIT = 1
+const ROLLER_CHARGE_V = 12
+const ROLLER_CHARGE_T = 1.5
+const HORNET_DIVE_T = 1.1
+const HORNET_HIT = 0.95
+const STALKER_V = 13
+const STALKER_T = 0.32
+const STALKER_HIT = 1
+const MITE_HIT = 0.5
+const bruteRushV = (e: Enemy): number => (e.elite ? 12 : 10)
+
+/** The Rotor Drone's swoop goes after Flux: its lane ends at his feet, or
+ *  where its time (`left` s) runs out. */
+const aimSwoop = (w: World, e: Enemy, d: number, left: number, k: number): void =>
+  aimRush(w, e, toFlux(w, e), Math.min(Math.max(0.2, d - SWOOP_HIT), SWOOP_V * left), SWOOP_HIT, k, true)
+
+/** Seconds until a rush a block takes is there, once it goes (null: no such rush). */
+const rushEta = (e: Enemy, d: number): number | null => {
+  if (e.state !== 'tele' && e.state !== 'act') return null
+  if (e.kind === 'heli' && e.attack === 'swoop') return arrives(d, SWOOP_HIT, SWOOP_V)
+  if (e.kind === 'hornet' && e.attack === 'dive') return arrives(d, HORNET_HIT, HORNET_DIVE)
+  if ((e.kind === 'stalker' || e.kind === 'ember') && e.attack === 'lunge') return arrives(d, STALKER_HIT, STALKER_V)
+  if (e.kind === 'mite' && e.attack === 'bite') return arrives(d, MITE_HIT, Math.max(1, Math.min(MITE_LEAP, d + 0.4)) / MITE_AIR)
+  return null
 }
 
 /** The Shade lays its lane and winds up; false when the way is not free. */
@@ -2607,6 +2622,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         seek(w, e, ox, oz, def.speed * 0.8, dt)
         if (canAttack && d < 11 && !e.harmless) startTele(e, 'swoop', def.tele, false)
       } else if (e.state === 'tele') {
+        aimSwoop(w, e, d, SWOOP_T, e.st / e.teleDur)
         e.y += (def.fly + 0.7 - e.y) * Math.min(1, dt * 4)
         faceTo(e, px, pz, 8, dt)
         if (e.st >= e.teleDur) {
@@ -2620,10 +2636,11 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         const dx = w.player.x - e.x
         const dz = w.player.z - e.z
         const dd = Math.hypot(dx, dz)
-        const sp = 11
+        const sp = SWOOP_V
+        aimSwoop(w, e, dd, SWOOP_T - e.st, 1)
         if (dd > 0.05) step(w, e, (dx / dd) * sp * dt, (dz / dd) * sp * dt)
         e.y += (1.25 - e.y) * Math.min(1, dt * 7)
-        if (!e.hitPlayer && dd < 1.0 + PLAYER_R) {
+        if (!e.hitPlayer && dd < SWOOP_HIT + PLAYER_R) {
           e.hitPlayer = true
           const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
           if (r === 'parry') {
@@ -2632,7 +2649,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             break
           }
           enterState(e, 'recover')
-        } else if (e.st > 0.9) {
+        } else if (e.st > SWOOP_T) {
           enterState(e, 'recover')
         }
       } else if (e.state === 'recover') {
@@ -2737,6 +2754,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         const k = Math.min(1, e.st / e.teleDur)
         // The charge revs up smoothly; the lunge rocks back on a slow back-rev
         e.a += e.attack === 'lunge' ? -dt * 3 : dt * 30 * k
+        if (e.attack === 'lunge') aimRush(w, e, toFlux(w, e), ROLLER_LUNGE_RUN, def.radius + 0.2, k)
+        else aimRush(w, e, toFlux(w, e), ROLLER_CHARGE_V * ROLLER_CHARGE_T, def.radius + 0.15, k)
         if (e.st >= e.teleDur) {
           const dx = px - e.x
           const dz = pz - e.z
@@ -2749,6 +2768,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'act' && e.attack === 'lunge') {
         const frac = rollerLunge(w, e, dt)
+        w.markers.keep(e)
         e.a += dt * 40
         if (!e.hitPlayer && Math.hypot(w.player.x - e.x, w.player.z - e.z) < e.def.radius + PLAYER_R + 0.2) {
           e.hitPlayer = true
@@ -2767,8 +2787,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           enterState(e, 'recover')
         }
       } else if (e.state === 'act') {
-        const sp = 12
+        const sp = ROLLER_CHARGE_V
         const frac = step(w, e, e.tx * sp * dt, e.tz * sp * dt)
+        w.markers.keep(e)
         e.a += dt * 40
         if (!e.hitPlayer && Math.hypot(w.player.x - e.x, w.player.z - e.z) < e.def.radius + PLAYER_R + 0.15) {
           e.hitPlayer = true
@@ -2782,7 +2803,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           w.sfx('bonk', e.x, e.z)
           e.stunT = 1.4
           enterState(e, 'stun')
-        } else if (e.st > 1.5) {
+        } else if (e.st > ROLLER_CHARGE_T) {
           enterState(e, 'recover')
         }
       } else if (e.state === 'recover') {
@@ -2831,6 +2852,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, e.attack === 'slam' ? 2 : e.attack === 'rush' ? 6 : 4, dt)
+        if (e.attack === 'rush') aimRush(w, e, toFlux(w, e), bruteRushV(e) * BRUTE_RUSH_TIME, def.radius + 0.2, e.st / e.teleDur)
         if (e.st >= e.teleDur) {
           if (e.attack === 'rush') {
             // The line is locked here: a step aside at the last moment is the dodge.
@@ -2878,8 +2900,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
         if (e.st > 0.75) enterState(e, 'recover')
       } else if (e.state === 'act' && e.attack === 'rush') {
-        const sp = e.elite ? 12 : 10
+        const sp = bruteRushV(e)
         const frac = step(w, e, e.tx * sp * dt, e.tz * sp * dt)
+        w.markers.keep(e)
         if (Math.random() < 0.5) w.fx.sparks(e.x - e.tx * 0.6, 0.15, e.z - e.tz * 0.6, '#c9b79a', 2, 2, 0.14)
         if (!e.hitPlayer && Math.hypot(w.player.x - e.x, w.player.z - e.z) < def.radius + PLAYER_R + 0.2) {
           e.hitPlayer = true
@@ -3138,6 +3161,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, 8, dt)
+        aimRush(w, e, toFlux(w, e), Math.min(MITE_LEAP, d + 0.4), MITE_HIT, e.st / e.teleDur, true)
         if (e.st >= e.teleDur) {
           const l = d || 1
           const far = Math.min(MITE_LEAP, d + 0.4)
@@ -3148,8 +3172,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'act') {
         step(w, e, e.sx * dt, e.sz * dt)
+        w.markers.keep(e)
         e.y = Math.sin(Math.min(1, e.st / MITE_AIR) * Math.PI) * MITE_UP
-        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < 0.5 + PLAYER_R) {
+        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < MITE_HIT + PLAYER_R) {
           e.hitPlayer = true
           if (w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' }) === 'parry') {
             e.stunT = 2.2
@@ -3256,6 +3281,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'tele') {
         e.b = Math.min(1, e.st / e.teleDur)
         e.yaw = Math.atan2(e.tx, e.tz)
+        aimRush(w, e, e.yaw, HORNET_DIVE * HORNET_DIVE_T, HORNET_HIT, e.b, true)
         if (e.st >= e.teleDur) {
           e.hitPlayer = false
           enterState(e, 'act')
@@ -3264,7 +3290,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         // Straight on at head height; it cannot turn.
         const frac = step(w, e, e.tx * HORNET_DIVE * dt, e.tz * HORNET_DIVE * dt)
         e.y += (1.25 - e.y) * Math.min(1, dt * 6)
-        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < 0.95 + PLAYER_R) {
+        w.markers.keep(e)
+        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < HORNET_HIT + PLAYER_R) {
           e.hitPlayer = true
           const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
           if (r === 'parry') {
@@ -3273,7 +3300,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             break
           }
         }
-        if (e.st > 1.1 || frac < 0.3) enterState(e, 'recover')
+        if (e.st > HORNET_DIVE_T || frac < 0.3) enterState(e, 'recover')
       } else if (e.state === 'recover') {
         e.b = Math.max(0, e.b - dt * 2)
         e.y += (baseY - e.y) * Math.min(1, dt * 2)
@@ -3300,6 +3327,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, 8, dt)
         e.b = Math.min(1, e.st / e.teleDur)
+        aimRush(w, e, toFlux(w, e), STALKER_V * STALKER_T, STALKER_HIT, e.b, true)
         if (e.st >= e.teleDur) {
           const dx = px - e.x
           const dz = pz - e.z
@@ -3311,8 +3339,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'act') {
         // The lunge: fast and straight; it can be parried.
-        step(w, e, e.tx * 13 * dt, e.tz * 13 * dt)
-        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < 1.0 + PLAYER_R) {
+        step(w, e, e.tx * STALKER_V * dt, e.tz * STALKER_V * dt)
+        w.markers.keep(e)
+        if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < STALKER_HIT + PLAYER_R) {
           e.hitPlayer = true
           const r = w.hitPlayer(e, e.dmg, { blockable: true, fromX: e.x, fromZ: e.z, kind: 'melee' })
           if (r === 'parry') {
@@ -3321,7 +3350,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             break
           }
         }
-        if (e.st > 0.32) enterState(e, 'recover')
+        if (e.st > STALKER_T) enterState(e, 'recover')
       } else if (e.state === 'recover') {
         e.b = Math.max(0, e.b - dt * 3)
         if (e.st > 0.7) {
@@ -3389,6 +3418,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         // Swelling: slower, spikes out, a hiss.
         seek(w, e, px, pz, def.speed * 0.35, dt)
         e.b = Math.min(1, e.st / e.teleDur)
+        // As far as its wave will run, and it goes where the mine goes
+        w.markers.aim(e, e.x, e.z, 0, e.b, { r: PUFFER_RING })
         if (e.st >= e.teleDur) {
           w.spawnRing(e, e.x, e.z, 7, PUFFER_RING, e.dmg, '#5fd2ff')
           w.fx.sparks(e.x, e.y + (e.floor ?? 0), e.z, '#bff0ff', 22, 7, 0.24)
@@ -3433,6 +3464,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'tele' && e.attack === 'lunge') {
         // The coil: it rears back, tracking him; the aim locks as it ends.
         faceTo(e, px, pz, 9, dt)
+        aimRush(w, e, toFlux(w, e), MOLE_LUNGE_DIST, MOLE_LUNGE_HIT, e.st / e.teleDur)
         if (e.st >= e.teleDur) {
           const dx = px - e.x
           const dz = pz - e.z
@@ -3447,6 +3479,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'act' && e.attack === 'lunge') {
         // The lunge: very fast, straight, a fixed run; a wall stops it.
         const frac = step(w, e, e.tx * MOLE_LUNGE_SPEED * dt, e.tz * MOLE_LUNGE_SPEED * dt)
+        w.markers.keep(e)
         if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < MOLE_LUNGE_HIT + PLAYER_R) {
           e.hitPlayer = true
           // A perfect block stops it cold: the parry stuns and bounces it (#189).
@@ -3569,10 +3602,13 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
   }
 
   // Telegraph ring (the Shade's leap keeps its own through the flight)
-  if (e.state === 'tele' || shadeLeaping(e)) {
-    const k = e.st / e.teleDur
-    const pw = Math.min(0.5, PARRY_WINDOW / e.teleDur)
-    setTeleRing(e.ring, k, e.teleRed, pw, 0.9 + e.def.radius * 0.6)
+  // (A rush a block takes closes as its body arrives: `rush.ts`)
+  const size = 0.9 + e.def.radius * 0.6
+  const eta = rushEta(e, Math.hypot(w.player.x - e.x, w.player.z - e.z))
+  if (eta !== null) rushRing(e, eta, PARRY_WINDOW, size)
+  else if (e.state === 'tele' && HARMLESS.has(e.attack) && !e.teleRed) e.ring.visible = false
+  else if (e.state === 'tele' || shadeLeaping(e)) {
+    setTeleRing(e.ring, e.st / e.teleDur, e.teleRed, SHOTS.has(e.attack) ? 0 : Math.min(0.5, PARRY_WINDOW / e.teleDur), size)
   }
 }
 

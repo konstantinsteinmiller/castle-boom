@@ -73,7 +73,7 @@ const fight = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orbit?: num
     player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
     combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: (x: number, z: number, _r: number, dur: number) => { floor.push(t); markers.push({ t, x, z, dur }) } },
+    markers: { spawn: (x: number, z: number, _r: number, dur: number) => { floor.push(t); markers.push({ t, x, z, dur }) }, aim: () => { floor.push(t) }, keep: () => {} },
     shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: (_s: Enemy | null, _d: number, h: { blockable: boolean }) => {
       hits.push({ t, state: e.state, attack: e.attack, blockable: h.blockable })

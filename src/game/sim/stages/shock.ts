@@ -1,7 +1,7 @@
 import { Color } from 'three'
 import { CELL, cellCenter, type VentSpec } from '../../world/levelGen'
 import { buildShockPanel, type ShockPanelMesh } from '../../models/stageProps/rail'
-import { PLAYER_R } from '../constants'
+import { PLATE_TOP, PLAYER_R } from '../constants'
 import type { ClimbBody, ClimbHost } from '../climb'
 import { AtlasCue, type StageFeature } from '../stageFeatures'
 
@@ -121,6 +121,11 @@ export class ShockFeature implements StageFeature {
         host.fx.sparks(p.x, p.y + 0.8, p.z, '#fffbe0', 12, 6, 0.16)
       }
     }
+  }
+
+  plateOver(x0: number, z0: number, x1: number, z1: number, y: number): number {
+    const h = CELL / 2
+    return this.panels.some(p => Math.abs(p.def.y - y) < 0.5 && x1 > p.x - h && x0 < p.x + h && z1 > p.z - h && z0 < p.z + h) ? PLATE_TOP : 0
   }
 
   save(): unknown {

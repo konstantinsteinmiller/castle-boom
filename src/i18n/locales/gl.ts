@@ -62,6 +62,8 @@ export default {
     'tank': 'Xel reparador',
     'noEnergy': 'Enerxía de arma insuficiente',
     'noGel': 'Non queda xel reparador',
+    'gelFull': 'A saúde xa está chea',
+    'noWeapon': 'Non hai arma neste espazo',
     'beamNotYet': 'Teletranspórtate ao cumprir o obxectivo',
     'beamFight': 'Gaña o combate e logo teletranspórtate',
     'beamGrandMaster': 'Derrota primeiro o {boss} e logo teletranspórtate',

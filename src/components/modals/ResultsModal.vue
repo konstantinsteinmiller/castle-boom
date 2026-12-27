@@ -180,7 +180,7 @@ const done = () => {
 .q-name
   font-size: clamp(17px, 3.6vmin, 22px)
 .q-sector
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: #9fe6ff
 .rank
   display: flex
@@ -197,12 +197,12 @@ const done = () => {
 .row
   display: flex
   justify-content: space-between
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
 .k
   color: #cfe0ff
 .v
   font-family: var(--font-pixel)
-  font-size: 0.8em
+  font-size: max(var(--type-min), 0.8em)
   &.xp
     color: #9dff5a
   &.bolts
@@ -218,7 +218,7 @@ const done = () => {
 .levelup
   text-align: center
   color: #ffd84a
-  font-size: clamp(15px, 3.2vmin, 19px)
+  font-size: max(var(--type-min), clamp(15px, 3.2vmin, 19px))
   animation: lvl-pulse 0.9s ease-in-out infinite
 .unlock
   display: flex
@@ -226,7 +226,7 @@ const done = () => {
   justify-content: center
   gap: 8px
   color: #7ff4ff
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
 // The won weapon's own mark in its colour, popping in: the player sees
 // WHAT they got (a flame, a snowflake) before reading its name.
 .w-badge
@@ -263,7 +263,7 @@ const done = () => {
   flex-direction: column
   gap: 4px
 .i-title
-  font-size: clamp(11px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
   color: #ffd84a
   text-transform: uppercase
 .actions

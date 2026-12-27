@@ -62,6 +62,8 @@ export default {
     'tank': 'Opravný gel',
     'noEnergy': 'Málo energie zbraně',
     'noGel': 'Žádný opravný gel',
+    'gelFull': 'Zdraví už je plné',
+    'noWeapon': 'Žádná zbraň v tomto slotu',
     'beamNotYet': 'Teleportuj se, až splníš úkol',
     'beamFight': 'Nejdřív vyhraj boj, pak se teleportuj',
     'beamGrandMaster': 'Nejdřív poraz: {boss}, pak se teleportuj',

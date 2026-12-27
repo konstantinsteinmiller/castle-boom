@@ -98,7 +98,7 @@ const arena = (e: Enemy, px: number, pz: number): World => {
   const noop = (): void => {}
   return {
     map, nav: createNav(map), time: 0, player: { x: px, z: pz, yaw: Math.PI, pitch: 0 }, combat: { iframes: 1e9 }, enemies: [e],
-    fx: { sparks: noop, emit: noop, orbBurst: noop, riseRing: noop }, markers: { spawn: noop, lane: noop }, shocks: { spawn: noop },
+    fx: { sparks: noop, emit: noop, orbBurst: noop, riseRing: noop }, markers: { spawn: noop, lane: noop, aim: noop, keep: noop }, shocks: { spawn: noop },
     hitPlayer: () => 'miss', shake: noop, sfx: noop
   } as unknown as World
 }

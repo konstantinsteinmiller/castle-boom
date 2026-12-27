@@ -37,7 +37,8 @@ const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100)
 </script>
 
 <style scoped lang="sass">
-// Under the compass strip, clear of its distance labels (Compass.vue).
+// Right under the compass strip (owner, 2026-12-27): its distance labels hug the
+// strip, and the head's clear rim is all that comes near them (Compass.vue).
 .level-track
   --head: clamp(16px, 3.2vmin, 21px)
   position: relative
@@ -45,7 +46,7 @@ const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100)
   align-items: center
   gap: 4px
   width: 72%
-  margin: 13px auto 0
+  margin: 5px auto 0
   pointer-events: none
 .lane
   position: relative

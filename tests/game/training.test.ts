@@ -4,8 +4,8 @@ import { Group as StubGroup } from 'three'
 // The charged shot paints a canvas texture: Node has no canvas.
 vi.mock('@/game/fx/chargedShot', () => ({ buildChargedShot: () => ({ root: new StubGroup(), fly: () => {}, hide: () => {} }) }))
 import { Training, INTRO_FOR, HELP_AFTER, CHARGE_STEP, steppedToward, type TrainHost } from '@/game/sim/training'
-import { Box3, Vector3, type Mesh, type MeshBasicMaterial, type Object3D } from 'three'
-import { HOLO_LOOP, HOLO_PRESS, holoGlyphAt, holoLoopAlpha, holoRetired, LessonHologram, type HoloId } from '@/game/fx/lessonHologram'
+import { Box3, Vector3, type Mesh, type MeshBasicMaterial, Object3D } from 'three'
+import { HOLO_LOOP, HOLO_PRESS, holoGlyphAt, holoLoopAlpha, holoRetired, holoNearAlpha, HOLO_FULL, HOLO_GONE, LessonHologram, type HoloId } from '@/game/fx/lessonHologram'
 import { buildChest, buildCrate } from '@/game/models/props'
 import { THEMES } from '@/game/world/themes'
 
@@ -129,21 +129,53 @@ describe("the charge lesson's start", () => {
   })
 })
 
-// A hologram folds away once its move is done this mission; the perfect
-// block's stays. The crate and the chest are the game's own models.
+// A hologram folds away once its move is done this mission, the perfect
+// block's once one was made in its room (playtest 2026-12-25). The crate and the chest are the game's own models.
 describe('lesson holograms retire', () => {
   const none = { crateBroken: false, chestOpen: false, learned: new Set<HoloId>() }
   it('stays until its move is done', () => {
     for (const id of Object.keys(HOLO_LOOP) as HoloId[]) expect(holoRetired(id, none)).toBe(false)
   })
-  it('goes once done, except the perfect block', () => {
-    const all = { crateBroken: true, chestOpen: true, learned: new Set(Object.keys(HOLO_LOOP) as HoloId[]) }
-    for (const id of Object.keys(HOLO_LOOP) as HoloId[]) expect(holoRetired(id, all)).toBe(id !== 'block')
+  it('goes once done, every one of them', () => {
+    const all = { crateBroken: true, chestOpen: true, learned: new Set(Object.keys(HOLO_LOOP) as HoloId[]), perfect: true }
+    for (const id of Object.keys(HOLO_LOOP) as HoloId[]) expect(holoRetired(id, all)).toBe(true)
+    // A plain block somewhere is not the perfect one its room teaches.
+    expect(holoRetired('block', { ...none, learned: new Set<HoloId>(['block']) })).toBe(false)
     expect(holoRetired('crate', { ...none, crateBroken: true })).toBe(true)
     expect(holoRetired('chest', { ...none, chestOpen: true })).toBe(true)
     expect(holoRetired('gel', { ...none, learned: new Set<HoloId>(['gel']) })).toBe(true)
     expect(holoRetired('gap', { ...none, learned: new Set<HoloId>(['gap']) })).toBe(true)
   })
+  // (Playtest 2026-12-25) Added light over the whole view: whoever walked into one saw only cyan, or only red.
+  it('fades out near the camera, the cyan figure and the red one alike', () => {
+    expect(holoNearAlpha(HOLO_GONE)).toBe(0)
+    expect(holoNearAlpha(3.3)).toBeGreaterThan(0)
+    expect(holoNearAlpha(3.3)).toBeLessThan(1)
+    expect(holoNearAlpha(HOLO_FULL)).toBe(1)
+    for (const id of ['charge', 'block', 'slide', 'crate', 'chest', 'weapon', 'gap'] as HoloId[]) {
+      const h = new LessonHologram(id, { theme: THEMES.scrapyard })
+      const scene = new Object3D()
+      h.place(scene, 10, 0, -4, 0.8)
+      const far = { x: 40, z: 40 }
+      for (let k = 0; k < 40; k++) h.update(0.05, true, far)
+      expect(h.root.visible, id).toBe(true)
+      // Eye to eye with every body it has, wherever the loop has carried it.
+      const bodies = h.root.children.filter(o => o.type === 'Group' && o.visible && h.bodyDistance(...at(o)) < 0.05)
+      expect(bodies.length, id).toBeGreaterThan(0)
+      for (const b of bodies) {
+        for (let k = 0; k < 40; k++) h.update(0.05, true, { x: at(b)[0], z: at(b)[1] })
+        expect(h.root.visible, `${id} ${bodies.indexOf(b)}`).toBe(false)
+        expect(h.glyph().act).toBe('')
+        for (let k = 0; k < 40; k++) h.update(0.05, true, far)
+        expect(h.root.visible).toBe(true)
+      }
+      h.dispose()
+    }
+  })
+  const at = (o: Object3D): [number, number] => {
+    const w = o.getWorldPosition(new Vector3())
+    return [w.x, w.z]
+  }
   const size = (o: Object3D): number[] => {
     o.updateMatrixWorld(true)
     return new Box3().setFromObject(o).getSize(new Vector3()).toArray().map(v => Math.round(v * 100) / 100)

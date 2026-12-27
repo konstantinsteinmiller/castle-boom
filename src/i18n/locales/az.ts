@@ -62,6 +62,8 @@ export default {
     'tank': 'Təmir Geli',
     'noEnergy': 'Silah enerjisi çatmır',
     'noGel': 'Təmir Geli qalmayıb',
+    'gelFull': 'Sağlamlıq onsuz da tamdır',
+    'noWeapon': 'Bu yuvada silah yoxdur',
     'beamNotYet': 'Tapşırıq bitəndə teleport ol',
     'beamFight': 'Əvvəl döyüşü qazan, sonra teleport ol',
     'beamGrandMaster': 'Əvvəl {boss}-u məğlub et, sonra teleport ol',

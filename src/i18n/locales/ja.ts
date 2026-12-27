@@ -62,6 +62,8 @@ export default {
     'tank': 'リペアジェル',
     'noEnergy': '武器エネルギー不足',
     'noGel': 'リペアジェルがない',
+    'gelFull': '体力は満タン',
+    'noWeapon': 'このスロットに武器はない',
     'beamNotYet': '目標を達成したら帰還できる',
     'beamFight': 'まず戦闘に勝ってから帰還しよう',
     'beamGrandMaster': 'まず{boss}を倒してから帰還しよう',

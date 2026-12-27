@@ -4,7 +4,7 @@
       v-if="sceneUi.key"
       ref="el"
       :key="sceneUi.seq"
-      :class="[sceneUi.speaker, aside ? 'aside' : sceneUi.place]"
+      :class="[sceneUi.speaker, aside ? 'aside' : sceneUi.place, { beside }]"
     )
       //- His face with his words (#112: Vex spoke with no face on screen).
       img.face(v-if="sceneUi.speaker === 'vex' && vexFace" :src="vexFace" alt="" aria-hidden="true")
@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import { sceneUi, setSceneTextLookup } from '@/game/story/vexScene'
 import { loadStreetModule } from '@/game/lazy'
 import { flow } from '@/game/flow'
+import { hubTab } from '@/components/hub/hubLesson'
 import { addHudTicker, hud, hudView } from '@/game/state/hud'
 import { placePlate, stage, zones } from '@/components/hud/hudLayout'
 
@@ -38,6 +39,9 @@ const text = computed(() => (sceneUi.key ? t(sceneUi.key, fill(sceneUi.params)) 
 
 /** Flux has the controls: no cutscene, and no boss's name card up. */
 const aside = computed(() => flow.screen === 'mission' && hud.phase === 'play' && !hud.introCine && !stage.titleUp)
+/** A station's panel is open in the Lab: the plate stands beside it, never
+ *  over its title and its close button (playtest 3.0.2, small phones). */
+const beside = computed(() => flow.screen === 'hub' && hubTab.value !== 'missions')
 const el = ref<HTMLElement | null>(null)
 let off: (() => void) | null = null
 /** The plate last placed, and the zones it was placed against: measured
@@ -117,6 +121,18 @@ onUnmounted(() => {
   &.low
     top: auto
     bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(64px, 14vh, 120px))
+  // Beside a station's panel (`HubScreen.vue`'s left column: up to 62 % of the
+  // width, 620 px of its own scale). Upright, the panel is a sheet far below.
+  @media (orientation: landscape)
+    &.beside
+      left: calc(var(--safe-left) + min(62vw, 620px * var(--ui-scale, 1)) + 26px)
+      right: calc(env(safe-area-inset-right, 0px) + 12px)
+      width: fit-content
+      max-width: none
+      margin-inline: auto
+      font-size: clamp(13px, 2.4vmin, 20px)
+      transform: none
+      animation-name: scene-pop-aside
   // Flux can fight: out of the way, at a spot from `place` (`translate`; the
   // pop keeps `transform`).
   &.aside

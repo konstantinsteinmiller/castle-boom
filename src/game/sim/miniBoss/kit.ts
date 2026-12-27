@@ -5,6 +5,7 @@ import { moveCircle } from '../../world/nav'
 import { walkLevel } from '../leap'
 import { setTeleRing } from '../../fx/markers'
 import { PARRY_WINDOW, keepOffPlayer } from '../enemies'
+import { HARMLESS, SHOTS } from '../rush'
 import { PLAYER_R, EYE_H } from '../constants'
 import { springTo, type Spring } from '../../models/spring'
 
@@ -78,7 +79,12 @@ export const runIn = (room: Room, x: number, z: number, ax: number, az: number, 
 /** The telegraph ring over it: `k` 0 → 1 across the wind-up; red = no
  *  block, orange = block (white at the end: the parry window). */
 export const teleRing = (e: Enemy, k: number, red: boolean, size: number): void => {
-  const pw = Math.min(0.5, PARRY_WINDOW / Math.max(0.1, e.teleDur))
+  // Nothing to block, no ring; a shot flashes white itself, its shooter does not
+  if (HARMLESS.has(e.attack) && !e.teleRed) {
+    e.ring.visible = false
+    return
+  }
+  const pw = SHOTS.has(e.attack) ? 0 : Math.min(0.5, PARRY_WINDOW / Math.max(0.1, e.teleDur))
   setTeleRing(e.ring, k, red, pw, size)
 }
 

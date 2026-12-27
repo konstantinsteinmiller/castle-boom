@@ -21,7 +21,7 @@ const fight = (rig: Rig | null, gone: PartId[] = []) => {
   const fn = vi.fn()
   const host = {
     player: { x: 18, y: 0, z: 30, px: 18, pz: 30, py: 0, vx: 0, vz: 0, vy: 0, yaw: 0, safeY: 0, pitch: 0, ground: true },
-    combat: { maxHp: 100 }, vex: { maxHp: 1000, dmg: 20 }, dmg: 20, markers: { spawn: fn, lane: fn }, shocks: { spawn: fn }, fx,
+    combat: { maxHp: 100 }, vex: { maxHp: 1000, dmg: 20 }, dmg: 20, markers: { spawn: fn, lane: fn, aim: fn, keep: fn }, shocks: { spawn: fn }, fx,
     propParent: () => new Group(), sfx: fn, say: fn, shake: fn, hitPlayer: () => 'hit', hurtMachines: fn, fireEnemyShot: fn, spawnWave: fn, pull: fn, skyFlash: fn, keepRetryPoint: fn, pressed: () => false, onDefeated: fn
   }
   const gm = new GrandMaster(host as unknown as GmHost, { id: 0, x0: 0, z0: 0, w: 12, h: 12 } as unknown as Room, rig)

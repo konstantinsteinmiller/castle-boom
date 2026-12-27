@@ -1472,3 +1472,23 @@ A second weak run gave no result. Not measured on a real phone.
   less on a crate's corner, pipes of 5 sides; still nowhere to stand between them); a Master caught at work in his level
   wears his light sculpt on every device, 20,000 -> 9,087. His fight keeps the full one, so a strong device
   downloads 177 KB more for the first level.
+
+## 2026-12-27 — The Scrapper's arena on the weak tier (kept)
+
+- Why: one phone of the 3.0.1 playtest ran at 14 fps all session and at 4 fps while its player stood against the
+  Scrapper for a minute. Suspected: the screen filled by him, his ink and the see-through marks.
+- How: `?device=weak`, 800x360, tutorial seed 1. (a) frozen frames on the software GPU, where a frame costs what it
+  paints, every branch of the scene hidden in turn, three rounds; (b) 34 s of the fight on the real GPU, five game
+  steps to a picture as at 12 fps, the player held 2.6 m from him; the same on a checkout of 3.0.1.
+- Not the closeness: boss 8 m off 62.1 ms a frame, 3 m off 61.9; he himself 2.9 -> 6.7 ms of it. The start pad costs 70.6.
+  His stomp, charge, scrap, whirlwind and blast: 75-108 ms (machine loaded by other work), spread over the arena, him and
+  the marks; no single effect over 7 ms.
+- Not the game's own step: 1.6 ms in the arena, 1.8 on the start pad (median; five of them 5-6 ms in the fight, 3.0.1 the same).
+  At 12 fps and less those five steps are the larger half of the script time: a slow phone pays them on every picture.
+- Triangles, exact: median of the fight 50,582 in 3.0.1, 41,774 now (light props, -17 %); draw calls 39 and 40.
+- Found: the magnet crane's rails, posts and feet were full rounded boxes, 7,840 triangles with their ink in every view.
+  Posts and feet of 16 (as the first room's crane has), girders of 80: a frame in four directions 43,769 / 49,036 / 52,998 /
+  43,854 -> 36,721 / 41,988 / 45,950 / 36,806 (-13 to -16 %), same picture. A strong device saves more than twice that.
+- Left alone: the two Scraplings (10,848 with ink); the one-off hitch when a machine breaks into its parts
+  (20-40 ms here, both versions).
+- So nothing in the arena explains 4 fps against 14 in the rest of that session. NOT reproduced, and not measured on a real phone.

@@ -526,10 +526,12 @@ throughout.
   arena, and the way to the weapon test and the beam-out open.
 - **From then on.** Distant thuds, dust, its shadow crossing a hall with a roar.
   Five tiny spy cameras watch from the walls. Shooting all five unlocks a Vex-red visor.
+  Once the Charge room's drones are down, its camera flies ahead through the open door and waits in the next room.
 - **The crate golem's hall.** The crane drops the golem straight across from the entrance, so nobody
   runs past the first enemy that has to be shot open.
 - **The puzzle room.** The first time Flux enters, the button he needs blinks once, with a soft chime.
 - **The first Bulwark.** **Atlas:** "This one blocks most of your attacks from afar, get creative!"
+  This one, the first a player meets, has a quarter less health.
 - **The gate.** Hazard stripes, a klaxon, red light. **Atlas:** "Core Master signal.
   It's… big."
 
@@ -1097,6 +1099,10 @@ Every attack is announced by a pose and a closing ring.
 A thin circle shows from the start where the ring will close, so the moment can be read ahead. Orange
 and red differ in shape as well as in colour.
 
+White always means *now*. Over a machine that rushes in, the ring closes as its body arrives, not as
+it sets off. Over a machine that shoots, it stays orange: the shot itself flashes white as it comes.
+A move that hits nobody (calling helpers, raising a shield, a blink) shows no ring at all.
+
 **On the floor** every attack and every trap is drawn in one pen: a flat colour, an ink edge, no
 glow. The outline is the true reach, and the mark fills up until it is full at the moment of the
 strike.
@@ -1106,13 +1112,15 @@ strike.
 | **Teeth round the rim**, red or the attack's own colour | Get out |
 | **Three guards round the rim**, orange | Can be blocked |
 | **Thin turning arcs**, in a friendly colour | Come here: a dry spot, a crate to break, a goal |
-| **A lane with running arrows** | The way a charge, a blade or a jet will take |
+| **A lane with running arrows** | The way a charge, a blade or a jet will take. Every rush has one, as long and as wide as the run; it follows Flux until the machine goes, then lies still |
 | **A fan with a line sweeping over it** | A beam or a jet, and the way it turns |
 | **A ring running outward with teeth** | A shockwave: jump it |
 | **Teeth, and arrows running out of the middle** | A Master's charged blast: get out of the whole ring |
 
 While that blast builds, the Master stands in a shell of hexagonal cells that throws every shot
-back. They light from his feet up, so the shell counts down with the ring.
+back. They light from his feet up, so the shell counts down with the ring. As he lets go, "GET OUT!" stands
+over him on a dark red plate, the same for every Master. Where a Master's colour is the colour of his
+floor (water, rock, magnet strips), his mark is red.
 
 **Platforms speak the same language.** Whatever moves or gives way has a dark plate with a
 striped edge, and a mark on top:
@@ -1171,7 +1179,10 @@ Nobody loses XP, bolts or gear.
 
 - **By doing, never by reading.** Icons show the input where it is needed. They stay until the
   player has really done it a few times, and come back if somebody seems stuck.
-- **By example.** In every lesson room a hologram of Flux performs the move on a loop.
+- **By example.** In every lesson room a hologram of Flux performs the move on a loop. It fades out when the player
+  comes within about 3 m, and ends for good once the lesson is done.
+- **Every press is answered.** Gel at full health, an empty weapon slot, too little energy: the button shakes, a sound
+  plays, and a line under the target's health says why.
 - **By scenes.** A drone that only a charged shot can pop. A crate that only a charged shot can
   break. A corridor trap that makes you need a Repair Gel.
 - **Atlas helps** when somebody is stuck: "Hold fire until the cannon glows, then let go!"

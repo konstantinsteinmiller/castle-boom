@@ -69,13 +69,23 @@ export interface HoloProgress {
   chestOpen: boolean
   /** Lessons completed this mission (not the profile's old ticks). */
   learned: ReadonlySet<HoloId>
+  /** A perfect block made in the room that teaches it. */
+  perfect?: boolean
 }
 
 /** A hologram folds away once its move has been done this mission (the
  *  crate broken by the charge, the chest shot open, the gap leapt, the gel
- *  drunk…). The perfect block's stays: a timing worth watching again. */
+ *  drunk…, a perfect block made in its own room): a loop still playing after
+ *  its lesson only stood in the player's view (playtest 2026-12-25). */
 export const holoRetired = (id: HoloId, p: HoloProgress): boolean =>
-  id === 'block' ? false : id === 'crate' ? p.crateBroken : id === 'chest' ? p.chestOpen : p.learned.has(id)
+  id === 'block' ? !!p.perfect : id === 'crate' ? p.crateBroken : id === 'chest' ? p.chestOpen : p.learned.has(id)
+
+/** Around the camera nothing of a hologram is drawn (m): gone at HOLO_GONE from
+ *  the nearest of its bodies, whole again at HOLO_FULL. It is added light, and
+ *  whoever walked into one saw only cyan, or only red (playtest 2026-12-25). */
+export const HOLO_GONE = 2.6
+export const HOLO_FULL = 4
+export const holoNearAlpha = (d: number): number => smooth((d - HOLO_GONE) / (HOLO_FULL - HOLO_GONE))
 
 /** The loop's own fade (0..1): out over the last HOLO_RESET, in over the first. */
 export const holoLoopAlpha = (id: HoloId, u: number): number => {
@@ -299,6 +309,8 @@ export class LessonHologram {
   private clock = 0
   /** How far in view (0..1): the room's own fade. */
   private shown = 0
+  /** The fade near the camera (0..1), eased: a Stomper leaping at it does not blink out. */
+  private near = 1
 
   /** The crate room's crate, and the chest room's chest (its lid on a hinge). */
   private readonly crate: PropMesh | null = null
@@ -448,7 +460,7 @@ export class LessonHologram {
 
   /** The glyph to pin above it now; nothing while it is out of view. */
   glyph(): HoloGlyph {
-    return this.shown > 0.5 ? holoGlyphAt(this.id, this.u) : { act: '', down: false }
+    return this.shown * this.near > 0.5 ? holoGlyphAt(this.id, this.u) : { act: '', down: false }
   }
 
   /** Where its glyph pins: above the hologram Flux's head (world space, into `out`). */
@@ -461,14 +473,40 @@ export class LessonHologram {
     out.z = this.root.position.z - p.x * s + p.z * c
   }
 
-  /** One frame: `show` while Flux is in its room (it fades in and out). */
-  update(dt: number, show: boolean): void {
+  /** How far (m, over the floor) a point is from the nearest body of it (one
+   *  just blown apart too: its pieces still fly there). */
+  bodyDistance(x: number, z: number): number {
+    const c = Math.cos(this.root.rotation.y)
+    const s = Math.sin(this.root.rotation.y)
+    const dx = x - this.root.position.x
+    const dz = z - this.root.position.z
+    // The point in the hologram's own frame.
+    const lx = dx * c - dz * s
+    const lz = dx * s + dz * c
+    let best = Infinity
+    const at = (o: Object3D | null | undefined): void => {
+      if (o) best = Math.min(best, Math.hypot(o.position.x - lx, o.position.z - lz))
+    }
+    at(this.flux.root)
+    at(this.foe?.root)
+    at(this.prop)
+    for (const d of this.drones) at(d.root)
+    return best
+  }
+
+  /** One frame: `show` while Flux is in its room (it fades in and out);
+   *  `eye`: where he looks from, for the fade close to him. */
+  update(dt: number, show: boolean, eye?: { readonly x: number; readonly z: number }): void {
+    const was = this.shown
     this.shown = Math.min(1, Math.max(0, this.shown + (show ? dt * 2.5 : -dt * 2.5)))
-    this.root.visible = this.shown > 0.01
-    if (!this.root.visible) return
+    if (this.shown <= 0.01) { this.root.visible = false; return }
+    const near = eye ? holoNearAlpha(this.bodyDistance(eye.x, eye.z)) : 1
+    this.near = was <= 0.01 ? near : this.near + Math.max(-dt * 6, Math.min(dt * 6, near - this.near))
+    // (Out of sight its loop runs on, so the bodies it is measured by move.)
+    this.root.visible = this.near > 0.01
     this.clock += dt
     const u = this.u
-    const a = this.shown * holoLoopAlpha(this.id, u)
+    const a = this.shown * this.near * holoLoopAlpha(this.id, u)
     this.mat.opacity = 0.5 * a
     this.fx.opacity = 0.75 * a
     const t = this.clock

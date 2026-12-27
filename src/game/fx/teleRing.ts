@@ -121,15 +121,16 @@ export const makeTeleRing = (): Object3D => {
   return m
 }
 
-/** Update a tell: `k` = 0 at the start … 1 at the impact; the last `parryWindow01` of it is the perfect block. */
+/** Update a tell: `k` = 0 at the start … 1 at the impact; the last `parryWindow01` of it is the
+ *  perfect block (0: never white: a shooter's, whose shot flashes itself as it comes). */
 export const setTeleRing = (ring: Object3D, k: number, red: boolean, parryWindow01: number, size: number): void => {
   const u = (ring as Ring).material.uniforms
   const closing = Math.min(1, Math.max(0, k))
-  const inParry = !red && closing >= 1 - parryWindow01
+  const inParry = !red && parryWindow01 > 0 && closing >= 1 - parryWindow01
   ;(u.uColor!.value as Color).copy(inParry ? TELE_WHITE : red ? TELE_RED : TELE_ORANGE)
   u.uK!.value = closing
   u.uRed!.value = red ? 1 : 0
-  u.uHit!.value = inParry ? (parryWindow01 > 0 ? (closing - 1 + parryWindow01) / parryWindow01 : 1) : -1
+  u.uHit!.value = inParry ? (closing - 1 + parryWindow01) / parryWindow01 : -1
   u.uSize!.value = size * TELE_CLOSED
   u.uHalf!.value = 1 + (1 - closing) * OPEN + ROOM
   ring.visible = true

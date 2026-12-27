@@ -91,6 +91,8 @@ export const hud = shallowReactive({
   /** Counts the Repair Gels used: each one plays the button's drain and the
    *  health bar's green refill, from `gelFrom01` (health before it). */
   gelUse: 0,
+  /** The last press refused (`Mission.refuse`): which button, and a count. */
+  refused: { what: '' as '' | 'gel' | 'w0' | 'w1' | 'w2', n: 0 },
   gelFrom01: 0,
   slideReady: true,
   /** The slide is off cooldown but short of power (its button says which). */
@@ -239,7 +241,8 @@ export const tickHud = (dt: number): void => {
 
 export type HudEvent =
   | { t: 'damage'; x: number; y: number; z: number; amount: number; crit: boolean; weak: boolean; toPlayer: boolean }
-  | { t: 'text'; x: number; y: number; z: number; key: string; color: string; params?: Record<string, string | number> }
+  /** `danger`: on the kit's dark red-edged plate, cream, longer (a boss's "GET OUT!"). */
+  | { t: 'text'; x: number; y: number; z: number; key: string; color: string; params?: Record<string, string | number>; danger?: boolean }
   | { t: 'toast'; key: string; params?: Record<string, string | number>; color?: string; icon?: string }
   | { t: 'flash'; color: string; strength: number }
   | { t: 'hurt'; strength: number }

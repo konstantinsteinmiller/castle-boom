@@ -62,6 +62,8 @@ export default {
     'tank': 'Reparationsgel',
     'noEnergy': 'För lite vapenenergi',
     'noGel': 'Ingen reparationsgel kvar',
+    'gelFull': 'Hälsan är redan full',
+    'noWeapon': 'Inget vapen på den här platsen',
     'beamNotYet': 'Teleportera ut när uppgiften är klar',
     'beamFight': 'Vinn striden först, teleportera sedan ut',
     'beamGrandMaster': 'Besegra {boss} först, teleportera sedan ut',

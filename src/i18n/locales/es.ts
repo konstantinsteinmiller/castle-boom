@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel reparador',
     'noEnergy': 'Energía de arma insuficiente',
     'noGel': 'No queda gel reparador',
+    'gelFull': 'La salud ya está al máximo',
+    'noWeapon': 'No hay arma en esta ranura',
     'beamNotYet': 'Teletranspórtate al cumplir el objetivo',
     'beamFight': 'Gana el combate y luego teletranspórtate',
     'beamGrandMaster': 'Derrota primero al {boss} y luego teletranspórtate',

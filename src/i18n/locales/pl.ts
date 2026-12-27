@@ -62,6 +62,8 @@ export default {
     'tank': 'Żel naprawczy',
     'noEnergy': 'Za mało energii broni',
     'noGel': 'Brak żelu naprawczego',
+    'gelFull': 'Zdrowie jest już pełne',
+    'noWeapon': 'Brak broni w tym miejscu',
     'beamNotYet': 'Teleportuj się po wykonaniu zadania',
     'beamFight': 'Najpierw wygraj walkę, potem się teleportuj',
     'beamGrandMaster': 'Najpierw pokonaj: {boss}, potem się teleportuj',

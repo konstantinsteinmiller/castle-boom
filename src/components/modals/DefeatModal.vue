@@ -183,7 +183,7 @@ onUnmounted(stopTimer)
   flex-direction: column
   align-items: center
   gap: 6px
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   color: #9fd6ff
 .bar
   width: min(70%, 260px)
@@ -200,19 +200,19 @@ onUnmounted(stopTimer)
   color: #fff
   font-family: var(--font-ui)
 .lead
-  font-size: clamp(14px, 3vmin, 18px)
+  font-size: max(var(--type-min), clamp(14px, 3vmin, 18px))
 .free
   margin-top: 8px
   color: #ffd84a
   font-weight: 700
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   margin: 0 0 10px
 .keep
   display: flex
   flex-direction: column
   align-items: center
   gap: 6px
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   color: #9fe6ff
 .chips
   display: flex
@@ -244,7 +244,7 @@ onUnmounted(stopTimer)
   padding: 0.28em 0.5em 0.22em
   color: var(--ui-gold-hi)
   font-weight: 800
-  font-size: 0.78em
+  font-size: max(var(--type-min), 0.78em)
   letter-spacing: 0.06em
   line-height: 1
   +tech-plate(var(--ui-gold), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 0.35em, 1px, false)

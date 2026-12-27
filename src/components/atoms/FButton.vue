@@ -240,6 +240,8 @@ const styleVars = computed(() => {
   // (a filter runs after the child's clip-path).
   filter: drop-shadow(0 0 0.5em color-mix(in srgb, var(--fbtn-tone) 38%, transparent))
 
+  +tap-area
+
   &.is-block
     display: flex
     width: 100%

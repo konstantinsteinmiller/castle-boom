@@ -51,6 +51,36 @@ describe('a mark on the floor', () => {
 })
 
 describe('the pool of marks', () => {
+  it('a rush\'s lane follows its aim, lies still through the run, and goes with its machine', () => {
+    const f = new FloorMarkers()
+    const who = {}
+    for (let k = 0; k < 6; k++) { f.aim(who, 0, 0, k * 0.1, k / 6, { long: 5 + k, half: 0.8 }); f.update(1 / 60, k / 60) }
+    expect(shown(f)).toHaveLength(1)
+    const m = shown(f)[0]!
+    expect(m.rotation.y).toBeCloseTo(0.5)
+    expect(u(m).uShape!.value[0]).toBe(10)
+    for (let k = 0; k < 20; k++) { f.keep(who); f.update(1 / 60, 1) }
+    expect(m.rotation.y).toBeCloseTo(0.5)
+    expect(u(m).uK!.value).toBe(1)
+    // Nobody speaks for it any more: gone, softly
+    for (let k = 0; k < 8; k++) f.update(1 / 60, 2)
+    expect(m.visible).toBe(true)
+    for (let k = 0; k < 20; k++) f.update(1 / 60, 2)
+    expect(m.visible).toBe(false)
+  })
+
+  it('lies on top of a thin plate it reaches (magnet strips hid the Magnet Master\'s)', () => {
+    const f = new FloorMarkers()
+    f.plate = (x0, z0, x1, z1) => (x1 > 4 && x0 < 6 && z1 > -1 && z0 < 1 ? 0.095 : 0)
+    f.lane(0, 0, 8, 0, 0.8, 1)
+    f.lane(0, 9, 8, 9, 0.8, 1)
+    f.spawn(-6, 0, 2, 1)
+    f.spawn(2.5, 0, 2, 1)
+    f.update(1 / 60, 0)
+    expect(shown(f).map(m => m.position.y > 0.095)).toEqual([true, false, false, true])
+    expect(shown(f)[0]!.renderOrder).toBeGreaterThan(shown(f)[1]!.renderOrder)
+  })
+
   it('red says get out, orange says it can be blocked, a dry spot says come here', () => {
     const f = new FloorMarkers()
     f.spawn(0, 0, 1, 1)

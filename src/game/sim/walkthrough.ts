@@ -495,6 +495,9 @@ export class Walkthrough {
   private roomSince = -1
   /** A waived gate's room, its lesson to stand down once Flux has left it. */
   private waivedRoom = -1
+  /** The same room, when its door was waived with the lesson still open (not
+   *  a crate left unbroken in a room won). */
+  private skippedRoom = -1
   /** Per gate: where its room is entered (just inside the door leading in)
    *  and its door out's cell — `goal()`'s fixed points, found once. */
   private readonly entries: Array<[number, number]>
@@ -590,6 +593,13 @@ export class Walkthrough {
     return this.plan.gates[this.gate] ?? null
   }
 
+  /** `room`'s lesson is behind him: its gate has been passed (one waived, only
+   *  once he has left the room). */
+  taught(room: number): boolean {
+    const k = this.plan.gates.findIndex(g => g.room === room)
+    return k >= 0 && k < this.gate && this.skippedRoom !== room
+  }
+
   /** A charge lesson is still ahead (the mission places its training drone
    *  at build; a built tutorial teaches it in its second room). */
   get needsDrone(): boolean {
@@ -638,7 +648,7 @@ export class Walkthrough {
     // A waived gate's lesson goes once its room is behind him.
     if (this.waivedRoom >= 0 && roomAt(this.h.map, this.h.player.x, this.h.player.z) !== this.waivedRoom) {
       this.h.lessons.standDown?.(this.waivedRoom)
-      this.waivedRoom = -1
+      this.waivedRoom = this.skippedRoom = -1
     }
     // A way round the lessons (#220's hidden way): Flux stands in the room of a gate
     // further on than the one being taught.
@@ -948,6 +958,7 @@ export class Walkthrough {
     h.gatePassed?.(g.room, waived, this.enteredAt >= 0 ? h.time - this.enteredAt : 0)
     // A lit crate left unbroken stands down once he leaves, like a waived lesson.
     if (waived || (this.crateLive && !h.lessons.crateBroken)) this.waivedRoom = g.room
+    this.skippedRoom = waived ? g.room : -1
     this.roomSince = this.enteredAt = -1
     // Out of the gel corridor's room: its plate is armed from now on.
     if (this.gel === 'wait' && this.plan.gel?.gate === this.gate) this.gel = 'armed'

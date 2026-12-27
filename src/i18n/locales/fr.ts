@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel réparateur',
     'noEnergy': "Pas assez d'énergie d'arme",
     'noGel': 'Plus de gel réparateur',
+    'gelFull': 'Santé déjà au maximum',
+    'noWeapon': 'Aucune arme à cet emplacement',
     'beamNotYet': 'Téléporte-toi une fois l’objectif rempli',
     'beamFight': 'Gagne d’abord le combat, puis téléporte-toi',
     'beamGrandMaster': 'Bats d’abord le {boss}, puis téléporte-toi',

@@ -71,7 +71,7 @@ import type { EnemyKind } from '../models/enemies'
 import { CombatSystem, blockCut, type CombatHost } from './combat'
 import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping, steady } from './enemies'
 import { FIRE_ON_ICE } from './iceGolem'
-import { spawnEncounters, spawnTutorial, roomLeash, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
+import { spawnEncounters, spawnTutorial, roomLeash, FIRST_BULWARK_HP, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
 import { BoardShow, boardDistance } from './boardShow'
@@ -1300,6 +1300,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // the ledge they warn about.
       this.climb = new ClimbRun(this, setup.enemyLevel)
       this.markers.floorY = (x, z) => floorAt(this.nav, x, z)
+      this.markers.plate = (x0, z0, x1, z1, y) => this.climb?.plateOver(x0, z0, x1, z1, y) ?? 0
       // "SLIDE!" before each gap a walk off the edge cannot carry.
       buildSlideMarks(this.map, this.nav, (x, z) => this.propParent(x, z))
     }
@@ -2192,6 +2193,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         this.coach.use('parry')
         this.walk?.noteBlock()
         this.trainDone('block')
+        if (this.map.blockRoom && roomAt(this.map, p.x, p.z) === this.map.blockRoom.room) this.holoDone.perfect = true
         return 'parry'
       }
       // ── BLOCK ──
@@ -2790,15 +2792,25 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     hud.titleHeld = !b.beatHold
   }
 
+  /** A press that cannot be granted now is always answered: the sound, its
+   *  button shakes (`hud.refused`), and the reason in words where the button
+   *  cannot show it (one player pressed H 11 times and 3 nine times, unanswered). */
+  private refuse(what: 'gel' | 'w0' | 'w1' | 'w2', key?: string): void {
+    sfx('denied')
+    hud.refused = { what, n: hud.refused.n + 1 }
+    if (key) pushHud({ t: 'toast', key, color: '#ff9a8a' })
+  }
+
   /** Special weapon in slot i (HUD button / 1 / 2). */
   fireWeapon(i: 0 | 1): void {
     const id = profile.hero.slots[i] as WeaponId | ''
-    if (!id || hud.phase !== 'play' || this.combat.dead || this.fumble.panicking) return
+    if (hud.phase !== 'play' || this.combat.dead || this.fumble.panicking) return
+    if (!id) { this.refuse(i === 0 ? 'w0' : 'w1', 'combat.noWeapon'); return }
     const m = this.muzzle()
     const aim = this.aimDir(m)
     const r = this.weapons.use(i, id, m, aim)
     // Said, not just refused: a tap mid-cooldown did nothing visible.
-    if (r === 'cooldown') sfx('denied')
+    if (r === 'cooldown') this.refuse(i === 0 ? 'w0' : 'w1')
     if (r === 'ok') {
       this.coach.use('weapon')
       this.lessons.weaponFired()
@@ -2808,8 +2820,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.makeNoise(12)
       if (aim[3] && !aim[3].awake && !aim[3].hold) wake(this, aim[3])
     } else if (r === 'energy') {
-      pushHud({ t: 'toast', key: 'combat.noEnergy', color: '#ff9a8a' })
-      sfx('denied')
+      this.refuse(i === 0 ? 'w0' : 'w1', 'combat.noEnergy')
       this.atlas?.say('warn.weEmpty')
     }
   }
@@ -2835,12 +2846,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   fireBorrowed(): void {
     const b = this.borrowed
     const id = b.slot.id
-    if (!id || hud.phase !== 'play' || this.combat.dead || this.fumble.panicking) return
+    if (hud.phase !== 'play' || this.combat.dead || this.fumble.panicking) return
+    if (!id) { this.refuse('w2', 'combat.noWeapon'); return }
     const throwing = id === 'galeGuard' && this.weapons.guardT > 0
     if (b.slot.shots <= 0 && !throwing) return
     const m = this.muzzle()
     const aim = this.aimDir(m)
-    if (this.weapons.use(2, id, m, aim, true) !== 'ok') return
+    if (this.weapons.use(2, id, m, aim, true) !== 'ok') { this.refuse('w2'); return }
     b.fired(throwing)
     if (!throwing && b.slot.shots === 1) this.atlas?.say(`warn.borrowedLast.${id}` as AtlasLine)
     this.vmFlash = 1
@@ -2939,6 +2951,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * chest is open, or once Flux is all the way in, the droid rides the floor
    * lift up (`sim/chestLift.ts`) and wakes. It fights, but holds no door and
    * no objective (`Enemy.optional`): the way on opens with the chest as before.
+   * A quarter less health than its kind (`FIRST_BULWARK_HP`).
    */
   private chestRoomGuard(): void {
     const g = this.walk?.current
@@ -2949,7 +2962,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (!r) return
     const p = this.player
     const e = createEnemy('bulwark', this.setup.enemyLevel, lift.x, lift.z, room)
-    e.hp = e.maxHp = Math.round(e.maxHp * TUTORIAL_HP_MUL)
+    e.hp = e.maxHp = Math.round(e.maxHp * TUTORIAL_HP_MUL * FIRST_BULWARK_HP)
     e.optional = true
     e.hold = true
     e.floor = lift.floorY
@@ -4521,9 +4534,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // At full health only while the gel lesson runs: the tutorial's gel door
     // waits for a gel used, however the health came back meanwhile.
     if (profile.inv.tanks <= 0 || c.dead || (c.hp >= c.maxHp && !(this.walk && this.lessons.gelLive)) || hud.phase !== 'play') {
-      sfx('denied')
       // Said, not just refused (a muted player heard nothing at all).
-      if (profile.inv.tanks <= 0 && hud.phase === 'play' && !c.dead) pushHud({ t: 'toast', key: 'combat.noGel', color: '#ff9a8a' })
+      if (hud.phase === 'play' && !c.dead) this.refuse('gel', profile.inv.tanks <= 0 ? 'combat.noGel' : 'combat.gelFull')
+      else sfx('denied')
       return false
     }
     profile.inv.tanks--
@@ -6222,8 +6235,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     for (const h of this.holos) {
       const near = h.room >= 0 ? here === h.room : this.gelHoloOn && Math.hypot(p.x - h.x, p.z - h.z) < GEL_HOLO_NEAR
       // (None stands in the round hall's duel: the crate lesson comes after it)
-      const show = near && !holoRetired(h.holo.id, done) && !this.duelOn(h.room)
-      h.holo.update(dt, show)
+      const show = near && !holoRetired(h.holo.id, done) && !this.walk?.taught(h.room) && !this.duelOn(h.room)
+      h.holo.update(dt, show, p)
       if (show && !glyph) glyph = h.holo
     }
     const g = glyph?.glyph()

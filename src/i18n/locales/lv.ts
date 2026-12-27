@@ -62,6 +62,8 @@ export default {
     'tank': 'Remonta gels',
     'noEnergy': 'Nepietiek ieroča enerģijas',
     'noGel': 'Remonta gels beidzies',
+    'gelFull': 'Veselība jau ir pilna',
+    'noWeapon': 'Šajā vietā nav ieroča',
     'beamNotYet': 'Teleportējies, kad uzdevums izpildīts',
     'beamFight': 'Vispirms uzvari cīņā, tad teleportējies',
     'beamGrandMaster': 'Vispirms uzvari: {boss}, tad teleportējies',

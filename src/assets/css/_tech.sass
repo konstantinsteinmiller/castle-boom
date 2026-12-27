@@ -25,6 +25,26 @@
 //     &.danger
 //       --plate-edge: var(--ui-danger)
 
+/**
+ * A menu block drawn at a share of its size on a small screen (`--ui-scale`,
+ * `use/useUiScale.ts`). Print and fingers do not shrink with it: `--type-min`
+ * and `--tap` stay 11 px and 40 px on the glass.
+ */
+=ui-zoom
+  zoom: var(--ui-scale, 1)
+  --type-min: calc(11px / var(--ui-scale, 1))
+  --tap: calc(var(--tap-px) / var(--ui-scale, 1))
+
+/**
+ * A finger's room round a small button (its look stays): takes its ::after.
+ * The button must be positioned and must not carry the clip-path itself.
+ */
+=tap-area
+  &::after
+    content: ''
+    position: absolute
+    inset: min(0px, calc((100% - var(--tap, 0px)) / 2))
+
 /** Two corners cut. */
 =tech-cut($c: 0.5rem)
   clip-path: polygon(#{$c} 0, 100% 0, 100% calc(100% - #{$c}), calc(100% - #{$c}) 100%, 0 100%, 0 #{$c})

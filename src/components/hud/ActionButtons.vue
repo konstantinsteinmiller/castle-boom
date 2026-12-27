@@ -99,7 +99,7 @@
       button.act.weapon(
         v-if="w.id"
         type="button"
-        :class="[`w${i}`, { off: !w.ready, lesson: hud.lesson?.id === 'weapon' && !hud.lesson.done && hud.lesson.slot === i + 1 }, i === 0 ? demoClass('weapon') : {}]"
+        :class="[`w${i}`, { off: !w.ready, denied: weaponDenied[i]?.value, lesson: hud.lesson?.id === 'weapon' && !hud.lesson.done && hud.lesson.slot === i + 1 }, i === 0 ? demoClass('weapon') : {}]"
         :style="{ '--wc': w.color }"
         :data-lesson="`weapon-${i + 1}`"
         :aria-label="t(`weapon.${w.id}.name`)"
@@ -352,8 +352,6 @@ const slide = () => {
 const tank = () => {
   input.touched = true
   input.tankQueued = true
-  // Nothing to repair, or none carried: a shake — "not now", never "gone".
-  if (hud.tanks <= 0 || hud.hp >= hud.maxHp) flash(gelDenied, 420)
 }
 
 // ── The Repair Gel as a resource ──
@@ -381,6 +379,14 @@ const flash = (flag: { value: boolean }, ms: number): void => {
     timers.add(id)
   })
 }
+
+/** A press refused, by key or by finger: its button shakes — "not now", never "gone". */
+const weaponDenied = [ref(false), ref(false), ref(false)]
+watch(() => hud.refused.n, () => {
+  const w = hud.refused.what
+  if (w === 'gel') flash(gelDenied, 420)
+  else if (w) flash(weaponDenied[Number(w[1])]!, 420)
+})
 
 const actionsEl = ref<HTMLElement | null>(null)
 /** The health bar's gel slot is on the page (`HudBars`, before this in the
@@ -476,6 +482,7 @@ const borrowClass = computed(() => ({
   off: !hud.borrowed.ready && !borrowPop.value,
   lesson: borrowTeach.value,
   got: borrowGot.value,
+  denied: weaponDenied[2]!.value,
   spent: borrowPop.value
 }))
 // Set before the render that drops the weapon (a pre-flush watcher), so the
@@ -1083,6 +1090,8 @@ watch(() => hud.borrowed.teach, (on, was) => {
     clip-path: inset(0 0 0 0)
   to
     clip-path: inset(100% 0 0 0)
+.weapon.denied
+  animation: gel-denied 0.4s ease-in-out
 @keyframes gel-pop
   40%
     transform: scale(1.25)
@@ -1105,6 +1114,6 @@ watch(() => hud.borrowed.teach, (on, was) => {
 @media (prefers-reduced-motion: reduce)
   .tank.want:not(.lesson), .tank.pop, .tank.denied, .gel-ring, .tank.lesson :deep(.game-icon)
     animation: none
-  .weapon.w2.got, .b-teach, .borrow-enter-active
+  .weapon.w2.got, .weapon.denied, .b-teach, .borrow-enter-active
     animation: none
 </style>

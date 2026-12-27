@@ -282,19 +282,19 @@ onUnmounted(() => off?.())
   align-items: flex-start
   line-height: 1.1
 .m-name
-  font-size: clamp(12px, 2.4vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.4vmin, 15px))
   font-weight: 700
   letter-spacing: 0.04em
   text-shadow: var(--ui-text-outline)
 .m-sub
-  font-size: clamp(9px, 1.9vmin, 11px)
+  font-size: max(var(--type-min), clamp(9px, 1.9vmin, 11px))
   color: var(--ui-dim)
 .m-chip
   margin-left: 2px
   padding: 1px 6px
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: 9px
+  font-size: max(var(--type-min), 9px)
   line-height: 12px
   color: var(--ui-ink)
   text-transform: uppercase
@@ -308,7 +308,7 @@ onUnmounted(() => off?.())
   padding: 0 4px
   color: #fff
   font-family: var(--font-pixel)
-  font-size: 8px
+  font-size: max(var(--type-min), 8px)
   line-height: 18px
   text-align: center
   +tech-plate(var(--ui-danger), tech-fill(var(--ui-danger), 40%), 0.3rem, 1px, false)
@@ -396,7 +396,7 @@ onUnmounted(() => off?.())
   padding: 0
   color: #fff
   font-family: var(--font-pixel)
-  font-size: 15px
+  font-size: max(var(--type-min), 15px)
   line-height: 1
   pointer-events: auto
   cursor: pointer

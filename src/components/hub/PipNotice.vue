@@ -73,7 +73,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
   text-shadow: var(--ui-text-outline)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(13px, 2.8vmin, 17px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 17px))
   text-align: start
   pointer-events: auto
   cursor: pointer

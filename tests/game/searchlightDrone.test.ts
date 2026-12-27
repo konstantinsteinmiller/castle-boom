@@ -78,7 +78,7 @@ const setup = (dist = 8, map = field()) => {
     combat: { iframes: 0, charging: false, charge: 0 } as unknown as World['combat'],
     enemies: [e] as Enemy[],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: (x: number, z: number, r: number, dur: number) => { log.marks.push({ t: w.time, x, z, r, dur }) } },
+    markers: { spawn: (x: number, z: number, r: number, dur: number) => { log.marks.push({ t: w.time, x, z, r, dur }) }, aim: noop, keep: noop },
     shocks: { spawn: noop, spawnLinear: noop },
     stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
     hitStop: 0,

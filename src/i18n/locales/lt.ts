@@ -62,6 +62,8 @@ export default {
     'tank': 'Remonto gelis',
     'noEnergy': 'Trūksta ginklo energijos',
     'noGel': 'Remonto gelio neliko',
+    'gelFull': 'Sveikata jau pilna',
+    'noWeapon': 'Šioje vietoje ginklo nėra',
     'beamNotYet': 'Teleportuokis, kai užduotis bus atlikta',
     'beamFight': 'Pirma laimėk kovą, tada teleportuokis',
     'beamGrandMaster': 'Pirma nugalėk: {boss}, tada teleportuokis',

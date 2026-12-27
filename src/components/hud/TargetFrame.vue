@@ -53,7 +53,14 @@ const nearlyDown = computed(() => hp01.value > 0 && hp01.value <= NEARLY_DOWN)
 // Wide screens: the compass is on the top row, the level track under it.
 @media (min-aspect-ratio: 1/1) and (min-width: 1101px)
   .target.under-track
-    top: calc(env(safe-area-inset-top, 0px) + clamp(32px, 7vmin, 46px) + clamp(18px, 3.4vmin, 24px))
+    top: calc(env(safe-area-inset-top, 0px) + clamp(32px, 7vmin, 46px) + clamp(12px, 2.4vmin, 17px))
+// A narrow landscape screen: the compass is under the top row (Compass.vue), as
+// high as this frame used to be. It hangs under the strip and its track, slim.
+@media (min-aspect-ratio: 1/1) and (max-width: 1100px)
+  .target
+    top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 8px + clamp(16px, 3.4vmin, 22px) + 9px)
+  .target.under-track
+    top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 8px + clamp(16px, 3.4vmin, 22px) + 27px)
 .row
   display: flex
   justify-content: center
@@ -139,7 +146,14 @@ const nearlyDown = computed(() => hp01.value > 0 && hp01.value <= NEARLY_DOWN)
   // The level track is up: under it, or its line runs into the level's number
   // like a minus sign.
   .target.under-track
-    top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 8px + clamp(16px, 3.4vmin, 22px) + 39px)
+    top: calc(env(safe-area-inset-top, 0px) + clamp(8px, 2.2vmin, 18px) + clamp(36px, 8vmin, 48px) + 8px + clamp(16px, 3.4vmin, 22px) + 31px)
+// A phone held sideways: the frame is above the fight, so it is a slim one.
+@media (min-aspect-ratio: 1/1) and (max-height: 540px)
+  .row
+    line-height: 1.1
+  .cells
+    height: 12px
+    margin-top: 2px
 // No blink: the last cell burns white-hot instead.
 @media (prefers-reduced-motion: reduce)
   .cell.last

@@ -2,6 +2,7 @@ import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, NormalBlending }
 import { glowTexture } from '../world/textures'
 import { FloorRing, FloorTell, type TellKind } from './floorTell'
 import { TELE_ORANGE, TELE_RED } from './teleRing'
+import { PLATE_TOP } from '../sim/constants'
 
 /**
  * Telegraph rings (over an attacking enemy: `teleRing.ts`), floor markers (where
@@ -24,13 +25,22 @@ interface Mark {
   fade: number
   /** The floor under it (m). */
   floor: number
+  /** Drawn anew every tick by its owner (`aim`): how near the strike is, and
+   *  how long it stays without a word from it (s; 0: an ordinary mark). */
+  k: number
+  left: number
+  calm: boolean
 }
+/** What an aimed mark looks like: a lane (`long`, `half`, `halfEnd`) or a disc (`r`). */
+export interface AimShape { long?: number; half?: number; halfEnd?: number; r?: number; kind?: TellKind; calm?: boolean }
+/** An aimed mark goes when its owner has said nothing for this long (s). */
+const AIM_LEFT = 0.09
 /** `kind`: what the mark says (orange: `block`, else `danger`). `hold`: the
  *  strike lasts this long (s) at the end of `dur`: the mark is full by then.
  *  `blast`: a disc with arrows out of its middle. */
 export interface MarkOpts { kind?: TellKind; hold?: number; blast?: boolean }
 
-/** A mark's place in the drawing order while it lies on water. */
+/** A mark's place in the drawing order while it lies on water or on a plate. */
 const AFLOAT = 6
 
 /** The marks where something will strike (`floorTell.ts`): discs and lanes. */
@@ -47,19 +57,24 @@ export class FloorMarkers {
   /** How deep water stands on the floor (height `y`) at (x, z) (m; 0: dry): a mark lies on it. */
   water: ((x: number, y: number, z: number) => number) | null = null
 
+  /** How high a thin plate (a magnet strip, a shock panel) stands on the floor
+   *  `y` anywhere in x0..x1, z0..z1 (m; 0: none): a mark lies on top of it. */
+  plate: ((x0: number, z0: number, x1: number, z1: number, y: number) => number) | null = null
+  private readonly box: [number, number, number, number] = [0, 0, 0, 0]
+
   constructor() {
     // One from the start: its shader is built behind the loading screen.
     this.grow()
   }
 
   private grow(): Mark {
-    const m: Mark = { tell: new FloorTell(), t: 0, dur: 1, hold: 0, active: false, owner: null, fade: 0, floor: 0 }
+    const m: Mark = { tell: new FloorTell(), t: 0, dur: 1, hold: 0, active: false, owner: null, fade: 0, floor: 0, k: 0, left: 0, calm: false }
     this.root.add(m.tell.mesh)
     this.pool.push(m)
     return m
   }
 
-  private start(x: number, z: number, yaw: number, dur: number, owner: object | null, color: Color, o?: MarkOpts): FloorTell {
+  private start(x: number, z: number, yaw: number, dur: number, owner: object | null, color: Color, o?: MarkOpts): Mark {
     const m = this.pool.find(p => !p.active) ?? this.grow()
     m.active = true
     m.owner = owner
@@ -67,6 +82,9 @@ export class FloorMarkers {
     m.t = 0
     m.dur = dur
     m.hold = o?.hold ?? 0
+    m.left = 0
+    m.k = 0
+    m.calm = false
     // A Master's charged blast (#188) wears its element; every other, red.
     m.tell.look(o?.kind ?? (color === TELE_ORANGE ? 'block' : 'danger'), color)
     m.floor = this.floorY ? Math.max(-60, this.floorY(x, z)) : 0
@@ -74,22 +92,53 @@ export class FloorMarkers {
     this.lift(m)
     m.tell.mesh.rotation.y = yaw
     m.tell.set(0, 0)
-    return m.tell
+    return m
   }
 
   /** `owner`: the machine winding up the strike it marks. If it dies or is
    *  stunned before the strike leaves (`cancelIf`), the marker fades out;
    *  `release` hands it over to the shell in flight, which still lands. */
   spawn(x: number, z: number, r: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts): void {
-    this.start(x, z, 0, dur, owner, color, o).disc(r, o?.blast)
+    this.start(x, z, 0, dur, owner, color, o).tell.disc(r, o?.blast)
   }
 
   /** A lane from (x0, z0) to (x1, z1), `half` m to each side (`halfEnd` at its end). */
   lane(x0: number, z0: number, x1: number, z1: number, half: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts & { halfEnd?: number }): void {
-    const mark = this.start((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), dur, owner, color, o).lane(Math.max(0.3, Math.hypot(x1 - x0, z1 - z0)), half, o?.halfEnd)
+    const mark = this.start((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), dur, owner, color, o).tell.lane(Math.max(0.3, Math.hypot(x1 - x0, z1 - z0)), half, o?.halfEnd)
     // (It lies as high as the floor half way down it)
     mark.mesh.position.x = x0
     mark.mesh.position.z = z0
+  }
+
+  /**
+   * The mark of an attack that is still being aimed, or that travels with its
+   * machine: called every tick, from (x, z) along `yaw`, `k` 0 → 1 to the
+   * strike. A rush's lane follows Flux until the machine goes; from then on
+   * `keep` holds it where it lies, full, for as long as the run lasts.
+   */
+  aim(owner: object, x: number, z: number, yaw: number, k: number, s: AimShape): void {
+    let m = this.pool.find(p => p.active && p.left > 0 && p.owner === owner)
+    const color = s.kind === 'block' ? TELE_ORANGE : TELE_RED
+    if (!m) m = this.start(x, z, yaw, 1, owner, color, { kind: s.kind ?? 'danger' })
+    else {
+      m.tell.look(s.kind ?? 'danger', color)
+      m.floor = this.floorY ? Math.max(-60, this.floorY(x, z)) : 0
+      m.tell.mesh.position.set(x, m.floor + 0.03, z)
+      m.tell.mesh.rotation.y = yaw
+    }
+    if (s.r) m.tell.disc(s.r)
+    else m.tell.lane(Math.max(0.3, s.long ?? 1), s.half ?? 0.5, s.halfEnd)
+    m.k = k
+    m.left = AIM_LEFT
+    m.calm = !!s.calm
+  }
+
+  /** The run is on: its aimed lane stays where it lies, full. */
+  keep(owner: object): void {
+    const m = this.pool.find(p => p.active && p.left > 0 && p.owner === owner)
+    if (!m) return
+    m.k = 1
+    m.left = AIM_LEFT
   }
 
   /** The strike at (x, z) has left its owner (a shell launched): its marker
@@ -121,13 +170,23 @@ export class FloorMarkers {
     return this.pool.filter(m => m.active).length
   }
 
-  /** On the water, over the water (which hides nothing by depth). */
+  /** On the water, over the water (which hides nothing by depth); on a plate
+   *  it reaches, over the plate and its own arrows. */
   private lift(m: Mark): void {
-    if (!this.water) return
     const p = m.tell.mesh.position
-    const deep = this.water(p.x, m.floor, p.z)
-    p.y = m.floor + (deep > 0.01 ? deep + 0.06 : 0.03)
-    m.tell.mesh.renderOrder = deep > 0.01 ? AFLOAT : 1
+    const deep = this.water?.(p.x, m.floor, p.z) ?? 0
+    let up = deep > 0.01 ? deep + 0.06 : 0.03
+    let over = deep > 0.01
+    if (this.plate) {
+      m.tell.covers(this.box)
+      const h = this.plate(...this.box, m.floor)
+      if (h > 0) {
+        up = Math.max(up, h + 0.03)
+        over = true
+      }
+    }
+    p.y = m.floor + up
+    m.tell.mesh.renderOrder = over ? AFLOAT : 1
   }
 
   update(dt: number, time: number): void {
@@ -136,14 +195,23 @@ export class FloorMarkers {
       this.lift(m)
       if (m.fade > 0) m.fade -= dt
       else m.t += dt
+      if (m.left > 0 && m.fade <= 0 && m.owner) {
+        m.left -= dt
+        if (m.left > 0) m.tell.set(m.k, time, Math.min(1, 0.35 + m.t * 8), m.calm)
+        else {
+          m.owner = null
+          m.fade = MARKER_FADE
+        }
+        continue
+      }
       const faded = m.owner === null && m.fade < 0
-      if (faded || m.t >= m.dur) {
+      if (faded || (m.fade <= 0 && m.t >= m.dur)) {
         this.end(m)
         continue
       }
       // It opens in a blink, not in a snap
       const show = m.fade > 0 ? m.fade / MARKER_FADE : Math.min(1, 0.35 + m.t * 8)
-      m.tell.set(m.t / Math.max(0.05, m.dur - m.hold), time, show)
+      m.tell.set(m.k || m.t / Math.max(0.05, m.dur - m.hold), time, show)
     }
   }
 
@@ -192,7 +260,8 @@ export class ShockRings {
   /** A ring that expands at a CONSTANT speed — drawn exactly where the boss
    *  hazard it represents is, so dodging reads truthfully. */
   spawnLinear(x: number, z: number, speed: number, maxR: number, color: string): void {
-    this.spawn(x, 0.06, z, maxR, color, maxR / speed, true)
+    // (Over the magnet strips and shock panels too)
+    this.spawn(x, PLATE_TOP + 0.03, z, maxR, color, maxR / speed, true)
   }
 
   update(dt: number): void {

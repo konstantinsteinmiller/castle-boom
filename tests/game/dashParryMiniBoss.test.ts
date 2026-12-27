@@ -32,7 +32,7 @@ const arena = (sector: 'neon' | 'gale', answer: 'hit' | 'parry') => {
   const w = {
     map, nav: createNav(map), time: 0, player: { x: e.x + 1, z: e.z, yaw: 0, pitch: 0 }, combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: stub, lane: stub, release: stub }, shocks: { spawn: stub, spawnLinear: stub },
+    markers: { spawn: stub, lane: stub, aim: stub, keep: stub, release: stub }, shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: (src: Enemy, _dmg: number, o: Hit) => {
       hits.push(o)
       // As the mission does on a parry (its facing check passed).

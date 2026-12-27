@@ -84,7 +84,7 @@ const fightUnseeded = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orb
     player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
     combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: () => floor.push(t), lane: () => floor.push(t), release: () => {} },
+    markers: { spawn: () => floor.push(t), lane: () => floor.push(t), aim: () => floor.push(t), keep: () => {}, release: () => {} },
     shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: (_s: Enemy | null, _d: number, h: { blockable: boolean }) => {
       hits.push({ t, state: e.state, attack: e.attack, blockable: h.blockable })

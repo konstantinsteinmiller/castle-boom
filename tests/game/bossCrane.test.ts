@@ -4,7 +4,7 @@
 // on the Scrapper hurts him.
 
 import { describe, expect, it, vi } from 'vitest'
-import { Group } from 'three'
+import { Group, type Mesh } from 'three'
 import { BossCrane, CRANE_EVERY, CRANE_MAX, BOSS_COST, type CraneHost } from '@/game/sim/bossCrane'
 import { createNav } from '@/game/world/nav'
 import { generateMap, WALL_H } from '@/game/world/levelGen'
@@ -21,7 +21,7 @@ const rig = () => {
     nav: createNav(map),
     theme: THEMES.scrapyard,
     player: { x: (room.x0 + 2) * 3, y: 0, z: (room.z0 + 2) * 3 },
-    markers: { spawn: vi.fn(), lane: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn(), aim: vi.fn(), keep: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn() },
     sfx: vi.fn(),
@@ -54,6 +54,14 @@ describe('the magnet crane', () => {
     expect(under).toBeCloseTo(top, 2)
     // The crate it carries still hangs over Flux's head.
     expect(r.crane.crateY).toBeGreaterThan(2.2)
+  })
+
+  it('stays light: rails, posts and bridge with their ink under 4,000 triangles', () => {
+    const r = rig()
+    let tris = 0
+    for (const top of r.crane.root.children.slice(0, 2)) top.traverse(o => { const g = (o as Mesh).geometry; if (g) tris += (g.index ? g.index.count : g.attributes.position!.count) / 3 })
+    expect(tris).toBeGreaterThan(300)
+    expect(tris).toBeLessThan(4000)
   })
 
   it('sleeps while the Scrapper is above half health', () => {

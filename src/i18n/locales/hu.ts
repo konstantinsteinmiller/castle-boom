@@ -62,6 +62,8 @@ export default {
     'tank': 'Javítózselé',
     'noEnergy': 'Nincs elég fegyverenergia',
     'noGel': 'Elfogyott a javítózselé',
+    'gelFull': 'Az életerő már teli van',
+    'noWeapon': 'Nincs fegyver ezen a helyen',
     'beamNotYet': 'Teleportálj ki, ha kész a feladat',
     'beamFight': 'Előbb nyerd meg a harcot, aztán teleportálj ki',
     'beamGrandMaster': 'Előbb győzd le: {boss}, aztán teleportálj ki',

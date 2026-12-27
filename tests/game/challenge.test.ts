@@ -522,7 +522,7 @@ describe('the Steel Hound', () => {
       player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
       combat: {}, enemies: [e],
       fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-      markers: { spawn: () => markers.push(t), lane: () => markers.push(t) },
+      markers: { spawn: () => markers.push(t), lane: () => markers.push(t), aim: () => markers.push(t), keep: () => {} },
       shocks: { spawn: stub, spawnLinear: stub },
       hitPlayer: (_s: Enemy | null, _d: number, o: { hazard?: string }) => {
         hits.push({ t, state: e.state, attack: e.attack, hazard: o.hazard === 'fire' && e.state !== 'act' ? 'hazard' : undefined })

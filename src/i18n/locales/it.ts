@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel Riparatore',
     'noEnergy': 'Energia arma insufficiente',
     'noGel': 'Gel Riparatore esaurito',
+    'gelFull': 'Salute già al massimo',
+    'noWeapon': 'Nessuna arma in questo slot',
     'beamNotYet': 'Rientra quando l’obiettivo è completato',
     'beamFight': 'Prima vinci lo scontro, poi rientra',
     'beamGrandMaster': 'Prima sconfiggi il {boss}, poi rientra',

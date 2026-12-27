@@ -9,8 +9,8 @@ import { reactive } from 'vue'
  * The pieces keep their CSS homes; `HudLayout.vue` measures them every frame
  * (`data-zone` marks them) and resolves the clashes with the pure rules here:
  *
- * - the top-centre column (compass, boss bar, loot card, toasts, door label)
- *   is a stack: each piece moves down under the one above it (`stackColumn`);
+ * - the top-centre column (compass, boss bar, level track, target, loot card,
+ *   toasts, door label) is a stack: each piece moves down under the one above it (`stackColumn`);
  * - Atlas's bubble keeps off every zone, the vitals, the cards and the big
  *   banner's band included,
  *   moving to the nearest free spot or waiting while there is none
@@ -28,16 +28,20 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** The zones a piece of the HUD marks itself with (`data-zone`). */
 export type ZoneId = 'vitals' | 'objective' | 'status' | 'compass' | 'boss' | 'loot' | 'toasts' | 'door' | 'title' | 'banner' | 'celebrate' | 'target' | 'level-track'
 
-/** The top-centre column, top to bottom. The first two never move. */
-export const COLUMN: readonly ZoneId[] = ['compass', 'boss', 'loot', 'toasts', 'door']
+/** The top-centre column, top to bottom. */
+export const COLUMN: readonly ZoneId[] = ['compass', 'boss', 'level-track', 'target', 'loot', 'toasts', 'door']
+/** The pieces of it that stand where their CSS puts them and are never pushed:
+ *  the others go under them ("No weapon in this slot" lay beneath the
+ *  target's health while Flux fought, 2026-12-27). */
+export const COLUMN_FIXED: readonly ZoneId[] = ['compass', 'level-track', 'target']
 /** What Atlas's bubble must never cover. The big banner ("ENEMY DEFEATED!")
  *  draws above it and cut a line in half: the bubble keeps off its band too,
- *  and off the Hard Hat's level-up act under the compass. */
-export const BUBBLE_AVOID: readonly ZoneId[] = ['vitals', 'objective', 'status', 'compass', 'boss', 'loot', 'toasts', 'door', 'title', 'banner', 'celebrate']
+ *  off the Hard Hat's level-up act under the compass, and off the target's
+ *  name and health and the level's track, which hang there too. */
+export const BUBBLE_AVOID: readonly ZoneId[] = ['vitals', 'objective', 'status', 'compass', 'boss', 'loot', 'toasts', 'door', 'title', 'banner', 'celebrate', 'target', 'level-track']
 
-/** What Dr. Vex's plate must never cover while Flux can fight: the same, and
- *  the target's name and health, and the level's track (playtest 3.0.2). */
-export const PLATE_AVOID: readonly ZoneId[] = [...BUBBLE_AVOID, 'target', 'level-track']
+/** What Dr. Vex's plate must never cover while Flux can fight: the same (playtest 3.0.2). */
+export const PLATE_AVOID: readonly ZoneId[] = BUBBLE_AVOID
 
 /** Space kept between two pieces, px. */
 export const ZONE_GAP = 8
@@ -99,19 +103,21 @@ export interface ColumnPiece {
   height: number
   /** On screen. A piece that is off takes no room. */
   on: boolean
+  /** Stands where it is, whatever is above it (`COLUMN_FIXED`). */
+  fixed?: boolean
 }
 
 /**
  * The push (px, down) for each piece of a top-to-bottom column so that none
  * starts above the bottom of the one before it, plus `gap`. A piece that sits
- * lower by itself is left where it is; one that is off is never pushed.
+ * lower by itself is left where it is; one that is off or fixed is never pushed.
  */
 export const stackColumn = (pieces: readonly ColumnPiece[], gap = ZONE_GAP): number[] => {
   let floor = -Infinity
   return pieces.map((p) => {
     if (!p.on || p.height <= 0) return 0
-    const push = Math.max(0, floor - p.top)
-    floor = p.top + push + p.height + gap
+    const push = p.fixed ? 0 : Math.max(0, floor - p.top)
+    floor = Math.max(floor, p.top + push + p.height + gap)
     return push
   })
 }

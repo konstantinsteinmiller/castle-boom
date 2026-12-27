@@ -77,14 +77,14 @@ const affixText = (a: Affix) => formatAffix(t, a, locale.value)
 .d-name
   hyphens: auto
   overflow-wrap: anywhere
-  font-size: clamp(15px, 3.2vmin, 19px)
+  font-size: max(var(--type-min), clamp(15px, 3.2vmin, 19px))
   font-weight: 700
   color: var(--rc)
   text-shadow: var(--ui-text-outline)
 .upg
   color: var(--ui-gold)
 .d-sub
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: var(--ui-dim)
 .rar
   color: var(--rc)
@@ -92,19 +92,19 @@ const affixText = (a: Affix) => formatAffix(t, a, locale.value)
   display: flex
   align-items: baseline
   gap: 8px
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   .v
     font-weight: 700
     color: var(--ui-cyan-hi)
   .delta
     font-weight: 700
-    font-size: 0.8em
+    font-size: max(var(--type-min), 0.8em)
     &.up
       color: var(--ui-ok)
     &.down
       color: var(--ui-danger)
 .vs
-  font-size: clamp(10px, 2.1vmin, 12px)
+  font-size: max(var(--type-min), clamp(10px, 2.1vmin, 12px))
   color: var(--ui-dim)
   text-transform: uppercase
   letter-spacing: 0.04em
@@ -118,7 +118,7 @@ const affixText = (a: Affix) => formatAffix(t, a, locale.value)
   .chip
     display: inline-block
     padding: 1px 7px
-    font-size: clamp(11px, 2.3vmin, 13px)
+    font-size: max(var(--type-min), clamp(11px, 2.3vmin, 13px))
     line-height: 1.5
     background: rgba(7, 13, 28, 0.6)
     border-inline-start: var(--ui-edge) solid var(--ui-slate)
@@ -130,7 +130,7 @@ const affixText = (a: Affix) => formatAffix(t, a, locale.value)
 .affixes
   margin: 0
   padding-left: 16px
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   color: var(--ui-cyan-hi)
   line-height: 1.4
   .implicit

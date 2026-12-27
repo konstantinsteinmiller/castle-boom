@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel de Reparo',
     'noEnergy': 'Energia da arma insuficiente',
     'noGel': 'Sem Gel de Reparo',
+    'gelFull': 'A saúde já está cheia',
+    'noWeapon': 'Nenhuma arma neste espaço',
     'beamNotYet': 'Teleporte-se quando cumprir o objetivo',
     'beamFight': 'Vença o combate primeiro, depois teleporte-se',
     'beamGrandMaster': 'Derrote o {boss} primeiro, depois teleporte-se',

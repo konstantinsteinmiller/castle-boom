@@ -1654,7 +1654,8 @@ export class GrandMaster implements StageFeature {
       return
     }
     this.tell.position.copy(this.worldOf(from, _v))
-    setTeleRing(this.tell, k, red, Math.min(0.5, PARRY_WINDOW / dur), size)
+    // (What he fires comes a while later: only the prism's own moment turns white)
+    setTeleRing(this.tell, k, red, this.chargeT >= 0 ? Math.min(0.5, PARRY_WINDOW / dur) : 0, size)
   }
 
   private hideTells(): void {

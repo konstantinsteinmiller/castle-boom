@@ -210,6 +210,28 @@ export const spyCam = (n: number): void => {
   milestone('spycam', `caught-${n}`)
 }
 
+/** The mouse, taken from play by Esc, Alt-Tab or a dialog, and clicked back in
+ *  (2026-12-25: six desktop sessions ended on the "click to continue" card,
+ *  and no row told a lost mouse from a player who left). `released` goes out
+ *  at once: the page may never come back. */
+let mouseOutAt = -1
+export const mouseReleased = (nowMs: number): void => {
+  if (mouseOutAt >= 0) return
+  mouseOutAt = nowMs
+  track('mouse_released', { mission: current?.key })
+  milestone('mouse', 'released')
+}
+export const mouseBack = (nowMs: number): void => {
+  if (mouseOutAt < 0) return
+  const s = (nowMs - mouseOutAt) / 1000
+  mouseOutAt = -1
+  track('mouse_back', { mission: current?.key, seconds: s })
+  milestoneLive('mouse', 'clicked-back-in')
+  milestoneLive('mouse-away', awayBucket(s))
+}
+/** Seconds the mouse was away. */
+export const awayBucket = (seconds: number): string => upTo(seconds, [3, 10, 30, 60, 300], 's')
+
 /** The slide lesson's shield lifted by its time cap (`Mission.stepSlideShieldCap`). */
 export const slideShieldLifted = (): void => {
   track('slide_shield', {})

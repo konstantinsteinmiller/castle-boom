@@ -30,7 +30,7 @@ const world = (e: Enemy, hits: Hit[], answer: 'hit' | 'parry'): World => {
     combat: { iframes: 0 } as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop } as unknown as World['fx'],
-    markers: { spawn: noop, lane: noop } as unknown as World['markers'],
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop } as unknown as World['markers'],
     shocks: { spawn: noop } as unknown as World['shocks'],
     fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
     hitPlayer: (src: Enemy, _dmg: number, o: Hit) => {

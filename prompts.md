@@ -1243,3 +1243,10 @@ pasted image.)
 - 21:41 e.g. try to reduce amount of sides for round, capsules and torus objects in the sky-city drastically and use bigger triangle sizes where possible.
 - 21:44 how much triangles could we save by making the taxis more edgy with beveled corners instead of roundish shapes?[Image #61]
 - 23:23 yes cut those two as well, then commit, push and deploy to poki, but when checking QA, the quick deploy and probably the normal deploy fail to tick all checkboxes in the Poki QA, analyse why that happens and fix it, so the Quick deploy always just ticks off all checklist checkboxes before closing the QA part. harvest the learnings into the poki-deploy user level skill and write to all projects in __p/ folder a memory to  update the poki-deploy skill the next time the memory is loaded and delete the memory after the poki-deploy skill was updated.
+
+## 2026-12-27
+
+- 00:05 do P1 and P2 from file:///C:/Users/konst/Documents/__p/mega-droid/reports/playtest-3.0.2.html, but dont do "7. Enemy name and level without a plate" and dont do "10. Warnings under 0.6 s", dont do "12. Level-up picture sits on the warning ring"(its dynamic based on level up time and enemies near you, impossible to put it somewhere it never overlaps anything, leave it out), dont do "16. Things on top of each other". move the level progress bar a few pixel higher and tighter to the compass strip.
+- 00:34 /btw what is the estimated time left
+- 00:45 do "Hologram: fade it out within about 3 m of the camera, both the cyan and the red figure, and end the loop once the lesson is done." and "Store room: a weaker first Bulwark(he should have 25% less hp, as right now its quite a challenge for a first-time player)" and "Charge room: when the drones are down, the spy cam flies ahead" and "Add rows for "mouse released" and "clicked back in", and check what the game answers when gel or a weapon key is refused: one player pressed H 11 times and 3 nine times." and "Profile the Scrapper arena on the weak tier."
+- 01:02 /btw what is the estimated time left

@@ -132,12 +132,12 @@ const ariaLabel = computed(() =>
 .rank-badge__rank
   color: var(--ui-text)
   font-weight: 700
-  font-size: clamp(0.85rem, 4.2vmin, 1.3rem)
+  font-size: max(var(--type-min), clamp(0.85rem, 4.2vmin, 1.3rem))
   line-height: 1
   text-shadow: var(--ui-text-outline)
 
 .rank-badge__of
   color: var(--ui-dim)
   text-transform: uppercase
-  font-size: clamp(0.5rem, 2.4vmin, 0.7rem)
+  font-size: max(var(--type-min), clamp(0.5rem, 2.4vmin, 0.7rem))
 </style>

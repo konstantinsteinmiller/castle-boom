@@ -62,6 +62,8 @@ export default {
     'tank': 'Reparasjonsgel',
     'noEnergy': 'For lite våpenenergi',
     'noGel': 'Ingen reparasjonsgel igjen',
+    'gelFull': 'Helsen er allerede full',
+    'noWeapon': 'Ingen våpen på denne plassen',
     'beamNotYet': 'Teleporter ut når oppgaven er løst',
     'beamFight': 'Vinn kampen først, teleporter så ut',
     'beamGrandMaster': 'Beseir {boss} først, teleporter så ut',

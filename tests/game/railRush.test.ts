@@ -119,7 +119,7 @@ const hostFor = (map: MapData): TestHost => {
     nav: createNav(map), map, theme: THEMES.volt,
     combat: { maxHp: 100 } as ClimbHost['combat'],
     fx: { sparks: noop, riseRing: noop, emit: noop } as unknown as ClimbHost['fx'],
-    markers: { spawn: noop, lane: noop } as unknown as ClimbHost['markers'],
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop } as unknown as ClimbHost['markers'],
     shocks: { spawn: noop } as unknown as ClimbHost['shocks'],
     hitPlayer: (_e, dmg) => { h.hits.push(dmg); return 'hit' }, sfx: noop, shake: noop, onPickup: noop, propParent: () => scene,
     scene, time: 0, level: { root: new Group(), rooms: [], sky: null as never, bounds: [], owner: new Int16Array(0) },

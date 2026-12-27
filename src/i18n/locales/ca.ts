@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel reparador',
     'noEnergy': 'No hi ha prou energia d\'arma',
     'noGel': 'No queda gel reparador',
+    'gelFull': 'La salut ja és plena',
+    'noWeapon': 'No hi ha cap arma en aquest espai',
     'beamNotYet': 'Teletransporta’t quan hagis complert l’objectiu',
     'beamFight': 'Guanya el combat i després teletransporta’t',
     'beamGrandMaster': 'Derrota primer el {boss} i després teletransporta’t',

@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel za popravak',
     'noEnergy': 'Premalo energije oružja',
     'noGel': 'Nema više gela za popravak',
+    'gelFull': 'Zdravlje je već puno',
+    'noWeapon': 'Nema oružja u ovom utoru',
     'beamNotYet': 'Teleportiraj se kad ispuniš zadatak',
     'beamFight': 'Prvo pobijedi u borbi, zatim se teleportiraj',
     'beamGrandMaster': 'Prvo pobijedi: {boss}, zatim se teleportiraj',

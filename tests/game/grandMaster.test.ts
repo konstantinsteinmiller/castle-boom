@@ -31,7 +31,7 @@ const rig = () => {
     combat: { maxHp: 100 },
     vex: { maxHp: 1000, dmg: 20 } as unknown as Enemy,
     dmg: 20,
-    markers: { spawn: vi.fn(), lane: vi.fn() },
+    markers: { spawn: vi.fn(), lane: vi.fn(), aim: vi.fn(), keep: vi.fn() },
     shocks: { spawn: vi.fn() },
     fx: { sparks: vi.fn(), orbBurst: vi.fn(), flash: vi.fn(), emit: vi.fn(), riseRing: vi.fn() },
     propParent: () => new Group(),

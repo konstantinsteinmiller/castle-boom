@@ -4,6 +4,7 @@ import {
   buildMagnetRail, buildPolarityPanel, setRailPull, setPanelColor, NORTH, SOUTH,
   type MagnetRailMesh, type PolarityPanelMesh
 } from '../../models/stageProps/magnet'
+import { PLATE_TOP } from '../constants'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { Shot } from '../world'
 import type { AtlasLine } from '../atlas'
@@ -127,6 +128,13 @@ export class MagnetFeature implements StageFeature {
       if (soon && this.on(r, p) && Math.sin(time * 40) > 0.95) this.host.sfx('uiClick', p.x, p.z)
       this.paint(r, hot)
     }
+  }
+
+  plateOver(x0: number, z0: number, x1: number, z1: number, y: number): number {
+    for (const { def: d, y: at } of this.rails) {
+      if (Math.abs(at - y) < 0.5 && x1 > d.i0 * CELL && x0 < (d.i1 + 1) * CELL && z1 > d.j0 * CELL && z0 < (d.j1 + 1) * CELL) return PLATE_TOP
+    }
+    return 0
   }
 
   move(p: ClimbBody, out: MoveMod): void {

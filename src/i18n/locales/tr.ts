@@ -62,6 +62,8 @@ export default {
     'tank': 'Tamir Jeli',
     'noEnergy': 'Silah enerjisi yetersiz',
     'noGel': 'Tamir Jeli kalmadı',
+    'gelFull': 'Can zaten dolu',
+    'noWeapon': 'Bu yuvada silah yok',
     'beamNotYet': 'Görev tamamlanınca ışınlan',
     'beamFight': 'Önce savaşı kazan, sonra ışınlan',
     'beamGrandMaster': 'Önce {boss} yenilmeli, sonra ışınlan',

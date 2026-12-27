@@ -72,6 +72,8 @@ export default {
     'tank': 'Repair Gel',
     'noEnergy': 'Not enough weapon energy',
     'noGel': 'No Repair Gel left',
+    'gelFull': 'Health is already full',
+    'noWeapon': 'No weapon in this slot',
     'beamNotYet': 'Beam out once the objective is done',
     'beamFight': 'Win the fight first, then beam out',
     'beamGrandMaster': 'Defeat the {boss} first, then beam out',

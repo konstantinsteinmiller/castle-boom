@@ -62,6 +62,8 @@ export default {
     'tank': 'Korjausgeeli',
     'noEnergy': 'Aseenergia ei riitä',
     'noGel': 'Korjausgeeli on lopussa',
+    'gelFull': 'Terveys on jo täynnä',
+    'noWeapon': 'Tässä paikassa ei ole asetta',
     'beamNotYet': 'Teleporttaa pois, kun tavoite on täytetty',
     'beamFight': 'Voita taistelu ensin, teleporttaa sitten pois',
     'beamGrandMaster': 'Päihitä ensin {boss}, teleporttaa sitten pois',

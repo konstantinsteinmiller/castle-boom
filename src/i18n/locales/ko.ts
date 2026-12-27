@@ -62,6 +62,8 @@ export default {
     'tank': '수리 젤',
     'noEnergy': '무기 에너지 부족',
     'noGel': '수리 젤이 없습니다',
+    'gelFull': '체력이 이미 가득합니다',
+    'noWeapon': '이 칸에 무기가 없습니다',
     'beamNotYet': '목표를 완료한 뒤 귀환하세요',
     'beamFight': '먼저 전투에서 이긴 뒤 귀환하세요',
     'beamGrandMaster': '먼저 {boss}을(를) 쓰러뜨린 뒤 귀환하세요',

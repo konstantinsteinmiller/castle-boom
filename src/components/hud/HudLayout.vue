@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
-import { COLUMN, ZONE_GAP, stackColumn, touchesZone, zones, type Rect, type ZoneId } from './hudLayout'
+import { COLUMN, COLUMN_FIXED, ZONE_GAP, stackColumn, touchesZone, zones, type Rect, type ZoneId } from './hudLayout'
 import { perfFlag } from '@/use/perfVariants'
 
 /**
@@ -70,7 +70,7 @@ const layout = (): void => {
     const push = f ? (pushOf.get(f.el) ?? 0) : 0
     // The layout height: a card scaling in would otherwise pull the pieces
     // under it up and down through its entrance.
-    return { el: f?.el ?? null, top: f ? f.r.top - push : 0, height: f ? f.el.offsetHeight || f.r.height : 0, on: !!f, push }
+    return { el: f?.el ?? null, top: f ? f.r.top - push : 0, height: f ? f.el.offsetHeight || f.r.height : 0, on: !!f, fixed: COLUMN_FIXED.includes(id), push }
   })
   const pushes = stackColumn(pieces)
   const rects: Partial<Record<ZoneId, Rect>> = {}

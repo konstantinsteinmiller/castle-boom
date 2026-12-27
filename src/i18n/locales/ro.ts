@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel Reparator',
     'noEnergy': 'Energie de armă insuficientă',
     'noGel': 'Nu mai ai Gel Reparator',
+    'gelFull': 'Sănătatea e deja plină',
+    'noWeapon': 'Nicio armă în acest slot',
     'beamNotYet': 'Teleportează-te după ce termini obiectivul',
     'beamFight': 'Câștigă întâi lupta, apoi teleportează-te',
     'beamGrandMaster': 'Învinge întâi: {boss}, apoi teleportează-te',

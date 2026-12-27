@@ -62,6 +62,8 @@ export default {
     'tank': 'Ripara Ĝelo',
     'noEnergy': 'Ne sufiĉas armila energio',
     'noGel': 'Neniu Ripara Ĝelo restas',
+    'gelFull': 'La sano jam estas plena',
+    'noWeapon': 'Neniu armilo en ĉi tiu loko',
     'beamNotYet': 'Teleportiĝu, kiam la tasko estas farita',
     'beamFight': 'Unue venku la batalon, poste teleportiĝu',
     'beamGrandMaster': 'Unue venku la {boss}n, poste teleportiĝu',

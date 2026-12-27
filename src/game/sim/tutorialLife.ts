@@ -17,6 +17,7 @@ import { ShadeCameo, shadeDue, shadeGate } from './shadeCameo'
 import type { Crate } from './objectives'
 import type { AtlasLine } from './atlas'
 import { roomAt } from './lessons'
+import { doorCentre, peekSpot } from './roomPayoff'
 import { AMBUSH_COLORS } from '../world/stages/tutorial'
 import type { EnemyColors } from '../models/enemies'
 
@@ -156,6 +157,19 @@ export const CAM_SHOW_STAY = 5
 export const CAM_SHOW_EVERY = 12
 export const CAM_SHOW_FIRST = 3
 const CAM_SHOW_NEAR = 32
+/**
+ * (Owner, 2026-12-27; playtest 2026-12-25: the Charge room lost most players,
+ * one of them busy with its spy cam in a finished room) Its drones down and
+ * its door open, the Charge room's cam holds nobody there: it flies ahead
+ * through the open door, low enough for the lintel, waits in his way for him
+ * and goes on, and hangs in the next room, a fair target (`camLeadPath`).
+ */
+export const CAM_LEAD_ROOM = 1
+export const CAM_LEAD_Y = 1.95
+/** It flies on from a stop with Flux this near (m), or after this long (s)
+ *  at the first one, before the door, where it only turns to be seen. */
+export const CAM_LEAD_NEAR = 9
+const CAM_LEAD_TURN = 0.9
 /** How far in from the room's door wall it hangs over the ledge (m), how
  *  high (over the lintel), and how fast it climbs and sinks (m/s). */
 const CAM_LEDGE_IN = 1.0
@@ -350,6 +364,27 @@ export const camShowSpot = (map: MapData, path: readonly number[], k: number): {
   return { x: fx + ax * s * CAM_LEDGE_IN, z: fz + az * s * CAM_LEDGE_IN, y: CAM_LEDGE_Y, corridor: false }
 }
 
+/** The stops of a cam leading out of room `k` of the walk (pure, tests): before
+ *  the door, in it, and just inside the next room. Empty at the walk's end, or
+ *  with no open floor beyond the door. */
+export const camLeadPath = (nav: Nav, map: MapData, path: readonly number[], k: number): Array<[number, number]> => {
+  const room = path[k]
+  const next = path[k + 1]
+  if (room === undefined || next === undefined) return []
+  const d = map.doors.find(o => (o.from === room && o.to === next) || (o.to === room && o.from === next))
+  if (!d) return []
+  const on = d.from === room ? d : { ...d, dir: (d.dir === 1 ? -1 : 1) as typeof d.dir }
+  const spot = peekSpot(nav, map, on, next)
+  if (!spot) return []
+  const [cx, cz] = doorCentre(d)
+  // The way in to the door: the corridor's mouth, or a cell before a door in the room's own wall.
+  const m = corridorMouth(map, d)
+  const before: [number, number] = d.from === room && Math.hypot(m.x - cx, m.z - cz) >= CELL
+    ? [m.x, m.z]
+    : d.axis === 'x' ? [cx - on.dir * CELL, cz] : [cx, cz - on.dir * CELL]
+  return [before, [cx, cz], spot]
+}
+
 /** A cam's leash grown to reach its show spot (pure, tests): a corridor
  *  visit lies outside its room's rectangle. */
 export const camLeash = (l: readonly [number, number, number, number], x: number, z: number): [number, number, number, number] =>
@@ -399,6 +434,8 @@ interface Cam {
   show: { x: number; z: number; y: number } | null
   showT: number
   stay: number
+  /** Leading the way on (`camLeadPath`): its stops, the one it is at or going to, and the time there. */
+  lead: { path: Array<[number, number]>; i: number; t: number } | null
   /** Its red lens flare. */
   flare: Sprite | null
 }
@@ -426,6 +463,8 @@ export class TutorialLife {
   private chainAt = -99
   // Spy cams
   private cams: Cam[] = []
+  /** The Charge room's door is open: its cam leads on once the room is quiet. */
+  private leadDue = false
   private camsSpawned = false
   // Pod
   private pod: Group | null = null
@@ -545,6 +584,7 @@ export class TutorialLife {
 
   /** A walkthrough door opened: a lesson's lets a reward wave out. */
   onGatePassed(room: number, steps: readonly string[], door: number): void {
+    if (this.path[CAM_LEAD_ROOM] === room) this.leadDue = true
     if (!steps.some(s => s === 'charge' || s === 'crate' || s === 'slide' || s === 'chest')) return
     const k = this.path.indexOf(room)
     const n = WAVE_SIZES[k] ?? 0
@@ -818,7 +858,7 @@ export class TutorialLife {
       // hung at the room's edge, held there by its leash, never in the
       // corridor (the browser check, 2026-12-15).
       if (show && e.leash) e.leash = camLeash(e.leash, show.x, show.z)
-      this.cams.push({ k, e, perches, at, to: at, caught: false, blink: k * 0.37, darts: 0, dazed: 0, y, show, showT: CAM_SHOW_FIRST + k * 0.8, stay: 0, flare: this.camFlare() })
+      this.cams.push({ k, e, perches, at, to: at, caught: false, blink: k * 0.37, darts: 0, dazed: 0, y, show, showT: CAM_SHOW_FIRST + k * 0.8, stay: 0, lead: null, flare: this.camFlare() })
     }
   }
 
@@ -851,7 +891,62 @@ export class TutorialLife {
     ;(f.material as SpriteMaterial).opacity = 0.3 + 0.7 * k
   }
 
+  /** The Charge room is done with: its cam, still up, sets off for the next room. */
+  private startLead(): void {
+    if (!this.leadDue) return
+    const room = this.path[CAM_LEAD_ROOM]!
+    if (this.h.enemies.some(e => e.room === room && e.state !== 'dead' && !e.spyCam && !e.fixture && !e.sky && !e.optional && !e.dormant)) return
+    this.leadDue = false
+    const c = this.cams.find(o => o.k === CAM_LEAD_ROOM)
+    // (Only for a player still in the room it leads out of.)
+    if (!c || c.caught || c.e.state === 'dead' || roomAt(this.h.map, this.h.player.x, this.h.player.z) !== room) return
+    const path = camLeadPath(this.h.nav, this.h.map, this.path, CAM_LEAD_ROOM)
+    if (!path.length) return
+    c.lead = { path, i: 0, t: 0 }
+    c.stay = c.dazed = c.darts = 0
+    for (const [x, z] of path) if (c.e.leash) c.e.leash = camLeash(c.e.leash, x, z)
+    this.h.sfx('droneHumHi', c.e.x, c.e.z)
+  }
+
+  /** One step of a cam leading on: to its stop, there until Flux is near (its
+   *  lens on him), then the next; the last one is its perch from then on. */
+  private stepLead(c: Cam, dt: number): void {
+    const l = c.lead!
+    const e = c.e
+    const [x, z] = l.path[l.i]!
+    const f = CAM_LEAD_Y - e.def.fly
+    const f0 = e.floor ?? f
+    e.floor = f0 + Math.max(-CAM_CLIMB * dt, Math.min(CAM_CLIMB * dt, f - f0))
+    const dx = x - e.x
+    const dz = z - e.z
+    const d = Math.hypot(dx, dz)
+    if (d > 0.05) {
+      const s = Math.min(d, CAM_SPEED * dt)
+      e.x += (dx / d) * s
+      e.z += (dz / d) * s
+      return
+    }
+    l.t += dt
+    const last = l.i === l.path.length - 1
+    // Before the door: down to its height, a turn to be seen, then through.
+    if (l.i === 0 && (l.t < CAM_LEAD_TURN || Math.abs(e.floor - f) > 0.05)) return
+    if (last) {
+      if (Math.hypot(e.x - this.h.player.x, e.z - this.h.player.z) > CAM_LEAD_NEAR) return
+      // He has followed: it hangs here, a fair target.
+      c.lead = null
+      c.perches = [[x, z]]
+      c.at = c.to = 0
+      c.y = CAM_LEAD_Y
+      c.show = null
+      return
+    }
+    l.i++
+    l.t = 0
+    if (l.i === 1) this.h.sfx('droneHumHi', e.x, e.z)
+  }
+
   private stepCams(dt: number): void {
+    this.startLead()
     const p = this.h.player
     const fx = -Math.sin(p.yaw)
     const fz = -Math.cos(p.yaw)
@@ -861,6 +956,7 @@ export class TutorialLife {
       // Its lens on him.
       e.yaw = Math.atan2(p.x - e.x, p.z - e.z)
       this.poseFlare(c)
+      if (c.lead) { this.stepLead(c, dt); continue }
       const going = c.stay > 0 && !!c.show
       const [tx, tz] = going ? [c.show!.x, c.show!.z] : c.perches[c.to]!
       // Up or down to the height it is going to (a perch, a ledge).

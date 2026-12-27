@@ -62,6 +62,8 @@ export default {
     'tank': 'Gel Sửa Chữa',
     'noEnergy': 'Không đủ năng lượng vũ khí',
     'noGel': 'Hết Gel Sửa Chữa',
+    'gelFull': 'Máu đã đầy',
+    'noWeapon': 'Không có vũ khí ở ô này',
     'beamNotYet': 'Dịch chuyển về khi xong mục tiêu',
     'beamFight': 'Thắng trận trước, rồi dịch chuyển về',
     'beamGrandMaster': 'Hạ {boss} trước, rồi dịch chuyển về',

@@ -62,6 +62,8 @@ export default {
     'tank': 'Reparatiegel',
     'noEnergy': 'Niet genoeg wapenenergie',
     'noGel': 'Geen reparatiegel meer',
+    'gelFull': 'Gezondheid is al vol',
+    'noWeapon': 'Geen wapen in dit slot',
     'beamNotYet': 'Teleporteer weg zodra de opdracht klaar is',
     'beamFight': 'Win eerst het gevecht, teleporteer dan weg',
     'beamGrandMaster': 'Versla eerst de {boss}, teleporteer dan weg',

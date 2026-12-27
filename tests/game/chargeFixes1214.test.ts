@@ -28,6 +28,8 @@ vi.mock('@/game/world/textures', async (orig) => {
 import { baseStats, chargeInfo, chargeMul, CHARGE_L2, OVERLOAD_EXTRA, PERFECT_DELAY, PERFECT_LEN } from '@/game/sim/stats'
 import { Mission, CHARGE_KEEP, spyCamLockable, SPYCAM_KEEP_ANG, SPYCAM_LOCK_ANG, type MissionSetup } from '@/game/sim/mission'
 import { BOSS_INTRO_T, createBoss } from '@/game/sim/bosses'
+import { createEnemy } from '@/game/sim/enemies'
+import { TUTORIAL_HP_MUL } from '@/game/sim/spawn'
 import { roomEmpty, planWalkthrough } from '@/game/sim/walkthrough'
 import { roomAt } from '@/game/sim/lessons'
 import { createInput, consumeEdges } from '@/game/engine/input'
@@ -242,6 +244,9 @@ describe('the Store room\'s Bulwark on its floor lift', () => {
     expect(enemies.length).toBe(1)
     const e = enemies[0]!
     expect(e.kind).toBe('bulwark')
+    // The first one ever met: a quarter less health than its kind has here.
+    expect(e.maxHp).toBe(Math.round(createEnemy('bulwark', 1, 0, 0, 0).maxHp * TUTORIAL_HP_MUL * 0.75))
+    expect(e.hp).toBe(e.maxHp)
     expect(e.optional).toBe(true)
     expect(e.y).toBeLessThan(-1)
     // Under the floor it is out of play.

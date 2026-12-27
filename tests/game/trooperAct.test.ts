@@ -54,7 +54,7 @@ const setup = (): { sys: CombatSystem; e: Enemy; w: World & CombatHost } => {
     combat: { iframes: 1e9, charging: false, charge: 0 } as unknown as World['combat'],
     enemies: [e],
     fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: noop, lane: noop }, shocks: { spawn: noop, spawnLinear: noop },
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop }, shocks: { spawn: noop, spawnLinear: noop },
     stats: { critChance: 0, critMul: 1.5, piercing: false, boltMul: 1, magnetMul: 1, parryBonus: 0, busterDmg: 10, chargeTimeMul: 1 },
     hitStop: 0,
     onEnemyKilled: noop, onPickup: noop, onPlayerHurt: noop, onPlayerDown: noop,

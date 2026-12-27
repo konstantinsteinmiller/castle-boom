@@ -62,6 +62,8 @@ export default {
     'tank': '修理凝胶',
     'noEnergy': '武器能量不足',
     'noGel': '修理凝胶已用完',
+    'gelFull': '生命值已满',
+    'noWeapon': '此栏位没有武器',
     'beamNotYet': '完成目标后才能传送撤离',
     'beamFight': '先赢下战斗，再传送撤离',
     'beamGrandMaster': '先击败{boss}，再传送撤离',

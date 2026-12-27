@@ -41,7 +41,7 @@ const worldOf = (map: MapData, e: Enemy, px: number, pz: number): World => ({
   combat: { iframes: 1e9, charging: false, charge: 0 } as unknown as World['combat'],
   enemies: [e],
   fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop } as unknown as World['fx'],
-  markers: { spawn: noop, lane: noop } as unknown as World['markers'],
+  markers: { spawn: noop, lane: noop, aim: noop, keep: noop } as unknown as World['markers'],
   shocks: { spawn: noop, spawnLinear: noop } as unknown as World['shocks'],
   fireEnemyShot: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop,
   pull: noop, slowPlayer: noop,

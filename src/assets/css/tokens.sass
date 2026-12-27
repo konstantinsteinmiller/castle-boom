@@ -33,5 +33,17 @@
   // Edges, fluid between a 320 px phone and a desktop.
   --ui-edge: clamp(1.5px, 0.35vmin, 3px)
   --ui-rim-w: clamp(2px, 0.55vmin, 4px)
+  // The smallest print, and (a touch screen, below) the smallest target of a
+  // finger. A block drawn at a share of its size (`+ui-zoom` in `_tech.sass`)
+  // divides that share back out, so both hold on the glass.
+  --type-min: 11px
+  --tap-px: 0px
+  --tap: 0px
   // The dark outline every caption wears, so text reads on any ground.
   --ui-text-outline: 0.06em 0.08em 0 var(--ui-ink), -0.04em -0.04em 0 var(--ui-ink), 0.04em -0.04em 0 var(--ui-ink), -0.04em 0.04em 0 var(--ui-ink)
+
+// A finger's target (CG and Poki playtests, phone landscape: 20-24 px buttons).
+@media (pointer: coarse), (max-height: 540px)
+  :root
+    --tap-px: 40px
+    --tap: 40px

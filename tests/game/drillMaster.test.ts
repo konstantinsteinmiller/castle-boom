@@ -41,7 +41,7 @@ const setup = (dist: number, reply: 'hit' | 'parry' | 'miss' = 'hit', wall = fal
     player: { x: 60, z: 30 + dist, yaw: Math.PI, pitch: 0, y: 0 },
     combat: { iframes: 0, charging: false, charge: 0, hp: 100, maxHp: 100 } as unknown as World['combat'],
     enemies: [e], fx: { sparks: noop, emit: noop, orbBurst: noop, flash: noop, riseRing: noop },
-    markers: { spawn: (x: number, z: number) => { marks.push([x, z]) } }, shocks: { spawn: noop, spawnLinear: noop }, stats: { chargeTimeMul: 1 },
+    markers: { spawn: (x: number, z: number) => { marks.push([x, z]) }, aim: noop, keep: noop }, shocks: { spawn: noop, spawnLinear: noop }, stats: { chargeTimeMul: 1 },
     hitStop: 0, shake: noop, sfx: noop, pull: noop, addEnemy: noop, skyFlash: noop,
     fireEnemyShot: noop, fireOrb: noop, lobShell: noop, spawnWave: noop, spawnRing: noop, fireMissile: noop,
     hitPlayer: (_s: Enemy | null, _d: number, o: { blockable: boolean; parryable?: boolean }) => { hits.push({ attack: e.attack, blockable: o.blockable, parryable: o.parryable }); return reply }

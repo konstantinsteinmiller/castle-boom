@@ -98,18 +98,20 @@ export class BossCrane {
     const wallTop = map.terrain?.wallTop?.[room.id] ?? WALL_H
     const railY = wallTop + RAIL_POST_H + GIRDER / 2
     this.crateY = railY - this.y - HANG - 1.5
-    // A post on every cell of the long walls that has one.
+    // A post on every cell of the long walls that has one. Few corners: posts and
+    // feet as full boxes were 7,800 triangles with their ink, a fifth of the
+    // Scrapper's fight on a weak phone (PERF-LEDGER, 2026-12-27).
     const wallAt = (i: number, j: number, dj: number): boolean =>
       i >= 0 && i < map.w && j + dj >= 0 && j + dj < map.h && map.cell[(j + dj) * map.w + i] === Cell.Void
     const railGeo = [-1, 1].flatMap(s => {
       const z = s * span / 2
       const jEdge = s < 0 ? room.z0 : room.z0 + room.h - 1
-      const parts = [xform(paint(rbox(len, GIRDER, 0.45, 0.08), t.pilaster), [0, 0, z])]
+      const parts = [xform(paint(rbox(len, GIRDER, 0.45, 0.08, 8, 6), t.pilaster), [0, 0, z])]
       for (let n = 0; n < room.w; n++) {
         if (!wallAt(room.x0 + n, jEdge, s)) continue
         const u = (n + 0.5 - room.w / 2) * CELL
-        parts.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06), t.trim), [u, -GIRDER / 2 - RAIL_POST_H / 2 + 0.03, z]))
-        parts.push(xform(paint(rbox(0.4, 0.08, 0.3, 0.03), t.trim), [u, -GIRDER / 2 - RAIL_POST_H + 0.03, z]))
+        parts.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06, 4, 2), t.trim), [u, -GIRDER / 2 - RAIL_POST_H / 2 + 0.03, z]))
+        parts.push(xform(paint(rbox(0.4, 0.08, 0.3, 0.03, 4, 2), t.trim), [u, -GIRDER / 2 - RAIL_POST_H + 0.03, z]))
       }
       return parts
     })
@@ -119,8 +121,8 @@ export class BossCrane {
     // The bridge spans the rails and rolls along x; the trolley rolls along it.
     this.bridge = new Group()
     this.bridge.add(this.toon(merge([
-      xform(paint(rbox(0.6, 0.5, span - 0.6, 0.1), '#e0a21a'), [0, 0, 0]),
-      ...[-1, 1].map(s => xform(paint(rbox(0.9, 0.35, 0.6, 0.08), t.trim), [0, 0.1, s * (span / 2 - 0.4)]))
+      xform(paint(rbox(0.6, 0.5, span - 0.6, 0.1, 8, 6), '#e0a21a'), [0, 0, 0]),
+      ...[-1, 1].map(s => xform(paint(rbox(0.9, 0.35, 0.6, 0.08, 8, 6), t.trim), [0, 0.1, s * (span / 2 - 0.4)]))
     ])))
     this.bridge.position.set(cx, railY, cz)
     this.trolley = new Group()

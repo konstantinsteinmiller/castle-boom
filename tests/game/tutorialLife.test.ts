@@ -702,3 +702,83 @@ describe('the spy cams show themselves on the way on', () => {
     L.dispose()
   })
 })
+
+// (Owner, 2026-12-27; playtest 2026-12-25) The Charge room lost most players,
+// one of them busy with its spy cam in a finished room: its drones down, the
+// cam flies ahead through the open door and pulls him along.
+describe('the Charge room\'s spy cam leads the way on', () => {
+  const { camLeadPath, CAM_LEAD_ROOM, CAM_LEAD_Y } = life
+  const room = plan.path[CAM_LEAD_ROOM]!
+  const next = plan.path[CAM_LEAD_ROOM + 1]!
+  const gate = plan.gates.find(g => g.room === room)!
+
+  it('its stops: before the door, in it, and inside the next room, in a clear line', () => {
+    expect(gate.steps).toContain('charge')
+    const p = camLeadPath(nav, map, plan.path, CAM_LEAD_ROOM)
+    expect(p).toHaveLength(3)
+    const d = map.doors[gate.door]!
+    expect(p[1]).toEqual([(d.i + 0.5) * CELL, (d.j + 0.5) * CELL])
+    expect(roomOf(...p[2]!)).toBe(next)
+    for (let k = 1; k < p.length; k++) {
+      for (let s = 0; s <= 1; s += 0.05) {
+        const x = p[k - 1]![0] + (p[k]![0] - p[k - 1]![0]) * s
+        const z = p[k - 1]![1] + (p[k]![1] - p[k - 1]![1]) * s
+        expect(map.cell[Math.floor(z / CELL) * map.w + Math.floor(x / CELL)], `${k} ${s.toFixed(2)}`).not.toBe(0)
+      }
+    }
+    // Under the lintel, its rotor too.
+    expect(CAM_LEAD_Y + 0.6).toBeLessThan(WALL_H - 1.25)
+  })
+
+  it('stays while a drone is up; then out through the door, waits for him, and hangs there to be shot', () => {
+    const { h, enemies, calls } = host()
+    const L = new TutorialLife(h, plan.path, false)
+    const r = map.rooms[room]!
+    h.player.x = (r.x0 + r.w / 2) * CELL
+    h.player.z = (r.z0 + r.h / 2) * CELL
+    L.update(0.016, true)
+    const cam = enemies.find(e => e.spyCam && e.room === room)!
+    const p = camLeadPath(nav, map, plan.path, CAM_LEAD_ROOM)
+    L.onGatePassed(gate.room, gate.steps, gate.door)
+    const drone = enemies.find(e => e.bonus)!
+    const run = (s: number) => { for (let t = 0; t < s; t += 0.05) L.update(0.05, true) }
+    run(3)
+    expect(roomOf(cam.x, cam.z)).not.toBe(next)
+    drone.state = 'dead'
+    let through = 0
+    for (let t = 0; t < 8; t += 0.05) {
+      L.update(0.05, true)
+      if (Math.hypot(cam.x - p[1]![0], cam.z - p[1]![1]) < 0.6) through = (cam.floor ?? 0) + cam.def.fly
+    }
+    expect(through).toBeCloseTo(CAM_LEAD_Y, 1)
+    expect(Math.hypot(cam.x - p[2]![0], cam.z - p[2]![1])).toBeLessThan(0.1)
+    // Inside its leash, all of it (the game clamps a machine to it).
+    const l = cam.leash!
+    expect(cam.x >= l[0] && cam.x <= l[2] && cam.z >= l[1] && cam.z <= l[3]).toBe(true)
+    // He follows, staring at it: it holds still.
+    h.player.x = p[1]![0]
+    h.player.z = p[1]![1]
+    h.player.yaw = Math.atan2(-(cam.x - h.player.x), -(cam.z - h.player.z))
+    run(20)
+    expect(Math.hypot(cam.x - p[2]![0], cam.z - p[2]![1])).toBeLessThan(0.1)
+    cam.state = 'dead'
+    L.onKill(cam)
+    expect(calls.toasts).toContain('walk.spyCam')
+    L.dispose()
+  })
+
+  it('does not set off for a player who has gone on already', () => {
+    const { h, enemies } = host()
+    const L = new TutorialLife(h, plan.path, false)
+    const n = map.rooms[next]!
+    h.player.x = (n.x0 + n.w / 2) * CELL
+    h.player.z = (n.z0 + n.h / 2) * CELL
+    L.update(0.016, true)
+    const cam = enemies.find(e => e.spyCam && e.room === room)!
+    L.onGatePassed(gate.room, gate.steps, gate.door)
+    enemies.find(e => e.bonus)!.state = 'dead'
+    for (let t = 0; t < 2; t += 0.05) L.update(0.05, true)
+    expect(roomOf(cam.x, cam.z)).not.toBe(next)
+    L.dispose()
+  })
+})

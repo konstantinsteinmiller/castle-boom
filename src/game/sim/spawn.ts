@@ -145,6 +145,9 @@ const TEACH_DIST = 8
 /** The tutorial's machines take this much more to bring down (#165): at the
  *  plain level-1 figure they fell before they could put up any fight. */
 export const TUTORIAL_HP_MUL = 1.33
+/** The Store room's Bulwark, the first one ever met: a quarter less health
+ *  (owner, 2026-12-27: quite a challenge for a first-time player). */
+export const FIRST_BULWARK_HP = 0.75
 
 /**
  * The tutorial's cast, scripted rather than rolled (see `walkthrough.ts`):

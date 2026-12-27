@@ -299,17 +299,18 @@ const statRows = computed(() => {
 .p-role
   margin-top: 3px
   font-family: var(--font-ui)
-  font-size: clamp(10px, 2.3vmin, 13px)
+  font-size: max(var(--type-min), clamp(10px, 2.3vmin, 13px))
   line-height: 1.15
   color: var(--ui-cyan-hi)
 .attr-cta
+  min-height: var(--tap)
   padding: 10px 14px
   color: var(--ui-gold-hi)
   font-family: var(--font-ui)
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 28%), 0.55rem, var(--ui-edge), false)
   animation: cta 1.2s ease-in-out infinite
 .wslots
@@ -320,11 +321,12 @@ const statRows = computed(() => {
   display: flex
   align-items: center
   gap: 8px
+  min-height: var(--tap)
   padding: 8px 12px
   color: var(--ui-text)
   font-family: var(--font-ui)
   font-weight: 700
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   +tech-plate(var(--wc, var(--ui-slate)), tech-fill(var(--wc, var(--ui-slate)), 14%), 0.5rem, var(--ui-edge), false)
   &.on
     --plate-edge: var(--ui-gold)
@@ -358,14 +360,14 @@ const statRows = computed(() => {
   &.eq
     background: linear-gradient(90deg, color-mix(in srgb, var(--wc) 22%, transparent), rgba(7, 13, 28, 0.55))
 .wr-name
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
 .wr-rank
   font-weight: 700
-  font-size: clamp(9px, 2vmin, 11px)
+  font-size: max(var(--type-min), clamp(9px, 2vmin, 11px))
   color: var(--ui-gold)
 .wr-desc
   grid-column: 2 / 4
-  font-size: clamp(10px, 2.2vmin, 12px)
+  font-size: max(var(--type-min), clamp(10px, 2.2vmin, 12px))
   color: var(--ui-dim)
 // Six tiles always share the card's width: `minmax(0, 1fr)` lets a column
 // shrink below its content's size (plain `1fr` cannot, and the sixth tile ran
@@ -414,7 +416,7 @@ const statRows = computed(() => {
   right: 2px
   bottom: 1px
   font-weight: 700
-  font-size: 9px
+  font-size: max(var(--type-min), 9px)
 .s-new
   position: absolute
   right: -5px
@@ -424,7 +426,7 @@ const statRows = computed(() => {
   border-radius: 50%
   background: var(--ui-danger)
   border: 2px solid var(--ui-ink)
-  font-size: 9px
+  font-size: max(var(--type-min), 9px)
   line-height: 12px
 .cols
   display: flex
@@ -439,13 +441,14 @@ const statRows = computed(() => {
   display: flex
   align-items: center
   gap: 8px
+  min-height: calc(var(--tap) - 4px)
   padding: 7px 10px
   border-inline-start: var(--ui-rim-w) solid var(--rc)
   background: rgba(7, 13, 28, 0.55)
   color: var(--ui-text)
   text-align: left
   font-family: var(--font-ui)
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   &.sel
     background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 28%, transparent), rgba(7, 13, 28, 0.55))
 .r-name
@@ -459,10 +462,10 @@ const statRows = computed(() => {
   color: var(--ui-gold)
 .r-meta
   font-weight: 700
-  font-size: 0.75em
+  font-size: max(var(--type-min), 0.75em)
   color: var(--ui-cyan-hi)
 .r-tag
-  font-size: 0.75em
+  font-size: max(var(--type-min), 0.75em)
   color: var(--ui-ok)
 .r-better
   display: inline-flex
@@ -470,13 +473,13 @@ const statRows = computed(() => {
   height: 1.1em
   color: var(--ui-ok)
 .r-new
-  font-size: 0.7em
+  font-size: max(var(--type-min), 0.7em)
   padding: 1px 6px
   font-weight: 700
   +tech-plate(var(--ui-danger), tech-fill(var(--ui-danger), 55%), 0.25rem, 1px, false)
 .empty-note
   color: #7f8ba3
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
 .detail-col
   flex: 1
   min-width: 0
@@ -486,14 +489,14 @@ const statRows = computed(() => {
   flex-wrap: wrap
 .btn
   flex: 1
-  min-height: 2.5rem
+  min-height: max(2.5rem, var(--tap))
   padding: 8px 12px
   color: var(--ui-text)
   font-family: var(--font-ui)
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   +tech-plate(var(--ui-cyan), tech-fill(var(--ui-cyan), 26%), 0.5rem)
   &:active
     transform: translateY(2px)
@@ -531,7 +534,7 @@ const statRows = computed(() => {
   justify-content: space-between
   align-items: baseline
   gap: 8px
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
 .k
   color: var(--ui-dim)
 .vals
@@ -557,7 +560,7 @@ const statRows = computed(() => {
 [dir="rtl"] .arrow
   transform: scaleX(-1)
 .d
-  font-size: 0.82em
+  font-size: max(var(--type-min), 0.82em)
   font-weight: 700
   padding: 0 0.4em
   border-radius: 0
@@ -587,7 +590,7 @@ const statRows = computed(() => {
   align-items: center
   gap: 6px
   padding: 8px 12px
-  font-size: clamp(12px, 2.6vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 14px))
   font-weight: 700
   +tech-plate(var(--ui-slate), tech-fill(var(--ui-slate), 20%), 0.5rem, var(--ui-edge), false)
   &.hp
@@ -623,9 +626,9 @@ const statRows = computed(() => {
     font-size: 18px
   .p-role
     margin-top: 0
-    font-size: 11px
+    font-size: max(var(--type-min), 11px)
   .slots
-    grid-template-columns: repeat(6, minmax(0, 46px))
+    grid-template-columns: repeat(6, minmax(0, max(46px, var(--tap))))
   // Half a narrow column: the name gets the row's whole first line (the
   // level and the equipped tag beside it squeezed it to "Stan…"), the level
   // and the tag go under it.

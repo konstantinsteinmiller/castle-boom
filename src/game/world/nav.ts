@@ -374,6 +374,28 @@ const terrainLinks = (map: MapData): Map<number, number[]> => {
     const b = beside(lf.bx, lf.by, lf.bz)
     for (const ka of a) for (const kb of b) { add(ka, kb); add(kb, ka) }
   }
+  // A bridge of light spans open air: from the floor at one end of it to the
+  // floor at the other, dark or lit (the way on leads over it all the same).
+  for (const br of t.neon ?? []) {
+    const ends = (di: number, dj: number): number[] => {
+      const out: number[] = []
+      const [i0, i1] = di ? [di < 0 ? br.i - 1 : br.i + br.w, di < 0 ? br.i - 1 : br.i + br.w] : [br.i, br.i + br.w - 1]
+      const [j0, j1] = dj ? [dj < 0 ? br.j - 1 : br.j + br.d, dj < 0 ? br.j - 1 : br.j + br.d] : [br.j, br.j + br.d - 1]
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          if (i < 0 || j < 0 || i >= W || j >= map.h) continue
+          const k = j * W + i
+          if (map.cell[k] !== Cell.Void && !t.pit[k] && Math.abs(edgeHeight(map, i, j, -di, -dj) - br.y) < 0.3) out.push(k)
+        }
+      }
+      return out
+    }
+    for (const [di, dj] of [[1, 0], [0, 1]] as const) {
+      const a = ends(-di, -dj)
+      const b = ends(di, dj)
+      for (const ka of a) for (const kb of b) { add(ka, kb); add(kb, ka) }
+    }
+  }
   // The level's own one-way hops (a dash leap over a gap, a rail ride):
   // what no floor, ladder or lift tells the search (`Terrain.links`).
   for (const l of t.links ?? []) add(l.from[1] * W + l.from[0], l.to[1] * W + l.to[0])

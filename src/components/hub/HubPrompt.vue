@@ -133,7 +133,7 @@ const act = (): void => currentHub()?.interact()
   left: 50%
   bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 4vh, 34px))
   transform: translateX(-50%)
-  zoom: var(--ui-scale, 1)
+  +ui-zoom
   display: flex
   flex-direction: column
   align-items: stretch
@@ -150,7 +150,7 @@ const act = (): void => currentHub()?.interact()
   max-width: 100%
   padding: 8px 16px
   color: var(--ui-ok)
-  font-size: clamp(12px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.4vmin, 14px))
   text-align: center
   +tech-plate(var(--ui-ok), tech-fill(var(--ui-ok), 14%), 0.5rem, var(--ui-edge), false)
 .card
@@ -162,20 +162,20 @@ const act = (): void => currentHub()?.interact()
   gap: 6px
   padding: 6px 16px
   color: var(--ui-ok)
-  font-size: clamp(12px, 2.4vmin, 14px)
+  font-size: max(var(--type-min), clamp(12px, 2.4vmin, 14px))
   +tech-plate(var(--ui-ok), tech-fill(var(--ui-ok), 14%), 0.5rem, var(--ui-edge), false)
   &.offer
     --plate-edge: var(--ui-cyan)
     --plate-fill: #{tech-fill(var(--ui-cyan), 26%)}
     color: var(--ui-cyan-hi)
     font-weight: 700
-    font-size: 12px
+    font-size: max(var(--type-min), 12px)
     cursor: pointer
     &:disabled
       filter: grayscale(0.8) brightness(0.7)
   .g-name
     font-family: var(--font-ui)
-    font-size: clamp(12px, 2.4vmin, 14px)
+    font-size: max(var(--type-min), clamp(12px, 2.4vmin, 14px))
 .g-ico
   width: 18px
   height: 18px
@@ -186,7 +186,7 @@ const act = (): void => currentHub()?.interact()
   align-items: center
   gap: 8px
   padding: 8px 18px
-  font-size: clamp(13px, 2.6vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.6vmin, 16px))
   +tech-plate(var(--ui-danger), tech-fill(var(--ui-danger), 24%), 0.55rem, var(--ui-edge), false)
 .l-ico
   width: 18px
@@ -202,14 +202,14 @@ const act = (): void => currentHub()?.interact()
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(14px, 2.8vmin, 18px)
+  font-size: max(var(--type-min), clamp(14px, 2.8vmin, 18px))
   +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 28%), 0.6rem)
   filter: drop-shadow(0 0 0.5em rgba(255, 205, 0, 0.35))
   cursor: pointer
   &:active
     transform: translateY(2px)
 .k
-  font-size: 0.9em
+  font-size: max(var(--type-min), 0.9em)
 .a-place
   opacity: 0.85
 .prompt-enter-active, .prompt-leave-active

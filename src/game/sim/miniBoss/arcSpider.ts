@@ -26,7 +26,7 @@ import { pushHud } from '../../state/hud'
  *    pylons drop in, the lines between them flicker on the floor for
  *    ARC_WARN — then the lightning is live along them for ARC_LIVE, and
  *    the pylons sink away.
- *  - WEB SPIT (orange: block it). It sinks low, fangs wide, the coil pumping
+ *  - WEB SPIT (red: out of the rings). It sinks low, fangs wide, the coil pumping
  *    (WEB_TELE), rings on the floor where the blobs will land (on Flux and
  *    beside him); then it spits them in an arc. Each leaves a web for
  *    WEB_LIFE that slows Flux to WEB_SLOW while he stands in it.
@@ -201,7 +201,8 @@ export const beginSpider = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: R
     m.up = false
     m.volt?.hidePylons()
   }
-  e.teleRed = a !== 'web'
+  // (The web is an area too: no perfect block catches it)
+  e.teleRed = true
   const tempo = m.phase2 ? 0.88 : 1
   const px = w.player.x
   const pz = w.player.z

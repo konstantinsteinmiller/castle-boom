@@ -167,6 +167,24 @@ describe('Event-Analysis 2.3.1 rows', () => {
 // Playtests 2026-12-16: every `lesson` and `dwell` row of 2.5.1 carried three
 // digit runs (`r0-done-0-5s`) and the SDK dropped all of them (534 errors in a
 // day). Every row the recorder can send must pass the SDK's own check.
+describe('the mouse taken from play, and clicked back in (2026-12-25)', async () => {
+  const { syncGameplayLifecycle } = await import('@/use/useGameplayLifecycle')
+  it('a row the moment it is released, one when it is back, and how long it was away', () => {
+    syncGameplayLifecycle(true)
+    log.mouseBack(500) // never released: the first capture of a mission
+    expect(measured).toEqual([])
+    log.mouseReleased(1000)
+    log.mouseReleased(1500) // still out: one row
+    expect(measured).toEqual(['mouse|released|start', 'mouse|released|complete'])
+    log.mouseBack(6000)
+    expect(measured).toContain('mouse|clicked-back-in|complete')
+    expect(measured).toContain('mouse-away|u10s|complete')
+    log.mouseBack(9000)
+    expect(measured.filter(m => m === 'mouse|clicked-back-in|start')).toHaveLength(1)
+    syncGameplayLifecycle(false)
+  })
+})
+
 describe('every row passes PokiSDK.measure\'s check (at most 2 numbers, allowed characters)', async () => {
   const { measureProblem } = await vi.importActual<typeof import('@/utils/pokiPlugin')>('@/utils/pokiPlugin')
   const { SECTORS } = await import('@/game/data/regions')
@@ -201,7 +219,7 @@ describe('every row passes PokiSDK.measure\'s check (at most 2 numbers, allowed 
             log.playerDown('boss', room, room * 10)
           }
           for (const k of ['free', 'retry', 'tank', 'ad', 'retreat'] as const) log.defeatChoice(k)
-          log.spyCam(5); log.slideShieldLifted(); log.bossGuard('gel'); log.tutorialSweep(true); log.tutorialSweep(false)
+          log.spyCam(5); log.slideShieldLifted(); log.bossGuard('gel'); for (const s of SECONDS) { log.mouseReleased(0); log.mouseBack(s * 1000) } log.tutorialSweep(true); log.tutorialSweep(false)
           log.breakBefore(sector.id)
           for (const s of SECONDS) log.missionEnd('clear', s * 3, 3, 7)
           log.missionEnd('quit', 5000, 0, 4)

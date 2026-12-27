@@ -59,6 +59,8 @@ let observer: ResizeObserver | null = null
  *  frame and is pulled down by this much (see `--fmodal-header-dip`), so the
  *  content must clear exactly that plus a small breathing gap. */
 const HEADER_DIP_RATIO = 0.55
+/** A title longer than this (letters) is set smaller: it stays on one line. */
+const LONG_TITLE = 20
 
 const measureHeader = (): void => {
   const el = headerRef.value
@@ -243,21 +245,23 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
               :options="tabs"
               @update:model-value="handleTabChange"
             )
-            div.f-modal__ribbon(v-else-if="title")
+            div.f-modal__ribbon(v-else-if="title" :class="{ 'f-modal__ribbon--long': title.length > LONG_TITLE, 'f-modal__ribbon--beside': isClosable }")
               span.f-modal__ribbon-body
                 span.f-modal__ribbon-text {{ title }}
 
-          //- Frame: a tech plate. Its clip-path would cut off the close button
-          //- that overhangs the corner, so the button sits beside it, on the wrap.
-          div.f-modal__frame-wrap
+          //- The close button on the frame's corner, on a rail of no height
+          //- between header and frame: in front of both. (On the frame's own
+          //- wrap it lay under a title as wide as the frame: playtest 3.0.2.)
+          div.f-modal__close-rail(v-if="isClosable")
             button.f-modal__close(
-              v-if="isClosable"
               type="button"
               :aria-label="t('close')"
               @click="close"
             )
               span.f-modal__close-body
                 GameIcon.f-modal__close-icon(name="close")
+          //- Frame: a tech plate.
+          div.f-modal__frame-wrap
             div.f-modal__frame
               //- Scrollable content. Top padding is the MEASURED header
               //- overhang plus a gap — never a guess.
@@ -314,7 +318,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
 .f-modal__container
   position: relative
   // Smaller on a small screen, the whole modal at once (`use/useUiScale.ts`).
-  zoom: var(--ui-scale, 1)
+  +ui-zoom
   display: flex
   flex-direction: column
   flex: 0 1 auto
@@ -368,6 +372,10 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   max-width: 100%
   filter: drop-shadow(0 0 0.5em color-mix(in srgb, var(--ui-gold) 40%, transparent))
 
+.f-modal__ribbon--beside
+  // Never as far as the close button on the corner, whatever the language
+  max-width: calc(100% - 2 * clamp(2.1rem, 8.5vw, 2.75rem))
+
 .f-modal__ribbon-body
   position: relative
   display: flex
@@ -386,7 +394,14 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   text-align: center
   font-size: clamp(0.95rem, 4.4vw, 1.85rem)
   line-height: 1.15
+  text-wrap: balance
   text-shadow: var(--ui-text-outline)
+.f-modal__ribbon--long
+  .f-modal__ribbon-text
+    letter-spacing: 0.04em
+    font-size: clamp(0.85rem, 3.6vw, 1.3rem)
+  .f-modal__ribbon-body
+    padding-inline: clamp(0.9rem, 4vw, 1.75rem)
 
 .f-modal__frame-wrap
   position: relative
@@ -433,11 +448,15 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   &:empty
     display: none
 
+.f-modal__close-rail
+  position: relative
+  z-index: 30
+  flex: none
+  height: 0
 .f-modal__close
   position: absolute
   top: 0
   right: 0
-  z-index: 30
   // Overhang the frame corner, scaled with the viewport so it never collides
   // with the content on a small screen.
   translate: 28% -34%
@@ -459,11 +478,16 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   &::after
     content: ''
     position: absolute
-    inset: -0.4rem
+    inset: min(-0.4rem, calc((100% - var(--tap)) / 2))
 
   &:active .f-modal__close-body
     translate: 0 0.12rem
     scale: 0.92
+
+// An upright phone: the frame is as wide as the screen, the button stays on it.
+@media (max-width: 480px)
+  .f-modal__close
+    translate: 4% -40%
 
 .f-modal__close-body
   pointer-events: none
@@ -498,5 +522,5 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
     max-width: min(46rem, 98vw)
 
   .f-modal__ribbon-text
-    font-size: clamp(0.85rem, 3.4vh, 1.2rem)
+    font-size: max(1.15 * var(--type-min), clamp(0.85rem, 3.4vh, 1.2rem))
 </style>

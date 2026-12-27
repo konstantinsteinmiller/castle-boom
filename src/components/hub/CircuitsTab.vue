@@ -126,14 +126,14 @@ const respec = () => {
   display: flex
   gap: 6px
 .board-btn
-  min-height: 2.5rem
+  min-height: max(2.5rem, var(--tap))
   padding: 6px 14px
   color: var(--ui-text)
   font-family: var(--font-ui)
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   opacity: 0.75
   +tech-plate(var(--ui-slate), tech-fill(var(--ui-slate), 20%), 0.5rem, var(--ui-edge), false)
   &.buster
@@ -155,7 +155,7 @@ const respec = () => {
   padding: 4px 12px
   font-weight: 700
   +tech-plate(var(--ui-cyan), tech-fill(var(--ui-cyan), 12%), 0.4rem, var(--ui-edge), false)
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   &.has
     color: var(--ui-cyan-hi)
     animation: chip-glow 1.2s ease-in-out infinite
@@ -270,26 +270,26 @@ const respec = () => {
   flex-direction: column
   gap: 6px
 .d-name
-  font-size: clamp(15px, 3.2vmin, 19px)
+  font-size: max(var(--type-min), clamp(15px, 3.2vmin, 19px))
 .d-rank
   font-weight: 700
-  font-size: clamp(10px, 2.2vmin, 12px)
+  font-size: max(var(--type-min), clamp(10px, 2.2vmin, 12px))
   color: var(--ui-cyan-hi)
 .d-desc
-  font-size: clamp(12px, 2.6vmin, 15px)
+  font-size: max(var(--type-min), clamp(12px, 2.6vmin, 15px))
   color: var(--ui-text)
   line-height: 1.3
 .d-req
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
   color: #ff9a8a
 .install, .respec
-  min-height: 2.5rem
+  min-height: max(2.5rem, var(--tap))
   padding: 8px 14px
   font-family: var(--font-ui)
   font-weight: 700
   text-transform: uppercase
   letter-spacing: 0.05em
-  font-size: clamp(13px, 2.8vmin, 16px)
+  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
   +tech-plate(var(--ui-cyan), tech-fill(var(--ui-cyan), 26%), 0.55rem)
   &:disabled
     filter: grayscale(0.8) brightness(0.7)
@@ -304,7 +304,7 @@ const respec = () => {
   --plate-edge: var(--ui-slate)
   --plate-fill: #{tech-fill(var(--ui-slate), 24%)}
   color: var(--ui-slate-hi)
-  font-size: clamp(11px, 2.4vmin, 13px)
+  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 13px))
 .cost
   display: inline-flex
   align-items: center
