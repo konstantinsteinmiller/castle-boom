@@ -23,7 +23,7 @@ import type { BossId } from '../models/bosses'
 import type { Diorama } from '../models/diorama'
 import {
   buildHallShell, buildLabFront, buildSpire, buildStars, fencePost, holoEmitter, HALL_CUTS, padParts, padDisc, portalFrame, portalScreen, buildWeaponRack,
-  drum, buildForge, forgeHammer, forgeAnvil, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, PAD_R, PAD_TOP, HOLO_H, GATE_HOLO_H, HOLO_LIFT, HOLO_BOB, holoSpot,
+  drum, buildForge, forgeHammer, forgeAnvil, forgeFrame, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, PAD_R, PAD_TOP, HOLO_H, GATE_HOLO_H, HOLO_LIFT, HOLO_BOB, holoSpot,
   C, type Parts
 } from '../models/hubHall'
 import { THEMES, type SectorId } from '../world/themes'
@@ -34,6 +34,7 @@ import { Particles } from '../fx/particles'
 import { makeBlobShadow } from '../fx/markers'
 import { TRAIL_VERT, TRAIL_FRAG, TRAIL_MAX, TRAIL_STRIDE, createTrailPath, setTrailPath, layoutTrail } from '../fx/objectiveTrail'
 import { tickHud, hud } from '../state/hud'
+import { ForgeFire } from '../fx/forgeFire'
 import { HoloMaterial, setHoloTime } from '../fx/holoMaterial'
 import { hubUi, hubMarks, hubDialog, resetHubUi } from '../state/hubUi'
 import {
@@ -307,6 +308,8 @@ export class HubMode implements GameMode {
   /** Only in the lab: seen from the hall through its door alone. */
   private readonly inLab: Array<{ o: Object3D; x: number; z: number; r: number }> = []
   private hammer: ZonedMesh | null = null
+  private fire: ForgeFire | null = null
+  private readonly fireAt = new Vector3()
   private hammerT = 0
   private readonly anvilAt = new Vector3()
   // First person in the hall: 0 the chase camera, 1 his eyes, and his arm
@@ -562,6 +565,12 @@ export class HubMode implements GameMode {
       this.hammer.rotation.y = p.side > 0 ? Math.PI : 0
       this.anvilAt.set(...forgeAnvil(p.side as -1 | 1, p.z))
       s.add(this.hammer)
+      this.fire = new ForgeFire()
+      const hearth = forgeFrame(p.side as -1 | 1, p.z)
+      this.fire.mesh.position.set(...hearth.at)
+      this.fire.mesh.rotation.y = hearth.turn
+      this.fireAt.set(...hearth.fire)
+      s.add(this.fire.mesh)
     } else if (p.id === 'circuits') {
       add(buildChipLab(p.side as -1 | 1, p.z))
       this.chip = new Mesh(this.ownGeo(chipLattice()), this.own(new HoloMaterial('#3cff9a', 0.9)))
@@ -1079,6 +1088,7 @@ export class HubMode implements GameMode {
         if (d < 11 && hubTab.value === 'missions') sfx('tink', 0, Math.max(0.15, 1 - d / 11) * 0.7)
       }
     }
+    if (this.fire?.mesh.visible) this.fire.update(dt)
     if (this.chip) {
       this.chip.rotation.y += dt * 0.7
       this.chip.position.y = 1.75 + Math.sin(this.t * 1.3) * 0.06
@@ -1202,13 +1212,17 @@ export class HubMode implements GameMode {
       if (sl.holo) sl.holo.visible = seen(sl.holo.position.x, sl.holo.position.z, HOLO_SIGHT)
       // Its lights, in the colours of its state
       const c = sl.state === 'cleared' ? CLEARED : sl.color
-      this.lightMat.set(sl.pool, _c.set(sl.state === 'locked' && sl.poi.kind !== 'station' ? '#ff2d3f' : c), sl.poolK)
+      this.lightMat.set(sl.pool, _c.set(sl.state === 'locked' && sl.poi.kind !== 'station' ? '#ff2d3f' : c), sl.poolK * (sl.poi.id === 'workshop' ? this.fire?.flick ?? 1 : 1))
       if (sl.beam >= 0) this.lightMat.set(sl.beam, _c.set(c), sl.beamK)
     }
     for (const m of [this.chip, this.cup]) if (m) m.visible = seen(m.position.x, m.position.z, 0.6)
     if (this.hammer) {
       this.hammer.show(null)
       this.hammer.visible = seen(this.anvilAt.x, this.anvilAt.z, 1.6) && this.inView(this.anvilAt.x, 1.5, this.anvilAt.z, 2.2)
+    }
+    if (this.fire) {
+      const { x, y, z } = this.fireAt
+      this.fire.mesh.visible = seen(x, z, 0.6) && this.inView(x, y, z, 0.9)
     }
     for (const g of this.gateLeaves) {
       g.show(null)
@@ -1533,6 +1547,7 @@ export class HubMode implements GameMode {
     this.lockWant = false
     boardClosed()
     this.fx.dispose()
+    this.fire?.dispose()
     this.trail.dispose()
     for (const o of this.owned) {
       if ('geo' in o) o.geo.dispose()

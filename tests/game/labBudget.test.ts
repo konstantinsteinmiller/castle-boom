@@ -17,23 +17,51 @@ import {
   buildChipLab, buildForge, buildGate, buildHallShell, buildHoloTable, buildLabFront, buildRecords, buildSpire, buildStars, buildTrophies,
   buildWeaponRack, HALL_CUTS, holoSpot, padDisc, padParts, portalFrame, portalScreen
 } from '@/game/models/hubHall'
+import { ForgeFire } from '@/game/fx/forgeFire'
 import { buildDiorama } from '@/game/models/diorama'
 import { labParts } from '@/game/models/labSet'
+import { teleporterParts } from '@/game/models/props'
+import { stillCapsule } from '@/game/models/stasis'
+import { THEMES } from '@/game/world/themes'
 import { SkinBuilder } from '@/game/models/labSkin'
 import { canSee } from '@/game/sim/hubSight'
 import { HALL_HALF, POIS, POI_BY_ID, ROWS, TABLE_Z, TROPHY_SPOT, rayHit, rowZ, WALLS } from '@/game/world/hubLayout'
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.attributes.position!.count) / 3
 
-const wholeLab = () => {
+/** Faces whose corners run the other way round than their normals say: the
+ *  renderer drops them, and the piece vanishes from the one side it is seen. */
+const flipped = (g: BufferGeometry): string[] => {
+  const [p, n, ix] = [g.attributes.position!, g.attributes.normal, g.index]
+  if (!n) return []
+  const v = [0, 1, 2].map(() => new Vector3())
+  const out: string[] = []
+  const [e, f, m, q] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
+  for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
+    const k = [0, 1, 2].map(j => (ix ? ix.getX(i + j) : i + j))
+    k.forEach((a, j) => v[j]!.fromBufferAttribute(p, a))
+    f.crossVectors(e.subVectors(v[1]!, v[0]!), q.subVectors(v[2]!, v[0]!))
+    if (f.length() < 1e-7) continue
+    m.set(0, 0, 0)
+    for (const a of k) m.add(q.fromBufferAttribute(n, a))
+    if (f.normalize().dot(m.normalize()) < -0.1) out.push(v[0]!.toArray().map(x => x.toFixed(2)).join(','))
+  }
+  return out
+}
+
+const standing = () => {
   const lit = Array.from({ length: 10 }, () => '#ffc21a')
-  const s = new SkinBuilder(HALL_CUTS)
-  for (const p of [
+  return [
     labParts().parts, buildHallShell(), buildLabFront(), buildHoloTable(), buildGate(),
     buildWeaponRack(POI_BY_ID.hero.side as -1, POI_BY_ID.hero.z, lit), buildForge(POI_BY_ID.workshop.side as 1, POI_BY_ID.workshop.z),
     buildChipLab(POI_BY_ID.circuits.side as -1, POI_BY_ID.circuits.z), buildRecords(POI_BY_ID.records.side as 1, POI_BY_ID.records.z, true),
     buildTrophies(TROPHY_SPOT.side, TROPHY_SPOT.z, lit)
-  ]) s.parts(p)
+  ]
+}
+
+const wholeLab = () => {
+  const s = new SkinBuilder(HALL_CUTS)
+  for (const p of standing()) s.parts(p)
   for (const p of POIS) {
     if (p.kind === 'station') continue
     s.parts(padParts(p.x, p.z, p.kind === 'job')).slot(0, padDisc().translate(p.x, 0.34, p.z))
@@ -48,6 +76,36 @@ describe('the lab in one mesh', () => {
   it('all that stands still, in under 50,000 triangles', () => {
     expect(lab.shown).toBeGreaterThan(15000)
     expect(lab.shown).toBeLessThan(50000)
+  })
+
+  it('no face turned away from the side it is made for (the roof arches had no underside)', () => {
+    const all = [...standing(), teleporterParts(THEMES.scrapyard), stillCapsule(true), stillCapsule(false), padParts(0, 0, false), padParts(0, 0, true), portalFrame(1, 0)]
+    const bad = all.flatMap((p, k) => (['plain', 'toon', 'glow'] as const).flatMap(kind =>
+      ((p as { plain?: BufferGeometry[]; toon: BufferGeometry[]; glow: BufferGeometry[] })[kind] ?? []).flatMap((g, i) => {
+        const f = flipped(g)
+        return f.length ? [`${k} ${kind} ${i}: ${f.length} of ${tris(g)} at ${f[0]}`] : []
+      })))
+    expect(bad).toEqual([])
+    expect(buildSpire().flatMap(flipped)).toEqual([])
+    // Every star shows its face to who stands in the hall
+    const p = buildStars().attributes.position!
+    const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()]
+    const eye = new Vector3(0, 2, 40)
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i)
+      const face = b.fromBufferAttribute(p, i + 1).sub(a).cross(c.fromBufferAttribute(p, i + 2).sub(a))
+      expect(face.dot(c.copy(eye).sub(a))).toBeGreaterThan(0)
+    }
+  })
+
+  it('the forge burns: a dozen triangles in the hearth, and its light flickers', () => {
+    const f = new ForgeFire()
+    expect(tris(f.mesh.geometry)).toBeLessThanOrEqual(12)
+    const seen = Array.from({ length: 40 }, () => { f.update(0.05); return f.flick })
+    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.15)
+    expect(Math.min(...seen)).toBeGreaterThan(0.7)
+    expect(Math.max(...seen)).toBeLessThan(1.3)
+    f.dispose()
   })
 
   it('draws a run of rooms: less of it from inside the hall, all of it without a view', () => {

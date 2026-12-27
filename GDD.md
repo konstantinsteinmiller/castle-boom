@@ -1351,7 +1351,7 @@ there.
 
 Three stations are read at a glance by what stands there. The armory: ten lit bays, a copied arm cannon in
 each (a dark one waits for its Master), Flux's kit on a stand, a gear locker. The forge: a brick hearth with a
-fire in its arched mouth, an anvil under a lever hammer that really strikes, a quenching trough, tools on a rail.
+living fire in its arched mouth, an anvil under a lever hammer that really strikes, a quenching trough, tools on a rail.
 The chip lab: a bench with a circuit board, a soldering robot arm, a server rack, the chip's plan on a screen.
 
 The armory is open from the start. The forge opens after the first level, the chip lab once

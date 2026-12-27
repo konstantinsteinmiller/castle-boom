@@ -1258,3 +1258,5 @@ pasted image.)
 - 03:38 when your done commit and push
 - 03:57 /btw what is the estimated time left
 - 03:59 the valley hologram does not need to be detailed at all, nobody looks at it outside of the debriefing, so it must only be a very rough shape, max 3-5k triangles and one mesh and max 1 draw call, as everybody directly walks away from it after landing in the lab and turning around.
+- 04:54 the archway in the lab is not too optimized and disappears when standing right below it[Image #62].
+- 04:55 that fire should be animated and not fake[Image #63], doesnt need to be high res.

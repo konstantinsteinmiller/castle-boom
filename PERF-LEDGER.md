@@ -1535,3 +1535,6 @@ A second weak run gave no result. Not measured on a real phone.
 - What is left of the 94 K: the one mesh 47 K, Flux 20 K with ink, Gauss 7.6 K, the pup 7 K, the valley 3.3 K, Pip 3 K.
 - Guards: `labBudget.test.ts` (the set under 50 K, the valley under 5 K, the sight rule against the walls), `hubHall.test.ts`
   (no coplanar faces, now the lab itself too). Frame time not measured on a phone.
+- Afterwards (owner's picture): the roof arches' undersides and all stars were wound the wrong way round and never drawn.
+  Turned round, no triangle more; `labBudget.test.ts` now compares every face with the way it should point. The forge's fire
+  is a shader of its own (`fx/forgeFire.ts`, 12 triangles, one draw while the forge is in view; the static flames are gone).

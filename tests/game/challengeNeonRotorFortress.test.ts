@@ -618,9 +618,14 @@ describe('the Saw Gyro', () => {
   })
 
   it('does all three, never one twice running', () => {
-    const r = fight(SAW_GYRO as MiniBossSpec, 90)
-    for (const a of ['ricochet', 'blades', 'whirl']) expect(r.acts).toContain(a)
-    for (let k = 1; k < r.acts.length; k++) expect(r.acts[k]).not.toBe(r.acts[k - 1])
+    // (It rolls real dice: a dozen attacks can leave one out, so up to three fights)
+    const seen = new Set<string>()
+    for (let n = 0; n < 3 && seen.size < 3; n++) {
+      const r = fight(SAW_GYRO as MiniBossSpec, 90)
+      for (const a of r.acts) seen.add(a)
+      for (let k = 1; k < r.acts.length; k++) expect(r.acts[k]).not.toBe(r.acts[k - 1])
+    }
+    expect([...seen].sort()).toEqual(['blades', 'ricochet', 'whirl'])
   })
 
   it('turns shots while it spins up and runs; a big ricochet leaves it dizzy, its core bare', () => {

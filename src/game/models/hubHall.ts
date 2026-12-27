@@ -147,7 +147,8 @@ const rib = (a: number, b: number, thick: number, wide: number): BufferGeometry 
   }
   for (let k = 0; k < RIB_SEGS; k++) {
     const [p, q] = [k * 6, k * 6 + 6]
-    for (const [i, j, flip] of [[0, 1, 0], [2, 3, 0], [4, 5, 1]] as const) {
+    // (Counter-clockwise from below for the underside, from outside for a flank)
+    for (const [i, j, flip] of [[0, 1, 1], [2, 3, 0], [4, 5, 1]] as const) {
       if (flip) idx.push(p + i, p + j, q + j, p + i, q + j, q + i)
       else idx.push(p + i, q + j, p + j, p + i, q + i, q + j)
     }
@@ -294,16 +295,16 @@ export const buildStars = (n = 300): BufferGeometry => {
   const c = new Color()
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2
-    const e = 0.14 + r() * 1.3
+    const e = Math.asin(0.14 + r() * 0.85)
     const d = 190
     const at: V3 = [Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, 40 + Math.sin(a) * Math.cos(e) * d]
     // Across and up it, seen from the middle
     const [ux, uz] = [-Math.sin(a), Math.cos(a)]
     const v: V3 = [-Math.cos(a) * Math.sin(e), Math.cos(e), -Math.sin(a) * Math.sin(e)]
-    const s = 0.5 + r() ** 3 * 0.9
+    const s = 0.42 + r() ** 3 * 0.42
     c.set(i % 9 === 0 ? '#ffe2b0' : '#cfe6ff').multiplyScalar(0.5 + r() * 0.5)
     // (Counter-clockwise from inside)
-    for (const [x, y] of [[0, 1], [0.87, -0.5], [-0.87, -0.5]] as const) {
+    for (const [x, y] of [[0, 1], [-0.87, -0.5], [0.87, -0.5]] as const) {
       pos.push(at[0] + (ux * x + v[0] * y) * s, at[1] + v[1] * y * s, at[2] + (uz * x + v[2] * y) * s)
       col.push(c.r, c.g, c.b)
     }
@@ -722,15 +723,10 @@ export const buildForge = (side: -1 | 1, z: number): Parts => inNiche(side, z, (
     const key = k === 3
     p.toon.push(block(key ? 0.26 : 0.24, key ? 0.42 : 0.28, 0.24, 0.035, key ? '#b9a48e' : k & 1 ? '#8f7f74' : '#9d8d80', [x + Math.cos(a) * 0.62, 1.22 + Math.sin(a) * 0.62, 1.53], [0, 0, a - Math.PI / 2]))
   }
-  // The fire: its glow on the back, a bed of coals, tongues of flame.
-  p.glow.push(plate(0.96, 0.9, 0.02, '#8a1e0a', [x, 1.25, 0.3], 'Z'))
-  p.glow.push(plate(0.62, 0.6, 0.02, '#d8480f', [x, 1.12, 0.36], 'Z'))
+  // The bed of coals; the fire over it burns (`fx/forgeFire.ts`).
   for (let k = 0; k < 8; k++) {
     const a = k * 2.399
     p.glow.push(xform(paint(gem8(0.13, 0.1), ['#ff5a1a', '#ff8a2a', '#c23410'][k % 3]!), [x + Math.cos(a) * 0.3, 0.87, 0.95 + Math.sin(a) * 0.32], [0.3 * k, k, 0]))
-  }
-  for (const [fx, fz, h, r, hex] of [[-0.2, 0.85, 0.5, 0.15, '#ff7a2a'], [0.18, 0.8, 0.62, 0.17, '#ff7a2a'], [0.02, 1.0, 0.72, 0.15, '#ff9a34'], [-0.02, 1.12, 0.42, 0.1, '#ffe08a'], [0.2, 1.08, 0.3, 0.08, '#ffe08a']] as const) {
-    p.glow.push(xform(paint(tapered(bcyl(r, h, r * 0.4, 5), 0.08), hex), [x + fx, 0.86 + h / 2, fz]))
   }
   p.toon.push(block(1.0, 0.1, 0.14, 0.03, C.gun, [x, 0.87, 1.5]))
   // The ash door, embers behind its slots.
@@ -793,6 +789,10 @@ export const buildForge = (side: -1 | 1, z: number): Parts => inNiche(side, z, (
 /** The forge's anvil: where its hot plate is (the hammer's strike). */
 export const forgeAnvil = (side: -1 | 1, z: number): [number, number, number] =>
   [nicheBack(side) - side * 1.75, 1.05, z + side * 0.55]
+
+/** Where the forge's fire stands (the niche's own frame), and its middle. */
+export const forgeFrame = (side: -1 | 1, z: number): { at: [number, number, number]; turn: number; fire: [number, number, number] } =>
+  ({ at: [nicheBack(side), 0, z], turn: -side * Math.PI / 2, fire: [nicheBack(side) - side * 0.9, 1.2, z - side * 0.88] })
 
 /** The lever hammer's axle: by the niche's back, in line with the anvil, at
  *  the head's own height when it rests on the plate (so the head's last
