@@ -232,6 +232,10 @@ export interface Enemy {
   leap?: import('./leap').Leap
   /** What a Twin Master keeps between ticks (`sim/twinMasters.ts`). */
   twin?: import('./twinMasters').TwinMem
+  /** Its walking speed and pause as built, the pause's share now and (a boss's)
+   *  the share of its distance it keeps: `def` is a
+   *  copy paced to the player's skill (`sim/foresight.ts`). */
+  pace?: { speed: number; cooldown: number; pause: number; band: number }
   /** Hunting the Crimson, not Flux (`sim/crimson.ts`). */
   prey?: import('./crimson').Crimson | null
   preyWorld?: World
@@ -358,6 +362,11 @@ export interface Shot {
   element: Element
   /** Special weapon id when kind === 'special'. */
   weapon: string
+  /** Fired by hand at a machine: 1 a quick shot, 2 a charged one (`onShotJudged` as it ends), `assisted` by the lock-on. */
+  judge?: 0 | 1 | 2
+  assisted?: boolean
+  /** A machine's shot that will strike Flux where he stood as it left. */
+  aimed?: boolean
   /** A Neon Blade on its way back (it turned at half its flight). */
   back?: boolean
   /** A player shot that has cleared the level's walls (#169): it flies on
@@ -463,6 +472,9 @@ export interface World {
   /** The stage's darkness now (0 lit … 1 a blackout): a Searchlight Drone
    *  sweeps faster in the dark. Absent: lit. */
   gloom?: number
+  /** What the machines know about the player: how good he is, where he is going,
+   *  how he gets away (`sim/foresight.ts`). Absent: they play as built. */
+  foresight?: import('./foresight').Foresight
   /** What a machine can read of Flux's kit: how long his charge takes. */
   stats?: { readonly chargeTimeMul: number }
   /** `worldY`: the shot is already aimed in world heights (the crate golem's

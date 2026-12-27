@@ -66,6 +66,10 @@ const _weak = { x: 0, y: 0, z: 0, r: 0 }
 export interface CombatHost extends World {
   /** A machine's shot ended on geometry (the boss arena counts these). */
   onShotBlocked?(s: Shot): void
+  /** A shot aimed at a machine (`Shot.judge`) has ended: did it strike one? */
+  onShotJudged?(charged: boolean, landed: boolean, assisted: boolean): void
+  /** What `e` sent at Flux went past him, and it would have struck him. */
+  onShotPassed?(e: Enemy): void
   /** A machine a lesson still needs takes no damage at all (the block room's
    *  Trooper until the perfect block is learned): every hit tinks off. */
   lessonShield?(e: Enemy): boolean
@@ -279,6 +283,8 @@ interface Wave {
   range: number
   dmg: number
   hit: boolean
+  /** It ran at Flux as it left. */
+  aimed?: boolean
   color: string
   source: Enemy
   /** Whose wave it is (the Grand Master throws each Master's), and how far it has run since its last bolt or burst (m). */
@@ -455,6 +461,9 @@ export class CombatSystem {
     s.weapon = ''
     s.back = false
     s.sky = false
+    s.judge = 0
+    s.assisted = false
+    s.aimed = false
     s.homePlayer = false
     s.destructible = false
     s.missile = false
@@ -605,6 +614,14 @@ export class CombatSystem {
     return s
   }
 
+  /** Whether what flies from (x, z) along (vx, vz) meets Flux where he stands now. */
+  private bearsOn(x: number, z: number, vx: number, vz: number, half = 0.75): boolean {
+    const dx = this.host.player.x - x
+    const dz = this.host.player.z - z
+    const l = Math.hypot(vx, vz) || 1
+    return dx * vx + dz * vz > 0 && Math.abs(dx * vz - dz * vx) / l < half
+  }
+
   spawnEnemyShot(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, dmg: number): Shot {
     const s = this.acquire()
     s.owner = 'enemy'
@@ -619,6 +636,7 @@ export class CombatSystem {
     s.dmg = dmg
     s.life = 3
     s.source = e
+    s.aimed = this.bearsOn(x, z, s.vx, s.vz)
     if (e.kind === 'golem') {
       // A crate golem throws a real stone, on an arc (ROCK_G in update)
       s.kind = 'rock'
@@ -642,7 +660,7 @@ export class CombatSystem {
       w = { active: false, x: 0, z: 0, dx: 0, dz: 0, speed: 0, hw: 0, travel: 0, range: 0, dmg: 0, hit: false, color, source: e }
       this.waves.push(w)
     }
-    Object.assign(w, { active: true, x, z, dx: dx / l, dz: dz / l, speed, hw, travel: 0, range, dmg, hit: false, color, source: e, as: as ?? e.bossId, beat: 0 })
+    Object.assign(w, { active: true, x, z, dx: dx / l, dz: dz / l, speed, hw, travel: 0, range, dmg, hit: false, color, source: e, as: as ?? e.bossId, beat: 0, aimed: this.bearsOn(x, z, dx, dz, hw) })
   }
 
   spawnRing(e: Enemy, x: number, z: number, speed: number, maxR: number, dmg: number, color: string): void {
@@ -663,6 +681,7 @@ export class CombatSystem {
     const h = this.host
     const s = this.spawnEnemyShot(e, x, y, z, h.player.x - x, feetOf(h) + EYE_H - 0.45 - y, h.player.z - z, speed, dmg)
     s.homePlayer = true
+    s.aimed = true
     s.destructible = true
     s.life = 5
     s.turn = 1.8
@@ -684,6 +703,7 @@ export class CombatSystem {
   fireMissile(e: Enemy, x: number, y: number, z: number, dx: number, dz: number, speed: number, turn: number, dmg: number, color: string): void {
     const s = this.spawnEnemyShot(e, x, y, z, dx, 0, dz, speed, dmg)
     s.homePlayer = true
+    s.aimed = true
     s.missile = true
     s.life = MISSILE_LIFE
     s.turn = turn
@@ -705,6 +725,7 @@ export class CombatSystem {
   fireSeeker(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, life: number, dmg: number): void {
     const s = this.spawnEnemyShot(e, x, y, z, dx, dy, dz, speed * SEEKER_POP, dmg)
     s.homePlayer = true
+    s.aimed = true
     s.missile = true
     s.seeker = speed
     s.life = life
@@ -803,7 +824,12 @@ export class CombatSystem {
       const lat = Math.abs((px - w.x) * -w.dz + (pz - w.z) * w.dx)
       if (!w.hit && Math.abs(along) < 0.7 && lat < w.hw + PLAYER_R * 0.5) {
         w.hit = true
+        w.aimed = false
         h.hitPlayer(w.source, w.dmg, { blockable: false, fromX: w.x - w.dx, fromZ: w.z - w.dz, kind: 'aoe', proj: true })
+      }
+      if (w.aimed && along < -0.7) {
+        w.aimed = false
+        h.onShotPassed?.(w.source)
       }
       if (w.travel > w.range || !hasLineOfSight(h.nav, w.x - w.dx * step, w.z - w.dz * step, w.x, w.z)) w.active = false
     }
@@ -846,6 +872,7 @@ export class CombatSystem {
     s.dmg = dmg
     s.life = dur + 0.5
     s.source = e
+    s.aimed = Math.hypot(this.host.player.x - tx, this.host.player.z - tz) < 1.9 + PLAYER_R
     s.blockable = shotBlockable(s.kind)
     this.look(s, 'shell')
     if (e.kind === 'golem') {
@@ -934,7 +961,7 @@ export class CombatSystem {
             // From the gun that lobbed it (the landing point is often Flux's
             // own feet, no direction). Not the shield's (`shotBlockable`).
             h.hitPlayer(s.source, s.dmg, { blockable: s.blockable, fromX: s.sx, fromZ: s.sz, kind: 'aoe', lob: true, floorY: ty })
-          }
+          } else if (s.aimed && s.source) h.onShotPassed?.(s.source)
           this.kill(s)
         }
         continue
@@ -1081,6 +1108,7 @@ export class CombatSystem {
           if ((o.x - s.x) ** 2 + (o.y - s.y) ** 2 + (o.z - s.z) ** 2 < rr * rr) {
             h.fx.sparks(o.x, o.y, o.z, '#d3fbff', 10, 5)
             this.kill(o)
+            s.judge = 0
             popped = true
             break
           }
@@ -1182,6 +1210,9 @@ export class CombatSystem {
             this.reflect(s)
           } else if (r !== 'miss') this.kill(s)
           else if (s.missile && h.combat.slideT > 0) loseLock(h, s)
+        } else if (s.aimed && dx * s.vx + dz * s.vz < 0) {
+          s.aimed = false
+          if (s.source) h.onShotPassed?.(s.source)
         }
       }
     }
@@ -1284,12 +1315,21 @@ export class CombatSystem {
   retireOldestPellet(): void {
     let old: Shot | null = null
     for (const s of this.shots) if (s.active && s.kind === 'pellet' && s.owner === 'player' && (!old || s.life < old.life)) old = s
-    if (old) this.kill(old)
+    if (old) {
+      old.judge = 0
+      this.kill(old)
+    }
   }
 
   private kill(s: Shot): void {
     if (s.active && s.weapon === 'drillBomb' && s.owner === 'player') this.blast(s)
     s.active = false
+    if (s.judge) {
+      const landed = s.hitIds.length > 0
+      // (What it was meant for fell to something else on the way: no miss)
+      if (landed || s.homing?.state !== 'dead') this.host.onShotJudged?.(s.judge === 2, landed, !!s.assisted)
+      s.judge = 0
+    }
     s.sprite.visible = false
     if (s.core) s.core.visible = false
     this.dropPlasma(s)

@@ -10,6 +10,7 @@ import { stone, paint, staticProp, type Rig } from '../../models/kit'
 import { figureRig } from '../../models/figureRigs'
 import { toonVC, glowVC } from '../../models/toon'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, inCone, teleRing, near, ease, angDiff, floorLayer, eyeAt, sprung, type PoseVel } from './kit'
+import { aimAt, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 import { sceneQuality } from '../../engine/quality'
 import { snow } from '../../fx/frostWave'
@@ -243,7 +244,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
   e.teleRed = a !== 'shield'
   const tempo = m.phase2 ? 0.9 : 1
   if (a === 'slam') {
-    e.teleDur = SLAM_TELE * tempo
+    e.teleDur = warned(w, e, SLAM_TELE * tempo)
     // Aim now: the lanes are drawn and do not follow him.
     const yaw = Math.atan2(w.player.x - e.x, w.player.z - e.z)
     m.lanes.length = 0
@@ -261,7 +262,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
     }
     w.sfx('alert', e.x, e.z)
   } else if (a === 'boulder') {
-    e.teleDur = BOULDER_TELE * tempo
+    e.teleDur = warned(w, e, BOULDER_TELE * tempo)
     m.marked = false
     m.pose.noRock = false
     w.sfx('stomp', e.x, e.z)
@@ -271,7 +272,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
     m.ice?.rime(x, fy(e), z, 1.3)
     puffs(w, x, fy(e), z, 0.8, 8)
   } else if (a === 'breath') {
-    e.teleDur = FROST_TELE
+    e.teleDur = warned(w, e, FROST_TELE)
     const q = m.wild!
     q.ticks = 0
     if (!q.mark) {
@@ -282,7 +283,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
     }
     w.sfx('trapHiss', e.x, e.z)
   } else {
-    e.teleDur = SHIELD_TELE
+    e.teleDur = warned(w, e, SHIELD_TELE)
     m.pose.noShield = false
     m.sinceShield = 0
     w.sfx('trapHiss', e.x, e.z)
@@ -501,7 +502,8 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           // Halfway up: the landing ring goes down where he stands.
           if (!m.marked && k >= BOULDER_MARK) {
             m.marked = true
-            const [x, z] = inRoom(room, w.player.x, w.player.z, 0.8)
+            const to = aimAt(w, e, e.teleDur * (1 - BOULDER_MARK) + BOULDER_FLY)
+            const [x, z] = inRoom(room, to.x, to.z, 0.8)
             m.bx = x
             m.bz = z
             w.markers.spawn(x, z, BOULDER_R, e.teleDur * (1 - BOULDER_MARK) + BOULDER_FLY, e)

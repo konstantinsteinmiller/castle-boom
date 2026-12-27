@@ -1,4 +1,6 @@
 import { FloorTell } from '../fx/floorTell'
+import { Foresight, aimYaw } from './foresight'
+import { SKILL_START, pauseMul } from './skill'
 import { ngHpMul, ngTempo, ngFollowUp } from './ngPlus'
 import { bossTempoMul, nextBossTempo, tempoExempt } from './bossTempo'
 import { planDecor } from '../world/decor'
@@ -624,6 +626,9 @@ export { DEFEAT_DELAY, RESPAWN_AFTER, SINK_S } from './respawn'
  *  (`stats.slideCdMul`). Long enough that the dodge is a read, not a spam. */
 /** How long a click that could not fire yet is kept (s). */
 const FIRE_BUFFER = 0.22
+/** A shot this near a machine's outline (rad) was meant for it (`Mission.judgeShot`). */
+const AIMED_AT = 0.12
+const markerDead = (e: Enemy): boolean => e.state === 'dead' || e.hp <= 0
 /** A charged shot let go mid-slide, mid-block or mid-jolt waits this long (s)
  *  for Flux to be able to fire, then goes off as it was let go. */
 export const CHARGE_KEEP = 0.6
@@ -728,6 +733,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   enemies: Enemy[] = []
   fx!: Particles
   markers = new FloorMarkers()
+  /** How good the player is, live, and what the machines make of it. */
+  foresight?: Foresight
   shocks = new ShockRings()
   /** The Frost Master's Absolute Zero, in his own level. */
   frost: FrostWave | null = null
@@ -1292,6 +1299,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       y: sy, py: sy, vy: 0, ground: true, ladder: -1, plat: -1, air: 0, safeY: sy, mantle: 0, mx: 0, mz: 0
     }
 
+    this.foresight = new Foresight(profile.world.skill, { gentle: !!setup.tutorial })
+    this.markers.watched = this.player
+    this.markers.onEscaped = (by) => { if (!markerDead(by as Enemy)) this.foresight?.dodged(by as Enemy) }
+
     // FX layers
     this.fx = new Particles(1000)
     this.scene.add(this.fx.points, this.markers.root, this.shocks.root)
@@ -1454,6 +1465,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           get player() { return self.player },
           get combat() { return self.combat },
           vex,
+          pause: () => pauseMul(self.foresight?.skill ?? SKILL_START),
+          aim: (x, z, speed) => aimYaw(self, vex, speed, x, z),
           get dmg() { return vex.dmg },
           markers: this.markers,
           shocks: this.shocks,
@@ -2126,7 +2139,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
 
   hitPlayer(...hit: Parameters<Mission['takeHit']>): 'hit' | 'block' | 'parry' | 'miss' {
+    const slid = this.combat.slideT > 0 && this.combat.iframes > 0
     const r = this.takeHit(...hit)
+    this.foresight?.answer(r, hit[0], slid)
     fightHook.log?.hit(r, hit[0])
     return r
   }
@@ -3459,6 +3474,25 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       crit: false, charge: 0, fromX: x, fromZ: z, x: boss.x, y: boss.y + 1.6, z: boss.z, color: '#ffb12a'
     })
     this.shake(0.3)
+  }
+
+  onShotPassed(e: Enemy): void {
+    this.foresight?.dodged(e)
+  }
+
+  onShotJudged(charged: boolean, landed: boolean, assisted: boolean): void {
+    this.foresight?.meter.shot(charged, landed, assisted)
+  }
+
+  /** A shot just fired: aimed at a machine (under the crosshair, or as good as),
+   *  it counts, hit or miss. */
+  private judgeShot(s: Shot, kind: 'quick' | 'charged' | 'perfect', tgt: Enemy | null, weak: Enemy | null, overload = false): void {
+    const at = weak ?? tgt ?? this.enemyUnderCrosshair(AIMED_AT)
+    if (!at || at.harmless || at.sky) return
+    if (kind !== 'quick') this.foresight?.meter.release(kind === 'perfect', overload)
+    if (!s.active) return
+    s.judge = kind === 'quick' ? 1 : 2
+    s.assisted = !!tgt && !weak && !this.input.locked
   }
 
   onShotBlocked(s: Shot): void {
@@ -4930,6 +4964,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       else this.fireWeapon((q - 1) as 0 | 1)
     }
     this.system.update(dt)
+    this.foresight?.step(this, dt, hud.phase === 'play' && !flow.modal)
+    if (this.foresight?.meter.changed) profile.world.skill = this.foresight.meter.save()
     fightHook.log?.step(this, dt)
     this.cameoDuel.step()
     this.stepShatter(dt)
@@ -7447,7 +7483,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const [dx, dy, dz, tgt, weak, weakIdx] = stray ? [stray[0], stray[1], stray[2], null, null, 0] : this.aimShot(m)
     const crit = Math.random() < st.critChance
     const dmg = Math.round(st.busterDmg * st.pelletMul * (crit ? st.critMul : 1))
-    this.system.spawnPlayerShot('pellet', m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
+    const shot = this.system.spawnPlayerShot('pellet', m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
+    if (!stray) this.judgeShot(shot, 'quick', tgt, weak)
     this.shotOpensDoor(dx, dz)
     fightHook.log?.shot('quick')
     c.fireCd = 0.2
@@ -7483,7 +7520,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const crit = perfect || lucky
     const dmg = Math.round(st.busterDmg * st.chargeDmgMul * chargeMul(level, perfect, lucky, st.critMul))
     const kind = level === 3 ? 'charge3' : level === 2 ? 'charge2' : 'charge1'
-    this.system.spawnPlayerShot(kind, m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
+    const shot = this.system.spawnPlayerShot(kind, m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
+    if (!stray) this.judgeShot(shot, perfect ? 'perfect' : 'charged', tgt, weak, level === 3)
     this.shotOpensDoor(dx, dz)
     fightHook.log?.shot(perfect ? 'perfect' : 'charged')
     c.fireCd = 0.25

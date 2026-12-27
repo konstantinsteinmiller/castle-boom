@@ -1,5 +1,6 @@
 import { fightTwin } from './twinMasters'
 import { HARMLESS, SHOTS, aimRush, arrives, freeRun, rushRing, toFlux } from './rush'
+import { aimAt, aimYaw, rest } from './foresight'
 import { dropFoe, stepTug } from './leap'
 import { preyWorld } from './crimson'
 import { buildBossRig, poseBoss, type BossId } from '../models/bosses'
@@ -1014,7 +1015,7 @@ const stepBurstDrone = (
   } else if (e.state === 'act') {
     faceTo(e, px, pz, 6, dt)
     if (e.step < 3 && e.st >= e.step * BURST_GAP) {
-      const a = Math.atan2(px - e.x, pz - e.z) + (Math.random() - 0.5) * 0.08
+      const a = aimYaw(w, e, BURST_SPEED, e.x, e.z, true) + (Math.random() - 0.5) * 0.08
       const hd = Math.max(1, d)
       const ox = e.x + Math.sin(e.yaw) * 0.45
       const oz = e.z + Math.cos(e.yaw) * 0.45
@@ -1276,9 +1277,10 @@ const rushEta = (e: Enemy, d: number): number | null => {
 }
 
 /** The Shade lays its lane and winds up; false when the way is not free. */
-const shadeDash = (w: World, e: Enemy, px: number, pz: number, d: number): boolean => {
-  const dx = (px - e.x) / (d || 1)
-  const dz = (pz - e.z) / (d || 1)
+const shadeDash = (w: World, e: Enemy, d: number): boolean => {
+  const yaw = aimYaw(w, e, d / (SHADE_DASH_TELE + d / SHADE_DASH_SPEED))
+  const dx = Math.sin(yaw)
+  const dz = Math.cos(yaw)
   const run = freeRun(w, e, dx, dz, d + SHADE_DASH_PAST)
   if (run + SHADE_DASH_TIP < d) return false
   e.tx = dx
@@ -1595,8 +1597,7 @@ const golemThrow = (w: World, e: Enemy): void => {
   const oz = e.z + (cy * R.z - sy * R.x) * sc
   // World heights: the climb's floors under it and under Flux (0 on a flat map)
   const oy = (e.floor ?? 0) + e.y + R.y * sc
-  const tx = w.player.x
-  const tz = w.player.z
+  const { x: tx, z: tz } = aimAt(w, e, Math.hypot(w.player.x - ox, w.player.z - oz) / GOLEM_THROW_SPEED)
   const T = Math.max(0.22, Math.hypot(tx - ox, tz - oz) / GOLEM_THROW_SPEED)
   const vx = (tx - ox) / T
   const vz = (tz - oz) / T
@@ -2214,7 +2215,8 @@ const fallbackTick = (w: World, e: Enemy, dt: number, d: number): boolean => {
     if (e.state === 'tele') {
       faceTo(e, px, pz, 8, dt)
       if (e.st >= e.teleDur) {
-        w.lobShell(e, px, pz, FALLBACK_FLIGHT, Math.max(1, Math.round(e.dmg * FALLBACK_DMG)))
+        const at = aimAt(w, e, FALLBACK_FLIGHT)
+        w.lobShell(e, at.x, at.z, FALLBACK_FLIGHT, Math.max(1, Math.round(e.dmg * FALLBACK_DMG)))
         w.sfx('lob', e.x, e.z)
         enterState(e, 'recover')
       }
@@ -2322,7 +2324,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           // Only at a Flux it still sees: one who stepped behind cover during
           // the wind-up is not hit through the wall (playtest 2026-10-06).
           if (seesPlayer(w, e)) {
-            const ang = Math.atan2(px - e.x, pz - e.z)
+            const ang = aimYaw(w, e, 10)
             for (const off of [-0.26, 0, 0.26]) {
               const a = ang + off
               w.fireEnemyShot(e, e.x + Math.sin(a) * 0.35, 0.42, e.z + Math.cos(a) * 0.35, Math.sin(a), 0.03, Math.cos(a), 10, e.dmg)
@@ -2360,7 +2362,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'act') {
         const due = e.step * 0.16
         if (e.step < 3 && e.st >= due) {
-          const a = Math.atan2(px - e.x, pz - e.z) + (Math.random() - 0.5) * 0.06
+          const a = aimYaw(w, e, 12.5, e.x, e.z, true) + (Math.random() - 0.5) * 0.06
           const ox = e.x + Math.sin(e.yaw) * 0.3 + Math.cos(e.yaw) * 0.32
           const oz = e.z + Math.cos(e.yaw) * 0.3 - Math.sin(e.yaw) * 0.32
           const dy = (1.1 - 1.08) / Math.max(1, d)
@@ -2398,7 +2400,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         faceTo(e, px, pz, 8, dt)
         if (e.st >= e.teleDur) {
           if (seesPlayer(w, e)) {
-            const a = Math.atan2(px - e.x, pz - e.z)
+            const a = aimYaw(w, e, 13)
             const ox = e.x + Math.sin(e.yaw) * 0.3 + Math.cos(e.yaw) * 0.32
             const oz = e.z + Math.cos(e.yaw) * 0.3 - Math.sin(e.yaw) * 0.32
             w.fireEnemyShot(e, ox, 1.08, oz, Math.sin(a), 0, Math.cos(a), 13, e.dmg)
@@ -2479,12 +2481,13 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       if (e.state === 'engage') {
         faceTo(e, px, pz, 7, dt)
         if (d > SHADE_REACH * 0.8) seek(w, e, px, pz, def.speed, dt)
-        if (s.leapCd <= 0 && s.dash && d > SHADE_DASH_MIN && d < SHADE_DASH_MAX && seesPlayer(w, e) && Math.abs((w.player.y ?? 0) - groundAt(w.map, e.x, e.z)) < STEP_UP && shadeDash(w, e, px, pz, d)) {
+        if (s.leapCd <= 0 && s.dash && d > SHADE_DASH_MIN && d < SHADE_DASH_MAX && seesPlayer(w, e) && Math.abs((w.player.y ?? 0) - groundAt(w.map, e.x, e.z)) < STEP_UP && shadeDash(w, e, d)) {
           s.dash = false
-          s.leapCd = SHADE_LEAP_CD
+          s.leapCd = SHADE_LEAP_CD * rest(e)
         } else if (s.leapCd <= 0 && d > SHADE_LEAP_MIN && d < SHADE_LEAP_MAX && seesPlayer(w, e)) {
-          const l = d || 1
-          const at = hopperLanding(w, e, px - (px - e.x) / l * SHADE_LAND_SHORT, pz - (pz - e.z) / l * SHADE_LAND_SHORT, _land)
+          const to = aimAt(w, e, SHADE_CROUCH + shadeAir(d))
+          const l = Math.hypot(to.x - e.x, to.z - e.z) || 1
+          const at = hopperLanding(w, e, to.x - (to.x - e.x) / l * SHADE_LAND_SHORT, to.z - (to.z - e.z) / l * SHADE_LAND_SHORT, _land)
           if (at) {
             e.tx = at[0]
             e.tz = at[1]
@@ -2496,7 +2499,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             e.teleRed = false
             e.hitPlayer = false
             w.sfx('alert', e.x, e.z)
-            s.leapCd = SHADE_LEAP_CD
+            s.leapCd = SHADE_LEAP_CD * rest(e)
             s.dash = true
             enterState(e, 'act')
           } else s.leapCd = 0.5
@@ -2553,8 +2556,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         const k = Math.min(1, (e.st - SHADE_CROUCH) / (e.teleDur - SHADE_CROUCH))
         // After him in the air, until just before it lands.
         if (e.teleDur - e.st > SHADE_LAND_LOCK) {
-          const lx = px - e.sx
-          const lz = pz - e.sz
+          const to = aimAt(w, e, e.teleDur - e.st, true)
+          const lx = to.x - e.sx
+          const lz = to.z - e.sz
           const l = Math.hypot(lx, lz) || 1
           const f = Math.max(0, l - SHADE_LAND_SHORT) / l
           const o = groundAt(w.map, e.sx, e.sz)
@@ -2699,7 +2703,8 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         if (canAttack && d < HOPPER_LEAP_R) {
           // Where it will land: Flux's spot, as far as the leap reaches and
           // the room lets it (never through a wall, off a ledge or into a pit)
-          const at = hopperLanding(w, e, px, pz, _land)
+          const to = aimAt(w, e, def.tele + hopperWindup(d) + hopperLeapTime(d))
+          const at = hopperLanding(w, e, to.x, to.z, _land)
           if (at) {
             e.tx = at[0]
             e.tz = at[1]
@@ -2764,14 +2769,12 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         const k = Math.min(1, e.st / e.teleDur)
         // The charge revs up smoothly; the lunge rocks back on a slow back-rev
         e.a += e.attack === 'lunge' ? -dt * 3 : dt * 30 * k
-        if (e.attack === 'lunge') aimRush(w, e, toFlux(w, e), ROLLER_LUNGE_RUN, def.radius + 0.2, k)
-        else aimRush(w, e, toFlux(w, e), ROLLER_CHARGE_V * ROLLER_CHARGE_T, def.radius + 0.15, k)
+        const yaw = aimYaw(w, e, e.attack === 'lunge' ? ROLLER_LUNGE_SPEED * 0.75 : ROLLER_CHARGE_V, e.x, e.z, true)
+        if (e.attack === 'lunge') aimRush(w, e, yaw, ROLLER_LUNGE_RUN, def.radius + 0.2, k)
+        else aimRush(w, e, yaw, ROLLER_CHARGE_V * ROLLER_CHARGE_T, def.radius + 0.15, k)
         if (e.st >= e.teleDur) {
-          const dx = px - e.x
-          const dz = pz - e.z
-          const dd = Math.hypot(dx, dz) || 1
-          e.tx = dx / dd
-          e.tz = dz / dd
+          e.tx = Math.sin(yaw)
+          e.tz = Math.cos(yaw)
           e.hitPlayer = false
           enterState(e, 'act')
           w.sfx('dash', e.x, e.z)
@@ -2844,10 +2847,11 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             }
           } else if (d > BRUTE_STOMP_MIN && d < BRUTE_STOMP_MAX && Math.random() < 0.3) {
             // Aimed now: the leap commits to where Flux stood at the wind-up.
-            e.tx = px
-            e.tz = pz
+            const to = aimAt(w, e, 0.8 + BRUTE_STOMP_T)
+            e.tx = to.x
+            e.tz = to.z
             startTele(e, 'stomp', 0.8, true)
-            w.markers.spawn(px, pz, BRUTE_STOMP_R, 0.8 + BRUTE_STOMP_T, e)
+            w.markers.spawn(e.tx, e.tz, BRUTE_STOMP_R, 0.8 + BRUTE_STOMP_T, e)
           } else if (d > BRUTE_RUSH_MIN && d < BRUTE_RUSH_MAX && Math.random() < (e.elite ? 0.45 : 0.5)) {
             startTele(e, 'rush', e.elite ? 0.6 : 0.8, true)
           } else if (d > BRUTE_RUSH_MIN && d < BRUTE_TOSS_MAX && (!e.elite || Math.random() < 0.5)) {
@@ -2862,15 +2866,13 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, e.attack === 'slam' ? 2 : e.attack === 'rush' ? 6 : 4, dt)
-        if (e.attack === 'rush') aimRush(w, e, toFlux(w, e), bruteRushV(e) * BRUTE_RUSH_TIME, def.radius + 0.2, e.st / e.teleDur)
+        const rushYaw = e.attack === 'rush' ? aimYaw(w, e, bruteRushV(e), e.x, e.z, true) : 0
+        if (e.attack === 'rush') aimRush(w, e, rushYaw, bruteRushV(e) * BRUTE_RUSH_TIME, def.radius + 0.2, e.st / e.teleDur)
         if (e.st >= e.teleDur) {
           if (e.attack === 'rush') {
             // The line is locked here: a step aside at the last moment is the dodge.
-            const dx = px - e.x
-            const dz = pz - e.z
-            const dd = Math.hypot(dx, dz) || 1
-            e.tx = dx / dd
-            e.tz = dz / dd
+            e.tx = Math.sin(rushYaw)
+            e.tz = Math.cos(rushYaw)
             e.hitPlayer = false
             w.sfx('dash', e.x, e.z)
           }
@@ -2901,8 +2903,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         if (e.step < 3 && e.st >= e.step * 0.15) {
           const ang = Math.atan2(px - e.x, pz - e.z) + Math.PI / 2
           const off = (e.step - 1) * 2.2
-          const tx = px + Math.sin(ang) * off
-          const tz = pz + Math.cos(ang) * off
+          const to = aimAt(w, e, 1, true)
+          const tx = to.x + Math.sin(ang) * off
+          const tz = to.z + Math.cos(ang) * off
           w.markers.spawn(tx, tz, 1.9, 1.05)
           w.lobShell(e, tx, tz, 1.0, Math.max(1, Math.round(e.dmg * BRUTE_TOSS_DMG)))
           w.sfx('lob', e.x, e.z)
@@ -2938,7 +2941,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           // The right arm is the cannon: a fan of three from its muzzle, aimed at the chest.
           const ox = e.x + Math.sin(e.yaw) * 0.9 + Math.cos(e.yaw) * 0.55
           const oz = e.z + Math.cos(e.yaw) * 0.9 - Math.sin(e.yaw) * 0.55
-          const a0 = Math.atan2(px - ox, pz - oz)
+          const a0 = aimYaw(w, e, 11, ox, oz)
           const dy = (1.0 - 1.35) / Math.max(1, d)
           for (const off of [-0.2, 0, 0.2]) {
             w.fireEnemyShot(e, ox, 1.35, oz, Math.sin(a0 + off), dy, Math.cos(a0 + off), 11, Math.round(e.dmg * 0.55))
@@ -2997,9 +3000,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         faceTo(e, px, pz, 2.5, dt)
         if (canAttack && inReach(w, e, d, 20)) {
           startTele(e, 'lob', def.tele, true)
-          e.tx = px
-          e.tz = pz
-          w.markers.spawn(px, pz, 1.9, def.tele + 1.1, e)
+          const to = aimAt(w, e, def.tele + 1.1)
+          e.tx = to.x
+          e.tz = to.z
+          w.markers.spawn(e.tx, e.tz, 1.9, def.tele + 1.1, e)
         }
       } else if (e.state === 'tele') {
         faceTo(e, e.tx, e.tz, 4, dt)
@@ -3094,7 +3098,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           e.a = 0
           e.step++
           // Where he stands now is what the rounds sweep across
-          e.tx = Math.atan2(px - e.x, pz - e.z)
+          e.tx = aimYaw(w, e, 12)
           e.tz = Math.random() < 0.5 ? -1 : 1
           if (e.attack === 'slam') {
             const y0 = 0.06
@@ -3222,17 +3226,18 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         faceTo(e, px, pz, 2, dt)
         if (e.st >= e.teleDur) {
           if (e.attack === 'barrage') {
+            const { x: ax, z: az } = aimAt(w, e, 1.1)
             for (let k = 0; k < 4; k++) {
               const a = Math.random() * Math.PI * 2
               const r = k === 0 ? 0 : 1.6 + Math.random() * 2.4
-              const tx = px + Math.cos(a) * r
-              const tz = pz + Math.sin(a) * r
+              const tx = ax + Math.cos(a) * r
+              const tz = az + Math.sin(a) * r
               w.markers.spawn(tx, tz, 1.8, 1.15)
               w.lobShell(e, tx, tz, 1.1, Math.round(e.dmg * 0.8))
             }
             w.sfx('lob', e.x, e.z)
           } else if (e.attack === 'cannon') {
-            const ang = Math.atan2(px - e.x, pz - e.z)
+            const ang = aimYaw(w, e, 13)
             for (const off of [-0.3, -0.15, 0, 0.15, 0.3]) {
               const a = ang + off
               w.fireEnemyShot(e, e.x + Math.sin(a) * 1.4, 1.9, e.z + Math.cos(a) * 1.4, Math.sin(a), 0, Math.cos(a), 13, Math.round(e.dmg * 0.6))
@@ -3281,11 +3286,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         if (canAttack && d < 14) {
           startTele(e, 'dive', def.tele, false)
           // The line is set now: where Flux stands at the spin-up.
-          const dx = px - e.x
-          const dz = pz - e.z
-          const l = Math.hypot(dx, dz) || 1
-          e.tx = dx / l
-          e.tz = dz / l
+          const yaw = aimYaw(w, e, d / (def.tele + d / HORNET_DIVE))
+          e.tx = Math.sin(yaw)
+          e.tz = Math.cos(yaw)
           w.sfx('alert', e.x, e.z)
         }
       } else if (e.state === 'tele') {
@@ -3337,13 +3340,11 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'tele') {
         faceTo(e, px, pz, 8, dt)
         e.b = Math.min(1, e.st / e.teleDur)
-        aimRush(w, e, toFlux(w, e), STALKER_V * STALKER_T, STALKER_HIT, e.b, true)
+        const yaw = aimYaw(w, e, STALKER_V, e.x, e.z, true)
+        aimRush(w, e, yaw, STALKER_V * STALKER_T, STALKER_HIT, e.b, true)
         if (e.st >= e.teleDur) {
-          const dx = px - e.x
-          const dz = pz - e.z
-          const l = Math.hypot(dx, dz) || 1
-          e.tx = dx / l
-          e.tz = dz / l
+          e.tx = Math.sin(yaw)
+          e.tz = Math.cos(yaw)
           e.hitPlayer = false
           enterState(e, 'act')
         }
@@ -3466,21 +3467,20 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
         if (e.cd <= 0 && d < MOLE_STRIKE) {
           startTele(e, 'erupt', def.tele, true)
-          e.tx = px
-          e.tz = pz
-          w.markers.spawn(px, pz, MOLE_REACH, def.tele + 0.25, e)
+          const to = aimAt(w, e, def.tele)
+          e.tx = to.x
+          e.tz = to.z
+          w.markers.spawn(e.tx, e.tz, MOLE_REACH, def.tele + 0.25, e)
           w.sfx('alert', e.x, e.z)
         }
       } else if (e.state === 'tele' && e.attack === 'lunge') {
         // The coil: it rears back, tracking him; the aim locks as it ends.
         faceTo(e, px, pz, 9, dt)
-        aimRush(w, e, toFlux(w, e), MOLE_LUNGE_DIST, MOLE_LUNGE_HIT, e.st / e.teleDur)
+        const yaw = aimYaw(w, e, MOLE_LUNGE_SPEED, e.x, e.z, true)
+        aimRush(w, e, yaw, MOLE_LUNGE_DIST, MOLE_LUNGE_HIT, e.st / e.teleDur)
         if (e.st >= e.teleDur) {
-          const dx = px - e.x
-          const dz = pz - e.z
-          const l = Math.hypot(dx, dz) || 1
-          e.tx = dx / l
-          e.tz = dz / l
+          e.tx = Math.sin(yaw)
+          e.tz = Math.cos(yaw)
           e.yaw = Math.atan2(e.tx, e.tz)
           e.hitPlayer = false
           enterState(e, 'act')
@@ -3536,7 +3536,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         e.a = Math.min(1, e.a + dt / 0.25)
         faceTo(e, px, pz, 5, dt)
         if (e.st > MOLE_LUNGE_SETTLE && e.b <= 0 && d < MOLE_LUNGE_R && seesPlayer(w, e) && !moleLaunching(w, e)) {
-          e.b = MOLE_LUNGE_CD[0] + Math.random() * (MOLE_LUNGE_CD[1] - MOLE_LUNGE_CD[0])
+          e.b = (MOLE_LUNGE_CD[0] + Math.random() * (MOLE_LUNGE_CD[1] - MOLE_LUNGE_CD[0])) * rest(e)
           startTele(e, 'lunge', MOLE_LUNGE_TELE, true)
           // Its eyes flare and it chitters; a small red patch under it.
           w.fx.sparks(e.x + Math.sin(e.yaw) * 0.36, (e.floor ?? 0) + 0.58, e.z + Math.cos(e.yaw) * 0.36, '#ff6a2a', 8, 3, 0.16)
@@ -3559,9 +3559,9 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         if (golemTryDodge(w, e, d)) break
         if (canAttack && !e.rooted && d < GOLEM_RAM_R && d > 1.4) {
           // Up close it charges: its lane is drawn on the floor in red first.
-          const dd = d || 1
-          e.tx = (px - e.x) / dd
-          e.tz = (pz - e.z) / dd
+          const yaw = aimYaw(w, e, d / (GOLEM_RAM_TELE + d / GOLEM_RAM_SPEED))
+          e.tx = Math.sin(yaw)
+          e.tz = Math.cos(yaw)
           startTele(e, 'ram', GOLEM_RAM_TELE, true)
           const reach = GOLEM_RAM_SPEED * GOLEM_RAM_TIME
           w.markers.lane(e.x + e.tx * 0.6, e.z + e.tz * 0.6, e.x + e.tx * (reach + 0.5), e.z + e.tz * (reach + 0.5), 0.6, GOLEM_RAM_TELE + 0.1, e, undefined, { hold: 0.1 })
@@ -3570,9 +3570,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
             // The boulder, at where Flux stands now (red: step out)
             g.throws = 0
             startTele(e, 'lob', GOLEM_LOB_TELE, true)
-            e.tx = px
-            e.tz = pz
-            w.markers.spawn(px, pz, 1.9, GOLEM_LOB_TELE + GOLEM_LOB_DUR, e)
+            const to = aimAt(w, e, GOLEM_LOB_TELE + GOLEM_LOB_DUR)
+            e.tx = to.x
+            e.tz = to.z
+            w.markers.spawn(e.tx, e.tz, 1.9, GOLEM_LOB_TELE + GOLEM_LOB_DUR, e)
           } else {
             g.throws++
             startTele(e, 'throw', def.tele, false)

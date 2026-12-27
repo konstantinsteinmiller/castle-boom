@@ -198,6 +198,8 @@ describe('the Steel Hound\'s room (#237)', () => {
 describe('the Twin hall (#238)', () => {
   it('Crimson does three quarters of Flux\'s damage; the Masters leap after Flux and turn on Crimson for a while', async () => {
     const { m, tick, put, hits } = await open('fortress', 2)
+    // The Masters as built: the Flux here never dodges, and they would slow down for him
+    m.foresight = undefined
     const run = m.crimson!
     expect(run.kind).toBe('twins')
     const he = run.he

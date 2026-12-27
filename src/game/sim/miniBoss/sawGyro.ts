@@ -8,6 +8,7 @@ import {
   buildSawGyro, poseSawGyro, newGyroPose, buildSawBlade, poseSawBlade, GYRO_COLORS, GYRO_SCALE, GYRO_CORE_Y, type GyroPose
 } from '../../models/miniBoss/sawGyro'
 import { faceTo, moveBody, distToPlayer, keepInRoom, roomBox, floorLayer, teleRing, near, ease, TAU, sprung, type PoseVel } from './kit'
+import { closer, warned } from '../foresight'
 import { fxLayer, alignFx } from './worldFx'
 import { GyroHeat, LANES, halfEllipse, straight, wayAt, type Way } from '../../fx/gyroHeat'
 import { TELE_ORANGE } from '../../fx/markers'
@@ -262,14 +263,14 @@ export const beginGyro = (w: World, e: Enemy, m: GyroMem, a: Attack, room: Room)
   const dz = w.player.z - e.z
   const d = Math.hypot(dx, dz) || 1
   if (a === 'ricochet') {
-    e.teleDur = RICO_TELE * tempo
+    e.teleDur = warned(w, e, RICO_TELE * tempo)
     m.vx = dx / d
     m.vz = dz / d
     m.bounces = 0
     drawPath(e, m, room)
     w.sfx('charge2', e.x, e.z)
   } else if (a === 'whirl') {
-    e.teleDur = WHIRL_TELE * tempo
+    e.teleDur = warned(w, e, WHIRL_TELE * tempo)
     m.arcs = WHIRL_ARCS - 1 + (m.phase2 ? 2 : 0)
     if (Math.random() < 0.5) m.side = -m.side
     m.way = planArc(w, e, m, room, e.x, e.z)
@@ -277,7 +278,7 @@ export const beginGyro = (w: World, e: Enemy, m: GyroMem, a: Attack, room: Room)
     m.run = 0
     w.sfx('charge2', e.x, e.z)
   } else {
-    e.teleDur = BLADE_TELE * tempo
+    e.teleDur = warned(w, e, BLADE_TELE * tempo)
     const n = m.phase2 ? 3 : 2
     const to = Math.atan2(dx, dz)
     const box = roomBox(room, 0.4)
@@ -427,7 +428,7 @@ export const SAW_GYRO_AI: MiniBossBehaviour<GyroMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.9
         let mz = nx * m.side * 0.9
-        if (d > 7.5) { mx -= nx; mz -= nz } else if (d < 4.5) { mx += nx; mz += nz }
+        if (d > 7.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
         if (moveBody(w, e, (mx / ml) * e.def.speed * dt, (mz / ml) * e.def.speed * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.25) m.side = -m.side

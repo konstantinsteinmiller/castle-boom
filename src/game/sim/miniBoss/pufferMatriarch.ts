@@ -13,6 +13,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { PufferWater } from '../../fx/pufferWater'
 import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, roomBox, teleRing, inCone, near, ease, sprung, type PoseVel } from './kit'
+import { aimYaw, closer, warned } from '../foresight'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -181,11 +182,9 @@ const plan = (w: World, e: Enemy, m: PufferMem, room: Room): void => {
   const [x0, z0, x1, z1] = roomBox(room, SWOLLEN_R * 0.75)
   let x = Math.min(x1, Math.max(x0, e.x))
   let z = Math.min(z1, Math.max(z0, e.z))
-  let dx = w.player.x - x
-  let dz = w.player.z - z
-  const l = Math.hypot(dx, dz) || 1
-  dx /= l
-  dz /= l
+  const yaw = aimYaw(w, e, BOUNCE_SPEED, x, z)
+  let dx = Math.sin(yaw)
+  let dz = Math.cos(yaw)
   m.route = [x, z]
   let total = 0
   const legs = BOUNCE_LEGS + (m.phase2 ? 1 : 0)
@@ -205,7 +204,7 @@ const plan = (w: World, e: Enemy, m: PufferMem, room: Room): void => {
   // The route on the floor: a red mark every 1.5 m, each gone as she passes it.
   for (let s = 1.2; s < total; s += 1.5) {
     const [px, pz] = at(m, s)
-    w.markers.spawn(px, pz, BOUNCE_HIT_R, BOUNCE_TELE + s / BOUNCE_SPEED + 0.1, e)
+    w.markers.spawn(px, pz, BOUNCE_HIT_R, e.teleDur + s / BOUNCE_SPEED + 0.1, e)
   }
 }
 
@@ -267,12 +266,12 @@ export const beginPuffer = (w: World, e: Enemy, m: PufferMem, a: Attack, room: R
   e.st = 0
   e.hitPlayer = false
   if (a === 'bounce') {
-    e.teleDur = BOUNCE_TELE
+    e.teleDur = warned(w, e, BOUNCE_TELE)
     e.teleRed = true
     plan(w, e, m, room)
     w.sfx('charge1', e.x, e.z)
   } else if (a === 'mines') {
-    e.teleDur = MINE_TELE
+    e.teleDur = warned(w, e, MINE_TELE)
     e.teleRed = true
     m.queued = []
     const n = releasable(m)
@@ -280,11 +279,11 @@ export const beginPuffer = (w: World, e: Enemy, m: PufferMem, a: Attack, room: R
     // Where each will come out: in front of her lips.
     m.queued.forEach((_, i) => {
       const [x, z] = minePoint(e, i, m.queued.length)
-      w.markers.spawn(x, z, 0.8, MINE_TELE + 0.3, e)
+      w.markers.spawn(x, z, 0.8, e.teleDur + 0.3, e)
     })
     w.sfx('trapClick', e.x, e.z)
   } else {
-    e.teleDur = JET_TELE
+    e.teleDur = warned(w, e, JET_TELE)
     e.teleRed = false
     m.arc ??= makeArc(m, e)
     m.dir = Math.random() < 0.5 ? 1 : -1
@@ -442,7 +441,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.7
         let mz = nx * m.side * 0.7
-        if (d > 7.5) { mx -= nx; mz -= nz } else if (d < 4.5) { mx += nx; mz += nz }
+        if (d > 7.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side

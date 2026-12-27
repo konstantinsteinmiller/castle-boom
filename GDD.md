@@ -1099,6 +1099,12 @@ Every attack is announced by a pose and a closing ring.
 A thin circle shows from the start where the ring will close, so the moment can be read ahead. Orange
 and red differ in shape as well as in colour.
 
+The machines read the player (B.2): the better he plays, the shorter their pauses and the quicker
+their feet; a good player is aimed at where he is going, and the best one's habits are learned. The
+signs stay true all the same: a mark is laid once and does not move after him, and a longer or
+shorter wind-up closes its ring just as exactly. Only the challenge mini-bosses also warn for a
+shorter time.
+
 White always means *now*. Over a machine that rushes in, the ring closes as its body arrives, not as
 it sets off. Over a machine that shoots, it stays orange: the shot itself flashes white as it comes.
 A move that hits nobody (calling helpers, raising a shield, a blink) shows no ring at all.
@@ -1618,6 +1624,13 @@ document is out of date.
 | Level-up pick | +10 health, +4 weapon energy or +10 power |
 | Elites | ×2.5 health, ×1.3 damage, one affix |
 | Champions | Silver ring, +50 % health |
+| The player's skill, live | 0 to 100, a stranger has 50. Defence 40 points (a real dodge or a perfect block full, a block 60 %, a hit none; only attacks that would have hit count), aim 25 (shots aimed at a machine; a missed charged one weighs three times a quick one, with the lock-on half), health kept in a fight 20, perfect releases 15. Kept in the save |
+| Pause between attacks, all machines and bosses | By skill: ×1.2 at 10 and under, ×1 at 50, ×0.8 at 90 and over, in a straight line |
+| Walking speed, all machines and bosses | By skill: ×0.9, ×1, ×1.2 at the same points |
+| Aim | Over skill 60 leaps, lobs, rushes and shots go where Flux is heading, half at 61, fully at 80, at most 4.2 m ahead. Over 80 they learn him: the side he gets out to (two times in three they go there), the beat of his slides (wind-ups then last ×0.92 to ×1.28), and which boss attacks he handles worst. Changing his ways beats it |
+| Distance a boss or mini-boss keeps | By skill: its own up to 80, ×0.7 from 90 (a Core Master 3.5 to 6.3 m instead of 5 to 9), never closer than 0.7 m from body to body. The Arc Spider keeps to the walls and the Icebreaker Brute already stands at arm's length |
+| Warning of the challenge mini-bosses | By skill: ×1 at 10, ×0.9 from 20 to 40, down to ×0.6 at 80 and over; never under 0.45 s |
+| The first mission | Skill only ever eases it: no more than 50 counts there |
 | Boss tempo | A Master beaten under 15 s: the next has +30 % health and +15 % damage. Under 30 s: +15 % and +7 % |
 | New Game+ | +25 % health per cycle, up to 4 cycles. Boss tells and cooldowns ×0.85 per cycle, floor ×0.6. Follow-up attack chance 20 %, +10 % per cycle, up to 40 % |
 

@@ -12,6 +12,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { WyrmEarth } from '../../fx/wyrmEarth'
 import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
+import { closer, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -218,19 +219,19 @@ export const beginWyrm = (w: World, e: Enemy, m: WyrmMem, a: Attack): void => {
   e.st = 0
   e.hitPlayer = false
   if (a === 'dive') {
-    e.teleDur = DIVE_TELE
+    e.teleDur = warned(w, e, DIVE_TELE)
     e.teleRed = true
     m.pit = null
     w.sfx('charge1', e.x, e.z)
   } else if (a === 'erupt') {
-    e.teleDur = ERUPT_TELE * (m.phase2 ? 0.9 : 1)
+    e.teleDur = warned(w, e, ERUPT_TELE * (m.phase2 ? 0.9 : 1))
     e.teleRed = true
     m.ex = e.x
     m.ez = e.z
     w.markers.spawn(e.x, e.z, ERUPT_R, e.teleDur + 0.15, e)
     w.sfx('alert', e.x, e.z)
   } else {
-    e.teleDur = SPIT_TELE
+    e.teleDur = warned(w, e, SPIT_TELE)
     e.teleRed = false
     m.volleys = 0
     m.fan ??= makeFan(m, e)
@@ -415,7 +416,8 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
         const ax = e.x - w.player.x
         const az = e.z - w.player.z
         const ba = Math.atan2(ax, az) + m.side * 0.7
-        const want = d > 8 ? 4.5 : d < 4 ? 7 : 6
+        const near = closer(e)
+        const want = (d > 8 * near ? 4.5 : d < 4 * near ? 7 : 6) * near
         const tx = w.player.x + Math.sin(ba) * want
         const tz = w.player.z + Math.cos(ba) * want
         const head = Math.atan2(tx - e.x, tz - e.z) + Math.sin(e.anim * 2.4) * 0.55

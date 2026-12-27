@@ -10,6 +10,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { GolemField } from '../../fx/golemField'
 import { TAU, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
+import { aimAt, closer, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -147,16 +148,17 @@ export const beginGolem = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room
   e.hitPlayer = false
   e.teleRed = true
   if (a === 'pull') {
-    e.teleDur = PULL_TELE
+    e.teleDur = warned(w, e, PULL_TELE)
     w.sfx('alert', e.x, e.z)
   } else if (a === 'slam') {
-    e.teleDur = SLAM_TELE
+    e.teleDur = warned(w, e, SLAM_TELE)
     m.struck = false
     // The reach of the shockwave, on the floor for the heave and the wave.
-    w.markers.spawn(e.x, e.z, SLAM_R, SLAM_TELE + SLAM_R / SLAM_SPEED, e)
+    w.markers.spawn(e.x, e.z, SLAM_R, e.teleDur + SLAM_R / SLAM_SPEED, e)
     w.sfx('charge2', e.x, e.z)
   } else {
-    e.teleDur = FLING_TELE
+    e.teleDur = warned(w, e, FLING_TELE)
+    const { x: ax, z: az } = aimAt(w, e, e.teleDur + FLING_FLIGHT)
     m.thrown = 0
     // Flux's spot and one either side of it (under half health, two more
     // beyond those), marked now: the marks do not follow him.
@@ -169,9 +171,9 @@ export const beginGolem = (w: World, e: Enemy, m: LodeMem, a: Attack, room: Room
     m.spots = []
     const offs = [0, -2.3, 2.3, -4.4, 4.4]
     for (let k = 0; k < n; k++) {
-      const [x, z] = inRoom(room, w.player.x + sx * offs[k]!, w.player.z + sz * offs[k]!, 0.8)
+      const [x, z] = inRoom(room, ax + sx * offs[k]!, az + sz * offs[k]!, 0.8)
       m.spots.push({ x, z })
-      w.markers.spawn(x, z, SCRAP_R, FLING_TELE + k * FLING_GAP + FLING_FLIGHT, e)
+      w.markers.spawn(x, z, SCRAP_R, e.teleDur + k * FLING_GAP + FLING_FLIGHT, e)
     }
     // The pieces it will throw leave their orbit for its hand.
     let left = n
@@ -342,7 +344,7 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.5
         let mz = nx * m.side * 0.5
-        if (d > 6.5) { mx -= nx; mz -= nz } else if (d < 3.5) { mx += nx * 0.7; mz += nz * 0.7 }
+        if (d > 6.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 3.5 * closer(e)) { mx += nx * 0.7; mz += nz * 0.7 }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         const got = moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt)

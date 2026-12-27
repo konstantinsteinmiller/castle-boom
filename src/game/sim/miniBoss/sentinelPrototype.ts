@@ -8,6 +8,7 @@ import {
   type SentinelPose
 } from '../../models/miniBoss/sentinelPrototype'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, floorLayer, teleRing, ease, angDiff, TAU, sprung, type PoseVel } from './kit'
+import { aimAt, closer, warned } from '../foresight'
 import { SentinelFire } from '../../fx/sentinelFire'
 import { sentinelTube } from '../sentinelTube'
 import { figureRig } from '../../models/figureRigs'
@@ -182,16 +183,20 @@ export const beginSentinel = (w: World, e: Enemy, m: SentinelMem, a: Attack, roo
   e.hitPlayer = false
   e.teleRed = a !== 'seekers'
   const tempo = m.phase2 ? 0.88 : 1
-  const dx = w.player.x - e.x
-  const dz = w.player.z - e.z
-  const d = Math.hypot(dx, dz) || 1
+  let dx = w.player.x - e.x
+  let dz = w.player.z - e.z
+  let d = Math.hypot(dx, dz) || 1
   const to = Math.atan2(dx, dz)
   if (a === 'seekers') {
-    e.teleDur = SEEK_TELE * tempo
+    e.teleDur = warned(w, e, SEEK_TELE * tempo)
     m.sent = 0
     w.sfx('alert', e.x, e.z)
   } else if (a === 'mortar') {
-    e.teleDur = MORTAR_TELE * tempo
+    e.teleDur = warned(w, e, MORTAR_TELE * tempo)
+    const at = aimAt(w, e, e.teleDur + MORTAR_GAP + MORTAR_FLIGHT)
+    dx = at.x - e.x
+    dz = at.z - e.z
+    d = Math.hypot(dx, dz) || 1
     // The barrage creeps along the line through him: three across each
     // volley, the middle volley on him. Every ring is down from the start.
     m.shells.length = 0
@@ -208,7 +213,7 @@ export const beginSentinel = (w: World, e: Enemy, m: SentinelMem, a: Attack, roo
     }
     w.sfx('alert', e.x, e.z)
   } else {
-    e.teleDur = BEAM_TELE * tempo
+    e.teleDur = warned(w, e, BEAM_TELE * tempo)
     // The arc: centred on him, swept from one side or the other.
     const dir = Math.random() < 0.5 ? 1 : -1
     m.a0 = to - dir * BEAM_ARC / 2
@@ -332,7 +337,7 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
         faceTo(e, w.player.x, w.player.z, 1.4, dt)
         const fx = Math.sin(e.yaw)
         const fz = Math.cos(e.yaw)
-        const want = d > 9 ? 1 : d < 5.5 ? -1 : 0
+        const want = d > 9 * closer(e) ? 1 : d < 5.5 * closer(e) ? -1 : 0
         const sp = e.def.speed * want * dt
         if (sp !== 0) moveBody(w, e, fx * sp, fz * sp)
         e.cd -= dt

@@ -12,6 +12,7 @@ import { BREATH_JET, EmberRain, GroundFire, PuffJet, STACK_SMOKE } from '../../f
 import { figureRig } from '../../models/figureRigs'
 import type { Particles } from '../../fx/particles'
 import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, runIn, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
+import { aimAt, aimYaw, closer, warned } from '../foresight'
 import { PLAYER_R } from '../constants'
 import { feetY, landBefore, levelRun, startLeap, stepLeap, terrainBetween } from '../leap'
 import { groundAt, hasLineOfSight } from '../../world/nav'
@@ -285,38 +286,38 @@ export const beginHound = (w: World, e: Enemy, m: HoundMem, a: Attack, room: Roo
   e.teleRed = red
   const tempo = m.phase2 ? 0.85 : 1
   if (a === 'lunge') {
-    e.teleDur = LUNGE_TELE * tempo
+    e.teleDur = warned(w, e, LUNGE_TELE * tempo)
     // Aim now: the lane is drawn and does not follow him.
-    const dx = w.player.x - e.x
-    const dz = w.player.z - e.z
-    const d = Math.hypot(dx, dz) || 1
-    m.ax = dx / d
-    m.az = dz / d
+    const d = distToPlayer(w, e) || 1
+    const yaw = aimYaw(w, e, d / (e.teleDur + d / LUNGE_SPEED))
+    m.ax = Math.sin(yaw)
+    m.az = Math.cos(yaw)
     m.len = Math.min(LUNGE_SPEED * LUNGE_MAX_T, Math.max(5, d + 3))
     // The lane, inside the room, for the wind-up and the dash.
     const run = runIn(room, e.x, e.z, m.ax, m.az, m.len, 0.6)
     w.markers.lane(e.x + m.ax * 0.5, e.z + m.az * 0.5, e.x + m.ax * (run + 0.5), e.z + m.az * (run + 0.5), 0.95, e.teleDur + 0.25, e, TELE_RED, { hold: 0.25 })
     w.sfx('alert', e.x, e.z)
   } else if (a === 'breath') {
-    e.teleDur = BREATH_TELE * tempo
+    e.teleDur = warned(w, e, BREATH_TELE * tempo)
     m.cone ??= makeCone(m, e)
     w.sfx('trapHiss', e.x, e.z)
   } else if (a === 'pounce') {
-    e.teleDur = POUNCE_TELE * tempo
+    e.teleDur = warned(w, e, POUNCE_TELE * tempo)
     m.bitten = -1
     w.sfx('growl', e.x, e.z)
   } else {
-    e.teleDur = HOWL_TELE
+    e.teleDur = warned(w, e, HOWL_TELE)
     m.sinceHowl = 0
   }
 }
 
 /** Embers rain round Flux: one on him, the rest within a few metres. */
-const rainEmbers = (w: World, m: HoundMem, room: Room): void => {
+const rainEmbers = (w: World, e: Enemy, m: HoundMem, room: Room): void => {
+  const { x: ax, z: az } = aimAt(w, e, EMBER_FALL)
   for (let k = 0; k < EMBERS; k++) {
     const a = (k / EMBERS) * Math.PI * 2 + Math.random() * 0.8
     const r = k === 0 ? 0 : 2.2 + Math.random() * 2
-    const [x, z] = inRoom(room, w.player.x + Math.sin(a) * r, w.player.z + Math.cos(a) * r, 0.8)
+    const [x, z] = inRoom(room, ax + Math.sin(a) * r, az + Math.cos(a) * r, 0.8)
     m.embers.push({ x, z, t: 0 })
     w.markers.spawn(x, z, EMBER_R, EMBER_FALL)
   }
@@ -504,7 +505,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.8
         let mz = nx * m.side * 0.8
-        if (d > 8) { mx -= nx; mz -= nz } else if (d < 4) { mx += nx * 0.8; mz += nz * 0.8 }
+        if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4 * closer(e)) { mx += nx * 0.8; mz += nz * 0.8 }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         // It walks the way it goes, like a wolf round its prey, never quite turning its back
@@ -561,7 +562,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
           else if (m.attack === 'pounce') takeOff(w, e, m)
           else {
             w.sfx('howl', e.x, e.z)
-            rainEmbers(w, m, room)
+            rainEmbers(w, e, m, room)
           }
         }
         break

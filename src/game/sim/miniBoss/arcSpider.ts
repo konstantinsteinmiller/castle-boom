@@ -8,6 +8,7 @@ import { buildArcSpider, poseArcSpider, newSpiderPose, SPIDER_COLORS, spiderCade
 import { figureRig } from '../../models/figureRigs'
 import { BALLS, PYLON_R, PYLON_TOP, SpiderVolt, WEBS } from '../../fx/spiderVolt'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, teleRing, near, ease, floorLayer, segDist, eyeAt, sprung, type PoseVel } from './kit'
+import { aimAt, warned } from '../foresight'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -212,7 +213,7 @@ export const beginSpider = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: R
   const ux = dx / d
   const uz = dz / d
   if (a === 'pylons') {
-    e.teleDur = PYLON_TELE * tempo
+    e.teleDur = warned(w, e, PYLON_TELE * tempo)
     // Either side of him, across his path; from half health a third beyond him.
     m.pylons = [
       inRoom(room, px - uz * PYLON_SPREAD, pz + ux * PYLON_SPREAD, 0.9),
@@ -226,19 +227,20 @@ export const beginSpider = (w: World, e: Enemy, m: SpiderMem, a: Attack, room: R
     for (const [x, z] of m.pylons) w.markers.spawn(x, z, 0.7, e.teleDur + 0.1, e)
     w.sfx('alert', e.x, e.z)
   } else if (a === 'web') {
-    e.teleDur = WEB_TELE * tempo
+    e.teleDur = warned(w, e, WEB_TELE * tempo)
+    const at = aimAt(w, e, e.teleDur + WEB_FLY)
     // On him, and beside him across his path.
     const n = m.phase2 ? 3 : 2
     m.blobs.length = 0
     for (let k = 0; k < n; k++) {
       const off = k === 0 ? 0 : (k === 1 ? 1 : -1) * 2.6
-      const [x, z] = inRoom(room, px - uz * off, pz + ux * off, 0.8)
+      const [x, z] = inRoom(room, at.x - uz * off, at.z + ux * off, 0.8)
       m.blobs.push({ x, z, sx: e.x, sz: e.z, t: -1, slot: k })
       w.markers.spawn(x, z, WEB_HIT_R, e.teleDur + WEB_FLY, e)
     }
     w.sfx('trapHiss', e.x, e.z)
   } else {
-    e.teleDur = DASH_TELE * tempo
+    e.teleDur = warned(w, e, DASH_TELE * tempo)
     // From where it stands to the edge, then round the edge past him.
     const b = edgeBox(e, room)
     const per = perimeter(b)

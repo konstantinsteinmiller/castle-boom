@@ -1,6 +1,7 @@
 import { NG_FOLLOW_CD } from './ngPlus'
 import { bossCanStart } from './attackReach'
 import { HARMLESS, SHOTS, aimRush, arrives, rushRing, toFlux } from './rush'
+import { aimAt, aimYaw, closer } from './foresight'
 import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
 import { TELE_RED } from '../fx/teleRing'
 import { makeBossShield, setBossShield } from '../fx/bossShield'
@@ -520,6 +521,11 @@ const landDust = (w: World, x: number, z: number, r: number): void => {
   }
 }
 
+/** What a boss leaves free between its body and Flux's as it walks (m). */
+const TOES = 0.7
+/** Down onto a spot picked as he winds up. */
+const LEAPS: ReadonlySet<string> = new Set(['stomp', 'leapSlam', 'dive'])
+
 /** Begin `pick`'s wind-up now (the picker below; the boss lab's buttons). */
 export const startBossAttack = (w: World, e: Enemy, pick: string): void => {
   const meta = PATTERN[pick] ?? { tele: 0.8, red: false }
@@ -529,15 +535,18 @@ export const startBossAttack = (w: World, e: Enemy, pick: string): void => {
     lastUse.set(e, u)
   }
   e.attack = pick
-  e.teleDur = meta.tele * (e.phase2 ? 0.85 : 1) * (e.tempo ?? 1)
+  // (Of a player who always slides at the same beat, none knows it any more)
+  e.teleDur = meta.tele * (e.phase2 ? 0.85 : 1) * (e.tempo ?? 1) * (w.foresight?.hold() ?? 1)
   e.teleRed = meta.red
   e.state = 'tele'
   e.st = 0
   e.step = 0
   e.hitPlayer = false
-  // Aim now: leaps/lobs commit to where the player stood at the wind-up
-  e.tx = w.player.x
-  e.tz = w.player.z
+  // Aim now: leaps/lobs commit to where the player stands at the wind-up (a
+  // good one: to where he is going)
+  const at = LEAPS.has(pick) ? aimAt(w, e, e.teleDur + (pick === 'dive' ? DIVE_T : 0.72)) : w.player
+  e.tx = at.x
+  e.tz = at.z
   if (pick === 'stomp' || pick === 'leapSlam') w.markers.spawn(e.tx, e.tz, 2.8, e.teleDur + 0.75, e)
 }
 
@@ -636,8 +645,12 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
       const next = bossSpecial(def, (e.bossN ?? 0) + 1, e.phase2, !!e.onboard)
       const blastDue = next === 'chargedBlast'
       // Hold mid range on its feet (closer while its blast waits)
-      const lo = blastDue ? 0 : def.range[0]
-      const hi = blastDue ? Math.min(def.range[1], blastCommitR(def) * 0.8) : def.range[1]
+      // An expert it keeps closer to, but never on his toes
+      const share = closer(e)
+      const near = Math.max(Math.min(def.range[0], def.radius + PLAYER_R + TOES), def.range[0] * share)
+      const far = Math.max(Math.min(def.range[1], near + 1), def.range[1] * share)
+      const lo = blastDue ? 0 : near
+      const hi = blastDue ? Math.min(far, blastCommitR(def) * 0.8) : far
       if (e.def.speed > 0) bossWalk(w, e, d, lo, hi, e.cd <= 0, dt)
       e.cd -= dt
       // Every few attacks a charged one (#188). A blast only when he is
@@ -653,7 +666,7 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
       const fresh = !special && e.cd <= 0 ? freshAttack(w, e, d) : null
       const wantFresh = !!fresh && (!e.newSeen || (Math.random() < FRESH_SHARE && e.attack !== fresh))
       if (special || wantFresh || pool.length) {
-        let pick = special ?? (wantFresh ? fresh! : pool[Math.floor(Math.random() * pool.length)]!)
+        let pick = special ?? (wantFresh ? fresh! : w.foresight ? w.foresight.pick(pool) : pool[Math.floor(Math.random() * pool.length)]!)
         if (!special && !wantFresh && pick === e.attack && pool.length > 1) pick = pool[(pool.indexOf(pick) + 1) % pool.length]!
         if (pick === fresh) {
           e.newSeen = true
@@ -760,7 +773,7 @@ const layLane = (w: World, e: Enemy, d: number, k = Math.min(1, e.st / e.teleDur
   const to = toFlux(w, e)
   switch (e.attack) {
     case 'charge':
-      return aimRush(w, e, to, CHARGE_V * CHARGE_T, e.def.radius + CHARGE_HIT, k)
+      return aimRush(w, e, aimYaw(w, e, CHARGE_V, e.x, e.z, true), CHARGE_V * CHARGE_T, e.def.radius + CHARGE_HIT, k)
     case 'whirlwind':
       return aimRush(w, e, to, d + WIND_R, WIND_R, k)
     case 'boreFlight':
@@ -787,7 +800,7 @@ const layLane = (w: World, e: Enemy, d: number, k = Math.min(1, e.st / e.teleDur
 
 /** Fire a fan of `n` shots over `spread` radians toward the player. */
 const volley = (w: World, e: Enemy, n: number, spread: number, speed: number, dmgMul: number, y = 1.2): void => {
-  const base = Math.atan2(w.player.x - e.x, w.player.z - e.z)
+  const base = aimYaw(w, e, speed)
   const s = bdef(e).scale
   // Dr. Vex's leave the gun that throws them, for the same places
   const far = Math.hypot(w.player.x - e.x, w.player.z - e.z)
@@ -976,11 +989,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
     }
     case 'charge': {
       if (e.step === 0) {
-        const dx = p.x - e.x
-        const dz = p.z - e.z
-        const l = Math.hypot(dx, dz) || 1
-        e.tx = dx / l
-        e.tz = dz / l
+        const yaw = aimYaw(w, e, CHARGE_V, e.x, e.z, true)
+        e.tx = Math.sin(yaw)
+        e.tz = Math.cos(yaw)
         e.step = 1
         w.sfx('dash', e.x, e.z)
       }
@@ -1013,8 +1024,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       if (e.step < n && e.st >= due) {
         const ang = Math.atan2(p.x - e.x, p.z - e.z) + Math.PI / 2
         const off = (e.step - (n - 1) / 2) * 2.2
-        const tx = p.x + Math.sin(ang) * off
-        const tz = p.z + Math.cos(ang) * off
+        const at = aimAt(w, e, 1, true)
+        const tx = at.x + Math.sin(ang) * off
+        const tz = at.z + Math.cos(ang) * off
         w.markers.spawn(tx, tz, 1.9, 1.05)
         w.lobShell(e, tx, tz, 1.0, Math.round(e.dmg * 0.9))
         w.sfx('lob', e.x, e.z)
@@ -1256,7 +1268,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
     case 'tidalWave': {
       // Two walls of water along the floor, a beat apart: slide under.
       if (e.step < 2 && e.st >= e.step * 0.6) {
-        const a = Math.atan2(p.x - e.x, p.z - e.z) + (e.step === 0 ? -0.12 : 0.12)
+        const a = aimYaw(w, e, 7.5) + (e.step === 0 ? -0.12 : 0.12)
         w.spawnWave(e, e.x + Math.sin(a) * 1.2, e.z + Math.cos(a) * 1.2, Math.sin(a), Math.cos(a), 7.5, 1.3, 24, Math.round(e.dmg * 1.05), '#5fd2ff')
         w.sfx('dash', e.x, e.z)
         e.step++
@@ -1297,7 +1309,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       const n = e.attack === 'fireWave' ? (e.phase2 ? 3 : 1) : 2
       const due = e.step * (e.attack === 'tornado' ? 0.55 : 0.12)
       if (e.step < n && e.st >= due) {
-        const base = Math.atan2(p.x - e.x, p.z - e.z)
+        const base = aimYaw(w, e, e.attack === 'fireWave' ? 9 : 6.5)
         const a = e.attack === 'tornado' ? base + (e.step === 0 ? -0.15 : 0.15) : base + (n === 1 ? 0 : (e.step - 1) * 0.45)
         const color = e.attack === 'fireWave' ? '#ff7a2a' : '#bffff2'
         w.spawnWave(e, e.x + Math.sin(a) * 1.2, e.z + Math.cos(a) * 1.2, Math.sin(a), Math.cos(a),
@@ -1330,7 +1342,8 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
     case 'freezeFloor': {
       if (e.step === 0) {
         e.step = 1
-        const pts: Array<[number, number]> = [[p.x, p.z], [p.x + 2.4, p.z + 1.2], [p.x - 2.2, p.z - 1.4]]
+        const { x: ax, z: az } = aimAt(w, e, 0.95)
+        const pts: Array<[number, number]> = [[ax, az], [ax + 2.4, az + 1.2], [ax - 2.2, az - 1.4]]
         for (const [x, z] of pts) {
           w.markers.spawn(x, z, 1.6, 1.0)
           w.lobShell(e, x, z, 0.95, Math.round(e.dmg * 0.9))
@@ -1542,8 +1555,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       if (e.step < n && e.st >= e.step * 0.22) {
         const ang = Math.atan2(p.x - e.x, p.z - e.z) + Math.PI / 2
         const off = e.step === 2 ? 0 : (e.step === 0 ? -2.4 : 2.4)
-        const tx = p.x + Math.sin(ang) * off
-        const tz = p.z + Math.cos(ang) * off
+        const at = aimAt(w, e, 1, e.step < 2)
+        const tx = at.x + Math.sin(ang) * off
+        const tz = at.z + Math.cos(ang) * off
         w.markers.spawn(tx, tz, 1.9, 1.05)
         w.lobShell(e, tx, tz, 1.0, Math.round(e.dmg * 0.95))
         w.sfx('lob', e.x, e.z)
@@ -1742,8 +1756,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       }
       if (e.b < list.length && e.st >= SCRAP_FIRST + e.b * SCRAP_GAP) {
         const [x, y, z] = scrapAt(e, list[e.b]!, e.b, p.x, p.z, _scrap)
-        const dx = p.x - x
-        const dz = p.z - z
+        const at = aimAt(w, e, Math.hypot(p.x - x, p.z - z) / 10)
+        const dx = at.x - x
+        const dz = at.z - z
         const dy = (p.y ?? 0) + EYE_H - 0.45 - y
 
         w.fireEnemyShot(e, x, y, z, dx, dy, dz, 10, Math.round(e.dmg))
@@ -1824,8 +1839,9 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         e.step = 1
         e.tx = (p.x - e.x) / (d || 1)
         e.tz = (p.z - e.z) / (d || 1)
-        e.sx = p.x
-        e.sz = p.z
+        const at = aimAt(w, e, 1.2)
+        e.sx = at.x
+        e.sz = at.z
         w.sfx('gust', e.x, e.z)
       }
       e.y += (4 - e.y) * Math.min(1, dt * 3)

@@ -597,6 +597,10 @@ export type GmState = 'dormant' | 'intro' | 'fight' | 'dying' | 'done'
 
 export interface GmHost extends DropHost {
   player: ClimbBody & { px: number; pz: number; py: number; pitch?: number }
+  /** The pause between two of its attacks for this player, against its own (`sim/skill.ts`). */
+  pause?(): number
+  /** The bearing from (x, z) that a shot at `speed` m/s takes to meet Flux. */
+  aim?(x: number, z: number, speed: number): number
   /** Vex (dead by now): the source the giant's shots are booked to. */
   vex: Enemy
   dmg: number
@@ -1381,7 +1385,7 @@ export class GrandMaster implements StageFeature {
     if (this.phase >= 2 && this.sweepT < 0 && this.chargeT < 0) {
       this.prismT -= dt
       if (this.prismT <= 0) {
-        this.prismT = PRISM_EVERY
+        this.prismT = PRISM_EVERY * (h.pause?.() ?? 1)
         this.chargeT = 0
         this.sweepDir = Math.random() < 0.5 ? 1 : -1
         h.sfx('bossWarn', this.x, this.z)
@@ -1402,7 +1406,7 @@ export class GrandMaster implements StageFeature {
     const p = h.player
     const dx = p.x - o.x
     const dz = p.z - o.z
-    const a = Math.atan2(dx, dz) + spread
+    const a = (h.aim?.(o.x, o.z, speed) ?? Math.atan2(dx, dz)) + spread
     h.fireEnemyShot(h.vex, o.x, o.y, o.z, Math.sin(a), (p.y + 1.2 - o.y) / Math.max(1, Math.hypot(dx, dz)), Math.cos(a), speed, dmg, THROW[look])
   }
 
@@ -1420,7 +1424,7 @@ export class GrandMaster implements StageFeature {
       }
     }
     if (this.armT > 0) return
-    this.armT = ARM_EVERY
+    this.armT = ARM_EVERY * (this.host.pause?.() ?? 1)
     const use = this.armNext
     this.armNext = -1
     if (use < 0) return
@@ -1448,7 +1452,7 @@ export class GrandMaster implements StageFeature {
   private stompAttack(dt: number, dmg: number): void {
     this.stompT -= dt
     if (this.stompT > 0) return
-    this.stompT = STOMP_EVERY
+    this.stompT = STOMP_EVERY * (this.host.pause?.() ?? 1)
     const h = this.host
     const p = h.player
     for (const id of ['footL', 'footR'] as const) {
@@ -1471,7 +1475,7 @@ export class GrandMaster implements StageFeature {
     if (this.sweepT >= 0 || this.chargeT >= 0) return
     this.laserT -= dt
     if (this.laserT > 0) return
-    this.laserT = LASER_EVERY
+    this.laserT = LASER_EVERY * (this.host.pause?.() ?? 1)
     this.startSweep('laser')
   }
 
@@ -1481,7 +1485,7 @@ export class GrandMaster implements StageFeature {
     // The wind-up: the lens takes the next Master's colour.
     if (this.bodyT <= BODY_TELL && !this.bodyPick) this.bodyPick = ALL_MASTERS[Math.floor(Math.random() * ALL_MASTERS.length)]!
     if (this.bodyT > 0) return
-    this.bodyT = BODY_EVERY
+    this.bodyT = BODY_EVERY * (this.host.pause?.() ?? 1)
     const h = this.host
     const p = h.player
     const pick = this.bodyPick ?? ALL_MASTERS[Math.floor(Math.random() * ALL_MASTERS.length)]!

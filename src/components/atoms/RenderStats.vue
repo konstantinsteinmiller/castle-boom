@@ -3,14 +3,17 @@
     span.fps(:class="fpsClass") {{ fps === null ? '–' : fps }} fps
     span {{ group(triangles) }} tris
     span {{ group(calls) }} calls
+    span(v-if="skill") {{ skill }}
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getRenderer, hasRenderer } from '@/game/engine/renderer'
+import { currentMission } from '@/game/boot'
 
 /**
- * The game's frame rate, triangles and draw calls (a debug readout: with
+ * The game's frame rate, triangles and draw calls, and in a mission the live
+ * skill score with what it does to the machines (a debug readout: with
  * cheats on, on a localhost only, `CheatLayer.vue`). The numbers are the
  * renderer's own, everything one frame draws (outlines and the arm included).
  * The renderer never resets them by itself (`autoReset` off), so this does,
@@ -22,6 +25,7 @@ const EVERY_MS = 500
 const fps = ref<number | null>(null)
 const triangles = ref(0)
 const calls = ref(0)
+const skill = ref('')
 const fpsClass = computed(() => fps.value === null ? '' : fps.value >= 55 ? 'good' : fps.value >= 30 ? 'fair' : 'poor')
 const group = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ',')
 
@@ -44,6 +48,7 @@ const tick = (now: number): void => {
   fps.value = drawn ? Math.round(drawn * 1000 / (now - since)) : null
   triangles.value = last.triangles
   calls.value = last.calls
+  skill.value = currentMission()?.foresight?.describe() ?? ''
   since = now
   drawn = 0
 }

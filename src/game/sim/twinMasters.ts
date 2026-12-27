@@ -1,5 +1,6 @@
 import type { Enemy, World } from './world'
 import { hasLineOfSight, findPath } from '../world/nav'
+import { aimAt, aimYaw, closer, rest } from './foresight'
 import { landBefore, startLeap, stepLeap, terrainBetween, walkLevel } from './leap'
 
 /**
@@ -76,7 +77,8 @@ const go = (w: World, e: Enemy, m: TwinMem, tx: number, tz: number, speed: numbe
 
 const leapAt = (w: World, e: Enemy, m: TwinMem): void => {
   const p = w.player
-  const to = landBefore(w, e, p.x, p.z, LEAP_GAP)
+  const at = aimAt(w, e, LEAP_TELE + LEAP_FLY[1])
+  const to = landBefore(w, e, at.x, at.z, LEAP_GAP)
   e.tx = to.x
   e.tz = to.z
   e.attack = 'leap'
@@ -109,7 +111,7 @@ const slam = (w: World, e: Enemy): void => {
 const volley = (w: World, e: Enemy, strong: boolean): void => {
   const p = w.player
   const fire = e.echoOf === 'blazeMaster'
-  const ang = Math.atan2(p.x - e.x, p.z - e.z)
+  const ang = aimYaw(w, e, fire ? 11 : 16)
   const n = (fire ? 5 : 3) + (strong ? 2 : 0)
   const fan = (fire ? 0.9 : 0.25) * (strong ? 1.5 : 1)
   for (let k = 0; k < n; k++) {
@@ -120,8 +122,8 @@ const volley = (w: World, e: Enemy, strong: boolean): void => {
 }
 
 const lob = (w: World, e: Enemy): void => {
-  const p = w.player
-  for (const [x, z] of [[p.x, p.z], [p.x + 2.2, p.z + 1.2], [p.x - 2, p.z - 1.4]] as const) {
+  const { x: px, z: pz } = aimAt(w, e, 0.95)
+  for (const [x, z] of [[px, pz], [px + 2.2, pz + 1.2], [px - 2, pz - 1.4]] as const) {
     w.markers.spawn(x, z, 1.6, 1.0)
     w.lobShell(e, x, z, 0.95, Math.round(e.dmg * 0.85))
   }
@@ -159,8 +161,8 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
     face(e, p.x, p.z, 5, dt)
     // Round him at its range, faster the further off he is
     e.a += dt * 0.55 * (e.id % 2 ? 1 : -1)
-    const r = (def.range[0] + def.range[1]) / 2
-    const pace = def.speed * (d > def.range[1] + 1 ? 1.7 : 1)
+    const r = (def.range[0] + def.range[1]) / 2 * closer(e)
+    const pace = def.speed * (d > def.range[1] * closer(e) + 1 ? 1.7 : 1)
     if (go(w, e, m, p.x + Math.cos(e.a) * r, p.z + Math.sin(e.a) * r, pace, dt) < 0.2) e.a += dt * 1.6 * (e.id % 2 ? 1 : -1)
     const busy = !!other && ((other.state === 'tele' && other.st < STAGGER) || !!other.leap)
     if (e.cd <= 0 && sees && !busy) {
@@ -194,7 +196,7 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
   } else if (e.state === 'act') {
     if (!stepLeap(e, dt)) return
     slam(w, e)
-    m.cd = LEAP_CD
+    m.cd = LEAP_CD * rest(e)
     m.apart = m.lost = 0
     e.a = Math.atan2(e.z - p.z, e.x - p.x)
     // …and out of the landing its strongest

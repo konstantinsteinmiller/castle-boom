@@ -8,6 +8,7 @@ import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import { buildStormHornetQueen, poseStormHornetQueen, newQueenPose, QUEEN_COLORS, QUEEN_SCALE, type QueenPose } from '../../models/miniBoss/stormHornetQueen'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, floorLayer, sprung, type PoseVel } from './kit'
+import { aimAt, closer, warned } from '../foresight'
 import { createEnemy, wake } from '../enemies'
 import { pushHud } from '../../state/hud'
 
@@ -135,7 +136,7 @@ const begin = (w: World, e: Enemy, m: QueenMem, a: Attack, room: Room): void => 
   e.teleRed = a !== 'summon'
   const tempo = m.phase2 ? 0.85 : 1
   if (a === 'summon') {
-    e.teleDur = SUMMON_TELE
+    e.teleDur = warned(w, e, SUMMON_TELE)
     m.sinceSummon = 0
     // Rings under where they will appear: round it, toward him.
     const n = Math.min(m.phase2 ? 3 : 2, DRONES_MAX - alive(m))
@@ -149,13 +150,14 @@ const begin = (w: World, e: Enemy, m: QueenMem, a: Attack, room: Room): void => 
     }
     w.sfx('droneHumHi', e.x, e.z)
   } else if (a === 'gust') {
-    e.teleDur = GUST_TELE * tempo
+    e.teleDur = warned(w, e, GUST_TELE * tempo)
     m.cone ??= makeCone(m, e)
     w.sfx('trapHiss', e.x, e.z)
   } else {
-    e.teleDur = DIVE_TELE * tempo
+    e.teleDur = warned(w, e, DIVE_TELE * tempo)
+    const to = aimAt(w, e, e.teleDur + 0.4)
     // The ring on him, now: it does not follow him.
-    const [x, z] = inRoom(room, w.player.x, w.player.z, 0.8)
+    const [x, z] = inRoom(room, to.x, to.z, 0.8)
     m.tx = x
     m.tz = z
     const flight = Math.hypot(x - e.x, z - e.z, DIVE_TOP - STUCK_Y) / DIVE_SPEED
@@ -286,7 +288,7 @@ export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.8
         let mz = nx * m.side * 0.8
-        if (d > 8) { mx -= nx; mz -= nz } else if (d < 5) { mx += nx * 0.9; mz += nz * 0.9 }
+        if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 5 * closer(e)) { mx += nx * 0.9; mz += nz * 0.9 }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side

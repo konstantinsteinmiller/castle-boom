@@ -30,6 +30,13 @@ interface Mark {
   k: number
   left: number
   calm: boolean
+  /** Whose strike it was as it was laid, its shape, and whether the one watched stood in it. */
+  by: object | null
+  r: number
+  long: number
+  half: number
+  halfEnd: number
+  held: boolean
 }
 /** What an aimed mark looks like: a lane (`long`, `half`, `halfEnd`) or a disc (`r`). */
 export interface AimShape { long?: number; half?: number; halfEnd?: number; r?: number; kind?: TellKind; calm?: boolean }
@@ -60,6 +67,11 @@ export class FloorMarkers {
   /** How high a thin plate (a magnet strip, a shock panel) stands on the floor
    *  `y` anywhere in x0..x1, z0..z1 (m; 0: none): a mark lies on top of it. */
   plate: ((x0: number, z0: number, x1: number, z1: number, y: number) => number) | null = null
+  /** Whom the strikes are meant for, and what to call when one he stood in
+   *  comes down without him (`sim/foresight.ts`: a real dodge). */
+  watched: { x: number; z: number } | null = null
+  onEscaped: ((by: object) => void) | null = null
+
   private readonly box: [number, number, number, number] = [0, 0, 0, 0]
 
   constructor() {
@@ -68,7 +80,7 @@ export class FloorMarkers {
   }
 
   private grow(): Mark {
-    const m: Mark = { tell: new FloorTell(), t: 0, dur: 1, hold: 0, active: false, owner: null, fade: 0, floor: 0, k: 0, left: 0, calm: false }
+    const m: Mark = { tell: new FloorTell(), t: 0, dur: 1, hold: 0, active: false, owner: null, fade: 0, floor: 0, k: 0, left: 0, calm: false, by: null, r: 0, long: 0, half: 0, halfEnd: 0, held: false }
     this.root.add(m.tell.mesh)
     this.pool.push(m)
     return m
@@ -78,6 +90,8 @@ export class FloorMarkers {
     const m = this.pool.find(p => !p.active) ?? this.grow()
     m.active = true
     m.owner = owner
+    m.by = o?.kind === 'safe' ? null : owner
+    m.held = false
     m.fade = 0
     m.t = 0
     m.dur = dur
@@ -95,16 +109,46 @@ export class FloorMarkers {
     return m
   }
 
+  private shape(m: Mark, r: number, long: number, half: number, halfEnd = half): void {
+    m.r = r
+    m.long = Math.max(0.3, long)
+    m.half = half
+    m.halfEnd = halfEnd
+  }
+
+  /** Whether the one watched stands in it. */
+  private holds(m: Mark): boolean {
+    if (!this.watched) return false
+    const p = m.tell.mesh.position
+    const dx = this.watched.x - p.x
+    const dz = this.watched.z - p.z
+    if (m.r) return dx * dx + dz * dz < m.r * m.r
+    const yaw = m.tell.mesh.rotation.y
+    const along = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+    const f = along / m.long
+    return f > 0 && f < 1 && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < m.half + (m.halfEnd - m.half) * f
+  }
+
+  /** Its strike came: gone past him, if he had stood in it. */
+  private struck(m: Mark): void {
+    if (m.by && m.held) this.onEscaped?.(m.by)
+    m.by = null
+  }
+
   /** `owner`: the machine winding up the strike it marks. If it dies or is
    *  stunned before the strike leaves (`cancelIf`), the marker fades out;
    *  `release` hands it over to the shell in flight, which still lands. */
   spawn(x: number, z: number, r: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts): void {
-    this.start(x, z, 0, dur, owner, color, o).tell.disc(r, o?.blast)
+    const m = this.start(x, z, 0, dur, owner, color, o)
+    m.tell.disc(r, o?.blast)
+    m.r = r
   }
 
   /** A lane from (x0, z0) to (x1, z1), `half` m to each side (`halfEnd` at its end). */
   lane(x0: number, z0: number, x1: number, z1: number, half: number, dur: number, owner: object | null = null, color: Color = TELE_RED, o?: MarkOpts & { halfEnd?: number }): void {
-    const mark = this.start((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), dur, owner, color, o).tell.lane(Math.max(0.3, Math.hypot(x1 - x0, z1 - z0)), half, o?.halfEnd)
+    const m = this.start((x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), dur, owner, color, o)
+    this.shape(m, 0, Math.hypot(x1 - x0, z1 - z0), half, o?.halfEnd)
+    const mark = m.tell.lane(m.long, half, o?.halfEnd)
     // (It lies as high as the floor half way down it)
     mark.mesh.position.x = x0
     mark.mesh.position.z = z0
@@ -126,8 +170,9 @@ export class FloorMarkers {
       m.tell.mesh.position.set(x, m.floor + 0.03, z)
       m.tell.mesh.rotation.y = yaw
     }
+    this.shape(m, s.r ?? 0, s.long ?? 1, s.half ?? 0.5, s.halfEnd)
     if (s.r) m.tell.disc(s.r)
-    else m.tell.lane(Math.max(0.3, s.long ?? 1), s.half ?? 0.5, s.halfEnd)
+    else m.tell.lane(m.long, m.half, s.halfEnd)
     m.k = k
     m.left = AIM_LEFT
     m.calm = !!s.calm
@@ -160,6 +205,8 @@ export class FloorMarkers {
   cancelIf(gone: (owner: object) => boolean): void {
     for (const m of this.pool) {
       if (!m.active || !m.owner || m.fade > 0 || !gone(m.owner)) continue
+      // (A run already on that a wall ended)
+      if (m.left > 0 && m.k >= 1) this.struck(m)
       m.owner = null
       m.fade = MARKER_FADE
     }
@@ -197,15 +244,20 @@ export class FloorMarkers {
       else m.t += dt
       if (m.left > 0 && m.fade <= 0 && m.owner) {
         m.left -= dt
+        // A lane that follows him holds him until it sets off
+        if (m.k >= 1 && !m.held) m.held = this.holds(m)
         if (m.left > 0) m.tell.set(m.k, time, Math.min(1, 0.35 + m.t * 8), m.calm)
         else {
+          if (m.k >= 1) this.struck(m)
           m.owner = null
           m.fade = MARKER_FADE
         }
         continue
       }
+      if (m.by && !m.held && m.fade <= 0) m.held = this.holds(m)
       const faded = m.owner === null && m.fade < 0
       if (faded || (m.fade <= 0 && m.t >= m.dur)) {
+        if (!faded && !this.holds(m)) this.struck(m)
         this.end(m)
         continue
       }

@@ -71,6 +71,8 @@ export interface WorldSave {
   ngPlus: number
   /** Boss tempo step 0..2 (`sim/bossTempo.ts`, #191): set by how fast the last Core Master fell. */
   bossTempo?: number
+  /** How good the player is, in four parts (`SkillMeter.save`, `sim/skill.ts`). */
+  skill?: number[]
   selected: SectorId
   /** Story beats already shown (`story.md` § What this changes: `intro`, and
    *  later `relay:<sector>`, `vex:<boss>`, `blueprint`, `breach`, `ending`). */

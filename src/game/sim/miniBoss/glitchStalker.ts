@@ -8,6 +8,7 @@ import {
   buildGlitchStalker, poseGlitchStalker, newStalkerPose, twinStalker, rollStalker, BLADE_TIP, STALKER_COLORS, type StalkerPose
 } from '../../models/miniBoss/glitchStalker'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, floorLayer, teleRing, near, ease, TAU, eyeAt, sprung, type PoseVel } from './kit'
+import { aimAt, aimYaw, closer, warned } from '../foresight'
 import { fxLayer, alignFx } from './worldFx'
 import { figureRig } from '../../models/figureRigs'
 import { LASERS, StalkerNeon, type Laser } from '../../fx/stalkerNeon'
@@ -241,13 +242,13 @@ const layGrid = (e: Enemy, m: StalkerMem, room: Room): void => {
 }
 
 /** Its next cut from the ring: `ride` s more, then the wind-up. */
-const windCut = (e: Enemy, m: StalkerMem, ride: number): void => {
+const windCut = (w: World, e: Enemy, m: StalkerMem, ride: number): void => {
   m.cutAt = ride * (m.phase2 ? 0.85 : 1)
   m.marked = false
   e.state = 'tele'
   e.st = 0
   e.hitPlayer = false
-  e.teleDur = m.cutAt + CUT_TELE
+  e.teleDur = m.cutAt + warned(w, e, CUT_TELE)
 }
 
 /** Where its ring lies: round Flux where there is room for it, else in front
@@ -310,7 +311,7 @@ const shakeOff = (w: World, e: Enemy, m: StalkerMem): void => {
 
 /** The ram's line: at Flux, some way past him, as far as the room goes. */
 const layRam = (w: World, e: Enemy, room: Room): NonNullable<StalkerMem['ram']> => {
-  const yaw = Math.atan2(w.player.x - e.x, w.player.z - e.z)
+  const yaw = aimYaw(w, e, distToPlayer(w, e) / Math.max(0.5, e.teleDur))
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)]
   const [x0, z0, x1, z1] = roomBox(room, e.def.radius + 0.15)
   const wall = Math.min(Math.abs(s) > 1e-3 ? ((s > 0 ? x1 : x0) - e.x) / s : Infinity, Math.abs(c) > 1e-3 ? ((c > 0 ? z1 : z0) - e.z) / c : Infinity)
@@ -327,17 +328,18 @@ export const beginStalker = (w: World, e: Enemy, m: StalkerMem, a: Attack, room:
   const tempo = m.phase2 ? 0.85 : 1
   e.teleRed = a === 'blink' || a === 'grid'
   if (a === 'blink') {
-    e.teleDur = BLINK_TELE * tempo
+    e.teleDur = warned(w, e, BLINK_TELE * tempo)
+    const to = aimAt(w, e, e.teleDur + BLINK_GONE)
     // The ring: beside Flux, on the far side from it (it comes at him from
     // where he is not looking), inside the room.
     const away = Math.atan2(w.player.x - e.x, w.player.z - e.z) + (Math.random() - 0.5) * 1.6
-    const [x, z] = inRoom(room, w.player.x + Math.sin(away) * 1.3, w.player.z + Math.cos(away) * 1.3, 1.2)
+    const [x, z] = inRoom(room, to.x + Math.sin(away) * 1.3, to.z + Math.cos(away) * 1.3, 1.2)
     m.bx = x
     m.bz = z
     w.markers.spawn(x, z, SLASH_R, e.teleDur + BLINK_GONE + 0.05, e)
     w.sfx('vexGlitch', e.x, e.z)
   } else if (a === 'decoys') {
-    e.teleDur = DECOY_TELE * tempo
+    e.teleDur = warned(w, e, DECOY_TELE * tempo)
     m.sinceDecoys = 0
     m.split = true
     m.ridden = false
@@ -345,14 +347,14 @@ export const beginStalker = (w: World, e: Enemy, m: StalkerMem, a: Attack, room:
   } else if (a === 'circle') {
     Object.assign(m, { cx: w.player.x, cz: w.player.z, out: false, turned: 0, ridT: 0, ridden: true })
     onRing(e, m, room)
-    windCut(e, m, RING_FIRST)
+    windCut(w, e, m, RING_FIRST)
     w.sfx('vexGlitch', e.x, e.z)
   } else if (a === 'ram') {
-    e.teleDur = RAM_TELE * tempo
+    e.teleDur = warned(w, e, RAM_TELE * tempo)
     m.ram = null
     w.sfx('alert', e.x, e.z)
   } else {
-    e.teleDur = GRID_TELE * tempo
+    e.teleDur = warned(w, e, GRID_TELE * tempo)
     layGrid(e, m, room)
     w.sfx('alert', e.x, e.z)
   }
@@ -564,7 +566,7 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side
         let mz = nx * m.side
-        if (d > 8) { mx -= nx; mz -= nz } else if (d < 4.5) { mx += nx; mz += nz }
+        if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
@@ -579,11 +581,12 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
           // Round and round him; then the spot is marked, a blade goes up and it cuts in
           m.ridT += dt
           // (no cut any more that would not be over in time: it rides on to the end)
-          if (!m.marked && m.ridT > RING_LIFE - CUT_TELE - CUT_S) {
+          if (!m.marked && m.ridT > RING_LIFE - (e.teleDur - m.cutAt) - CUT_S) {
+            const cut = e.teleDur - m.cutAt
             m.cutAt = e.st
-            e.teleDur = e.st + CUT_TELE
+            e.teleDur = e.st + cut
           }
-          const into = Math.max(0, (e.st - m.cutAt) / CUT_TELE)
+          const into = Math.max(0, (e.st - m.cutAt) / (e.teleDur - m.cutAt))
           bank = 1 - into * 0.6
           heat = 1.3 + into
           rideRing(w, e, m, room, m.marked ? Math.min(1, into * into * 1.15) : 0, dt)
@@ -598,7 +601,7 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
               const [x, z] = inRoom(room, w.player.x + Math.sin(at) * CUT_FROM, w.player.z + Math.cos(at) * CUT_FROM, e.def.radius + 0.2)
               m.bx = x
               m.bz = z
-              w.markers.spawn(x, z, CUT_R, CUT_TELE + 0.05, e, TELE_ORANGE)
+              w.markers.spawn(x, z, CUT_R, e.teleDur - m.cutAt + 0.05, e, TELE_ORANGE)
               w.sfx('alert', e.x, e.z)
             }
             aim = 1
@@ -682,7 +685,7 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
           rideRing(w, e, m, room, 0, dt)
           if (e.st >= CUT_S) {
             if (m.out) shakeOff(w, e, m)
-            else windCut(e, m, RING_EVERY)
+            else windCut(w, e, m, RING_EVERY)
           }
         } else if (m.attack === 'ram') {
           const r = m.ram

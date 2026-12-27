@@ -1280,3 +1280,9 @@ pasted image.)
 - 16:21 /btw what is the estimated time left
 - 16:23 ignore the egg snap request I posted it to the other sesssion
 - 16:24 /btw what is the estimated time left
+- 16:24 commit and push
+- 16:45 now that we have a players skill evaluation even during a play(calculate the skill level of the player directly adhoc during the gameplay, count amounts of missed shots, especially missed charged shots - thoses that are aimed at enemies and bosses in a narrower window and amounts of dodges that really dodged an attack that would otherwise hit, keep the skill-based balancing for all enemies and bosses), let's add dynamic balancing of the enemies by adjusting time between attack by -20% until +20%(-20% time between attack for expert players, +20% for weak players) and enemies movement speed by +20% until -10% and for stronger player(> 60 skill) add an better targeting by jumping or placing attacks at where the player is moving and for the strongest skilled players(> 80) the bosses and normal enemies learn the movement and dodge patterns of the player and try to beat him.
+- 16:47 also harvest this dynamic skill-based balancing into a user level skill called skill-based-balancing
+- 16:50 the challenge mini-bosses have additionally in reduced warning time window for all attack up to -40% (on expert level, > 80, ~-10% on skill level 20-40)
+- 16:54 /btw what is the estimated time left
+- 17:07 expert level player(> 80) also get a shorter average distance to the boss, like the keeps 4-9m away get an up to -30% distance reduction, so the boss tries to get closer for an easier hit on the player.

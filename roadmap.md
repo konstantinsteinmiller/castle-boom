@@ -702,8 +702,20 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   How are the chances for such a Battle Royale to be successful and gaining traction on CG or as a Standalone game on Steam. Art style would stay like now, but with slightly better graphics as we will only target desktop players. Open your multi-level evaluation in several domains and based on research and art style approaval of players and also based on play times and like ratio on CG games from similar categories nad tags. Open a brave report with the results.
   Done: reports/multiplayer-chances.html. Battle royale: about 10 % on CrazyGames, about 2 % on Steam (my judgement). Better chance: co-op against the bosses with invited friends plus a duel arena with bots, a battle royale mode only after that. First step would be a network test of dodge and parry.
 - [ ] #250-1, bots fill in slots when no human players are found in the queuing phase, create cloudflare worker or other free server instance for testing. 
-- [ ] #251
-- [ ] #252 
+- [ ] #251 challenge yourself at vex mini-boss based on skill pattern.
+- [x] #252 now that we have a players skill evaluation even during a play(calculate the  
+  skill level of the player directly adhoc during the gameplay, count amounts   
+  of missed shots, especially missed charged shots - those that are aimed at   
+  enemies and bosses in a narrower window and amounts of dodges that real dodged an attack that would otherwise hit, keep the skill-based balancing     
+  for all enemies and bosses), let's add dynamic balancing of the enemies by    
+  adjusting time between attack by -20% until +20%(-20% time between attack     
+  for expert players, +20% for weak players) and enemies movement speed by      
+  +20% until -10% and for stronger player(> 60 skill) add an better targeting   
+  by jumping or placing attacks at where the player is moving and for the       
+  strongest skilled players(> 80) the bosses and normal enemies learn the       
+  movement and dodge patterns of the player and try to beat him. the challenge mini-bosses have additionally in reduced warning time window    
+  for all attack up to -40% (on expert level, > 80, ~-10% on skill level        
+  20-40)
 - [ ] #253
 - [ ] #254 
 - [ ] #255
