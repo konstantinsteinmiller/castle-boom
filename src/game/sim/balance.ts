@@ -56,7 +56,7 @@ export const STAGE_XP: Record<SectorId, number> = {
 }
 /** The Core Masters' measure (owner, 2026-12-27): this many perfect full
  *  charges on the body, the first time Flux stands before them. */
-export const BOSS_SHOTS = 12
+export const BOSS_SHOTS = 14.4
 
 // ─── The play model (how a mission goes, on average) ────────────────────────
 

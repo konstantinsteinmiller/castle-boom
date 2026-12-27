@@ -138,3 +138,7 @@ src-tauri/plugins/*/android/.tauri
 /promotion/press-kit/videos/
 /promotion/mega-droid-press-kit.zip
 /promotion/press-kit/
+
+# Boss fights recorded while playing on localhost (/fight-analysis reads them): the owner's own, never committed.
+/tests/boss-fights.csv
+/tests/boss-fights-samples.csv

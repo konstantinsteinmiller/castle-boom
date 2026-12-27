@@ -71,7 +71,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     aggro: 30, range: [3, 9], xp: 140, bolts: [20, 30], cooldown: 1.2, tele: 0.9, unblockable: false, armor: 1
   },
   echo: {
-    kind: 'echo', hp: 600, dmg: 22, speed: 2.9, radius: 0.95, hitR: 1.1, aimY: 1.6, fly: 0,
+    kind: 'echo', hp: 720, dmg: 22, speed: 2.9, radius: 0.95, hitR: 1.1, aimY: 1.6, fly: 0,
     aggro: 22, range: [4.5, 8], xp: 120, bolts: [40, 60], cooldown: 0.825, tele: 0.75, unblockable: false, armor: 1
   },
   hornet: {
@@ -99,6 +99,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   scrapling: {
     kind: 'scrapling', hp: 40, dmg: 7, speed: 3.1, radius: 0.38, hitR: 0.5, aimY: 0.55, fly: 0,
     aggro: 60, range: [0.6, 1.3], xp: 6, bolts: [1, 3], cooldown: 1.1, tele: 0.45, unblockable: false, armor: 1
+  },
+  // The Voltling (owner, 2026-12-27): one of the Volt Master's little clones.
+  // It keeps its distance, throws a small orb of lightning (orange: blockable)
+  // and teleports away. Its health is one full charged shot of Flux's and its
+  // damage a tenth of the Master's, both set as it comes (`sim/voltlings.ts`).
+  voltling: {
+    kind: 'voltling', hp: 40, dmg: 2, speed: 2.6, radius: 0.36, hitR: 0.5, aimY: 0.62, fly: 0,
+    aggro: 60, range: [7, 11], xp: 6, bolts: [1, 3], cooldown: 2.4, tele: 0.7, unblockable: false, armor: 1
   },
   // The Bulwark (owner, 2026-12-21): a red guard droid behind an energy
   // shield. One shot per attack; its shield PARRIES half of Flux's shots back

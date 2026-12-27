@@ -75,6 +75,7 @@ import { CombatSystem, blockCut, type CombatHost } from './combat'
 import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, frozenDt, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping, steady } from './enemies'
 import { FIRE_ON_ICE } from './iceGolem'
 import { spawnEncounters, spawnTutorial, roomLeash, FIRST_BULWARK_HP, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
+import { makeVoltlings, wavesDue } from './voltlings'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
 import { BoardShow, boardDistance } from './boardShow'
@@ -937,6 +938,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private chestLift: ChestLift | null = null
   /** How many pairs of clones the Scrapper has sent out (`stepScraplings`). */
   private scraplingPairs = 0
+  /** How many times the Volt Master has called his three (`sim/voltlings.ts`). */
+  private voltWaves = 0
   /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
    *  since 2.6.4, medium ones too since 2026-12-21. */
   private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
@@ -1467,6 +1470,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           get combat() { return self.combat },
           vex,
           pause: () => pauseMul(self.foresight?.skill ?? SKILL_START),
+          warn: (s) => self.foresight?.warnBoss(s) ?? s,
           aim: (x, z, speed) => aimYaw(self, vex, speed, x, z),
           get dmg() { return vex.dmg },
           markers: this.markers,
@@ -2732,7 +2736,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (e.lastWeapon && profile.hero.weapons.includes(e.lastWeapon as WeaponId)) this.weapons.onKill(e.lastWeapon)
     if (e.boss) {
       // Its little clones fall apart with it.
-      for (const o of this.enemies) if (o.kind === 'scrapling' && o.state !== 'dead') this.system.killEnemy(o)
+      for (const o of this.enemies) if ((o.kind === 'scrapling' || o.kind === 'voltling') && o.state !== 'dead') this.system.killEnemy(o)
       // The shutter stays shut: the way out is the beam, from inside the
       // arena, where the exit drone has room (a corridor clipped its camera).
       pushHud({ t: 'toast', key: 'mission.bossDown', params: { boss: e.nameKey }, color: '#ffd84a' })
@@ -2783,7 +2787,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
   /** A Core Master meets the Flux at his door, not the one who beamed in: the
    *  levels and the gear of the way count into his health (`bossHpMul`), or
-   *  every one of them made him the easier. About twelve perfect full charges
+   *  every one of them made him the easier. About fourteen perfect full charges
    *  the first time (owner, 2026-12-27; `sim/balance.ts` `arrivals`). Not Vex
    *  (nor the Grand Master, who takes his health), nor a board run. */
   private fitBoss(b: Enemy): void {
@@ -3073,6 +3077,22 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.fx.sparks(b.x + Math.sin(a) * 0.7, fy + chest, b.z + Math.cos(a) * 0.7, '#ffc21a', 16, 6, 0.2)
     this.fx.flash(b.x + Math.sin(a) * 0.7, fy + chest, b.z + Math.cos(a) * 0.7, '#ffd56a', 1.4, 0.14)
     this.sfx('liftOff', b.x, b.z)
+  }
+
+  /** The Volt Master's three little clones, and three more later (`sim/voltlings.ts`). */
+  private stepVoltlings(): void {
+    const b = this.boss
+    if (!b || !this.bossStarted || this.voltWaves >= wavesDue(b)) return
+    this.voltWaves++
+    for (const [k, e] of makeVoltlings(b, { map: this.map, nav: this.nav, room: this.bossRoom, level: this.setup.enemyLevel, player: this.player, stats: this.stats }).entries()) {
+      this.addEnemy(e)
+      const y = e.floor ?? 0
+      // Each out of a bolt off one of his hands
+      this.volt?.strike(b.x, y + 1.4, b.z, e.x, y + 0.5, e.z, b.rig.bones[k % 2 ? 'elbowL' : 'elbowR'] ?? null, 0.27)
+      this.fx.riseRing(e.x, y + 0.15, e.z, '#a8ecff', 0.5, 10)
+      this.fx.sparks(e.x, y + 0.6, e.z, '#fff07a', 10, 5, 0.16)
+    }
+    this.sfx('crit', b.x, b.z)
   }
 
   /** The Store room's lift: Flux all the way in starts it (the chest does too). */
@@ -4937,6 +4957,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.stepGolemDrop(dt)
     this.stepChestLift(dt)
     this.stepScraplings()
+    this.stepVoltlings()
     this.arenaDressing(dt)
     // The Neon Master's lights down, while his copies are out
     if (this.shadows?.active) this.stageDark(this.shadows.dark)

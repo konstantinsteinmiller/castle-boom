@@ -328,7 +328,7 @@ describe('a real mission', () => {
 })
 
 describe('the first boss', () => {
-  it.each([[1, 11], [2, 14], [2, 20]])('takes about twelve perfect full charges from the Flux at his door (%s chips, a buster of %s)', async (chips, buster) => {
+  it.each([[1, 11], [2, 14], [2, 20]])('takes about fourteen perfect full charges from the Flux at his door (%s chips, a buster of %s)', async (chips, buster) => {
     const m = await Mission.create(setupFromQuest(tutorialQuest(), null), createInput())
     m.enter()
     m.stats.busterDmg = buster
@@ -337,8 +337,8 @@ describe('the first boss', () => {
     p.startBoss()
     expect(p.boss.hp).toBe(p.boss.maxHp)
     const shots = p.boss.maxHp / (buster * m.stats.chargeDmgMul * chargeMul(2, true, false, m.stats.critMul))
-    expect(shots).toBeGreaterThan(11)
-    expect(shots).toBeLessThan(13)
+    expect(shots).toBeGreaterThan(13.2)
+    expect(shots).toBeLessThan(15.6)
     m.dispose()
   }, 60000)
 })

@@ -9,7 +9,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { Foresight, RUSH, RUSH_TOP, aimAt, aimYaw, closer, hurry, warned } from '@/game/sim/foresight'
+import { Foresight, RUSH, RUSH_TOP, aimAt, aimYaw, closer, hurry, stepIn, warned } from '@/game/sim/foresight'
 import { FloorMarkers } from '@/game/fx/markers'
 import { createEnemy, updateEnemy } from '@/game/sim/enemies'
 import { createBoss, startBossAttack, updateBoss } from '@/game/sim/bosses'
@@ -239,6 +239,75 @@ describe('pace', () => {
   })
 })
 
+describe("a boss's warning", () => {
+  const boss = { boss: true } as unknown as Enemy
+  it('shrinks from 50 on, never under what a player can answer; not in the first mission', () => {
+    expect(warned(world(20).w, boss, 1)).toBe(1)
+    expect(warned(world(50).w, boss, 1)).toBeCloseTo(0.9)
+    expect(warned(world(80).w, boss, 1)).toBeCloseTo(0.7)
+    expect(warned(world(95).w, boss, 1)).toBeCloseTo(0.6)
+    expect(warned(world(95).w, boss, 0.6)).toBe(0.45)
+    expect(warned(world(95).w, boss, 0.35)).toBe(0.35)
+    expect(warned(world(95, { lessons: true, first: true }).w, boss, 1)).toBe(1)
+    expect(warned(world(95, { lessons: true }).w, boss, 1)).toBeCloseTo(0.6)
+  })
+
+  it('is the length of every wind-up of his, of the mark under it and of his blast', () => {
+    const spawns: number[] = []
+    const winds = (score: number, pick: string): { e: Enemy; w: World } => {
+      const { w } = world(score)
+      w.markers.spawn = ((_x: number, _z: number, _r: number, dur: number) => { spawns.push(dur) }) as never
+      const e = createBoss('scrapper', 3, w.player.x, w.player.z - 5, 0)
+      Object.assign(e, { awake: true, offstage: false, state: 'engage' })
+      startBossAttack(w, e, pick)
+      return { e, w }
+    }
+    for (const a of ['charge', 'stomp', 'scrapToss', 'whirlwind']) expect(winds(95, a).e.teleDur / winds(20, a).e.teleDur, a).toBeCloseTo(0.6, 1)
+    const at = spawns.length
+    const built = winds(20, 'stomp').e.teleDur
+    const quick = winds(95, 'stomp').e.teleDur
+    expect(spawns[at]! - spawns[at + 1]!).toBeCloseTo(built - quick)
+    for (const [score, s] of [[20, 3], [95, 1.8]] as const) {
+      const { e, w } = winds(score, 'chargedBlast')
+      for (let k = 0; k < 240 && !e.bossShield; k++) { w.time += DT; updateBoss(w, e, DT) }
+      expect(spawns[spawns.length - 1]).toBeCloseTo(s)
+      expect(e.bossShield).toBeCloseTo(s, 1)
+    }
+  })
+})
+
+describe('a step nearer as it winds up', () => {
+  const wound = (score: number, pick: string, d: number): number => {
+    const { w } = world(score)
+    const e = createBoss('frostMaster', 3, w.player.x, w.player.z - d, 0)
+    Object.assign(e, { awake: true, offstage: false, state: 'engage' })
+    w.foresight.step({ time: 1, player: w.player, combat: w.combat, enemies: [e] }, DT, true)
+    startBossAttack(w, e, pick)
+    while (e.state === 'tele') { w.time += DT; updateBoss(w, e, DT) }
+    return d - Math.hypot(e.x - w.player.x, e.z - w.player.z)
+  }
+  it("an expert's boss comes in, others stand; never on his toes, and rooted for what is measured from there", () => {
+    const steps = [80, 85, 95].map(s => wound(s, 'freezeFloor', 8))
+    expect(steps[0]).toBeCloseTo(0)
+    expect(steps[2]).toBeGreaterThan(0.6)
+    expect(steps[2]).toBeGreaterThan(steps[1]!)
+    expect(wound(95, 'homingSalvo', 8)).toBeCloseTo(0)
+    expect(wound(95, 'freezeFloor', 2.3)).toBeLessThan(0.1)
+  })
+
+  it('all of it in the first part of the wind-up', () => {
+    const e = { state: 'tele', st: 0.3, teleDur: 1, pace: { band: 0.7 } } as unknown as Enemy
+    expect(stepIn(e, 3, 9, 4)).toBeCloseTo(3 * RUSH)
+    expect(stepIn(e, 5, 9, 4)).toBe(RUSH_TOP)
+    expect(stepIn(e, 3, 4, 4)).toBe(0)
+    e.st = 0.65
+    expect(stepIn(e, 3, 9, 4)).toBe(0)
+    e.st = 0.3
+    e.prey = {} as never
+    expect(stepIn(e, 3, 9, 4)).toBe(0)
+  })
+})
+
 describe("a mini-boss's warning", () => {
   const mini = { challenge: {} } as unknown as Enemy
   it('shrinks with the score, never under what a player can answer', () => {
@@ -389,7 +458,9 @@ describe('his ways', () => {
     }
     const after = lens()
     expect(new Set(after).size).toBeGreaterThan(6)
+    // (…of the length an expert is given)
     startBossAttack(world(null).w, e, 'charge')
+    e.teleDur = warned(w, e, e.teleDur)
     for (const t of after) {
       expect(t / e.teleDur).toBeGreaterThan(0.9)
       expect(t / e.teleDur).toBeLessThan(1.3)

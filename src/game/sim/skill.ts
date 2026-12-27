@@ -26,7 +26,8 @@
  *  | ≥ 90  | −20 %                 | +20 %         | |
  *
  * A challenge room's mini-boss also gives him less warning: 10 % less at 20 to
- * 40, 40 % less from 80 on (`warnMul`).
+ * 40, 40 % less from 80 on (`warnMul`). A boss does from 50 on: 10 % less there,
+ * 30 % at 80, 40 % from 90 (`bossWarnMul`).
  *
  * Health and damage are not its business: `adaptive.ts` and `bossTempo.ts` go on
  * doing those. Pure; pinned by `tests/game/skill.test.ts`.
@@ -83,6 +84,9 @@ export const learns = (skill: number): boolean => skill > LEARN_ABOVE
 /** A mini-boss's wind-up, against its own: [score, share], straight between. */
 export const WARN: ReadonlyArray<readonly [number, number]> = [[10, 1], [20, 0.9], [40, 0.9], [80, 0.6]]
 export const warnMul = (skill: number): number => along(WARN, skill)
+/** …and a boss's: as built for whoever is still learning, then ever shorter. */
+export const BOSS_WARN: ReadonlyArray<readonly [number, number]> = [[45, 1], [SKILL_START, 0.9], [80, 0.7], [90, 0.6]]
+export const bossWarnMul = (skill: number): number => along(BOSS_WARN, skill)
 /** …but never shorter than a player needs to see it and press (s). */
 export const WARN_LEAST = 0.45
 

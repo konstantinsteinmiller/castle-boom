@@ -774,7 +774,8 @@ with violet Burst Drones in between.
 | Atlas | "…You kept it out. Thank you." |
 
 **Boss: Volt Master.** Chain lightning, orb storms, teleports; at half health a
-short circuit. Weak to Ice Lance.
+short circuit. Weak to Ice Lance. As his fight begins he calls three little
+clones of himself, and three more below 60 % of his health.
 
 **Mini-boss: the Arc Spider**, which keeps to the walls and strings lightning
 between pylons.
@@ -1102,8 +1103,8 @@ and red differ in shape as well as in colour.
 The machines read the player (B.2): the better he plays, the shorter their pauses and the quicker
 their feet; a good player is aimed at where he is going, and the best one's habits are learned. The
 signs stay true all the same: a mark is laid once and does not move after him, and a longer or
-shorter wind-up closes its ring just as exactly. Only the challenge mini-bosses also warn for a
-shorter time.
+shorter wind-up closes its ring just as exactly. Bosses and challenge mini-bosses also warn a good
+player for a shorter time and step in on the best as they wind up; ordinary machines do neither.
 
 White always means *now*. Over a machine that rushes in, the ring closes as its body arrives, not as
 it sets off. Over a machine that shoots, it stays orange: the shot itself flashes white as it comes.
@@ -1218,6 +1219,7 @@ Nobody loses XP, bolts or gear.
 | **Hornet Rotor** (Rotor Run) | Dives dead straight | Sidestep |
 | **Ember Sprite** (Blaze's hidden run) | Small, fiery, comes in packs | Shoot first |
 | **Mini Scrapper** | The Scrapper's little helpers: two at the start, two more under half its health | One charged shot |
+| **Mini Volt Master** | The Volt Master's clones: three at the start, three more under 60 % of his health. A tenth of his damage, one small orb at a time from 7 to 11 m, never more than two aiming at once. Teleports after two shots, when Flux comes within 5 m or is out of sight | One full charge, whatever Flux's level (its health is what his full charge does) |
 | **Bulwark Droid** | Its shield throws shots back | Get close, or use a copied weapon |
 | **Shade** | A black Flux with a sabre: leaps, then slashes twice. From 4.5 to 12 m, in turn with the leap, a **dash**: an orange lane fills for 0.75 s, then it shoots down it behind its levelled blade | Step or slide aside, or block; backing off is too slow. A perfect block stuns it |
 | **Ice Golem** (Glacier Run) | The Icebreaker Brute's cousin, all ice crystal: the same moves and shield, and an **ice breath** in a cone before it (red) | Fire: Flame Wave does triple. Out of the cone; its core is on its back |
@@ -1619,7 +1621,7 @@ document is out of date.
 | Enemy health, damage, XP | +30 %, +14 %, +22 % of the base value per level |
 | XP to the next level | `round(60 × level^1.55)`, cap at level 40 |
 | Levels in the first mission | Every machine pays its own XP (15 % over its kind's; spy cams and training drones 5). All shot on the way: level 2 in the round hall, 3 by the Drone room, a little short of 4 at the Scrapper, whose fall gives it. Finding the hidden way pays 220 XP once: level 4 before the Scrapper |
-| A Core Master's health | About twelve perfect full charges on the body at the level Flux first reaches him with every machine on the way shot (Scrapper 3, Blaze 7, Frost 9, Volt 11, Gale 12, Magnet 14, Drill 15, Tide 17, Neon 18, Rotor 20). Levels and gear won on the way count at his door. Not Vex or the Grand Master Bot |
+| A Core Master's health | About fourteen perfect full charges on the body at the level Flux first reaches him with every machine on the way shot (Scrapper 3, Blaze 7, Frost 9, Volt 11, Gale 12, Magnet 14, Drill 15, Tide 17, Neon 18, Rotor 20). Levels and gear won on the way count at his door. Not Vex or the Grand Master Bot |
 | Pause between a boss's attacks | About 1 s for every Core Master and Vex, the Twin Masters 0.8 s, the Gatekeeper 1.2 s. Each ±20 %, ×0.7 in phase 2 (Masters and Vex). The challenge mini-bosses 1.1 to 1.3 s, ×0.75 in phase 2. The Grand Master Bot attacks every 1.5 to 3.2 s, by stage |
 | Level-up pick | +10 health, +4 weapon energy or +10 power |
 | Elites | ×2.5 health, ×1.3 damage, one affix |
@@ -1631,6 +1633,8 @@ document is out of date.
 | Aim | Over skill 60 leaps, lobs, rushes and shots go where Flux is heading, half at 61, fully at 80, at most 4.2 m ahead. Over 80 they learn him: the side he gets out to (two times in three they go there), the beat of his slides (wind-ups then last ×0.92 to ×1.28), and which boss attacks he handles worst. Changing his ways beats it |
 | Distance a boss or mini-boss keeps | By skill: its own up to 80, ×0.7 from 90 (a Core Master 3.5 to 6.3 m instead of 5 to 9), never closer than 0.7 m from body to body. The Arc Spider keeps to the walls and the Icebreaker Brute already stands at arm's length |
 | Hurrying after an expert | Over skill 80 a boss or mini-boss farther off than it wants to be walks faster on top of its pace: up to ×1.6 from 90, eased in over the first 1.5 m, never over 6 m/s by it (Flux walks 4.7, a slide gets away). Within its distance it walks as before. The Arc Spider does not; the Twin Masters have their own ×1.7 |
+| Stepping in | Over skill 80 a boss or mini-boss also comes a step nearer in the first 60 % of a wind-up (about 1.2 m at 95), up to 1 m inside the distance it keeps, never body to body. It stands still where the mark is measured from its place (burrow, bore flight, homing salvo; a mini-boss's lanes, rings and routes) |
+| Warning of the bosses | By skill: as built up to 45, ×0.9 at 50, ×0.7 at 80, ×0.6 from 90; never under 0.45 s. Every wind-up and the charge of the blast (3 s to 1.8 s), the Twin Masters and the Grand Master Bot too. Not in the first mission; shells in the air fly as long as ever |
 | Warning of the challenge mini-bosses | By skill: ×1 at 10, ×0.9 from 20 to 40, down to ×0.6 at 80 and over; never under 0.45 s |
 | The first mission | Pauses and speed follow the skill as everywhere. Nobody aims ahead, learns or closes in, so a lesson's attack comes at Flux; on a replay the Scrapper does |
 | Boss tempo | A Master beaten under 15 s: the next has +30 % health and +15 % damage. Under 30 s: +15 % and +7 % |

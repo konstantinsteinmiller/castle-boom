@@ -226,6 +226,8 @@ export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   shade: { L: 0.46, A: 0.66, beta: 0.44, knee: 0.95, hipW: 0.125 },
   // The Scrapper's legs (`BOSS_GAIT.scrapper`), with shorter steps.
   scrapling: { L: 0.86, A: 0.49, beta: 0.55, knee: 1.1, hipW: 0.28, side: 0.6 },
+  // The Volt Master's legs (`MASTER_GAIT`), with shorter steps.
+  voltling: { L: 0.445, A: 0.6, beta: 0.5, knee: 1, hipW: 0.11, side: 0.5 },
   // The Bulwark walks on the Shield Trooper's legs (the same bones).
   bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13, thigh: 0.3 },
   // Six legs, three down at a time (`spiderLegs.ts`: its own steps, this clock)
@@ -346,6 +348,7 @@ export const FIDGET_LEN: Record<EnemyKind, readonly number[]> = {
   // None: it bounces on its toes, saber low (its pose's idle).
   shade: [],
   scrapling: [],
+  voltling: [],
   // The Shield Trooper's: look-around, check gun, shield shrug, antenna twitch.
   bulwark: [2.6, 1.8, 1.2, 0.5],
   // None: it stands and breathes (`miniBoss/icebreakerBrute.ts` poses it).

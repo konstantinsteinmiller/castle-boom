@@ -5,9 +5,10 @@ import type { MiniBossSpec } from './miniBoss/types'
 import { scaleDmg, scaleHp } from '../data/enemies'
 import { newMotion } from '../models/motion'
 import { makeTeleRing, makeBlobShadow } from '../fx/markers'
-import { keepInRoom, shoulderPlayer } from './miniBoss/kit'
+import { distToPlayer, keepInRoom, moveBody, shoulderPlayer } from './miniBoss/kit'
 import { dropFoe, stepTug } from './leap'
 import { preyWorld } from './crimson'
+import { STEP_PAST, closer, stepIn } from './foresight'
 import { TWIN_WARM_LEGACY } from '../engine/screenTarget'
 import { newBodyDyn, stepBodyDyn, WALKER, FLYER } from '../models/bodyDyn'
 
@@ -86,6 +87,20 @@ export const startMiniBoss = (e: Enemy): void => {
   c.dressed = undefined
 }
 
+/** Wind-ups an expert's mini-boss comes a step nearer in: those whose mark on the
+ *  floor moves with it, or lies round Flux. (A lane, a ring or a way laid from
+ *  where it began must stay true: there it stands.) */
+export const STEPS_IN: ReadonlySet<string> = new Set(['spit', 'boulder', 'breath', 'shield', 'pull', 'fling', 'mines', 'seekers', 'mortar', 'pounce', 'howl', 'summon', 'gust'])
+/** …and never nearer than this, body to body (m). */
+const TOES = 1.2
+
+const comeNearer = (w: World, e: Enemy, dt: number): void => {
+  if (e.state !== 'tele' || e.leap || e.buried || !STEPS_IN.has(e.attack)) return
+  const d = distToPlayer(w, e)
+  const v = stepIn(e, e.def.speed, d, Math.max(e.def.range[0] * closer(e) - STEP_PAST, e.def.radius + TOES)) * dt
+  if (v > 0) moveBody(w, e, (w.player.x - e.x) / d * v, (w.player.z - e.z) / d * v)
+}
+
 /** One tick. */
 export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
   const c = e.challenge
@@ -134,6 +149,7 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
       e.cd = Math.max(e.cd, 0.5)
     }
   } else ai.fight(e.prey ? (e.preyWorld ??= preyWorld(w, e.prey)) : w, e, c.mem, c.room, dt)
+  comeNearer(w, e, dt)
   if (e.state !== 'tele' && !e.leap) e.ring.visible = false
   if (!e.leap) keepInRoom(e, c.room)
   if (e.def.fly === 0 && !e.leap) shoulderPlayer(w, e)

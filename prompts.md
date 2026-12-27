@@ -1303,3 +1303,6 @@ pasted image.)
 - 20:11 let the Crimsons finishing shot do only max 20% max-life and let him keep fighting till the steel-hound is down.
 - 20:17 let the normal enemies also use the skill based balancing system and meaning that they attack with bigger time between attacks when the player is playing realy bad(e.g. a trackpad user or mobile player struggeling to turn with the thumbpads)
 - 20:21 yes, commit and push
+- 20:32 make the volt Master also spawn 3 small volt master clones that do 10% of Volt Masters damage, but stay at range and also teleport away to reposition, they can be killed with one fully charged shot(dynamic based on players damage of a fully charged shot), when the Boss falls below 60% health he spawns 3 more small volt master clones, similarly like the Scrapper boss.
+- 20:36 dont commit the recorded boss fights. Yes, bosses should also step towards expert players while winding up an attack. Make the strong and expert players also have an up to 40% shorter warning period/charging time for all attacks(> 80 skill gets 30%-40% shorter charging time, 50-79 skill gets 10%-30% shorter charging time, to beef up the bosses threat).
+- 21:18 yes, move the headshot spot down. Make every boss have 20% more hp, except for Vex and grandmaster bot, otherwise the boss fights are a bit too short, then commit and push

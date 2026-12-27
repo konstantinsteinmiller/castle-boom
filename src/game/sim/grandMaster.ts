@@ -599,6 +599,8 @@ export interface GmHost extends DropHost {
   player: ClimbBody & { px: number; pz: number; py: number; pitch?: number }
   /** The pause between two of its attacks for this player, against its own (`sim/skill.ts`). */
   pause?(): number
+  /** How long one of its wind-ups of `s` s warns this player (`sim/foresight.ts`). */
+  warn?(s: number): number
   /** The bearing from (x, z) that a shot at `speed` m/s takes to meet Flux. */
   aim?(x: number, z: number, speed: number): number
   /** Vex (dead by now): the source the giant's shots are booked to. */
@@ -667,6 +669,8 @@ export class GrandMaster implements StageFeature {
   private readonly glowMat: MeshBasicMaterial
   private readonly owned: Material[] = []
   private phase = 0
+  /** How long each wind-up warns him (s): set as the attack before it is over, so none changes on its way. */
+  private readonly tells = { arm: ARM_TELL, stomp: STOMP_TELL, laser: LASER_TELL, prism: PRISM_CHARGE, body: BODY_TELL }
   private armT = ARM_EVERY
   private stompT = STOMP_EVERY
   private laserT = LASER_EVERY
@@ -1069,9 +1073,9 @@ export class GrandMaster implements StageFeature {
   private stepLook(dt: number): void {
     this.lookT += dt
     if (this.state === 'fight') this.power = Math.min(1, this.power + dt / POWER_UP)
-    const busy = this.sweepT >= 0 && this.sweepT < (this.sweepKind === 'laser' ? LASER_TELL : 0)
+    const busy = this.sweepT >= 0 && this.sweepT < (this.sweepKind === 'laser' ? this.tells.laser : 0)
     const wind = busy || this.chargeT >= 0 || this.armNext >= 0 || this.bodyPick !== null ||
-      (this.phase === 1 && this.state === 'fight' && this.stompT < STOMP_TELL)
+      (this.phase === 1 && this.state === 'fight' && this.stompT < this.tells.stomp)
     this.alarm += ((wind ? 1 : 0) - this.alarm) * Math.min(1, dt * (wind ? 6 : 3))
     this.headKick = Math.max(0, this.headKick - dt * 3)
     this.bodyKick = Math.max(0, this.bodyKick - dt * 2.5)
@@ -1081,7 +1085,7 @@ export class GrandMaster implements StageFeature {
     // Body: breathing, rearing for the cannon, kicked back by its beam.
     const body = this.part('body')
     body.pose.scale.set(1 + 0.008 * breath, 1 + 0.014 * breath, 1 + 0.008 * breath)
-    const charge = this.chargeT >= 0 ? Math.min(1, this.chargeT / PRISM_CHARGE) : 0
+    const charge = this.chargeT >= 0 ? Math.min(1, this.chargeT / this.tells.prism) : 0
     const dying = this.state === 'dying' ? Math.min(1, this.t / DEATH_S) : 0
     this.rig.rotation.x = -0.08 * charge * charge - 0.06 * this.bodyKick + 0.2 * dying * dying
     this.rig.rotation.z = this.state === 'dying' ? Math.sin(this.lookT * 23) * 0.025 : 0
@@ -1091,19 +1095,19 @@ export class GrandMaster implements StageFeature {
     if (this.sweepT >= 0 && this.sweepKind === 'laser') look = this.sweepYaw - this.root.rotation.y
     look = Math.max(-0.45, Math.min(0.45, Math.atan2(Math.sin(look), Math.cos(look))))
     this.headYaw += (look - this.headYaw) * Math.min(1, dt * 4)
-    const rear = this.sweepT >= 0 && this.sweepKind === 'laser' && this.sweepT < LASER_TELL ? Math.sin(Math.min(1, this.sweepT / LASER_TELL) * Math.PI / 2) : 0
+    const rear = this.sweepT >= 0 && this.sweepKind === 'laser' && this.sweepT < this.tells.laser ? Math.sin(Math.min(1, this.sweepT / this.tells.laser) * Math.PI / 2) : 0
     head.pose.position.y = head.pivot.y + 0.04 * breath
     head.pose.rotation.set(-0.22 * rear + 0.18 * this.headKick + 0.015 * breath, this.headYaw, 0)
     // Arms: hang and sway; the next to fire draws back, then kicks up.
     for (let i = 0; i < 2; i++) {
       const arm = this.part(i ? 'armR' : 'armL')
-      const k = this.armNext === i ? 1 - Math.max(0, this.armT) / ARM_TELL : 0
+      const k = this.armNext === i ? 1 - Math.max(0, this.armT) / this.tells.arm : 0
       const draw = Math.sin(Math.min(1, k) * Math.PI) * 0.28
       arm.pose.position.y = arm.pivot.y + 0.03 * breath
       arm.pose.rotation.set(draw - 0.32 * armKickAt(this.armKick[i]!) + 0.03 * Math.sin(this.lookT * 1.1 + i * 2), 0, (i ? -1 : 1) * 0.02 * breath)
     }
     // Feet: during the hop they hang a little, toes down.
-    const hop = this.state === 'fight' && this.phase === 1 ? hopAt(this.stompT) : 0
+    const hop = this.state === 'fight' && this.phase === 1 ? hopAt(this.stompT * STOMP_TELL / this.tells.stomp) : 0
     for (const id of FEET) this.part(id).pose.rotation.x = Math.max(0, hop) * 0.25
     if (this.state === 'fight' && this.phase <= 1) this.root.position.y = hop * STOMP_HOP
     // The lens: the next attack's colour, the charge's, or its own.
@@ -1386,6 +1390,7 @@ export class GrandMaster implements StageFeature {
       this.prismT -= dt
       if (this.prismT <= 0) {
         this.prismT = PRISM_EVERY * (h.pause?.() ?? 1)
+        this.tells.prism = this.warned(PRISM_CHARGE)
         this.chargeT = 0
         this.sweepDir = Math.random() < 0.5 ? 1 : -1
         h.sfx('bossWarn', this.x, this.z)
@@ -1410,21 +1415,26 @@ export class GrandMaster implements StageFeature {
     h.fireEnemyShot(h.vex, o.x, o.y, o.z, Math.sin(a), (p.y + 1.2 - o.y) / Math.max(1, Math.hypot(dx, dz)), Math.cos(a), speed, dmg, THROW[look])
   }
 
+  private warned(s: number): number {
+    return this.host.warn?.(s) ?? s
+  }
+
   private armsAttack(dt: number, dmg: number): void {
     this.armT -= dt
     const left = this.part('armL')
     const right = this.part('armR')
     // The wind-up: which arm fires next is known ARM_TELL ahead, and it
     // draws back (`stepLook`) while its bore flares.
-    if (this.armT <= ARM_TELL && this.armNext < 0) {
+    if (this.armT <= this.tells.arm && this.armNext < 0) {
       this.armNext = !left.gone && (right.gone || this.armTurn++ % 2 === 0) ? 0 : right.gone ? -1 : 1
       if (this.armNext >= 0) {
         const m = this.worldOf(this.muzzles[this.armNext]!, _v)
-        this.host.fx.flash(m.x, m.y, m.z, this.armNext ? '#bff4ff' : '#ffd35a', 0.9, ARM_TELL)
+        this.host.fx.flash(m.x, m.y, m.z, this.armNext ? '#bff4ff' : '#ffd35a', 0.9, this.tells.arm)
       }
     }
     if (this.armT > 0) return
     this.armT = ARM_EVERY * (this.host.pause?.() ?? 1)
+    this.tells.arm = this.warned(ARM_TELL)
     const use = this.armNext
     this.armNext = -1
     if (use < 0) return
@@ -1453,6 +1463,7 @@ export class GrandMaster implements StageFeature {
     this.stompT -= dt
     if (this.stompT > 0) return
     this.stompT = STOMP_EVERY * (this.host.pause?.() ?? 1)
+    this.tells.stomp = this.warned(STOMP_TELL)
     const h = this.host
     const p = h.player
     for (const id of ['footL', 'footR'] as const) {
@@ -1476,6 +1487,7 @@ export class GrandMaster implements StageFeature {
     this.laserT -= dt
     if (this.laserT > 0) return
     this.laserT = LASER_EVERY * (this.host.pause?.() ?? 1)
+    this.tells.laser = this.warned(LASER_TELL)
     this.startSweep('laser')
   }
 
@@ -1483,9 +1495,10 @@ export class GrandMaster implements StageFeature {
     if (this.sweepT >= 0 || this.chargeT >= 0) return
     this.bodyT -= dt
     // The wind-up: the lens takes the next Master's colour.
-    if (this.bodyT <= BODY_TELL && !this.bodyPick) this.bodyPick = ALL_MASTERS[Math.floor(Math.random() * ALL_MASTERS.length)]!
+    if (this.bodyT <= this.tells.body && !this.bodyPick) this.bodyPick = ALL_MASTERS[Math.floor(Math.random() * ALL_MASTERS.length)]!
     if (this.bodyT > 0) return
     this.bodyT = BODY_EVERY * (this.host.pause?.() ?? 1)
+    this.tells.body = this.warned(BODY_TELL)
     const h = this.host
     const p = h.player
     const pick = this.bodyPick ?? ALL_MASTERS[Math.floor(Math.random() * ALL_MASTERS.length)]!
@@ -1626,31 +1639,31 @@ export class GrandMaster implements StageFeature {
     let size = 2.4
     let red = false
     if (this.chargeT >= 0) {
-      dur = PRISM_CHARGE * 0.6
-      k = 1 - (PRISM_CHARGE - this.chargeT) / dur
+      dur = this.tells.prism * 0.6
+      k = 1 - (this.tells.prism - this.chargeT) / dur
       if (k >= 0) from = this.lensAt
       size = PRISM_EDGE / TELE_CLOSED
       this.prism.position.copy(this.worldOf(this.lensAt, _v))
-      setPrismRing(this.prism, this.chargeT / PRISM_CHARGE, this.lookT)
+      setPrismRing(this.prism, this.chargeT / this.tells.prism, this.lookT)
     } else this.prism.visible = false
     if (this.sweepT >= 0) {
-      dur = LASER_TELL
+      dur = this.tells.laser
       k = this.sweepT / dur
       if (this.sweepKind === 'laser' && k < 1) from = this.eyeAt
     } else if (this.chargeT < 0) {
       this.fan.hide()
       if (this.armNext >= 0) {
-        dur = ARM_TELL
+        dur = this.tells.arm
         k = 1 - this.armT / dur
         from = this.muzzles[this.armNext]!
       } else if (this.bodyPick && !HARMLESS.has(this.bodyPick)) {
-        dur = BODY_TELL
+        dur = this.tells.body
         k = 1 - this.bodyT / dur
         from = this.lensAt
         red = RED.has(this.bodyPick)
-      } else if (this.phase === 1 && this.stompT < STOMP_TELL) {
+      } else if (this.phase === 1 && this.stompT < this.tells.stomp) {
         // (Over what comes down: both feet)
-        dur = STOMP_TELL
+        dur = this.tells.stomp
         k = 1 - this.stompT / dur
         red = true
         _v.set(this.x, this.root.position.y + 1.7, this.z + 1.6)
@@ -1717,7 +1730,7 @@ export class GrandMaster implements StageFeature {
     const p = h.player
     this.sweepT += dt
     const laser = this.sweepKind === 'laser'
-    const tell = laser ? LASER_TELL : 0
+    const tell = laser ? this.tells.laser : 0
     const color = laser ? VISOR_ON : ALL_COLORS[Math.floor(this.sweepT * 2.5) % ALL_COLORS.length]!
     if (this.sweepT < tell) {
       // The tell: the head rears (`stepLook`), the eye flares and a faint
@@ -1783,7 +1796,7 @@ export class GrandMaster implements StageFeature {
 
   private stepCharge(dt: number): void {
     this.chargeT += dt
-    const k = Math.min(1, this.chargeT / PRISM_CHARGE)
+    const k = Math.min(1, this.chargeT / this.tells.prism)
     // The light in the lens runs through the ten colours, ten cells fill round
     // it (`stepTell`), and where the beam will sweep lies on the roof, swinging
     // after Flux until it fires.
@@ -1803,7 +1816,7 @@ export class GrandMaster implements StageFeature {
       }
     }
     this.host.shake(dt * 1.95 * k)
-    if (this.chargeT >= PRISM_CHARGE) {
+    if (this.chargeT >= this.tells.prism) {
       this.chargeT = -1
       this.beam.hide()
       this.startSweep('prism')

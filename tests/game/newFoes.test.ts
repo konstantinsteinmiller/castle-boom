@@ -24,6 +24,7 @@ import {
 import { BLOCK_CUT, LIGHT_BLOCK_CUT, blockCut } from '@/game/sim/combat'
 import { GAIT, TAU, frac } from '@/game/models/motion'
 import { Vector3 } from 'three'
+import { weakSpotAt } from '@/game/data/weakspots'
 import { ENEMY_REACH } from '@/game/sim/attackReach'
 import { createNav } from '@/game/world/nav'
 import { CELL, type MapData, type Room } from '@/game/world/levelGen'
@@ -346,6 +347,18 @@ describe('the Scrapling', () => {
     let n = 0
     while (e.hp > 0) { e.hp -= scraplingHit(e, 0, false); n++ }
     expect(n).toBe(SCRAPLING_HITS)
+  })
+
+  it('its head is where the head shot lands', () => {
+    const { w } = world()
+    const e = foe(w, 'scrapling', 20.5 * CELL, 15.5 * CELL)
+    syncEnemyVisual(e, 1, DT, 0)
+    e.root.updateMatrixWorld(true)
+    const spot = weakSpotAt(e, { x: 0, y: 0, z: 0, r: 0 })
+    const neck = e.rig.bones.head!.getWorldPosition(new Vector3())
+    expect(spot.y - neck.y).toBeGreaterThan(0)
+    expect(spot.y - neck.y).toBeLessThan(0.12)
+    expect(Math.hypot(spot.x - neck.x, spot.z - neck.z)).toBeLessThan(0.12)
   })
 
   it('wears the Scrapper\'s rig at a Rotor Drone\'s size, on the ground', () => {

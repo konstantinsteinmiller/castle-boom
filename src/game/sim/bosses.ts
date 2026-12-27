@@ -1,7 +1,7 @@
 import { NG_FOLLOW_CD } from './ngPlus'
 import { bossCanStart } from './attackReach'
 import { HARMLESS, SHOTS, aimRush, arrives, rushRing, toFlux } from './rush'
-import { aimAt, aimYaw, closer, hurry } from './foresight'
+import { STEP_PAST, aimAt, aimYaw, closer, hurry, stepIn, warned } from './foresight'
 import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
 import { TELE_RED } from '../fx/teleRing'
 import { makeBossShield, setBossShield } from '../fx/bossShield'
@@ -523,6 +523,14 @@ const landDust = (w: World, x: number, z: number, r: number): void => {
 
 /** What a boss leaves free between its body and Flux's as it walks (m). */
 const TOES = 0.7
+/** The near edge of the band it keeps from this player, `past` m inside it, but never on his toes (m). */
+const nearest = (e: Enemy, past = 0): number => {
+  const def = bdef(e)
+  return Math.max(Math.min(def.range[0], def.radius + PLAYER_R + TOES), def.range[0] * closer(e) - past)
+}
+/** Wind-ups on the spot: he bores himself in, takes off, or his missiles' turn is measured from here. */
+const ROOTED: ReadonlySet<string> = new Set(['burrow', 'decoyBurrow', 'boreFlight', 'homingSalvo', 'blink', 'roar'])
+
 /** Down onto a spot picked as he winds up. */
 const LEAPS: ReadonlySet<string> = new Set(['stomp', 'leapSlam', 'dive'])
 
@@ -536,7 +544,7 @@ export const startBossAttack = (w: World, e: Enemy, pick: string): void => {
   }
   e.attack = pick
   // (Of a player who always slides at the same beat, none knows it any more)
-  e.teleDur = meta.tele * (e.phase2 ? 0.85 : 1) * (e.tempo ?? 1) * (w.foresight?.hold() ?? 1)
+  e.teleDur = warned(w, e, meta.tele * (e.phase2 ? 0.85 : 1) * (e.tempo ?? 1)) * (w.foresight?.hold() ?? 1)
   e.teleRed = meta.red
   e.state = 'tele'
   e.st = 0
@@ -647,7 +655,7 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
       // Hold mid range on its feet (closer while its blast waits)
       // An expert it keeps closer to, but never on his toes
       const share = closer(e)
-      const near = Math.max(Math.min(def.range[0], def.radius + PLAYER_R + TOES), def.range[0] * share)
+      const near = nearest(e)
       const far = Math.max(Math.min(def.range[1], near + 1), def.range[1] * share)
       const lo = blastDue ? 0 : near
       const hi = blastDue ? Math.min(far, blastCommitR(def) * 0.8) : far
@@ -679,6 +687,11 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
     case 'tele': {
       const locked = (e.attack === 'whirlwindDash' && e.st > e.teleDur - DASH_LOCK) || (e.attack === 'boreFlight' && e.st > e.teleDur - BORE_LOCK)
       if (!locked) faceTo(e, w.player.x, w.player.z, e.attack === 'charge' || e.attack === 'dashSlash' ? 3 : 7, dt)
+      // An expert's boss comes a step nearer first (its lane is laid anew every tick)
+      if (e.def.speed > 0 && !ROOTED.has(e.attack)) {
+        const v = stepIn(e, e.def.speed, d, nearest(e, STEP_PAST)) * dt
+        if (v > 0) step(w, e, (w.player.x - e.x) / d * v, (w.player.z - e.z) / d * v)
+      }
       // (The line he will take, on the floor)
       if (e.attack === 'whirlwindDash') w.neon?.lane(e.x, e.z, e.yaw, runway(w, e, d), BLADE_OUT, e.st / e.teleDur)
       if (e.attack === 'dive' || e.attack === 'carpetBomb') {
@@ -1519,13 +1532,14 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         if (l > 0.3) step(w, e, (dx / l) * BURROW_SPEED * dt, (dz / l) * BURROW_SPEED * dt)
         w.drill?.mound(e, e.x, e.z)
         if (Math.random() < 0.7) w.fx.emit({ x: e.x + (Math.random() - 0.5) * 1.2, y: 0.1, z: e.z + (Math.random() - 0.5) * 1.2, vy: 1.5 + Math.random() * 1.5, color: Math.random() < 0.5 ? '#8a6a52' : '#c9b08a', size: 0.5, sizeEnd: 0.1, life: 0.55, gravity: 3 })
-        if (e.st >= BT - BURROW_WARN && e.a === 0) {
+        const warn = warned(w, e, BURROW_WARN)
+        if (e.st >= BT - warn && e.a === 0) {
           e.a = 1
           // (Right at Flux's feet, or as far towards him as he gets by then)
-          const run = Math.min(Math.max(0, l - def.radius - PLAYER_R - 0.1), BURROW_SPEED * BURROW_WARN * 0.8)
+          const run = Math.min(Math.max(0, l - def.radius - PLAYER_R - 0.1), BURROW_SPEED * warn * 0.8)
           e.tx = e.x + (l > 0.01 ? (dx / l) * run : 0)
           e.tz = e.z + (l > 0.01 ? (dz / l) * run : 0)
-          w.markers.spawn(e.tx, e.tz, BURROW_R, BURROW_WARN + 0.2, e)
+          w.markers.spawn(e.tx, e.tz, BURROW_R, warn + 0.2, e)
         }
         if (e.st >= BT) {
           e.step = 2
@@ -1902,7 +1916,8 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
     case 'chargedBlast': {
       // #188 It stops in its bubble, energy drawn in off the floor as the
       // ring fills; then the burst. Only out of the ring is safe.
-      const charge = BLAST_CHARGE * (e.onboard ? BLAST_ONBOARD : 1)
+      if (e.step === 0) e.blastT = warned(w, e, BLAST_CHARGE * (e.onboard ? BLAST_ONBOARD : 1))
+      const charge = e.blastT ?? BLAST_CHARGE
       const r = def.blast.r
       if (e.step === 0) {
         e.step = 1
@@ -2073,7 +2088,7 @@ const syncShield = (e: Enemy): void => {
   const sm = e.shieldMesh
   if (!sm) return
   sm.visible = left > 0
-  if (left > 0) setBossShield(sm, 1 - left / (BLAST_CHARGE * (e.onboard ? BLAST_ONBOARD : 1)), e.anim)
+  if (left > 0) setBossShield(sm, 1 - left / (e.blastT ?? BLAST_CHARGE), e.anim)
 }
 
 /**

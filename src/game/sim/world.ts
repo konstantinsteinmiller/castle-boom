@@ -207,6 +207,8 @@ export interface Enemy {
   /** Boss-only (#211): a heading a pattern keeps for itself (the Core sweep's start). */
   c0?: number
   bossShield?: number
+  /** How long the charge under the bubble takes in all (s). */
+  blastT?: number
   shieldMesh?: BossShield | null
   /** The tutorial's boss (#188): its charged attacks wait for phase 2, and
    *  its blast charges longer. */

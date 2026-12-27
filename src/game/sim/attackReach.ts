@@ -46,6 +46,7 @@ const KINDS: Partial<Record<EnemyKind, Record<string, number>>> = {
   // The Shade's slash, its leap (the blow is in the landing) and its dash.
   shade: { slash: SHADE_REACH + 0.5 + PLAYER_R, leap: SHADE_LEAP_MAX, dash: SHADE_DASH_MAX },
   scrapling: { swing: SCRAPLING_REACH + 0.35 + PLAYER_R },
+  voltling: { shot: ANYWHERE },
   bulwark: { shot: ANYWHERE },
   iceGolem: ICE_GOLEM_REACH,
   ember: { lunge: STALKER_LUNGE_R },

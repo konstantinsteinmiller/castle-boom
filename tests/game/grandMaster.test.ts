@@ -63,6 +63,21 @@ const shotAt = (gm: GrandMaster, id: string, dmg: number, o: Partial<Shot> = {},
 beforeEach(() => { hud.bossName = ''; hud.bossMarks = [] })
 
 describe('the Grand Master', () => {
+  it('warns a good player for less long: the mark of its cannon closes as it fires, sooner', () => {
+    const wind = (share: number): number => {
+      const r = rig()
+      ;(r.host as unknown as GmHost).warn = s => s * share
+      r.gm.restore({ s: 'fight', hp: r.gm.parts.map(p => (p.id === 'head' || p.id === 'body' ? p.max : 0)) })
+      const g = r.gm as unknown as { sweepT: number; tells: { laser: number } }
+      let first = -1
+      let t = 0
+      const fired = (): boolean => g.sweepT > g.tells.laser
+      for (; t < 20 && !fired(); t += 1 / 30) { r.step(1 / 30); if (g.sweepT >= 0 && first < 0) first = t }
+      return t - first
+    }
+    expect(wind(0.6) / wind(1)).toBeCloseTo(0.6, 1)
+  })
+
   it('sleeps until Vex falls; then the button, the rumble, the drop to the roof, the assembly, and it wakes', () => {
     const r = rig()
     r.step(5)

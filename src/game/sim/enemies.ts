@@ -164,6 +164,23 @@ const SCRAPLING_HOP_H = 1.3
 export const scraplingHit = (e: Pick<Enemy, 'hp' | 'maxHp'>, charge: number, special: boolean): number =>
   charge >= 1 || special ? Math.max(1, e.hp) : Math.ceil(e.maxHp / SCRAPLING_HITS)
 
+// ── The Voltling (owner, 2026-12-27): the Volt Master's little clones ──
+/** Drawn at this share of the Volt Master's rig: about a metre tall. */
+export const VOLTLING_SCALE = 0.62
+/** Its orb of lightning (m/s). */
+export const VOLTLING_SHOT = 10
+/** At most this many wind up at once. */
+export const VOLTLING_AIMING = 2
+/** Flux nearer than this (m), or this long out of its sight (s): it teleports… */
+export const VOLTLING_CLOSE = 5
+const VOLTLING_BLIND = 1
+/** …and after this many shots, but never sooner than this again (s). */
+const VOLTLING_SHOTS = 2
+export const VOLTLING_BLINK_CD = 2.2
+/** Gone, and there again (s each). */
+export const VOLTLING_FADE = 0.2
+const VOLTLING_RECOVER = 0.35
+
 export const SHADE_LEAP_MIN = 3.6
 /** …to this far (m), at most every SHADE_LEAP_CD (s): it runs in between. */
 export const SHADE_LEAP_MAX = 16
@@ -597,7 +614,7 @@ export const createEnemy = (
   const weak = !!opts.weak && !elite
   const scale = elite ? 1.18 : weak ? (kind === 'heli' && opts.small !== false ? SMALL_DRONE_SCALE : WEAK_SCALE) : 1
   // An elite golem sleeps crate-sized and grows as it unfolds (syncEnemyVisual)
-  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : icy ? iceSize(elite) : scale)
+  rig.root.scale.setScalar(golem ? 1 : echo ? ECHO_SCALE : kind === 'scrapling' ? SCRAPLING_SCALE : kind === 'voltling' ? VOLTLING_SCALE : icy ? iceSize(elite) : scale)
   const champion = !!opts.champion && !elite && !weak
   const hp = Math.max(1, Math.round(scaleHp(def.hp, level) * (elite ? 2.5 : weak ? WEAK_HP : champion ? CHAMPION_HP : 1) * (opts.hpMul ?? 1)))
   const id = nextId++
@@ -1033,6 +1050,97 @@ const stepBurstDrone = (
       enterState(e, 'engage')
     }
   }
+}
+
+/** Where a Voltling goes: in its room, on its floor, at its distance from Flux
+ *  with a clear line to him, and not beside another machine. */
+const voltlingSpot = (w: World, e: Enemy): [number, number] | null => {
+  const p = w.player
+  const [lo, hi] = e.def.range
+  const fy = e.floor ?? 0
+  const box = e.leash
+  for (let k = 0; k < 24; k++) {
+    // (A small arena: nearer will do, but never close)
+    const r = (k < 16 ? lo : VOLTLING_CLOSE + 0.5) + Math.random() * (hi - lo)
+    const a = Math.random() * Math.PI * 2
+    const x = p.x + Math.sin(a) * r
+    const z = p.z + Math.cos(a) * r
+    if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue
+    if (e.room >= 0 && w.map.room[Math.floor(z / CELL) * w.map.w + Math.floor(x / CELL)] !== e.room) continue
+    if (isSolidAt(w.nav, x, z) || Math.abs(groundUnder(w.map, x, z, e.def.radius) - fy) > 0.3 || Math.abs(groundAt(w.map, x, z) - fy) > 0.3) continue
+    const at = resolveCircle(w.nav, x, z, e.def.radius)
+    if (Math.hypot(at[0] - x, at[1] - z) > 0.05 || !hasLineOfSight(w.nav, x, z, p.x, p.z)) continue
+    if (w.enemies.some(o => o !== e && o.state !== 'dead' && !o.offstage && Math.hypot(o.x - x, o.z - z) < o.def.radius + 1.6)) continue
+    return [x, z]
+  }
+  return null
+}
+
+/** The Voltling: at a distance, one small orb at a time, then somewhere else.
+ *  `a`: until it may teleport again, `b`: how long it has not seen him,
+ *  `step`: its shots since the last time. */
+const stepVoltling = (w: World, e: Enemy, dt: number, d: number, px: number, pz: number, canAttack: boolean, cooldown: () => number): void => {
+  e.a = Math.max(0, e.a - dt)
+  if (e.state === 'engage' || e.state === 'recover') {
+    e.b = seesPlayer(w, e) ? 0 : e.b + dt
+    if (e.a <= 0 && (d < VOLTLING_CLOSE || e.b > VOLTLING_BLIND || e.step >= VOLTLING_SHOTS)) {
+      e.attack = 'blink'
+      e.hitPlayer = false
+      enterState(e, 'act')
+      return
+    }
+  }
+  if (e.state === 'engage') {
+    faceTo(e, px, pz, 6, dt)
+    keepRange(w, e, dt, 0.7)
+    if (canAttack && d > 2 && w.enemies.filter(o => o.kind === 'voltling' && o.state === 'tele').length < VOLTLING_AIMING) startTele(e, 'shot', e.def.tele, false)
+  } else if (e.state === 'tele') {
+    faceTo(e, px, pz, 8, dt)
+    if (e.st < e.teleDur) return
+    const a = aimYaw(w, e, VOLTLING_SHOT, e.x, e.z, true)
+    const oy = 0.75
+    w.fireEnemyShot(e, e.x + Math.sin(a) * 0.45, oy, e.z + Math.cos(a) * 0.45, Math.sin(a), (1.05 - oy) / Math.max(1, d), Math.cos(a), VOLTLING_SHOT, e.dmg)
+    w.sfx('enemyShot', e.x, e.z)
+    e.step++
+    enterState(e, 'recover')
+  } else if (e.state === 'recover') {
+    if (e.st > VOLTLING_RECOVER) {
+      e.cd = cooldown()
+      enterState(e, 'engage')
+    }
+  } else if (e.state === 'act') {
+    // Gone (`hitPlayer`: the swap is made) and there again; the first time only there
+    const there = e.attack === 'arrive'
+    if (!there && !e.hitPlayer && e.st >= VOLTLING_FADE) {
+      e.hitPlayer = true
+      const to = voltlingSpot(w, e)
+      const fy = e.floor ?? 0
+      w.fx.riseRing(e.x, fy + 0.15, e.z, '#a8ecff', 0.45, 8)
+      if (to) {
+        e.x = e.px = to[0]
+        e.z = e.pz = to[1]
+        e.yaw = e.mo.pyaw = Math.atan2(px - e.x, pz - e.z)
+        e.path = null
+        w.fx.riseRing(e.x, fy + 0.15, e.z, '#a8ecff', 0.45, 8)
+      }
+      w.sfx('beamIn', e.x, e.z)
+    }
+    if (e.st >= VOLTLING_FADE * (there ? 1 : 2)) {
+      e.hitPlayer = false
+      e.step = 0
+      e.b = 0
+      e.a = there ? 0.4 : VOLTLING_BLINK_CD
+      e.cd = Math.max(e.cd, 0.35)
+      enterState(e, 'engage')
+    }
+  }
+}
+
+/** How much of it is gone, 0 to 1, on its way from one place to the next. */
+export const voltlingFade = (e: Pick<Enemy, 'state' | 'attack' | 'st'>): number => {
+  if (e.state !== 'act') return 0
+  const k = e.st / VOLTLING_FADE
+  return Math.max(0, Math.min(1, e.attack === 'arrive' ? 1 - k : k <= 1 ? k : 2 - k))
 }
 
 const keepRange = (w: World, e: Enemy, dt: number, strafe = 0.6): void => {
@@ -2423,6 +2531,11 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       break
     }
 
+    // ── The Voltling: an orb of lightning from a distance, then teleports ──
+    case 'voltling':
+      stepVoltling(w, e, dt, d, px, pz, canAttack, cooldown)
+      break
+
     // ── Shade: runs in, LEAPS at Flux from range, then two saber slashes;
     //    a perfect block parries a slash and stuns it (`Mission.hitPlayer`) ──
     // ── The Scrapling: hops out of the Scrapper, runs in, swings its hammer ──
@@ -3710,6 +3823,20 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
       const act = hop ? 'air' : e.state === 'tele' ? 'tele' : e.state === 'act' || e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
       const k = e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0
       poseBoss(r, 'scrapper', t, act, k, m)
+      break
+    }
+    case 'voltling': {
+      const act = e.state === 'tele' ? 'tele' : e.state === 'recover' ? 'attack' : e.state === 'stun' ? 'stun' : m.walk > 0.2 ? 'walk' : 'idle'
+      poseBoss(r, 'voltMaster', t, act, e.state === 'tele' ? Math.min(1, e.st / e.teleDur) : e.state === 'recover' ? Math.min(1, e.st / 0.25) : 0, m)
+      // Thinned to a line of light and gone for the swap, as its Master is (`bosses.ts` `placeRoot`)
+      const f = voltlingFade(e)
+      const wide = 1 - 0.94 * f
+      e.root.scale.set(wide, 1 + 0.35 * f, wide)
+      r.root.visible = f < 0.97
+      if (f > 0) {
+        r.material.emissive.setScalar(Math.max(e.flash * 0.5, f * 0.9))
+        e.shadow.scale.multiplyScalar(Math.max(0.05, 1 - f))
+      }
       break
     }
     case 'echo': {

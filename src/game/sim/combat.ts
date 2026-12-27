@@ -357,6 +357,7 @@ const ECHO_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
 /** …and an ordinary machine's, by the attack. */
 const KIND_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
   warden: { cannon: ['coreSlug', 1.15] },
+  voltling: { shot: ['voltOrb', 0.7] },
   // What a machine that cannot reach him tears loose and lobs, and the Scrapper's own toss
   hopper: { lobFallback: ['scrapLump', 1.1] },
   roller: { lobFallback: ['scrapLump', 1.1] },
@@ -1734,6 +1735,8 @@ export class CombatSystem {
     if (o.share !== undefined) dmg = Math.max(1, e.hp - Math.floor(e.maxHp * o.share))
     // A Scrapling: one charged shot, or ten quick ones (`scraplingHit`).
     if (e.kind === 'scrapling') dmg = scraplingHit(e, o.charge, !!o.special)
+    // A Voltling's health is one full charge as it came (`sim/voltlings.ts`): one is enough, whatever he has now.
+    if (e.kind === 'voltling' && o.charge >= 2) dmg = Math.max(dmg, e.hp)
     e.hp -= dmg
     e.flash = 1
     // The body's reaction (view-only): a chip shot small, a charge or a guard break full

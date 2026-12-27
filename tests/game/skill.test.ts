@@ -2,7 +2,7 @@
 // pause between attacks +20 % … -20 %, walking speed -10 % … +20 %, a
 // mini-boss's warning down to -40 %.
 import { describe, expect, it } from 'vitest'
-import { SkillMeter, bandMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, PART_POINTS, SKILL_START } from '@/game/sim/skill'
+import { SkillMeter, bandMul, bossWarnMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, PART_POINTS, SKILL_START } from '@/game/sim/skill'
 
 const play = (m: SkillMeter, rounds: number, o: { dodge: number; hit: number; aim: number; perfect: number; lost: number }): number => {
   // Spread evenly, so the result does not hang on luck
@@ -107,5 +107,15 @@ describe('what it steers', () => {
     expect(warnMul(0)).toBe(1)
     for (const s of [20, 30, 40]) expect(warnMul(s)).toBeCloseTo(0.9)
     for (const s of [80, 90, 100]) expect(warnMul(s)).toBeCloseTo(0.6)
+  })
+
+  it("a boss's warning: -10 % at 50, -30 % at 80, -40 % from 90; as built for whoever is still learning", () => {
+    for (const s of [0, 20, 45]) expect(bossWarnMul(s)).toBe(1)
+    expect(bossWarnMul(50)).toBeCloseTo(0.9)
+    expect(bossWarnMul(65)).toBeCloseTo(0.8)
+    expect(bossWarnMul(80)).toBeCloseTo(0.7)
+    for (const s of [90, 100]) expect(bossWarnMul(s)).toBeCloseTo(0.6)
+    // A mini-boss's is never the longer of the two from there on
+    for (let s = 50; s <= 100; s++) expect(warnMul(s)).toBeLessThanOrEqual(bossWarnMul(s) + 1e-9)
   })
 })

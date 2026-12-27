@@ -12,7 +12,7 @@ import type { BossId } from './bosses'
  *   holo/*.bin   the figure over his pedestal in the Lab's hall, thinned out from
  *                the light one by `node tools/holo-models.mjs`
  *   small/*.bin  a figure of him shown small, on every device (the Scrapyard
- *                Master's two little clones)
+ *                Master's and the Volt Master's little clones)
  *   figures/*.bin, figures/lite/*.bin, figures/*.webp
  *                the same for those who are no Core Master: the Crimson, the
  *                Steel Hound, the Icebreaker Brute, the Arc Spider, the Lodestone Golem, the Burrow Wyrm, the Puffer Matriarch, the Glitch Stalker, the Saw Gyro, the Sentinel Prototype, the Warden, the Bulwark, the Glow Stalker, the Grand Master Bot, Flux, the cannon he sees before him (fluxArm), and

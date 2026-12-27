@@ -1,6 +1,6 @@
 import type { Enemy, World } from './world'
 import { hasLineOfSight, findPath } from '../world/nav'
-import { aimAt, aimYaw, closer, rest } from './foresight'
+import { STEP_PAST, aimAt, aimYaw, closer, rest, stepIn, warned } from './foresight'
 import { landBefore, startLeap, stepLeap, terrainBetween, walkLevel } from './leap'
 
 /**
@@ -77,16 +77,17 @@ const go = (w: World, e: Enemy, m: TwinMem, tx: number, tz: number, speed: numbe
 
 const leapAt = (w: World, e: Enemy, m: TwinMem): void => {
   const p = w.player
-  const at = aimAt(w, e, LEAP_TELE + LEAP_FLY[1])
+  const tele = warned(w, e, LEAP_TELE)
+  const at = aimAt(w, e, tele + LEAP_FLY[1])
   const to = landBefore(w, e, at.x, at.z, LEAP_GAP)
   e.tx = to.x
   e.tz = to.z
   e.attack = 'leap'
-  e.teleDur = LEAP_TELE
+  e.teleDur = tele
   e.teleRed = true
   m.strong = false
   enter(e, 'tele')
-  w.markers.spawn(to.x, to.z, SLAM_R, LEAP_TELE + airTime(e), e)
+  w.markers.spawn(to.x, to.z, SLAM_R, tele + airTime(e), e)
   w.sfx('alert', e.x, e.z)
 }
 
@@ -170,7 +171,7 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
       m.strong = false
       // (At one who stands above or below it, always from the hand.)
       e.attack = red ? 'lob' : 'volley'
-      e.teleDur = def.tele * (other ? 1 : 0.75)
+      e.teleDur = warned(w, e, def.tele * (other ? 1 : 0.75))
       e.teleRed = red
       enter(e, 'tele')
     }
@@ -187,6 +188,8 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
       return
     }
     face(e, p.x, p.z, 7, dt)
+    const v = apart ? 0 : stepIn(e, def.speed, d, def.range[0] * closer(e) - STEP_PAST)
+    if (v > 0) go(w, e, m, p.x, p.z, v, dt)
     if (e.st < e.teleDur) return
     if (e.attack === 'volley') volley(w, e, m.strong)
     else lob(w, e)
@@ -201,7 +204,7 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
     e.a = Math.atan2(e.z - p.z, e.x - p.x)
     // …and out of the landing its strongest
     e.attack = 'volley'
-    e.teleDur = STRONG_TELE
+    e.teleDur = warned(w, e, STRONG_TELE)
     e.teleRed = false
     m.strong = true
     enter(e, 'tele')

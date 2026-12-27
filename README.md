@@ -77,8 +77,8 @@ the bosses it shows before it is built, a weak device the light version
 (`src/assets/models/lite`), a medium one too once it has been seen running
 under 35 fps (`src/game/engine/lightModels.ts`, `?perf=models-light` /
 `models-full` pins it); the Lab hall's holograms and Dr. Vex's projection in
-the tutorial are the light ones on every device; the Scrapyard Master's little clones have one of
-their own (`small`). To measure: `?perf=boss-drawn`
+the tutorial are the light ones on every device; the little clones of the Scrapyard Master and
+the Volt Master have one of their own (`small`). To measure: `?perf=boss-drawn`
 (the drawn bosses), `?perf=boss-full` (every device gets the full sculpt).
 
 The scrap pup is sculpted too (`tools/blender/scrap_pup.py`): one version for

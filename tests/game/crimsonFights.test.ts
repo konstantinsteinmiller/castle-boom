@@ -210,8 +210,8 @@ describe('the Twin hall (#238)', () => {
     const he = run.he
     const [a, b] = run.foes as [Enemy, Enemy]
     expect(new Set([a.echoOf, b.echoOf])).toEqual(new Set(['blazeMaster', 'frostMaster']))
-    // A quarter more health than before (480), at their own size
-    expect(ENEMIES.echo.hp).toBe(480 * 1.25)
+    // Half as much health again as the first draft (480), at their own size
+    expect(ENEMIES.echo.hp).toBe(480 * 1.25 * 1.2)
     expect(a.root.scale.x).toBe(1)
     const room = m.map.rooms[a.room]!
     const mid: [number, number] = [cellCenter(room.x0 + 4), cellCenter(room.z0 + 4)]

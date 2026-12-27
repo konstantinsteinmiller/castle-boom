@@ -2,7 +2,7 @@ import type { Enemy, World } from './world'
 import { hasLineOfSight, isSolidAt } from '../world/nav'
 import { HARMLESS } from './rush'
 import { PLAYER_R } from './constants'
-import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, type Answer } from './skill'
+import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, bossWarnMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, type Answer } from './skill'
 
 /**
  * ─── What the machines know about the player ─────────────────────────────────
@@ -18,7 +18,8 @@ import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEA
  *  - above 60 it says **where he is going** (`aimAt`, `aimYaw`), so leaps, lobs,
  *    marks, rushes and shots go there and not to where he stood;
  *  - above 80 bosses and mini-bosses keep a shorter distance (`closer`), and hurry
- *    after him when he is out of it (`hurry`);
+ *    after him when he is out of it (`hurry`), and step in as they wind up (`stepIn`);
+ *  - it cuts the **warning** short: a mini-boss's, and from 50 on a boss's (`warned`);
  *  - above 80 it has **learned his ways**: to which side he gets away from an
  *    attack, how early before the blow he slides, and which of a boss's attacks he
  *    handles worst. Marks go to his usual side, wind-ups change their length,
@@ -159,6 +160,11 @@ export class Foresight {
   /** How long a mini-boss winds up, where it is `s` as built. */
   warn(s: number): number {
     return this.lessons ? s : Math.max(Math.min(s, WARN_LEAST), s * warnMul(this.skill))
+  }
+
+  /** …and a boss. */
+  warnBoss(s: number): number {
+    return this.reads(true) ? Math.max(Math.min(s, WARN_LEAST), s * bossWarnMul(this.skill)) : s
   }
 
   // ─── What he does ──────────────────────────────────────────────────────────
@@ -387,7 +393,8 @@ export class Foresight {
   describe(): string {
     const s = this.skill
     const reads = this.reads(true)
-    const pace = `skill ${Math.round(s)} · pause ×${pauseMul(s).toFixed(2)}${mobPauseMul(s) > pauseMul(s) ? ` (machines ×${mobPauseMul(s).toFixed(2)})` : ''} · speed ×${speedMul(s).toFixed(2)}`
+    const less = reads ? bossWarnMul(s) : 1
+    const pace = `skill ${Math.round(s)} · pause ×${pauseMul(s).toFixed(2)}${mobPauseMul(s) > pauseMul(s) ? ` (machines ×${mobPauseMul(s).toFixed(2)})` : ''} · speed ×${speedMul(s).toFixed(2)}${less < 1 ? ` · boss warning ×${less.toFixed(2)}` : ''}`
     if (!reads) return s > LEAD_ABOVE ? `${pace} · first mission: no leading` : pace
     const u = this.learned ? this.usual() : null
     return `${pace}${bandMul(s) < 1 ? ` · distance ×${bandMul(s).toFixed(2)}` : ''}${leadShare(s) > 0 ? ' · leads' : ''}${s > LEARN_ABOVE ? ` · learns${u ? ` (${u.which})` : ''}` : ''}`
@@ -410,8 +417,9 @@ export const aimYaw = (w: World, e: Enemy, speed: number, x = e.x, z = e.z, stea
   return straight + Math.max(-0.6, Math.min(0.6, off))
 }
 
-/** A challenge mini-boss's wind-up of `s` s for this player. */
-export const warned = (w: World, e: Enemy, s: number): number => (w.foresight && e.challenge ? w.foresight.warn(s) : s)
+/** A boss's or challenge mini-boss's wind-up of `s` s for this player. */
+export const warned = (w: World, e: Enemy, s: number): number =>
+  !w.foresight || e.prey ? s : e.challenge ? w.foresight.warn(s) : e.boss || e.kind === 'echo' ? w.foresight.warnBoss(s) : s
 
 /** The share of its distance to him a boss or mini-boss keeps. */
 export const closer = (e: Enemy): number => e.pace?.band ?? 1
@@ -426,6 +434,18 @@ export const hurry = (e: Enemy, v: number, d: number, far: number): number => {
   const share = (1 - closer(e)) / (1 - BAND_EXPERT)
   if (share <= 0 || d <= far) return v
   return Math.max(v, Math.min(RUSH_TOP, v * (1 + (RUSH - 1) * share * Math.min(1, (d - far) / RUSH_OVER))))
+}
+
+/** An expert's boss comes a step nearer in this first share of its wind-up; then it stands and strikes. */
+export const STEP_SHARE = 0.6
+/** …up to this far inside the distance it keeps as it walks (m). */
+export const STEP_PAST = 1
+/** How fast (m/s; 0: it stays), from its walking speed `v`, `d` from him where it goes no nearer than `near`. */
+export const stepIn = (e: Enemy, v: number, d: number, near: number): number => {
+  const share = (1 - closer(e)) / (1 - BAND_EXPERT)
+  const k = e.st / Math.max(0.1, e.teleDur)
+  if (share <= 0 || e.state !== 'tele' || e.prey || k >= STEP_SHARE || d <= near) return 0
+  return Math.min(RUSH_TOP, v * RUSH) * share * Math.min(1, k * 8, (STEP_SHARE - k) * 8, (d - near) * 3)
 }
 
 /** What a pause of its own (not its `def.cooldown`) is multiplied by. */

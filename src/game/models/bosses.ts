@@ -300,7 +300,7 @@ export const isHdBoss = (id: BossId): boolean => hdRigs.has(id)
 /** The boss's model as the game shows it. */
 export const buildBossRig = (id: BossId): Rig => hdRigs.get(id)?.() ?? drawnBossRig(id)
 
-/** The small figures of them: the clones the Scrapper spits out. */
+/** The small figures of them: the clones the Scrapper and the Volt Master bring. */
 const smallRigs = new Map<BossId, () => Rig>()
 export const useSmallRig = (id: BossId, build: (() => Rig) | null): void => {
   if (build) smallRigs.set(id, build)

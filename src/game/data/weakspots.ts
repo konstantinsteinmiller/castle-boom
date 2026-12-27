@@ -62,7 +62,10 @@ export const ENEMY_WEAK: Record<EnemyKind, WeakSpot> = {
   stalker: spot('head', 1.05, 0.2, 0.18),
   // The Shade: Flux's big head.
   shade: spot('head', 1.22, 0.04, 0.24),
-  scrapling: spot('head', 2.18, 0.12, 0.3),
+  // The Scrapyard Master's little head, at its size (0.42 of his).
+  scrapling: spot('head', 0.93, 0.05, 0.15),
+  // The Volt Master's face, at its size.
+  voltling: spot('head', 0.84, 0.05, 0.17),
   // The Bulwark: the power pack on its back (its front is all shield).
   bulwark: spot('back', 1.08, -0.3, 0.2),
   // The Ice Golem: the bare heart on its back.

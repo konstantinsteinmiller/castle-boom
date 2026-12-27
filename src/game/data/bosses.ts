@@ -65,42 +65,42 @@ const base = (o: Partial<BossDef> & Pick<BossDef, 'id' | 'hp' | 'dmg' | 'element
 
 export const BOSSES: Record<BossId, BossDef> = {
   scrapper: base({
-    id: 'scrapper', stage2: 'whirlwind', hp: 750, dmg: 14, element: 'none', weakTo: null, scale: 1, radius: 1.3, hitR: 1.4, aimY: 1.5, cooldown: 1,
+    id: 'scrapper', stage2: 'whirlwind', hp: 900, dmg: 14, element: 'none', weakTo: null, scale: 1, radius: 1.3, hitR: 1.4, aimY: 1.5, cooldown: 1,
     speed: 2.4, range: [4, 9], xp: 150, bolts: [40, 60], color: MASTER_COLOR.scrapper,
     patterns: ['charge', 'scrapToss', 'stomp'], patterns2: ['magnetPunch'],
     blast: { every: 5, r: 4.5 }, homing: { every: 8, n: 2, speed: 7.5, turn: 1.6 }
   }),
   blazeMaster: base({
-    id: 'blazeMaster', stage2: 'fireTornado', hp: 600, dmg: 16, element: 'fire', weakTo: 'galeGuard', color: MASTER_COLOR.blazeMaster,
+    id: 'blazeMaster', stage2: 'fireTornado', hp: 720, dmg: 16, element: 'fire', weakTo: 'galeGuard', color: MASTER_COLOR.blazeMaster,
     patterns: ['fireWave', 'flameBurst', 'leapSlam'], patterns2: ['flameRing'],
     blast: { every: 5, r: 5.5 }, homing: { every: 7, n: 3, speed: 9, turn: 2.0 }
   }),
   frostMaster: base({
-    id: 'frostMaster', stage2: 'absoluteZero', hp: 585, dmg: 17, element: 'ice', weakTo: 'flameWave', color: MASTER_COLOR.frostMaster,
+    id: 'frostMaster', stage2: 'absoluteZero', hp: 702, dmg: 17, element: 'ice', weakTo: 'flameWave', color: MASTER_COLOR.frostMaster,
     patterns: ['iceVolley', 'freezeFloor', 'dashSlash'], patterns2: ['iceVolleyBig'],
     blast: { every: 6, r: 6.5 }, homing: { every: 7, n: 2, speed: 11, turn: 2.6 }
   }),
   voltMaster: base({
-    id: 'voltMaster', stage2: 'shortCircuit', hp: 660, dmg: 18, element: 'volt', weakTo: 'iceLance', color: MASTER_COLOR.voltMaster,
+    id: 'voltMaster', stage2: 'shortCircuit', hp: 792, dmg: 18, element: 'volt', weakTo: 'iceLance', color: MASTER_COLOR.voltMaster,
     patterns: ['chainBolt', 'orbStorm', 'blink'], patterns2: ['voltRing'],
     blast: { every: 5, r: 4.5 }, homing: { every: 7, n: 4, speed: 9.5, turn: 2.2 }
   }),
   galeMaster: base({
-    id: 'galeMaster', stage2: 'razorCyclone', hp: 655, dmg: 19, element: 'wind', weakTo: 'thunderArc', color: MASTER_COLOR.galeMaster,
+    id: 'galeMaster', stage2: 'razorCyclone', hp: 786, dmg: 19, element: 'wind', weakTo: 'thunderArc', color: MASTER_COLOR.galeMaster,
     patterns: ['featherFan', 'tornado', 'dive'], patterns2: ['featherStorm'],
     blast: { every: 5, r: 5 }, homing: { every: 7, n: 3, speed: 10, turn: 3.0 }
   }),
   // The Polarity Works' Master: homing horseshoes, a pull to its pole, a
   // rail-straight charge; phase 2 storms both poles at once.
   magnetMaster: base({
-    id: 'magnetMaster', stage2: 'scrapStorm', hp: 680, dmg: 20, element: 'none', weakTo: 'droneSwarm', color: MASTER_COLOR.magnetMaster,
+    id: 'magnetMaster', stage2: 'scrapStorm', hp: 816, dmg: 20, element: 'none', weakTo: 'droneSwarm', color: MASTER_COLOR.magnetMaster,
     patterns: ['magnetMissiles', 'polePull', 'charge'], patterns2: ['polarStorm'],
     blast: { every: 6, r: 5.5 }, homing: { every: 7, n: 4, speed: 9, turn: 2.4 }
   }),
   // The Deep Mine's Master: it burrows and bursts up under Flux, lobs
   // drill bombs, flies at Flux drill first; phase 2 shakes the mine (rings and falling rock).
   drillMaster: base({
-    id: 'drillMaster', stage2: 'decoyBurrow', hp: 725, dmg: 21, element: 'none', weakTo: 'magnetPull', color: MASTER_COLOR.drillMaster,
+    id: 'drillMaster', stage2: 'decoyBurrow', hp: 870, dmg: 21, element: 'none', weakTo: 'magnetPull', color: MASTER_COLOR.drillMaster,
     patterns: ['burrow', 'drillBombs', 'boreFlight'], patterns2: ['quake'],
     blast: { every: 4, r: 6 }, homing: { every: 9, n: 2, speed: 8.5, turn: 2.0 },
     // (Owner, 2026-12-23: for the charge and the charged blast, he flies at Flux drill first)
@@ -109,7 +109,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   // The Tidewater Locks' Master: a lance thrust, tidal waves to slide
   // under, a slow volley of bubbles; phase 2 a whirlpool that pulls.
   tideMaster: base({
-    id: 'tideMaster', stage2: 'floodRise', hp: 760, dmg: 22, element: 'none', weakTo: 'drillBomb', color: MASTER_COLOR.tideMaster,
+    id: 'tideMaster', stage2: 'floodRise', hp: 912, dmg: 22, element: 'none', weakTo: 'drillBomb', color: MASTER_COLOR.tideMaster,
     patterns: ['dashSlash', 'tidalWave', 'bubbleVolley'], patterns2: ['whirlpool'],
     blast: { every: 5, r: 7 }, homing: { every: 8, n: 3, speed: 8, turn: 1.8 }
   }),
@@ -119,7 +119,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   // winds up. The blade out and back and the neon volley only after one who
   // keeps away; phase 2 a laser grid of rings.
   neonMaster: base({
-    id: 'neonMaster', stage2: 'afterimage', hp: 780, dmg: 23, element: 'none', weakTo: 'bubbleLance', color: MASTER_COLOR.neonMaster,
+    id: 'neonMaster', stage2: 'afterimage', hp: 936, dmg: 23, element: 'none', weakTo: 'bubbleLance', color: MASTER_COLOR.neonMaster,
     speed: 4.2, range: [2.2, 4],
     patterns: ['spinLunge', 'dashSlash', 'shadowCopies', 'bladeBoomerang', 'neonVolley'], patterns2: ['laserGrid'],
     blast: { every: 4, r: 4.5 }, homing: { every: 6, n: 5, speed: 11, turn: 2.2 },
@@ -128,7 +128,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   // The Rotor Run's Master: a swarm of drones, a downdraft that blows Flux
   // back, a dive from above; phase 2 a storm of drones and rings.
   rotorMaster: base({
-    id: 'rotorMaster', stage2: 'carpetBomb', hp: 815, dmg: 24, element: 'none', weakTo: 'neonBlade', color: MASTER_COLOR.rotorMaster,
+    id: 'rotorMaster', stage2: 'carpetBomb', hp: 978, dmg: 24, element: 'none', weakTo: 'neonBlade', color: MASTER_COLOR.rotorMaster,
     patterns: ['droneSwarm', 'downdraft', 'dive'], patterns2: ['rotorStorm'],
     blast: { every: 5, r: 5.5 }, homing: { every: 7, n: 4, speed: 10, turn: 2.8 }
   }),

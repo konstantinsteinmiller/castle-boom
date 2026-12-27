@@ -31,7 +31,7 @@ import { ICE_GOLEM_COLORS, buildIceGolem } from './iceGolem'
 
 /** `miniboss`: a challenge room's mini-boss (`sim/miniBosses.ts`); its rig,
  *  stats and AI are its registry entry's, like an `echo`'s are its Master's. */
-export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling' | 'mite' | 'iceGolem'
+export type EnemyKind = 'hardhat' | 'trooper' | 'heli' | 'hopper' | 'roller' | 'brute' | 'turret' | 'golem' | 'polar' | 'mole' | 'puffer' | 'stalker' | 'ember' | 'spotter' | 'hornet' | 'warden' | 'gatekeeper' | 'echo' | 'miniboss' | 'shade' | 'bulwark' | 'scrapling' | 'voltling' | 'mite' | 'iceGolem'
 
 export interface EnemyColors {
   main: string
@@ -65,6 +65,8 @@ export const BASE_COLORS: Record<EnemyKind, EnemyColors> = {
   // The Shade (owner, 2026-12-21): Flux in graphite black, red eyes, a red saber.
   // The Scrapper's little clones wear its own look (`buildSmallBossRig`): these are unused.
   scrapling: { main: '#ffc21a', deep: '#6f7a90', accent: '#c9763a', eye: '#ff4050', metal: '#6f7a90' },
+  // (The Volt Master's too)
+  voltling: { main: '#ffd23a', deep: '#6a3fb0', accent: '#c9763a', eye: '#a8ecff', metal: '#6f7a90' },
   shade: { main: '#2a2a36', deep: '#121219', accent: '#34343f', eye: '#ff2a3a', metal: '#3a3a4c' },
   // The Bulwark: a red guard droid, an amber trim, its energy shield red-orange.
   bulwark: { main: '#cf3a2c', deep: '#6e1914', accent: '#ffb02a', eye: '#ffe14a', metal: '#59617a' },
@@ -1493,6 +1495,7 @@ export const buildEnemyRig = (kind: EnemyKind, colors?: EnemyColors): Rig => {
     case 'stalker': return figureRig('stalker', c) ?? buildStalker(c)
     case 'shade': return buildShade(c)
     case 'scrapling': return buildSmallBossRig('scrapper')
+    case 'voltling': return buildSmallBossRig('voltMaster')
     case 'bulwark': return figureRig('bulwark', c) ?? buildBulwark(c)
     case 'ember': return buildEmber(c)
     case 'spotter': return buildSpotter(c)
