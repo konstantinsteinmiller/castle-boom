@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, SkinnedMesh } from 'three'
+import { AdditiveBlending, Color, CustomBlending, DoubleSide, FrontSide, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh } from 'three'
 
 /**
  * ─── A hologram's light (#173) ───────────────────────────────────────────────
@@ -59,6 +59,9 @@ void main() {
   float band = 1.0 + 0.7 * smoothstep(0.93, 1.0, fract(vY * 0.7 - uTime * 0.55));
   gl_FragColor = vec4(uColor * rim * scan * band * uAlpha, 1.0);
   #include <colorspace_fragment>
+  #ifdef SOLID
+  gl_FragColor.a = SOLID * uAlpha;
+  #endif
 }
 `
 
@@ -104,4 +107,24 @@ export class HoloMaterial extends ShaderMaterial {
   /** How strongly it shines, 0..1+. */
   get alpha(): number { return this.uniforms.uAlpha!.value as number }
   set alpha(v: number) { this.uniforms.uAlpha!.value = v }
+}
+
+/** How much of what stands behind a figure of light it covers. */
+const COVER = 0.72
+
+/**
+ * The same light on a closed figure, in ONE pass (the hall's Masters, owner,
+ * 2026-12-27): its nearest surface covers most of what lies behind, its own far
+ * side too, so it needs no second body drawn into the depth before it.
+ */
+export class FigureHoloMaterial extends HoloMaterial {
+  constructor(hex: string, alpha = 1) {
+    super(hex, alpha)
+    this.defines = { SOLID: COVER.toFixed(2) }
+    this.blending = CustomBlending
+    this.blendSrc = OneFactor
+    this.blendDst = OneMinusSrcAlphaFactor
+    this.depthWrite = true
+    this.side = FrontSide
+  }
 }

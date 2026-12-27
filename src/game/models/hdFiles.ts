@@ -9,6 +9,8 @@ import type { BossId } from './bosses'
  *   *.bin        his model
  *   lite/*.bin   the light one, for weak devices (the only one they download) and
  *                medium ones that struggle (engine/lightModels.ts)
+ *   holo/*.bin   the figure over his pedestal in the Lab's hall, thinned out from
+ *                the light one by `node tools/holo-models.mjs`
  *   small/*.bin  a figure of him shown small, on every device (the Scrapyard
  *                Master's two little clones)
  *   figures/*.bin, figures/lite/*.bin, figures/*.webp
@@ -27,6 +29,7 @@ import type { BossId } from './bosses'
 
 const full = import.meta.glob<string>('@/assets/models/*.bin', { query: '?url', import: 'default', eager: true })
 const lite = import.meta.glob<string>('@/assets/models/lite/*.bin', { query: '?url', import: 'default', eager: true })
+const holo = import.meta.glob<string>('@/assets/models/holo/*.bin', { query: '?url', import: 'default', eager: true })
 const small = import.meta.glob<string>('@/assets/models/small/*.bin', { query: '?url', import: 'default', eager: true })
 const faces = import.meta.glob<string>('@/assets/models/*.webp', { query: '?url', import: 'default', eager: true })
 
@@ -39,6 +42,7 @@ export const byBoss = (list: Record<string, string>): Partial<Record<BossId, str
 
 export const SCULPTS = byBoss(full)
 export const LITE_SCULPTS = byBoss(lite)
+export const HOLO_SCULPTS = byBoss(holo)
 export const SMALL_SCULPTS = byBoss(small)
 export const FACES = byBoss(faces)
 

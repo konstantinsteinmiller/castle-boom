@@ -1,34 +1,35 @@
 import {
-  Scene, PerspectiveCamera, Color, HemisphereLight, DirectionalLight, AmbientLight, Fog, Group, Mesh, MeshBasicMaterial,
-  AdditiveBlending, CylinderGeometry, CircleGeometry, DoubleSide, FrontSide, Quaternion, Vector3, Matrix4, BufferGeometry,
-  Float32BufferAttribute, PlaneGeometry, Points, PointsMaterial, InstancedMesh, InstancedBufferAttribute,
-  ShaderMaterial, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, DynamicDrawUsage, type Material, type Side
+  Scene, PerspectiveCamera, Color, HemisphereLight, DirectionalLight, AmbientLight, Fog, Frustum, Group, Mesh,
+  Vector3, Matrix4, PlaneGeometry, InstancedMesh, InstancedBufferAttribute, Box3,
+  ShaderMaterial, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, DynamicDrawUsage, type BufferGeometry, type Material, type Object3D
 } from 'three'
 import { TWOPASS_LEGACY, onePass } from '../engine/visibleMatrices'
 import type { GameMode } from '../engine/app'
 import { getRenderer, fovForAspect } from '../engine/renderer'
-import { sceneQuality } from '../engine/quality'
 import { consumeEdges, isPointerLocked, releasePointerLock, requestPointerLock, type Input } from '../engine/input'
 import { buildFlux, buildViewmodel, animateHeroIdle, animateHeroVictory, animateHeroWalk, easeHero, type Viewmodel } from '../models/hero'
 import { buildPip, animatePip } from '../models/npc'
 import { buildScrapPup, posePup, type PupRig } from '../models/scrapPup'
-import { buildTeleporter, type PadMesh } from '../models/props'
-import { buildLabConsole, tickLabScreens } from '../models/labConsole'
-import { rcyl, rbox, torus, sph, ell, cap, xform, paint, paintBy, merge, lathe, rcone } from '../models/kit'
-import { toonVC, glowVC, outlineMat, isolateSceneMaterials } from '../models/toon'
+import { PAD_COLUMN, teleporterParts } from '../models/props'
+import { tickLabScreens } from '../models/labConsole'
+import { paint, slab, xform, type Rig } from '../models/kit'
+import { LightBuilder, LightMaterial, SkinBuilder, slotColors, type ZonedMesh } from '../models/labSkin'
+import {
+  beamShape, chipLattice, curtainShape, jobSign, labParts, lockSign, poolShape, shaftShape, sheetShape, trophyCup, tubeShape,
+  fogLights, LAB_INK, PROP_INK, SHAFT
+} from '../models/labSet'
 import { JOG_GAIT, JOG_BOB, newMotion, cycleLen, type GaitSpec, type EnemyMotion } from '../models/motion'
 import type { BossId } from '../models/bosses'
 import type { Diorama } from '../models/diorama'
 import {
-  buildHallShell, buildLabFront, buildSpire, newParts, padParts, padDisc, portalFrame, portalScreen, buildWeaponRack,
-  buildForge, forgeHammer, forgeAnvil, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, doorCurtainGeometry, PAD_R, PAD_TOP, HOLO_H, GATE_HOLO_H, HOLO_LIFT, HOLO_BOB, holoSpot,
+  buildHallShell, buildLabFront, buildSpire, buildStars, fencePost, holoEmitter, HALL_CUTS, padParts, padDisc, portalFrame, portalScreen, buildWeaponRack,
+  drum, buildForge, forgeHammer, forgeAnvil, forgePivot, buildChipLab, buildRecords, buildTrophies, buildGate, gateLeaf, buildHoloTable, DOOR_CURTAIN, PAD_R, PAD_TOP, HOLO_H, GATE_HOLO_H, HOLO_LIFT, HOLO_BOB, holoSpot,
   C, type Parts
 } from '../models/hubHall'
 import { THEMES, type SectorId } from '../world/themes'
-import type { Rig } from '../models/kit'
 import { heroColors, profile, saveProfile } from '../state/profile'
 import { buildGauss, poseGauss, newGaussPose, setGaussGlow, type GaussRig } from '../models/gauss'
-import { buildStasisCapsule, stasisBeat, type StasisCapsule } from '../models/stasis'
+import { buildFrost, CAPSULE_TUBE, heartPart, stasisBeat, stillCapsule } from '../models/stasis'
 import { Particles } from '../fx/particles'
 import { makeBlobShadow } from '../fx/markers'
 import { TRAIL_VERT, TRAIL_FRAG, TRAIL_MAX, TRAIL_STRIDE, createTrailPath, setTrailPath, layoutTrail } from '../fx/objectiveTrail'
@@ -36,11 +37,12 @@ import { tickHud, hud } from '../state/hud'
 import { HoloMaterial, setHoloTime } from '../fx/holoMaterial'
 import { hubUi, hubMarks, hubDialog, resetHubUi } from '../state/hubUi'
 import {
-  BAY, BRIEF_SPOT, FLUX_CAP_AT, GAUSS_CAP_AT, GATE_LEAF_Z, GATE_PYLON_X, HALL_END, HALL_HALF, HOME_PAD, GAUSS_AWAKE_AT, LAB_POSTS, LAB_POSTS_AWAKE, LAB_R, NICHE_DEPTH, POI_BY_ID, POSTS, POSTS_AWAKE, TABLE_Z,
+  AIRLOCK_END, BAY, BRIEF_SPOT, DOOR_H, DOOR_HALF, FLUX_CAP_AT, GAUSS_CAP_AT, GATE_LEAF_Z, GATE_PYLON_X, HALL_END, HALL_HALF, HOME_PAD, GAUSS_AWAKE_AT, LAB_POSTS, LAB_POSTS_AWAKE, LAB_R, NICHE_DEPTH, POI_BY_ID, POSTS, POSTS_AWAKE, TABLE_Z,
   TROPHY_SPOT, WALLS, fenceOf, openGateWalls, poiAt, rayHit, rayHitPosts, routeTo, spawnOnPad, zoneAt,
   type Poi, type PoiId, type Seg, type Spawn
 } from '../world/hubLayout'
 import { newWalker, stepWalker, walkRoute, angDiff, type HubWalker } from './hubWalk'
+import { canSee } from './hubSight'
 import { placeState, placesFor, nextSector, fenced, deployable, jobIndex, type PlaceState, type PlaceInputs } from './hubPlaces'
 import { EYE_H, WALK_SPEED, LOOK_LOCK, LOOK_MOUSE, LOOK_TOUCH, PITCH_MAX, PITCH_MIN, TURN_RATE } from './constants'
 import { SECTORS, SECTOR_BY_ID } from '../data/regions'
@@ -64,125 +66,6 @@ const DOOR_FUNNEL = { x: 0, z0: 3.5, z1: 7.4, reach: 3.6 }
 
 /** A freed sector's blue (the debrief's valley uses the same, `CLEARED_BLUE`). */
 const CLEARED = '#3aa8ff'
-
-/** The ceiling lamp: its glowing ring (radius, height) round a housing. */
-export const LAMP_R = 3.6
-export const LAMP_Y = 7.2
-/** The gantry the lamp hangs from: its beams' middle height, and its
- *  posts' distance out (behind the back wall's ends and its middle). */
-export const GANTRY_Y = 8.6
-const GANTRY_OUT = 8.6
-const SPOKES = 6
-
-/** A straight member from `a` to `b` (each end set into what it joins). */
-export interface LampMount { a: [number, number, number]; b: [number, number, number]; r: number }
-
-/** Every member that holds the lamp up, from the ring to the floor: six
- *  spokes ring → housing, a hanger rod housing → gantry, the gantry's two
- *  beams and its three posts down to the floor. The ring used to float at
- *  7.2 m with nothing above it (placement audit 2026-10-12). */
-export const labLampMounts = (): LampMount[] => {
-  const out: LampMount[] = []
-  for (let k = 0; k < SPOKES; k++) {
-    const a = (k / SPOKES) * Math.PI * 2 + Math.PI / SPOKES
-    out.push({ a: [Math.cos(a) * 1.15, LAMP_Y + 0.38, Math.sin(a) * 1.15], b: [Math.cos(a) * LAMP_R, LAMP_Y, Math.sin(a) * LAMP_R], r: 0.045 })
-  }
-  // The hanger: from inside the housing's dome up into the cross beam.
-  out.push({ a: [0, LAMP_Y + 0.6, 0], b: [0, GANTRY_Y, 0], r: 0.09 })
-  // The posts: behind the back wall's two ends and its middle, up into the beams.
-  for (const [x, z] of [[-GANTRY_OUT, 0], [GANTRY_OUT, 0], [0, -GANTRY_OUT]] as const) out.push({ a: [x, -0.1, z], b: [x, GANTRY_Y, z], r: 0.28 })
-  return out
-}
-
-/** The lamp's parts, one geometry each (`tests/game/labLamp.test.ts` checks
- *  them for coplanar faces): the ring, its housing, the members, the beams. */
-export const labLampParts = (): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
-  const toon: BufferGeometry[] = []
-  const glow: BufferGeometry[] = [xform(paint(torus(LAMP_R, 0.09, 6, 48), '#bff3ff'), [0, LAMP_Y, 0], [Math.PI / 2, 0, 0])]
-  toon.push(xform(paint(ell(1.4, 0.4, 1.4, 20, 10), '#2f4580'), [0, LAMP_Y + 0.4, 0]))
-  const up = new Vector3(0, 1, 0)
-  const dir = new Vector3()
-  const q = new Quaternion()
-  for (const m of labLampMounts()) {
-    dir.set(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2])
-    const len = dir.length()
-    q.setFromUnitVectors(up, dir.normalize())
-    const g = paint(rcyl(m.r, len, m.r * 0.3, 10), m.r > 0.2 ? '#5d6a82' : '#8a97ad')
-    g.applyQuaternion(q)
-    g.translate((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2)
-    toon.push(g)
-  }
-  // The gantry: a beam across the lab over the posts at the wall's ends, and
-  // a slimmer one from the back post to it (its faces inside the first's).
-  toon.push(xform(paint(rbox(GANTRY_OUT * 2 + 0.8, 0.44, 0.5, 0.12), '#3b4458'), [0, GANTRY_Y + 0.12, 0]))
-  toon.push(xform(paint(rbox(0.38, 0.32, GANTRY_OUT + 0.4, 0.1), '#3b4458'), [0, GANTRY_Y + 0.12, -GANTRY_OUT / 2]))
-  return { toon, glow }
-}
-
-/**
- * The lab set: the round platform, the dome's glowing panels, the consoles and
- * the ceiling lamp. The hub stands on it, and the intro's lab shots reuse it
- * (`story/intro.ts`).
- */
-export const buildLabSet = (): Group => {
-  const g = new Group()
-  const toon: BufferGeometry[] = []
-  const glow: BufferGeometry[] = []
-  // Floor: a big rounded disc with rings
-  toon.push(xform(paint(rcyl(9, 0.4, 0.2, 48), '#26365f'), [0, -0.2, 0]))
-  toon.push(xform(paint(torus(3.2, 0.06, 6, 48), '#3a5a9a'), [0, 0.01, 0], [Math.PI / 2, 0, 0]))
-  toon.push(xform(paint(torus(5.6, 0.06, 6, 64), '#3a5a9a'), [0, 0.01, 0], [Math.PI / 2, 0, 0]))
-  // Back wall: curved panels in a half ring behind the pad
-  for (let k = 0; k < 11; k++) {
-    const a = Math.PI + (k / 10) * Math.PI
-    const x = Math.cos(a) * 8.2
-    const z = Math.sin(a) * 8.2
-    toon.push(paintBy(xform(rbox(2.6, 6, 0.5, 0.35), [x, 3, z], [0, -a - Math.PI / 2, 0]), (_x, y) => (y > 5.3 ? '#4fd8ff' : y < 0.7 ? '#1c2a50' : '#2f4580')))
-    glow.push(xform(paint(cap(0.07, 3.2, 8, 2), k % 2 ? '#7ff4ff' : '#ffd84a'), [Math.cos(a) * 7.9, 3.2, Math.sin(a) * 7.9]))
-    toon.push(xform(paint(rcyl(0.32, 6.4, 0.12, 12), '#5d6a82'), [Math.cos(a + 0.14) * 8.1, 3.2, Math.sin(a + 0.14) * 8.1]))
-  }
-  // Workstations either side (`models/labConsole.ts`: desks, keyboards,
-  // monitors typing code and running a dashboard). The stasis capsules stand
-  // right of the right one (`BAY`), built by each scene (they animate).
-  for (const s of [-1, 1] as const) g.add(buildLabConsole(s, toon, glow))
-  // Ceiling lamp ring, hung from its gantry
-  const lamp = labLampParts()
-  toon.push(...lamp.toon)
-  glow.push(...lamp.glow)
-  const geo = merge(toon)
-  g.add(new Mesh(geo, toonVC()))
-  const ol = new Mesh(geo, outlineMat(0.03))
-  ol.renderOrder = -1
-  g.add(ol)
-  g.add(new Mesh(merge(glow), glowVC()))
-  // Soft light shaft over the pad
-  const shaft = new Mesh(
-    new CylinderGeometry(1.2, 1.6, 7, 24, 1, true),
-    new MeshBasicMaterial({ color: new Color('#7ff4ff'), transparent: true, opacity: 0.07, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false })
-  )
-  shaft.position.y = 3.6
-  g.add(shaft)
-  return g
-}
-
-/** The lab's front wall and its door's light curtain, for the films (the hub
- *  merges the wall into its hall's shell): the stasis bay's shots look
- *  across the lab's side, not at an open stage. */
-export const buildLabFrontSet = (): Group => {
-  const g = new Group()
-  const front = buildLabFront()
-  const geo = merge(front.toon)
-  g.add(new Mesh(geo, toonVC()))
-  const ol = new Mesh(geo, outlineMat(0.03))
-  ol.renderOrder = -1
-  g.add(ol, new Mesh(merge(front.glow), glowVC()))
-  const mat = additive('#7ff4ff', 0.3, DoubleSide)
-  mat.vertexColors = true
-  const curtain = new Mesh(doorCurtainGeometry(), mat)
-  curtain.position.set(0, DOOR_CURTAIN.h / 2, DOOR_CURTAIN.z)
-  g.add(curtain)
-  return g
-}
 
 // ─── The walkable lab (#173) ─────────────────────────────────────────────────
 
@@ -230,137 +113,35 @@ interface Slot {
   state: PlaceState
   /** Its signature colour (a sector's, the job's sector's, a station's lamp). */
   color: string
-  disc: Mesh | null
-  discMat: MeshBasicMaterial | null
-  beam: Mesh | null
-  beamMat: MeshBasicMaterial | null
-  screenMat: MeshBasicMaterial | null
+  /** A pad: its disc's colour in the skin (−1: none), its column's light and how strong that is. */
+  disc: number
+  beam: number
+  beamK: number
+  /** Its portal's screen in the skin (−1: none). */
+  screen: number
+  /** Its light on the floor (its colour spilling into the hall), and how strong. */
+  pool: number
+  poolK: number
   holo: Group | null
   holoMat: HoloMaterial | null
+  /** What is see-through on it (`MasterHolo.glass`). */
+  glassMat: HoloMaterial | null
   holoOn: number
-  /** Its light on the floor (its colour spilling into the hall). */
-  poolMat: MeshBasicMaterial | null
   /** Where its marker hangs (world). */
   mark: Vector3
 }
 
-/** Merged static meshes: the hall's architecture is the same for every visit. */
-let shellCache: { plain: BufferGeometry; toon: BufferGeometry; glow: BufferGeometry; spirePlain: BufferGeometry; spireGlow: BufferGeometry } | null = null
-const shellGeometry = () => {
-  if (shellCache) return shellCache
-  const hall = buildHallShell()
-  const front = buildLabFront()
-  const spire = buildSpire()
-  shellCache = {
-    plain: merge(hall.plain),
-    toon: merge([...hall.toon, ...front.toon]),
-    glow: merge([...hall.glow, ...front.glow]),
-    spirePlain: merge(spire.plain),
-    spireGlow: merge(spire.glow)
-  }
-  return shellCache
-}
+/** The room and its hall as part lists, the same for every visit. */
+let shellCache: { hall: Parts; front: Parts; spire: BufferGeometry[]; stars: BufferGeometry } | null = null
+const shellParts = () => (shellCache ??= { hall: buildHallShell(), front: buildLabFront(), spire: buildSpire(), stars: buildStars() })
 
-const additive = (hex: string, opacity: number, side: Side = FrontSide): MeshBasicMaterial =>
-  new MeshBasicMaterial({ color: new Color(hex), transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side })
+/** What is gathered while the hall is put together. */
+interface Building { skin: SkinBuilder; light: LightBuilder }
 
-/** An open light column with its glow falling off toward the top (additive:
- *  black is clear), so it reads as a soft beam, not a tube. */
-const beamGeometry = (r: number, h: number): BufferGeometry => {
-  const g = new CylinderGeometry(r, r * 1.08, h, 28, 6, true)
-  g.deleteAttribute('uv')
-  const pos = g.attributes.position!
-  const col = new Float32Array(pos.count * 3)
-  for (let i = 0; i < pos.count; i++) {
-    const u = pos.getY(i) / h + 0.5
-    const v = Math.max(0, 1 - u) ** 1.6 * Math.min(1, u * 8)
-    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v
-  }
-  g.setAttribute('color', new Float32BufferAttribute(col, 3))
-  g.translate(0, h / 2, 0)
-  return g
-}
-
-/** A pool of light on the floor: bright in the middle, gone at the rim
- *  (additive, so its black rim is clear). */
-const poolGeometry = (r: number): BufferGeometry => {
-  const g = new CircleGeometry(r, 32, 0, Math.PI * 2)
-  g.deleteAttribute('uv')
-  g.rotateX(-Math.PI / 2)
-  const pos = g.attributes.position!
-  const col = new Float32Array(pos.count * 3)
-  for (let i = 0; i < pos.count; i++) {
-    const d = Math.hypot(pos.getX(i), pos.getZ(i)) / r
-    const v = (1 - d) * (1 - d)
-    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v
-  }
-  g.setAttribute('color', new Float32BufferAttribute(col, 3))
-  return g
-}
-
-/** A floor pool's material: additive, drawn over the floor it lies on. */
-const poolMaterial = (hex: string, opacity: number): MeshBasicMaterial => {
-  const m = new MeshBasicMaterial({
-    color: new Color(hex), vertexColors: true, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false,
-    toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-  })
-  return m
-}
-
-/** A job's sign over its pad: what the job is, as a shape of light. */
-const jobSign = (template: string): BufferGeometry => {
-  const parts: BufferGeometry[] = []
-  switch (template) {
-    case 'climb':
-      for (let k = 0; k < 4; k++) parts.push(xform(paint(rbox(0.62 - k * 0.12, 0.3, 0.62 - k * 0.12, 0.3), '#ffffff'), [0, k * 0.32, 0]))
-      parts.push(xform(paint(rcone(0.16, 0.01, 0.34, 0.01, 8), '#ffffff'), [0, 1.42, 0]))
-      break
-    case 'supply':
-    case 'collect':
-      parts.push(xform(paint(rbox(0.8, 0.62, 0.8, 0.25), '#ffffff'), [0, 0.4, 0]))
-      parts.push(xform(paint(rbox(0.86, 0.1, 0.86, 0.3), '#9a9a9a'), [0, 0.4, 0]))
-      break
-    case 'rescue':
-      parts.push(xform(paint(sph(0.24, 14, 10), '#ffffff'), [-0.18, 0.62, 0]))
-      parts.push(xform(paint(sph(0.24, 14, 10), '#ffffff'), [0.18, 0.62, 0]))
-      parts.push(xform(paint(rcone(0.36, 0.02, 0.5, 0.01, 4), '#ffffff'), [0, 0.32, 0], [Math.PI, Math.PI / 4, 0]))
-      break
-    default:
-      // A target's reticle: a ring, a dot and four ticks.
-      parts.push(xform(paint(torus(0.42, 0.05, 6, 28), '#ffffff'), [0, 0.6, 0]))
-      parts.push(xform(paint(sph(0.09, 10, 8), '#ffffff'), [0, 0.6, 0]))
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2
-        parts.push(xform(paint(rbox(0.06, 0.2, 0.06, 0.4), '#ffffff'), [Math.cos(a) * 0.58, 0.6 + Math.sin(a) * 0.58, 0], [0, 0, a + Math.PI / 2]))
-      }
-  }
-  return merge(parts)
-}
-
-/** The chip lab's floating chip: a lattice of lit nodes. */
-const chipLattice = (): BufferGeometry => {
-  const parts: BufferGeometry[] = []
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    parts.push(xform(paint(sph(0.055, 8, 6), i === 0 && j === 0 ? '#ffd84a' : '#3cff9a'), [i * 0.32, 0, j * 0.32]))
-    if (i < 1) parts.push(xform(paint(rbox(0.32, 0.018, 0.018, 0.5), '#7ff4ff'), [i * 0.32 + 0.16, 0, j * 0.32]))
-    if (j < 1) parts.push(xform(paint(rbox(0.018, 0.018, 0.32, 0.5), '#7ff4ff'), [i * 0.32, 0, j * 0.32 + 0.16]))
-  }
-  parts.push(xform(paint(rbox(1.0, 0.03, 1.0, 0.3), '#1d6a4a'), [0, -0.06, 0]))
-  return merge(parts)
-}
-
-/** The records terminal's trophy: a cup of light. */
-const trophyCup = (): BufferGeometry => merge([
-  paint(lathe([[0, 0], [0.2, 0], [0.2, 0.05], [0.06, 0.1], [0.05, 0.3], [0.28, 0.42], [0.3, 0.7], [0.26, 0.7], [0.0, 0.48]], 18), '#ffd84a'),
-  xform(paint(torus(0.13, 0.03, 6, 14), '#ffd84a'), [0.3, 0.55, 0], [0, 0, 0]),
-  xform(paint(torus(0.13, 0.03, 6, 14), '#ffd84a'), [-0.3, 0.55, 0], [0, 0, 0])
-])
-
-/** A lock of light: an offline station's sign. */
-const lockSign = (): BufferGeometry => merge([
-  xform(paint(rbox(0.5, 0.42, 0.12, 0.3), '#ffffff'), [0, 0, 0]),
-  xform(paint(torus(0.16, 0.05, 6, 16, Math.PI), '#ffffff'), [0, 0.2, 0])
-])
+/** The door's opening: what of the lab the hall can see is behind it. */
+const DOOR_BOX = new Box3(new Vector3(-DOOR_HALF, 0, DOOR_CURTAIN.z - 0.2), new Vector3(DOOR_HALF, DOOR_H, AIRLOCK_END))
+/** A Master's hologram counts as seen by this much round its middle (m). */
+const HOLO_SIGHT = 1.1
 
 /** The hall's trail of chevrons to the next mission (the missions' look). */
 class HubTrail {
@@ -437,6 +218,8 @@ const _m4 = new Matrix4()
 const _s3 = new Vector3()
 const _v = new Vector3()
 const _w = new Vector3()
+const _c = new Color()
+const _frustum = new Frustum()
 
 const smooth = (a: number, b: number, x: number): number => {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -476,8 +259,7 @@ export class HubMode implements GameMode {
   private pupSpin = 0
   private pupNear = false
   private gauss: GaussRig | null = null
-  /** Gauss's stasis capsule, and her in it (until the ending). */
-  private gaussCap: StasisCapsule | null = null
+  /** Gauss in her stasis capsule (until the ending). */
   private gaussAsleep = false
   private readonly gaussPose = newGaussPose()
   private readonly fx = new Particles(600)
@@ -506,10 +288,25 @@ export class HubMode implements GameMode {
   private readonly places: Poi[]
   private readonly slots: Slot[] = []
   private walls: Seg[] = []
-  private readonly homePad: PadMesh
-  private readonly doorMat: MeshBasicMaterial
-  private readonly fenceMat: MeshBasicMaterial
-  private hammer: Group | null = null
+  /** Everything that stands still, in one mesh, and every light in another
+   *  (`models/labSkin.ts`); their changing colours by number. */
+  private readonly skin: ZonedMesh
+  private readonly lights: ZonedMesh
+  private readonly lightMat = new LightMaterial()
+  private colorsUsed = 0
+  private lightsUsed = 0
+  private readonly homeBeam = this.newLight('#7ff4ff', 0.12)
+  private readonly shaftLight = this.newLight(SHAFT.color, SHAFT.strength)
+  private readonly doorLight = this.newLight('#7ff4ff', 0.3)
+  private readonly fenceLight = this.newLight('#ff2d3f', 0.8)
+  private readonly sheetLight = this.newLight('#ff2d3f', 0.07)
+  private readonly glassLight = this.newLight('#9fe6ff', 0.16)
+  private readonly fluxCapLight = this.newLight('#dfe9ff', 0.06)
+  private readonly gaussCapLight = this.newLight('#5b8cff', 0)
+  private readonly heartColor = this.newColor()
+  /** Only in the lab: seen from the hall through its door alone. */
+  private readonly inLab: Array<{ o: Object3D; x: number; z: number; r: number }> = []
+  private hammer: ZonedMesh | null = null
   private hammerT = 0
   private readonly anvilAt = new Vector3()
   // First person in the hall: 0 the chase camera, 1 his eyes, and his arm
@@ -534,7 +331,7 @@ export class HubMode implements GameMode {
   private valleyOn = 0
   private freed: Set<SectorId>
   private nextStory: SectorId | null
-  private gateLeaves: Group[] = []
+  private gateLeaves: ZonedMesh[] = []
   private gateOpen = 0
   private readonly owned: Array<{ geo: BufferGeometry } | { mat: Material }> = []
   // Going somewhere / leaving
@@ -559,44 +356,31 @@ export class HubMode implements GameMode {
     const rim = new DirectionalLight(new Color('#7fd6ff'), 0.65)
     rim.position.set(-1, 0.6, -0.8)
     s.add(key, rim)
-    // The lab as it always was, and what makes it a room: its front wall, its door.
-    s.add(buildLabSet())
-    const shell = shellGeometry()
-    const plain = new Mesh(shell.plain, toonVC())
-    const toonM = new Mesh(shell.toon, toonVC())
-    const ol = new Mesh(shell.toon, outlineMat(0.03))
-    ol.renderOrder = -1
-    s.add(plain, toonM, ol, new Mesh(shell.glow, glowVC()))
-    // Vex's spire over the hall's end wall: far, unfogged, his red.
-    const spireMat = this.own(new MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }))
-    s.add(new Mesh(shell.spirePlain, spireMat), new Mesh(shell.spireGlow, spireMat))
-    s.add(this.buildStars())
-
-    this.homePad = buildTeleporter(THEMES.scrapyard)
-    s.add(this.homePad.root)
-    ;(this.homePad.ringMat as MeshBasicMaterial).opacity = 0.12
-
-    this.doorMat = this.own(additive('#7ff4ff', 0.3, DoubleSide))
-    this.doorMat.vertexColors = true
-    const curtain = new Mesh(this.ownGeo(doorCurtainGeometry()), this.doorMat)
-    curtain.position.set(0, DOOR_CURTAIN.h / 2, DOOR_CURTAIN.z)
-    s.add(curtain)
-    this.fenceMat = this.own(additive('#ff2d3f', 0.8))
+    // The lab, its front wall and its door, the hall, the night over them.
+    fogLights(this.lightMat, s)
+    this.owned.push({ mat: this.lightMat })
+    const into: Building = { skin: new SkinBuilder(HALL_CUTS), light: new LightBuilder(HALL_CUTS) }
+    const lab = labParts()
+    const shell = shellParts()
+    into.skin.parts(lab.parts, LAB_INK).parts(shell.hall, LAB_INK).parts(shell.front, LAB_INK)
+      .sky(...shell.spire, shell.stars).parts(teleporterParts(THEMES.scrapyard), LAB_INK)
+    into.light.add(this.shaftLight, shaftShape()).add(this.doorLight, curtainShape())
+      .add(this.homeBeam, tubeShape(PAD_COLUMN.r, PAD_COLUMN.h, 16, PAD_COLUMN.y))
+    s.add(lab.screens)
+    this.inLab.push({ o: lab.screens, x: 0, z: -2.4, r: 5 })
 
     // The places and their state.
     this.places = placesFor(boardModalEnabled.value)
     const inputs = this.placeInputs()
     this.freed = new Set(SECTORS.filter(x => profile.world.bosses.includes(x.boss)).map(x => x.id))
     this.nextStory = nextSector(inputs)
-    const props = newParts()
-    for (const p of this.places) this.buildSlot(p, placeState(p, inputs), props)
-    this.buildDecor(props)
-    const pg = merge(props.toon)
-    s.add(this.ownMesh(new Mesh(pg, toonVC())))
-    const pol = new Mesh(pg, outlineMat(0.022))
-    pol.renderOrder = -1
-    s.add(pol)
-    if (props.glow.length) s.add(this.ownMesh(new Mesh(merge(props.glow), glowVC())))
+    for (const p of this.places) this.buildSlot(p, placeState(p, inputs), into)
+    this.buildDecor(into.skin)
+    const awake = profile.world.seen.includes('ending')
+    this.buildCapsules(into, awake)
+    this.skin = into.skin.build()
+    this.lights = into.light.build(this.lightMat)
+    s.add(this.skin, this.lights)
     this.syncWalls()
     hubUi.places = this.slots.map(sl => ({ id: sl.poi.id, state: sl.state }))
 
@@ -616,31 +400,9 @@ export class HubMode implements GameMode {
     this.pipRoot.add(this.pip.root)
     this.pipRoot.scale.setScalar(0.78)
     s.add(this.pipRoot)
-    // The intro's stasis capsules, where and as it left them: Flux's open,
-    // its lever thrown; Gauss's sealed, Gauss asleep in it behind a thin frost
-    // (seen through it), her heartbeat pulsing in its base.
-    const awake = profile.world.seen.includes('ending')
-    const fluxCap = buildStasisCapsule()
-    fluxCap.root.position.set(FLUX_CAP_AT.x, 0, FLUX_CAP_AT.z)
-    // Turned as the intro turns them: Flux's lever toward the pad, Gauss's to the wall.
-    fluxCap.root.rotation.y = BAY.yaw - Math.PI / 2
-    fluxCap.setOpen(1)
-    fluxCap.setLever(1)
-    fluxCap.setFrost(0)
-    fluxCap.setHeart(0)
-    fluxCap.setInner('#dfe9ff', 0.06)
-    this.gaussCap = buildStasisCapsule()
-    this.gaussCap.root.position.set(GAUSS_CAP_AT.x, 0, GAUSS_CAP_AT.z)
-    this.gaussCap.root.rotation.y = BAY.yaw + Math.PI / 2
-    this.gaussCap.setOpen(awake ? 1 : 0)
-    this.gaussCap.setLever(1)
-    this.gaussCap.setFrost(awake ? 0 : 1, GAUSS_VEIL)
-    this.gaussCap.setHeart(0)
-    this.gaussCap.setInner('#5b8cff', awake ? 0 : 0.12)
-    s.add(fluxCap.root, this.gaussCap.root)
     // Dr. Gauss: the intro's model, asleep in her capsule as the intro left
     // her; awake by the briefing table once the ending has played (#102).
-    this.gauss = buildGauss()
+    this.gauss = buildGauss(awake ? 0.7 : 0.5)
     if (awake) {
       this.gauss.root.position.set(GAUSS_AWAKE_AT.x, 0, GAUSS_AWAKE_AT.z)
       this.gauss.root.rotation.y = GAUSS_AWAKE_AT.yaw
@@ -648,6 +410,7 @@ export class HubMode implements GameMode {
       const sh = makeBlobShadow(0.5)
       sh.position.set(GAUSS_AWAKE_AT.x, 0.01, GAUSS_AWAKE_AT.z)
       s.add(sh)
+      this.inLab.push({ o: sh, x: GAUSS_AWAKE_AT.x, z: GAUSS_AWAKE_AT.z, r: 0.6 })
     } else {
       this.gauss.root.position.set(GAUSS_CAP_AT.x, 0.34, GAUSS_CAP_AT.z)
       this.gauss.root.rotation.y = BAY.yaw
@@ -655,6 +418,7 @@ export class HubMode implements GameMode {
       this.gaussAsleep = true
     }
     s.add(this.gauss.root)
+    this.inLab.push({ o: this.gauss.root, x: this.gauss.root.position.x, z: this.gauss.root.position.z, r: 0.7 })
     // The scrap pup that led Flux through the tutorial (Event-Analysis 2.1.3,
     // #223, `sim/tutorialLife.ts`): it lives here now, in front of his capsule.
     if (profile.world.seen.includes('pup:rescued')) {
@@ -666,6 +430,7 @@ export class HubMode implements GameMode {
         const k = Math.max(0, 1 - 1.5 / l)
         this.pup.root.position.set(FLUX_CAP_AT.x * k, 0, FLUX_CAP_AT.z * k)
         s.add(this.pup.root)
+        this.inLab.push({ o: this.pup.root, x: this.pup.root.position.x, z: this.pup.root.position.z, r: 0.7 })
       })
     }
     s.add(this.fx.points)
@@ -704,9 +469,15 @@ export class HubMode implements GameMode {
     return g
   }
 
-  private ownMesh(m: Mesh): Mesh {
-    this.ownGeo(m.geometry)
-    return m
+  /** A light of its own (its number). */
+  private newLight(hex: string, strength: number): number {
+    this.lightMat.set(this.lightsUsed, _c.set(hex), strength)
+    return this.lightsUsed++
+  }
+
+  /** A colour of its own in the skin (its number). */
+  private newColor(): number {
+    return this.colorsUsed++
   }
 
   private placeInputs(): PlaceInputs {
@@ -725,27 +496,6 @@ export class HubMode implements GameMode {
     }
   }
 
-  private buildStars(): Points {
-    const n = 700
-    const pos = new Float32Array(n * 3)
-    let seed = 9137
-    const r = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-    for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2
-      const e = 0.12 + r() * 1.3
-      const d = 190
-      pos[i * 3] = Math.cos(a) * Math.cos(e) * d
-      pos[i * 3 + 1] = Math.sin(e) * d
-      pos[i * 3 + 2] = 40 + Math.sin(a) * Math.cos(e) * d
-    }
-    const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3))
-    this.ownGeo(g)
-    const m = new PointsMaterial({ color: new Color('#cfe6ff'), size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false })
-    this.owned.push({ mat: m })
-    return new Points(g, m)
-  }
-
   private slotColor(p: Poi): string {
     if (p.sector) return SECTOR_COLOR[p.sector]
     if (p.kind === 'job') {
@@ -760,50 +510,35 @@ export class HubMode implements GameMode {
     }
   }
 
-  private buildSlot(p: Poi, state: PlaceState, props: Parts): void {
+  private buildSlot(p: Poi, state: PlaceState, into: Building): void {
     const color = this.slotColor(p)
     const slot: Slot = {
-      poi: p, state, color, disc: null, discMat: null, beam: null, beamMat: null, screenMat: null,
-      holo: null, holoMat: null, holoOn: 0, poolMat: null, mark: new Vector3(p.x, MARK_Y.station, p.z)
+      poi: p, state, color, disc: -1, beam: -1, beamK: 0, screen: -1, pool: this.newLight(color, 0), poolK: 0,
+      holo: null, holoMat: null, glassMat: null, holoOn: 0, mark: new Vector3(p.x, MARK_Y.station, p.z)
     }
     // Its colour on the floor of its niche (the table's in the lab).
-    slot.poolMat = this.own(poolMaterial(color, 0))
-    const pool = new Mesh(this.ownGeo(poolGeometry(p.kind === 'gate' ? 3.2 : 2.3)), slot.poolMat)
     const px = p.kind === 'station' && p.side !== 0 ? p.side * (HALL_HALF + NICHE_DEPTH * 0.45) : p.id === 'table' ? 0 : p.x
-    pool.position.set(px, 0.03, p.id === 'table' ? p.z + 0.6 : p.z)
-    pool.renderOrder = 1
-    this.scene.add(pool)
-    const add = (parts: Parts): void => {
-      props.toon.push(...parts.toon, ...parts.plain)
-      props.glow.push(...parts.glow)
-    }
+    into.light.add(slot.pool, poolShape(p.kind === 'gate' ? 3.2 : 2.3).translate(px, 0.03, p.id === 'table' ? p.z + 0.6 : p.z))
+    const add = (parts: Parts): void => { into.skin.parts(parts, PROP_INK) }
     const s = this.scene
     if (p.kind === 'story' || p.kind === 'gate' || p.kind === 'job') {
       add(padParts(p.x, p.z, p.kind === 'job'))
-      slot.discMat = this.own(new MeshBasicMaterial({ color: new Color(color), vertexColors: true, toneMapped: false }))
-      slot.disc = new Mesh(this.ownGeo(padDisc()), slot.discMat)
-      slot.disc.position.set(p.x, PAD_TOP + 0.04, p.z)
-      slot.beamMat = this.own(additive(color, 0))
-      slot.beamMat.vertexColors = true
-      slot.beam = new Mesh(this.ownGeo(beamGeometry(PAD_R - 0.18, 4.2)), slot.beamMat)
-      slot.beam.position.set(p.x, PAD_TOP + 0.02, p.z)
-      s.add(slot.disc, slot.beam)
+      slot.disc = this.newColor()
+      into.skin.slot(slot.disc, padDisc().translate(p.x, PAD_TOP + 0.04, p.z))
+      slot.beam = this.newLight(color, 0)
+      into.light.add(slot.beam, beamShape(PAD_R - 0.18, 4.2).translate(p.x, PAD_TOP + 0.02, p.z))
       slot.mark.set(p.x, p.kind === 'gate' ? MARK_Y.gate : MARK_Y.pad, p.z)
       if (p.kind === 'story' || p.kind === 'gate') {
         const [hx, hz] = holoSpot(p)
-        const em = newParts()
         // Its emitter: a ring of light on the pad (the gate's giant stands half
         // behind its own, on a plinth as high)
-        if (p.kind === 'gate') em.toon.push(xform(paint(rcyl(0.5, PAD_TOP + 0.05, 0.04, 20), C.gun), [hx, (PAD_TOP + 0.05) / 2, hz]))
-        em.glow.push(xform(paint(torus(0.34, 0.03, 6, 28), color), [hx, PAD_TOP + 0.065, hz], [Math.PI / 2, 0, 0]))
-        add(em)
+        if (p.kind === 'gate') add({ plain: [], toon: [drum(0.5, PAD_TOP + 0.05, 0.03, 12, C.gun, [hx, (PAD_TOP + 0.05) / 2, hz])], glow: [] })
+        into.skin.glow(holoEmitter(hx, hz, color))
       }
       if (p.kind === 'story' && p.side !== 0) {
         add(portalFrame(p.side, p.z))
-        slot.screenMat = this.own(new MeshBasicMaterial({ color: new Color(color), vertexColors: true, toneMapped: false }))
-        const scr = new Mesh(this.ownGeo(portalScreen()), slot.screenMat)
-        scr.position.set(p.side * (HALL_HALF + NICHE_DEPTH - 0.1), 2.45, p.z)
-        s.add(scr)
+        slot.screen = this.newColor()
+        into.skin.slot(slot.screen, portalScreen(p.side, p.z))
       }
       if (p.kind === 'gate') this.buildGateLeaves(state, add)
       if (p.kind === 'job') {
@@ -816,17 +551,12 @@ export class HubMode implements GameMode {
           s.add(slot.holo)
         }
       }
-      if (fenced(state)) this.buildFence(p, add)
+      if (fenced(state)) this.buildFence(p, into)
     } else if (p.id === 'hero') {
       add(buildWeaponRack(p.side as -1 | 1, p.z, WEAPON_IDS.map(id => (profile.hero.weapons.includes(id) ? WEAPONS[id].color : null))))
     } else if (p.id === 'workshop') {
       add(buildForge(p.side as -1 | 1, p.z))
-      const hp = forgeHammer()
-      this.hammer = new Group()
-      const hm = new Mesh(this.ownGeo(merge(hp.toon)), toonVC())
-      const hol = new Mesh(hm.geometry, outlineMat(0.02))
-      hol.renderOrder = -1
-      this.hammer.add(hm, hol, new Mesh(this.ownGeo(merge(hp.glow)), glowVC()))
+      this.hammer = new SkinBuilder().parts(forgeHammer(), 0.02).build()
       // On its axle by the niche's back, its beam out over the anvil.
       this.hammer.position.set(...forgePivot(p.side as -1 | 1, p.z))
       this.hammer.rotation.y = p.side > 0 ? Math.PI : 0
@@ -840,7 +570,7 @@ export class HubMode implements GameMode {
     } else if (p.id === 'records') {
       add(buildRecords(p.side as -1 | 1, p.z, true))
       this.cup = new Mesh(this.ownGeo(trophyCup()), this.own(new HoloMaterial('#ffd84a', 0.9)))
-      this.cup.position.set(p.side * (HALL_HALF + NICHE_DEPTH - 0.8), 3.75, p.z)
+      this.cup.position.set(p.side * (HALL_HALF + NICHE_DEPTH - 0.6), 3.75, p.z)
       s.add(this.cup)
     } else if (p.id === 'table') {
       add(buildHoloTable())
@@ -859,36 +589,23 @@ export class HubMode implements GameMode {
   }
 
   /** A locked niche's fence: two emitters and four red beams across its mouth. */
-  private buildFence(p: Poi, add: (parts: Parts) => void): void {
+  private buildFence(p: Poi, into: Building): void {
     const f = fenceOf(p)
     if (!f) return
-    const parts = newParts()
-    const len = Math.hypot(f.bx - f.ax, f.bz - f.az)
+    const len = Math.hypot(f.bx - f.ax, f.bz - f.az) - 0.3
     const yaw = Math.atan2(f.bx - f.ax, f.bz - f.az)
-    for (const [x, z] of [[f.ax, f.az], [f.bx, f.bz]] as const) {
-      parts.toon.push(xform(paint(rcyl(0.16, 2.5, 0.05, 10), C.gun), [x, 1.25, z]))
-      parts.toon.push(xform(paint(sph(0.19, 10, 8), C.steel), [x, 2.55, z]))
+    const [mx, mz] = [(f.ax + f.bx) / 2, (f.az + f.bz) / 2]
+    into.skin.parts(fencePost(f.ax, f.az), PROP_INK).parts(fencePost(f.bx, f.bz), PROP_INK)
+    for (const y of [0.45, 0.95, 1.45, 1.95]) {
+      into.light.add(this.fenceLight, xform(slab(-0.025, 0.025, -0.025, 0.025, -len / 2, len / 2, '#ffffff', 'xXyY'), [mx, y, mz], [0, yaw, 0]))
     }
-    add(parts)
-    const beams: BufferGeometry[] = []
-    const along: [number, number, number] = Math.abs(f.bx - f.ax) > Math.abs(f.bz - f.az) ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
-    for (const y of [0.45, 0.95, 1.45, 1.95]) beams.push(xform(cap(0.025, len - 0.3, 6, 1), [(f.ax + f.bx) / 2, y, (f.az + f.bz) / 2], along))
-    const sheet = xform(new PlaneGeometry(len - 0.3, 2.1), [(f.ax + f.bx) / 2, 1.2, (f.az + f.bz) / 2], [0, yaw + Math.PI / 2, 0])
-    sheet.deleteAttribute('uv')
-    const m = new Mesh(this.ownGeo(merge(beams.map(b => { b.deleteAttribute('uv'); return b }))), this.fenceMat)
-    const sh = new Mesh(this.ownGeo(sheet), this.own(additive('#ff2d3f', 0.07, DoubleSide)))
-    this.scene.add(m, sh)
+    into.light.add(this.sheetLight, sheetShape(len, 2.1, [mx, 1.2, mz], yaw + Math.PI / 2))
   }
 
   private buildGateLeaves(state: PlaceState, add: (parts: Parts) => void): void {
     add(buildGate())
     for (const s of [-1, 1] as const) {
-      const lp = gateLeaf(s)
-      const g = new Group()
-      const lm = new Mesh(this.ownGeo(merge(lp.toon)), toonVC())
-      const lol = new Mesh(lm.geometry, outlineMat(0.02))
-      lol.renderOrder = -1
-      g.add(lm, lol, new Mesh(this.ownGeo(merge(lp.glow)), glowVC()))
+      const g = new SkinBuilder().parts(gateLeaf(s), 0.02).build()
       g.position.set(s * (GATE_PYLON_X - 0.5), 0, GATE_LEAF_Z)
       g.userData.side = s
       this.scene.add(g)
@@ -897,18 +614,39 @@ export class HubMode implements GameMode {
     this.gateOpen = state === 'locked' ? 0 : 0.02
   }
 
+  /** The intro's stasis capsules, where and as it left them: Flux's open, its
+   *  lever thrown; Gauss's sealed, Gauss asleep in it behind a thin frost (seen
+   *  through it), her heartbeat pulsing in its base. Both open once she wakes. */
+  private buildCapsules(into: Building, awake: boolean): void {
+    const { r, h, y } = CAPSULE_TUBE
+    // Turned as the intro turns them: Flux's lever toward the pad, Gauss's to the wall.
+    for (const [at, yaw, open] of [[FLUX_CAP_AT, BAY.yaw - Math.PI / 2, 1], [GAUSS_CAP_AT, BAY.yaw + Math.PI / 2, awake ? 1 : 0]] as const) {
+      const put = (g: BufferGeometry): BufferGeometry => xform(g, [at.x, 0, at.z], [0, yaw, 0])
+      const p = stillCapsule(open)
+      into.skin.parts({ toon: p.toon.map(put), glow: p.glow.map(put) }, 0.02)
+      const gauss = at === GAUSS_CAP_AT
+      if (gauss) into.skin.slot(this.heartColor, put(heartPart()))
+      into.light.add(gauss ? this.gaussCapLight : this.fluxCapLight, put(tubeShape(r - 0.05, h, 14, y)))
+      if (!open) into.light.add(this.glassLight, put(tubeShape(r, h, 16, y)))
+    }
+    slotColors[this.heartColor]!.set('#16224a')
+    if (awake) return
+    const frost = buildFrost()
+    frost.set(1, GAUSS_VEIL)
+    frost.mesh.position.set(GAUSS_CAP_AT.x, y, GAUSS_CAP_AT.z)
+    this.scene.add(frost.mesh)
+    this.owned.push({ mat: frost.mesh.material as Material })
+    this.inLab.push({ o: frost.mesh, x: GAUSS_CAP_AT.x, z: GAUSS_CAP_AT.z, r: 0.8 })
+  }
+
   /** The trophy case (the Masters' cores), a thing to look at. */
-  private buildDecor(props: Parts): void {
+  private buildDecor(skin: SkinBuilder): void {
     const cores = SECTORS.filter(x => x.id !== 'fortress').map(x => (profile.world.bosses.includes(x.boss) ? SECTOR_COLOR[x.id] : null))
-    const parts = buildTrophies(TROPHY_SPOT.side, TROPHY_SPOT.z, cores)
-    props.toon.push(...parts.toon)
-    props.glow.push(...parts.glow)
+    skin.parts(buildTrophies(TROPHY_SPOT.side, TROPHY_SPOT.z, cores), PROP_INK)
     // Without a live board the records terminal stands dark, a thing to look at.
     if (!this.places.some(p => p.id === 'records')) {
       const r = POI_BY_ID.records
-      const dark = buildRecords(r.side as -1 | 1, r.z, false)
-      props.toon.push(...dark.toon)
-      props.glow.push(...dark.glow)
+      skin.parts(buildRecords(r.side as -1 | 1, r.z, false), PROP_INK)
     }
   }
 
@@ -935,15 +673,17 @@ export class HubMode implements GameMode {
           : new Color(sl.color).lerp(new Color('#ffffff'), 0.3).getStyle()
       const h = m.buildMasterHolo(boss, tint, sl.poi.kind === 'gate' ? GATE_HOLO_H : HOLO_H)
       this.owned.push({ mat: h.mat })
+      if (h.glass) this.owned.push({ mat: h.glass })
       const [hx, hz] = holoSpot(sl.poi)
       h.root.position.set(hx, HOLO_LIFT, hz)
       h.root.rotation.y = sl.poi.yaw
       this.scene.add(h.root)
       sl.holo = h.root
       sl.holoMat = h.mat
+      sl.glassMat = h.glass
       sl.holoOn = 0
     }
-    this.valley = m.buildValleyHolo(sceneQuality() === 'low')
+    this.valley = m.buildValleyHolo()
     this.valley.root.scale.setScalar(0.0001)
     this.valley.root.position.set(0, 1.18, TABLE_Z)
     this.scene.add(this.valley.root)
@@ -1276,33 +1016,27 @@ export class HubMode implements GameMode {
       const st = sl.state
       const pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + p.z * 0.3)
       const here = hubUi.near === p.id
-      if (sl.poolMat) {
-        const k = st === 'next' ? 0.62 + 0.18 * pulse : st === 'open' ? 0.45 : st === 'cleared' ? 0.3 : st === 'empty' ? 0.08 : 0.16
-        sl.poolMat.opacity = Math.min(1, k + (here ? 0.15 : 0))
-        if (st === 'locked' && p.kind !== 'station') sl.poolMat.color.set('#ff2d3f')
-        else if (st === 'cleared') sl.poolMat.color.set(CLEARED)
-      }
-      if (sl.discMat) {
+      const lit = this.beamSlot === sl ? Math.min(1, this.actT / 0.35) : 0
+      sl.poolK = Math.min(1, (st === 'next' ? 0.62 + 0.18 * pulse : st === 'open' ? 0.45 : st === 'cleared' ? 0.3 : st === 'empty' ? 0.08 : 0.16) + (here ? 0.15 : 0))
+      if (sl.disc >= 0) {
         const c = st === 'locked' ? '#3a1a24' : st === 'cleared' ? CLEARED : st === 'empty' ? '#2a3352' : sl.color
-        sl.discMat.color.set(c).multiplyScalar(st === 'next' ? 0.75 + 0.25 * pulse : st === 'locked' ? 0.7 : 0.85)
+        slotColors[sl.disc]!.set(c).multiplyScalar(st === 'next' ? 0.75 + 0.25 * pulse : st === 'locked' ? 0.7 : 0.85)
       }
-      if (sl.beamMat && sl.beam) {
+      if (sl.beam >= 0) {
         const want = st === 'next' ? 0.42 + 0.18 * pulse : st === 'open' ? (p.kind === 'job' ? 0.22 : 0.3) : st === 'cleared' ? 0.1 : 0
-        const lit = this.beamSlot === sl ? Math.min(1, this.actT / 0.35) : 0
-        sl.beamMat.opacity = Math.min(1, want + (here ? 0.15 : 0) + lit)
-        if (st === 'cleared') sl.beamMat.color.set(CLEARED)
-        sl.beam.visible = sl.beamMat.opacity > 0.01
-        sl.beam.scale.set(1 + lit * 0.4, 1 + lit * 0.6, 1 + lit * 0.4)
+        sl.beamK = Math.min(1, want + (here ? 0.15 : 0) + lit)
+        if (this.beamSlot === sl) this.lightMat.burst(sl.beam, p.x, PAD_TOP + 0.02, p.z, 1 + lit * 0.4, 1 + lit * 0.6)
       }
-      if (sl.screenMat) {
+      if (sl.screen >= 0) {
         const k = st === 'next' ? 0.8 + 0.2 * pulse : st === 'cleared' ? 0.5 : st === 'open' ? 0.65 : 0.5
-        sl.screenMat.color.set(st === 'locked' ? '#5a0f1c' : sl.color).multiplyScalar(k)
+        slotColors[sl.screen]!.set(st === 'locked' ? '#5a0f1c' : sl.color).multiplyScalar(k)
       }
       if (sl.holo && sl.holoMat) {
         sl.holoOn = Math.min(1, sl.holoOn + dt * 1.6)
         const flick = Math.random() < (st === 'locked' ? 0.08 : 0.02) ? 0.45 : 1
         const base = p.kind === 'station' ? 0.6 : st === 'locked' ? 0.3 : st === 'cleared' ? 0.6 : st === 'next' ? 1 : 0.85
         sl.holoMat.alpha = base * sl.holoOn * flick * (0.92 + 0.08 * Math.sin(t * 23 + p.z))
+        if (sl.glassMat) sl.glassMat.alpha = sl.holoMat.alpha
         if (p.kind === 'station') {
           sl.holo.position.y = 2.2 + Math.sin(t * 1.6) * 0.06
         } else if (p.kind === 'job') {
@@ -1326,8 +1060,8 @@ export class HubMode implements GameMode {
     }
     // The door's curtain parts as he comes near.
     const dd = Math.hypot(w.x, w.z - DOOR_CURTAIN.z)
-    this.doorMat.opacity = (0.06 + 0.3 * smooth(2.2, 4.6, dd)) * (0.9 + 0.1 * Math.sin(t * 17))
-    this.fenceMat.opacity = 0.6 + 0.3 * Math.sin(t * 9)
+    this.lightMat.set(this.doorLight, _c.set('#7ff4ff'), (0.06 + 0.3 * smooth(2.2, 4.6, dd)) * (0.9 + 0.1 * Math.sin(t * 17)))
+    this.lightMat.set(this.fenceLight, _c.set('#ff2d3f'), 0.6 + 0.3 * Math.sin(t * 9))
     // The forge: the lever is cranked up, held, let go — the head falls onto
     // the plate from above (gravity: slow at the top, fast at the end),
     // bounces once; sparks and a ring.
@@ -1415,13 +1149,12 @@ export class HubMode implements GameMode {
       const hb = stasisBeat(this.t)
       poseGauss(this.gauss, this.gaussPose, this.t)
       setGaussGlow(this.gauss, 0, hb)
-      this.gaussCap?.setHeart(hb)
-      this.gaussCap?.setInner('#5b8cff', 0.1 + 0.1 * hb)
+      slotColors[this.heartColor]!.set('#5b8cff').multiplyScalar(0.12 + 0.88 * hb)
+      this.lightMat.set(this.gaussCapLight, _c.set('#5b8cff'), 0.1 + 0.1 * hb)
     } else if (this.gauss) {
       this.gaussPose.look = Math.sin(this.t * 0.3) > 0.6 ? 0.5 : 0
       poseGauss(this.gauss, this.gaussPose, this.t)
     }
-    this.homePad.ring.rotation.y += dt * 0.5
     // Into his eyes once he walks the hall on his own; out behind him for
     // the films (the landing's step off a pedestal, the beam-out) and while
     // he stands on a pedestal (him on his pad, its Master over his shoulder,
@@ -1435,6 +1168,7 @@ export class HubMode implements GameMode {
     this.bob += dt * (4.2 + speed * 1.35)
     tickLabScreens(this.t)
     this.frame(x, z, yaw, dt)
+    this.cull()
     this.trail.update(dt, this.act === 'walk' && hubTab.value === 'missions' && !hubDialog.open, x, z, this.trailTarget(), this.t)
     this.writeMarks(x, z)
     const r = getRenderer()
@@ -1449,6 +1183,44 @@ export class HubMode implements GameMode {
       r.render(this.vmScene, this.vmCamera)
     }
     tickHud(dt)
+  }
+
+  /** What cannot be seen from where the camera is, is not drawn: the rooms out
+   *  of view of the one mesh, the holograms behind a wall (`hubSight.ts`). */
+  private cull(): void {
+    const cam = this.camera
+    _m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    _frustum.setFromProjectionMatrix(_m4)
+    const { x: ex, z: ez } = cam.position
+    // (Out in the hall, the lab is only what its door shows)
+    const labShut = ez > AIRLOCK_END && !_frustum.intersectsBox(DOOR_BOX)
+    const closed = (room: number): boolean => room === 0 && labShut
+    this.skin.show(_frustum, closed)
+    this.lights.show(_frustum, closed)
+    const seen = (x: number, z: number, r: number): boolean => canSee(ex, ez, x, z, r)
+    for (const sl of this.slots) {
+      if (sl.holo) sl.holo.visible = seen(sl.holo.position.x, sl.holo.position.z, HOLO_SIGHT)
+      // Its lights, in the colours of its state
+      const c = sl.state === 'cleared' ? CLEARED : sl.color
+      this.lightMat.set(sl.pool, _c.set(sl.state === 'locked' && sl.poi.kind !== 'station' ? '#ff2d3f' : c), sl.poolK)
+      if (sl.beam >= 0) this.lightMat.set(sl.beam, _c.set(c), sl.beamK)
+    }
+    for (const m of [this.chip, this.cup]) if (m) m.visible = seen(m.position.x, m.position.z, 0.6)
+    if (this.hammer) {
+      this.hammer.show(null)
+      this.hammer.visible = seen(this.anvilAt.x, this.anvilAt.z, 1.6) && this.inView(this.anvilAt.x, 1.5, this.anvilAt.z, 2.2)
+    }
+    for (const g of this.gateLeaves) {
+      g.show(null)
+      g.visible = seen(0, GATE_LEAF_Z, GATE_PYLON_X) && this.inView(0, 3, GATE_LEAF_Z, 5)
+    }
+    for (const e of this.inLab) e.o.visible = seen(e.x, e.z, e.r)
+    if (this.valley) this.valley.root.visible = this.valleyOn > 0.01 && seen(0, TABLE_Z, 1.6)
+  }
+
+  /** Is any of a ball in the camera's view? */
+  private inView(x: number, y: number, z: number, r: number): boolean {
+    return _frustum.planes.every(p => p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant > -r)
   }
 
   /** The arm cannon in the corner of the first-person view (the missions'
@@ -1507,8 +1279,8 @@ export class HubMode implements GameMode {
         this.fx.riseRing(x, 0.4, z, '#7ff4ff', 1.0, 28)
       }
       const pad = this.arrival.kind === 'pad' ? this.slotOf(this.arrival.id as PoiId) : null
-      if (pad?.beamMat) pad.beamMat.opacity = Math.max(pad.beamMat.opacity, 1 - smooth(0.4, LAND_T, this.actT))
-      if (!pad) (this.homePad.ringMat as MeshBasicMaterial).opacity = 0.12 + 0.75 * (1 - smooth(0.35, LAND_T, this.actT))
+      if (pad) pad.beamK = Math.max(pad.beamK, 1 - smooth(0.4, LAND_T, this.actT))
+      else this.lightMat.set(this.homeBeam, _c.set('#7ff4ff'), 0.12 + 0.75 * (1 - smooth(0.35, LAND_T, this.actT)))
     } else if (this.act === 'beam') {
       const k = smooth(0.25, BEAM_T * 0.92, this.actT)
       this.heroRoot.scale.set(1 - k * 0.94, 1 + k * 1.1, 1 - k * 0.94)
@@ -1516,7 +1288,7 @@ export class HubMode implements GameMode {
       this.heroRoot.visible = k < 0.98
       if (this.actT < 0.3 && Math.random() < 0.6) this.fx.emit({ x: x + (Math.random() - 0.5) * 1.4, y: 0.4, z: z + (Math.random() - 0.5) * 1.4, vy: 3 + Math.random() * 2, color: this.beamSlot?.color ?? '#7ff4ff', size: 0.16, sizeEnd: 0.02, life: 0.9 })
     } else {
-      (this.homePad.ringMat as MeshBasicMaterial).opacity = 0.12
+      this.lightMat.set(this.homeBeam, _c.set('#7ff4ff'), 0.12)
     }
     this.shadow.position.set(x, 0.02 + this.padLift(x, z), z)
     this.shadow.visible = this.heroRoot.visible
@@ -1540,14 +1312,14 @@ export class HubMode implements GameMode {
 
   /** Standing on a pedestal's plinth (a story, job or gate pad). */
   private onPedestal(x: number, z: number): boolean {
-    for (const sl of this.slots) if (sl.disc && Math.hypot(x - sl.poi.x, z - sl.poi.z) < PAD_R) return true
+    for (const sl of this.slots) if (sl.disc >= 0 && Math.hypot(x - sl.poi.x, z - sl.poi.z) < PAD_R) return true
     return false
   }
 
   /** On a pad he stands on its plinth. */
   private padLift(x: number, z: number): number {
     for (const sl of this.slots) {
-      if (!sl.disc) continue
+      if (sl.disc < 0) continue
       if (Math.hypot(x - sl.poi.x, z - sl.poi.z) < PAD_R + 0.12) return PAD_TOP
     }
     // The teleporter: on its plate, stepping down over its rim.
@@ -1768,10 +1540,8 @@ export class HubMode implements GameMode {
     }
     this.scene.traverse((o) => {
       const m = o as Mesh
-      // The cached hall stays for the next visit.
-      if (!m.geometry || m.geometry === shellCache?.plain || m.geometry === shellCache?.toon || m.geometry === shellCache?.glow ||
-        m.geometry === shellCache?.spirePlain || m.geometry === shellCache?.spireGlow) return
-      m.geometry.dispose()
+      // (A Master's figure is kept for the next visit; only its copy on the GPU goes.)
+      m.geometry?.dispose()
     })
     this.vmScene.traverse((o) => {
       const m = o as Mesh

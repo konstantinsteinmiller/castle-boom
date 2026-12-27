@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, AdditiveBlending, Color, CylinderGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute, PlaneGeometry, CanvasTexture, SRGBColorSpace } from 'three'
 import { drawVexFace } from './street'
 import { buildEnemyRig, type EnemyColors } from './enemies'
-import { bbox, rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
+import { bbox, bcyl, bhoop, rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv, tapered, topDisc } from './kit'
 import { toonVC, glowVC, outlineMat, morphTwin } from './toon'
 import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
 import { PAL, RARITY_COLOR } from './palette'
@@ -646,18 +646,26 @@ const softenColumn = (mat: MeshBasicMaterial): { value: number } => {
   return soft
 }
 
-export const buildTeleporter = (theme: Theme): PadMesh => {
+/** The pad itself, all that stands still of it (the hub bakes it into the lab's one mesh). */
+export const teleporterParts = (theme: Theme): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
   const toon = [
-    xform(paint(rcyl(1.25, 0.28, 0.12, 28), theme.pilaster), [0, 0.14, 0]),
-    xform(paint(torus(1.18, 0.1, 8, 32), theme.trim), [0, 0.28, 0], [Math.PI / 2, 0, 0]),
-    xform(paint(rcyl(0.9, 0.1, 0.04, 28), theme.crateTrim), [0, 0.3, 0])
+    xform(paint(tapered(bcyl(1.27, 0.28, 0.06, 16), 0.96), theme.pilaster), [0, 0.14, 0]),
+    xform(paint(bhoop(1.16, 0.18, 0.09, 16), theme.trim), [0, 0.27, 0]),
+    xform(paint(bcyl(0.94, 0.1, 0.03, 16), theme.crateTrim), [0, 0.3, 0])
   ]
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2
-    toon.push(xform(paint(rcyl(0.14, 0.5, 0.06, 10), theme.trim), [Math.cos(a) * 1.35, 0.25, Math.sin(a) * 1.35]))
+    toon.push(xform(paint(bcyl(0.15, 0.5, 0.05, 6), theme.trim), [Math.cos(a) * 1.35, 0.25, Math.sin(a) * 1.35], [0, -a, 0]))
   }
-  const glowParts = [xform(paint(rcyl(0.78, 0.06, 0.02, 28), PAL.glowCyan), [0, 0.35, 0])]
-  const p = assemble(toon, glowParts, 0.03)
+  return { toon, glow: [xform(paint(topDisc(0.8, 0.03, 16), PAL.glowCyan), [0, 0.35, 0])] }
+}
+
+/** The light column over it: radius, height, foot. */
+export const PAD_COLUMN = { r: COL_R, h: COL_H, y: 0.3 }
+
+export const buildTeleporter = (theme: Theme): PadMesh => {
+  const parts = teleporterParts(theme)
+  const p = assemble(parts.toon, parts.glow, 0.03)
   const ringMat = new MeshBasicMaterial({
     color: new Color(PAL.glowCyan), transparent: true, opacity: 0.5, blending: AdditiveBlending,
     depthWrite: false, side: DoubleSide, toneMapped: false

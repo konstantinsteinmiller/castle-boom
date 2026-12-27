@@ -6,12 +6,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { bossModelsReady, cameosIn, cameosReady, figuresIn, figuresReady, holoModelsReady, mastersIn, projectionReady } from '@/game/models/bossModels'
-import { FIGURE_FACES, FIGURE_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from '@/game/models/hdFiles'
+import { FIGURE_FACES, FIGURE_SCULPTS, HOLO_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from '@/game/models/hdFiles'
 import { Group, Scene, Vector3, type Mesh } from 'three'
 import { GATE_HOLO_H, HOLO_BOB, HOLO_LIFT, PAD_TOP, holoSpot } from '@/game/models/hubHall'
 import { GATE_DEPTH, GATE_HALF, HALL_END, POIS } from '@/game/world/hubLayout'
 import { VexHologram } from '@/game/fx/vexHologram'
-import { buildBossRig, buildHoloBossRig, hasSmallRig, isHdBoss, useHdRig, useHoloRig, useSmallRig, type BossId } from '@/game/models/bosses'
+import { buildBossRig, buildHallRig, buildHoloBossRig, hasSmallRig, isHdBoss, poseBoss, useHallRig, useHdRig, useHoloRig, useSmallRig, type BossId } from '@/game/models/bosses'
 import { buildMasterHolo } from '@/game/models/hubHolo'
 import { figureRig, useFigureRig } from '@/game/models/figureRigs'
 import { STEEL_HOUND } from '@/game/sim/miniBoss/steelHound'
@@ -307,11 +307,10 @@ describe('Dr. Vex as a hologram', () => {
       if (sculpted) await light()
       const h = buildMasterHolo('vexMk1', '#ff2d3f', GATE_HOLO_H)
       h.root.updateMatrixWorld(true)
-      h.rig.mesh.skeleton.update()
       const v = new Vector3()
       let [low, out] = [Infinity, 0]
-      for (let i = 0; i < h.rig.mesh.geometry.attributes.position!.count; i++) {
-        h.rig.mesh.getVertexPosition(i, v).applyMatrix4(h.rig.mesh.matrixWorld)
+      for (const m of h.root.children as Mesh[]) for (let i = 0; i < m.geometry.attributes.position!.count; i++) {
+        v.fromBufferAttribute(m.geometry.attributes.position!, i).applyMatrix4(m.matrixWorld)
         low = Math.min(low, v.y)
         out = Math.max(out, Math.hypot(v.x, v.z))
       }
@@ -319,7 +318,9 @@ describe('Dr. Vex as a hologram', () => {
       // (He turns: his widest point can face any wall)
       expect(z + out).toBeLessThan(HALL_END + GATE_DEPTH)
       expect(Math.abs(x) + out).toBeLessThan(GATE_HALF)
-      expect(h.rig.bones.crack!.scale.x).toBeLessThan(0.01)
+      const rig = buildHallRig('vexMk1')
+      poseBoss(rig, 'vexMk1', 0.3, 'idle', 0)
+      expect(rig.bones.crack!.scale.x).toBeLessThan(0.01)
     }
   })
 
@@ -360,21 +361,24 @@ describe('the Scrapper\'s two little clones', () => {
 })
 
 describe('the Lab hall', () => {
-  it('shows its holograms by the light sculpts, on a strong device too (owner, 2026-12-23)', async () => {
+  it('shows its holograms by their own light figures, one draw each, on a strong device too (owner, 2026-12-27)', async () => {
     setDeviceTier('strong')
     const f = vi.fn(async (url: string) => answer(url.replace(/^\//, '').replace(/\?.*$/, '')))
     vi.stubGlobal('fetch', f)
     await holoModelsReady()
-    const ten = Object.keys(LITE_SCULPTS) as BossId[]
+    const ten = Object.keys(HOLO_SCULPTS) as BossId[]
     expect(ten.length).toBeGreaterThanOrEqual(10)
     // (Not one full file; one fetched before is not fetched again)
     expect(f.mock.calls.length).toBeGreaterThan(0)
-    for (const [url] of f.mock.calls) expect(ten.map(id => LITE_SCULPTS[id])).toContain(url)
+    for (const [url] of f.mock.calls) expect(ten.map(id => HOLO_SCULPTS[id])).toContain(url)
     for (const id of ten) {
-      expect(buildMasterHolo(id, '#ffffff', 1).rig.mesh.geometry.index!.count / 3, id).toBeLessThan(10500)
+      const parts = buildMasterHolo(id, '#ffffff', 1).root.children as Mesh[]
+      // (Dr. Vex's cockpit is see-through: a second one)
+      expect(parts.length, id).toBeLessThanOrEqual(id === 'vexMk1' ? 2 : 1)
+      expect(parts.reduce((n, m) => n + m.geometry.index!.count / 3, 0), id).toBeLessThan(4000)
       // (…and it changes nothing for the fight)
       expect(isHdBoss(id), id).toBe(false)
-      useHoloRig(id, null)
+      useHallRig(id, null)
     }
   })
 })

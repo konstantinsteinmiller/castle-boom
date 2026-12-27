@@ -228,6 +228,10 @@ export const setOutlinesVisible = (on: boolean): void => {
   if (ink) ink.visible = on && inkOn
 }
 
+/** Are the outlines drawn at the moment? (A mesh with its ink baked in leaves
+ *  it out by this: `labSkin.ts`.) */
+export const outlinesVisible = (): boolean => outlinesOn
+
 let ink: MeshBasicMaterial | null = null
 let inkOn = true
 /** The bare walls' ink lines (`world/wallInk.ts`): unlit decals on a wall's own

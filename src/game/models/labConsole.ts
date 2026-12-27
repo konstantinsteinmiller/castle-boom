@@ -1,5 +1,5 @@
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three'
-import { rbox, rcyl, sph, cap, xform, paint } from './kit'
+import { bbox, bcyl, gem8, paint, plate, topDisc, xform } from './kit'
 
 /**
  * ─── The lab's two workstations (`sim/hub.ts` buildLabSet) ───────────────────
@@ -32,6 +32,8 @@ export const SCREEN_PROUD = 0.016
 const BODY = '#3b4458'
 const DARK = '#1d2438'
 const KEY = '#c9d3e6'
+/** What of a key can be seen: its top and its four sides. */
+const KEYS = 'xXYzZ'
 
 /** Something on the desk top: placed in the deck's frame (its top at y 0.04). */
 const onDeck = (g: BufferGeometry, x: number, y: number, z: number): BufferGeometry =>
@@ -41,42 +43,44 @@ const onDeck = (g: BufferGeometry, x: number, y: number, z: number): BufferGeome
 const onMonitor = (g: BufferGeometry, x: number, y: number, z: number): BufferGeometry =>
   xform(xform(g, [x, y, z]), MON_AT, [MON_TILT, 0, 0])
 
-/** One desk's parts in its own frame: toon (lit) and glow (self-lit). */
-export const labConsoleParts = (accent: string): { toon: BufferGeometry[]; glow: BufferGeometry[] } => {
+/** One desk's parts in its own frame: toon (lit and inked), plain (lit, too
+ *  small for ink: the keys), glow (self-lit). */
+export const labConsoleParts = (accent: string): { plain: BufferGeometry[]; toon: BufferGeometry[]; glow: BufferGeometry[] } => {
+  const plain: BufferGeometry[] = []
   const toon: BufferGeometry[] = []
   const glow: BufferGeometry[] = []
   // The cabinet, its vents and its status lights.
-  toon.push(xform(paint(rbox(1.5, 0.82, 0.62, 0.15), BODY), [0, 0.41, -0.12]))
-  for (let k = 0; k < 3; k++) toon.push(xform(paint(rbox(0.9, 0.05, 0.04, 0.4), DARK), [-0.12, 0.22 + k * 0.1, 0.2]))
-  for (let k = 0; k < 3; k++) glow.push(xform(paint(sph(0.025, 8, 6), k === 1 ? '#ffd84a' : accent), [0.48 + k * 0.08, 0.6, 0.195]))
+  toon.push(xform(paint(bbox(1.5, 0.82, 0.62, 0.06), BODY), [0, 0.41, -0.12]))
+  for (let k = 0; k < 3; k++) plain.push(plate(0.9, 0.05, 0.04, DARK, [-0.12, 0.22 + k * 0.1, 0.2]))
+  for (let k = 0; k < 3; k++) glow.push(plate(0.045, 0.045, 0.03, k === 1 ? '#ffd84a' : accent, [0.48 + k * 0.08, 0.6, 0.2]))
   // The desk top, tilted toward the operator, overhanging the cabinet.
-  toon.push(xform(paint(rbox(1.56, 0.08, 0.52, 0.2), '#2f3850'), DECK_AT, [DECK_TILT, 0, 0]))
+  toon.push(xform(paint(bbox(1.56, 0.08, 0.52, 0.025), '#2f3850'), DECK_AT, [DECK_TILT, 0, 0]))
   // The keyboard: a plate, four rows of keys, a long bar, a lit key or two.
-  toon.push(onDeck(paint(rbox(1.0, 0.035, 0.34, 0.3), DARK), -0.12, 0.05, 0.02))
+  plain.push(onDeck(plate(1.0, 0.035, 0.38, DARK, [0, 0, 0], KEYS), -0.12, 0.05, 0.02))
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 12; col++) {
       const x = -0.12 + (col - 5.5) * 0.078 + (row % 2) * 0.02
       const z = -0.1 + row * 0.068
       const lit = (row === 1 && col === 11) || (row === 2 && (col === 1 || col === 2))
-      const g = paint(rbox(0.066, 0.03, 0.056, 0.3), lit ? accent : KEY)
-      ;(lit ? glow : toon).push(onDeck(g, x, 0.078, z))
+      const g = plate(0.062, 0.03, 0.052, lit ? accent : KEY, [0, 0, 0], KEYS)
+      ;(lit ? glow : plain).push(onDeck(g, x, 0.078, z))
     }
   }
-  toon.push(onDeck(paint(rbox(0.46, 0.03, 0.056, 0.3), KEY), -0.12, 0.078, 0.172))
+  plain.push(onDeck(plate(0.46, 0.03, 0.052, KEY, [0, 0, 0], KEYS), -0.12, 0.078, 0.172))
   // A trackball beside it, in its cup.
-  toon.push(onDeck(paint(rcyl(0.08, 0.04, 0.015, 14), DARK), 0.56, 0.055, 0.04))
-  glow.push(onDeck(paint(sph(0.055, 12, 8), accent), 0.56, 0.085, 0.04))
+  plain.push(onDeck(paint(topDisc(0.085, 0.036, 8), DARK), 0.56, 0.037, 0.04))
+  glow.push(onDeck(paint(topDisc(0.058, 0.045, 8, 0.03), accent), 0.56, 0.07, 0.04))
   // The monitor's neck, from the cabinet up into the bezel's back.
-  toon.push(xform(paint(rcyl(0.06, 0.72, 0.02, 10), '#5d6a82'), [0, 1.13, -0.36]))
-  toon.push(xform(paint(rbox(0.36, 0.05, 0.26, 0.3), '#5d6a82'), [0, 0.835, -0.36]))
+  toon.push(xform(paint(bbox(0.12, 0.72, 0.1, 0.03), '#5d6a82'), [0, 1.13, -0.36]))
+  toon.push(xform(paint(bbox(0.36, 0.05, 0.26, 0.02), '#5d6a82'), [0, 0.835, -0.36]))
   // The bezel, the hump of its works behind it, a beacon on top.
-  toon.push(onMonitor(paint(rbox(BEZEL_W, BEZEL_H, BEZEL_D, 0.3), DARK), 0, 0, 0))
-  toon.push(onMonitor(paint(rbox(1.0, 0.5, 0.18, 0.4), BODY), 0, 0, -0.1))
-  toon.push(onMonitor(paint(rcyl(0.035, 0.14, 0.01, 8), '#5d6a82'), 0.55, BEZEL_H / 2 + 0.06, -0.01))
-  glow.push(onMonitor(paint(sph(0.045, 10, 8), accent), 0.55, BEZEL_H / 2 + 0.15, -0.01))
+  toon.push(onMonitor(paint(bbox(BEZEL_W, BEZEL_H, BEZEL_D, 0.03), DARK), 0, 0, 0))
+  toon.push(onMonitor(paint(bbox(1.0, 0.5, 0.18, 0.05), BODY), 0, 0, -0.1))
+  plain.push(onMonitor(plate(0.05, 0.14, 0.05, '#5d6a82', [0, 0, 0], 'xXzZ'), 0.55, BEZEL_H / 2 + 0.06, -0.01))
+  glow.push(onMonitor(paint(gem8(0.05, 0.07), accent), 0.55, BEZEL_H / 2 + 0.15, -0.01))
   // Its power cable, up from the floor into the cabinet's back.
-  toon.push(xform(paint(cap(0.025, 0.5, 6, 2), '#1a1f2c'), [0.32, 0.27, -0.45]))
-  return { toon, glow }
+  toon.push(xform(paint(bcyl(0.03, 0.54, 0.01, 4), '#1a1f2c'), [0.32, 0.27, -0.45]))
+  return { plain, toon, glow }
 }
 
 /** Where a desk stands in the lab, and which way it turns (toward the pad). */
@@ -321,12 +325,11 @@ export const tickLabScreens = (t: number): void => {
 
 /** A desk where `labConsoleAt` puts it: its merged parts go to the caller's
  *  lists (world space); its screen comes back as a group to add. */
-export const buildLabConsole = (s: -1 | 1, toon: BufferGeometry[], glow: BufferGeometry[]): Group => {
+export const buildLabConsole = (s: -1 | 1, into: { plain: BufferGeometry[]; toon: BufferGeometry[]; glow: BufferGeometry[] }): Group => {
   const at = labConsoleAt(s)
   const accent = s > 0 ? '#3cff9a' : '#3cc8ff'
   const parts = labConsoleParts(accent)
-  for (const g of parts.toon) toon.push(xform(g, [at.x, 0, at.z], [0, at.yaw, 0]))
-  for (const g of parts.glow) glow.push(xform(g, [at.x, 0, at.z], [0, at.yaw, 0]))
+  for (const k of ['plain', 'toon', 'glow'] as const) for (const g of parts[k]) into[k].push(xform(g, [at.x, 0, at.z], [0, at.yaw, 0]))
   // The screen: in the monitor's frame, proud of the bezel's face.
   const root = new Group()
   root.position.set(at.x, 0, at.z)

@@ -20,6 +20,10 @@ import {
 } from '@/game/models/hubHall'
 import { POIS, POI_BY_ID, TROPHY_SPOT } from '@/game/world/hubLayout'
 import { xform } from '@/game/models/kit'
+import { labParts } from '@/game/models/labSet'
+import { teleporterParts } from '@/game/models/props'
+import { stillCapsule } from '@/game/models/stasis'
+import { THEMES } from '@/game/world/themes'
 import { coplanarPairs } from './coplanar'
 
 const all = (p: Parts): BufferGeometry[] => [...p.plain, ...p.toon, ...p.glow]
@@ -37,6 +41,11 @@ describe('the hall has no coplanar faces', () => {
     expect(describePairs([...all(buildLabFront()), ...all(buildHoloTable())])).toEqual([])
   })
 
+  it('the lab itself: floor, wall, consoles, lamp; its teleporter; a capsule', () => {
+    expect(describePairs(all(labParts().parts))).toEqual([])
+    for (const p of [teleporterParts(THEMES.scrapyard), stillCapsule(0), stillCapsule(1)]) expect(describePairs([...p.toon, ...p.glow])).toEqual([])
+  })
+
   it('every pad with its light disc, and every portal frame', () => {
     const parts: BufferGeometry[] = []
     for (const p of POIS) {
@@ -52,6 +61,7 @@ describe('the hall has no coplanar faces', () => {
     const lit = ['#ffc21a', '#ff6a2a', null, null, null, null, null, null, null, null]
     const sets: Parts[] = [
       buildWeaponRack(side('hero'), POI_BY_ID.hero.z, lit),
+      buildWeaponRack(side('hero'), POI_BY_ID.hero.z, lit.map(() => '#ffc21a')),
       buildForge(side('workshop'), POI_BY_ID.workshop.z),
       buildChipLab(side('circuits'), POI_BY_ID.circuits.z),
       buildRecords(side('records'), POI_BY_ID.records.z, true),

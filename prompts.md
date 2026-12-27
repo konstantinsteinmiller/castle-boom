@@ -1253,3 +1253,8 @@ pasted image.)
 - 02:20 commit and push
 - 02:21 how many triangles do the cranes cost on the scrapyard level?
 - 02:25 use beveled crates to save triangles on the rounded edges, the cranes seems too costly imho, can we cut the cost without loosing too much detail? also the top triangles that are never seen by the player from below, can be left out.
+- 03:28 yes, commit and push
+- 03:38 wow, the 3d lab has 550k - 400k triangles, thats crazy, try to shrink as much as possible, drop most round shapes(use beveled edges instead for most things) to heavily reduce the triangle count, the night sky can be significantly simplified and the glass skydome does not need to be fully rounded metal bars(try to get 3d lab down to < 150k triangles even on strong devices, lower is always better, for the weak tier devices aim for < 100k triangles). merge absolutely everything static in the lab to one draw call, as the lab is small and will be more efficient as one mesh I assume(improve quality of the forge mesh, armory station and lab station, use portal rooms to not show all holograms at the same time, also optimize the weak tier version this way).
+- 03:38 when your done commit and push
+- 03:57 /btw what is the estimated time left
+- 03:59 the valley hologram does not need to be detailed at all, nobody looks at it outside of the debriefing, so it must only be a very rough shape, max 3-5k triangles and one mesh and max 1 draw call, as everybody directly walks away from it after landing in the lab and turning around.

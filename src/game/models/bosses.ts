@@ -310,16 +310,25 @@ export const hasSmallRig = (id: BossId): boolean => smallRigs.has(id)
 /** One of them: a light sculpt where he has one, drawn in code where not. */
 export const buildSmallBossRig = (id: BossId): Rig => smallRigs.get(id)?.() ?? drawnBossRig(id)
 
-/** The Lab hall's holograms: ten of them at once, see-through and in one colour,
- *  so always the light sculpts, whatever the device (owner, 2026-12-23). The
- *  Masters caught at work in a level (their cameos) are the same: seen from
- *  across a room for a few seconds, 15,000 triangles less (owner, 2026-12-26). */
+/** The Masters caught at work in a level (their cameos) and Dr. Vex projected
+ *  under his ship: the light sculpts, whatever the device. Seen from across a
+ *  room for a few seconds, 15,000 triangles less (owner, 2026-12-26). */
 const holoRigs = new Map<BossId, () => Rig>()
 export const useHoloRig = (id: BossId, build: (() => Rig) | null): void => {
   if (build) holoRigs.set(id, build)
   else holoRigs.delete(id)
 }
 export const hasHoloRig = (id: BossId): boolean => holoRigs.has(id)
+
+/** The figures over the hall's pedestals: thinned out once more, for a hologram
+ *  is one colour and nobody fights it (owner, 2026-12-27; `tools/holo-models.mjs`). */
+const hallRigs = new Map<BossId, () => Rig>()
+export const useHallRig = (id: BossId, build: (() => Rig) | null): void => {
+  if (build) hallRigs.set(id, build)
+  else hallRigs.delete(id)
+}
+export const hasHallRig = (id: BossId): boolean => hallRigs.has(id)
+export const buildHallRig = (id: BossId): Rig => hallRigs.get(id)?.() ?? buildHoloBossRig(id)
 export const buildHoloBossRig = (id: BossId): Rig => holoRigs.get(id)?.() ?? buildBossRig(id)
 
 /** The model drawn in code, whatever stands in for it. */

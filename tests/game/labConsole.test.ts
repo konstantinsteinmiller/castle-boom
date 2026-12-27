@@ -29,23 +29,23 @@ const box = (gs: Array<{ computeBoundingBox(): void; boundingBox: { min: Vector3
 
 describe('the lab\'s workstations', () => {
   it('no two faces of a desk in one plane', () => {
-    const { toon, glow } = labConsoleParts('#3cff9a')
-    expect(coplanarPairs([...toon, ...glow], 0.01)).toEqual([])
+    const { plain, toon, glow } = labConsoleParts('#3cff9a')
+    expect(coplanarPairs([...plain, ...toon, ...glow], 0.01)).toEqual([])
   })
 
   it('a keyboard of keys on the desk, a monitor over it on its neck', () => {
-    const { toon, glow } = labConsoleParts('#3cc8ff')
+    const { plain, toon, glow } = labConsoleParts('#3cc8ff')
     // Dozens of keys (small parts), not a slab.
-    const small = [...toon, ...glow].filter((g) => {
+    const small = [...plain, ...toon, ...glow].filter((g) => {
       const b = box([g])
       return b.max.x - b.min.x < 0.1 && b.max.z - b.min.z < 0.1 && b.max.y - b.min.y < 0.06
     })
     expect(small.length).toBeGreaterThanOrEqual(40)
     // Everything stands on the floor or on something: nothing below it, the
     // whole desk within its footprint in the lab (`LAB_POSTS`' 0.95 m).
-    const all = box([...toon, ...glow])
+    const all = box([...plain, ...toon, ...glow])
     expect(all.min.y).toBeGreaterThanOrEqual(-0.06)
-    for (const g of [...toon, ...glow]) {
+    for (const g of [...plain, ...toon, ...glow]) {
       g.computeBoundingBox()
       const b = g.boundingBox!
       for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) expect(Math.hypot(x, z)).toBeLessThan(0.95)
@@ -54,9 +54,7 @@ describe('the lab\'s workstations', () => {
 
   it('its screen sits level in the bezel, proud of its face, facing the operator', () => {
     for (const s of [-1, 1] as const) {
-      const toon: never[] = []
-      const glow: never[] = []
-      const root: Group = buildLabConsole(s, toon, glow)
+      const root: Group = buildLabConsole(s, { plain: [], toon: [], glow: [] })
       root.updateMatrixWorld(true)
       let screen: Mesh | null = null
       root.traverse((o: Object3D) => { if ((o as Mesh).isMesh) screen = o as Mesh })

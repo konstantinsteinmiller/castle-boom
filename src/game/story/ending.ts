@@ -10,7 +10,7 @@ import { BAY, FLUX_CAP_AT, GAUSS_CAP_AT, bayDir, bayPoint } from '../world/hubLa
 import { buildDiorama, type Diorama } from '../models/diorama'
 import { buildAtlas, animateAtlas } from '../models/atlas'
 import type { Rig } from '../models/kit'
-import { buildLabSet, buildLabFrontSet } from '../sim/hub'
+import { buildLabSet, buildLabFrontSet } from '../models/labSet'
 import { tickLabScreens } from '../models/labConsole'
 import { Particles } from '../fx/particles'
 import { tickHud } from '../state/hud'

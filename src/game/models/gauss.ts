@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferGeometry, Color, DoubleSide, LatheGeometry, Mesh, MeshBasicMaterial, Vector2 } from 'three'
-import { RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, lathe, stripUv, xform, type Rig, type V3, pose, nudge } from './kit'
+import { atDetail, RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, lathe, stripUv, xform, type Rig, type V3, pose, nudge } from './kit'
 import { PAL } from './palette'
 import { legL, legR, gaitDir, gaitLegs, stanceDrop } from './gait'
 import { gaitAmp, newMotion, type GaitSpec } from './motion'
@@ -57,9 +57,8 @@ const HEAD = 1.34
  * the back and its normals are welded, so the outline hull stays closed.
  * `inset` < 1 and `inward` build the darker lining the parting shows.
  */
-const skirt = (inset = 1, inward = false): BufferGeometry => {
+const skirt = (inset = 1, inward = false, segs = 32): BufferGeometry => {
   const prof: Array<[number, number]> = [[0.265, -0.44], [0.24, -0.3], [0.21, -0.16], [0.18, -0.04], [0.155, 0.06], [0.14, 0.13]]
-  const segs = 32
   const n = prof.length
   const top = prof[n - 1]![1]
   const bottom = prof[0]![1]
@@ -99,7 +98,12 @@ const skirt = (inset = 1, inward = false): BufferGeometry => {
   return g
 }
 
-export const buildGauss = (): GaussRig => {
+/** `detail` < 1: rounder parts in fewer triangles (the hub's, seen from the
+ *  chase camera and asleep behind frost; the films look her in the face). */
+export const buildGauss = (detail = 1): GaussRig => atDetail(detail, () => sculptGauss(detail))
+
+const sculptGauss = (detail: number): GaussRig => {
+  const seg = Math.max(14, Math.round(32 * detail))
   const b = new RigBuilder()
   b.bone('hips', null, [0, 0.78, 0])
     .bone('spine', 'hips', [0, 0.15, 0], [0.14, 0, 0])
@@ -121,8 +125,8 @@ export const buildGauss = (): GaussRig => {
   }
 
   // ── The coat: a long skirt with tails, over graphite legs ──
-  b.part('hips', skirt(), COAT)
-  b.part('hips', skirt(0.965, true), COAT_LINING, { outline: false })
+  b.part('hips', skirt(1, false, seg), COAT)
+  b.part('hips', skirt(0.965, true, seg), COAT_LINING, { outline: false })
   // Waist and chest: one tapering line from the shoulders into the coat.
   b.part('spine', lathe([[0, -0.1], [0.125, -0.1], [0.13, -0.04], [0.12, 0.04], [0.118, 0.1], [0, 0.12]], 20), COAT, { s: [1, 1, 0.8] })
   b.part('spine', ell(0.09, 0.022, 0.03, 10, 6), COAT_SHADE, { p: [0, -0.01, -0.1] })

@@ -1510,3 +1510,28 @@ A second weak run gave no result. Not measured on a real phone.
   | weak | 35,336 | 18,224 (-48 %) |
   One room crane with its crate: 7,300-8,250 -> 2,260-2,450; weak 4,140-4,240 -> 2,180-2,230.
 - The `cranes-legacy` arm (separate meshes) is gone. Frame time not measured.
+
+## 2026-12-27 (night) — The lab in one mesh (kept)
+
+- Owner: 400-550 K triangles in the 3D lab is crazy; under 150 K on strong devices, under 100 K on weak ones; bevels instead
+  of round shapes, everything static in one draw, holograms by portal rooms, a rough valley (3-5 K, one draw).
+- Exact, five Masters beaten, triangles / draws:
+  | view | strong before | strong after | weak before | weak after |
+  |---|---|---|---|---|
+  | teleporter, toward the door | 543,331 / 130 | 94,402 / 22 | 348,056 / 134 | 77,077 / 22 |
+  | toward the table | 533,140 / 146 | 54,413 / 22 | 338,948 / 143 | 37,088 / 22 |
+  | first step into the hall | 401,441 / 112 | 58,529 / 22 | 290,841 / 112 | 56,653 / 22 |
+  | middle of the hall | 390,761 / 94 | 44,832 / 21 | 284,963 / 94 | 42,956 / 21 |
+  | before the gate | 379,145 / 66 | 22,755 / 17 | 275,475 / 66 | 20,879 / 17 |
+- `labSkin.ts`: lab, hall, stations, pads, consoles, capsules, teleporter, stars and spire are one mesh with one material. The
+  ink hull is baked in (its corners pushed out along the normals, turned inside out), glow and sky are a byte per corner,
+  what changes colour (pad discs, portal screens) a slot in a small uniform array. All of it: ~47 K with ink. The index
+  is sorted by room, so the rooms out of view are left out and it is still one draw; the sky lies in it four times so a run
+  need not reach across unseen rooms. Without ink (watchdog) it swaps to a second index.
+- All lights through the air (pools, beams, fences, curtain, columns) are a second mesh; a light that is out draws nothing.
+- Masters' holograms: figures of ~2,600 triangles of their own (`tools/holo-models.mjs`, off by at most 1.3 %), stood in their
+  pose once, one pass. `hubSight.ts`: only those a straight line reaches through the door and the niche's mouth.
+- The valley hologram: 24,383 in ~60 draws -> 3,303 in one. The debriefing and the intro keep the full one, now in one draw.
+- What is left of the 94 K: the one mesh 47 K, Flux 20 K with ink, Gauss 7.6 K, the pup 7 K, the valley 3.3 K, Pip 3 K.
+- Guards: `labBudget.test.ts` (the set under 50 K, the valley under 5 K, the sight rule against the walls), `hubHall.test.ts`
+  (no coplanar faces, now the lab itself too). Frame time not measured on a phone.

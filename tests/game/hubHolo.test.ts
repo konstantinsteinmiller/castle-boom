@@ -20,7 +20,7 @@ import { SECTOR_BY_ID } from '@/game/data/regions'
 import type { Rig } from '@/game/models/kit'
 
 const kebab = (id: string): string => id.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)
-const sculpts = (id: BossId): Array<[string, Rig]> => ['', 'lite/', 'review/'].flatMap((d): Array<[string, Rig]> => {
+const sculpts = (id: BossId): Array<[string, Rig]> => ['', 'lite/', 'holo/', 'review/'].flatMap((d): Array<[string, Rig]> => {
   const path = `src/assets/models/${d}${kebab(id)}.bin`
   if (!existsSync(path)) return []
   const f = readFileSync(path)

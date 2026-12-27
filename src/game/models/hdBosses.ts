@@ -1,9 +1,9 @@
 import { lightModels } from '../engine/lightModels'
 import { perfFlag } from '@/use/perfVariants'
-import { hasHoloRig, hasSmallRig, isHdBoss, useHdRig, useHoloRig, useSmallRig, type BossId } from './bosses'
+import { hasHallRig, hasHoloRig, hasSmallRig, isHdBoss, useHallRig, useHdRig, useHoloRig, useSmallRig, type BossId } from './bosses'
 import { useFigureRig, useFluxSculpt, type FigureSculpt, type FluxPart } from './figureRigs'
 import { paintArm, paintSlots, shadeFrom } from './fluxPaint'
-import { FIGURE_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from './hdFiles'
+import { FIGURE_SCULPTS, HOLO_SCULPTS, LITE_FIGURES, LITE_SCULPTS, SCULPTS, SMALL_SCULPTS } from './hdFiles'
 import { buildSculptedRig, loadSculpt, type SculptData } from './sculpted'
 import { BASE_COLORS, type EnemyColors } from './enemies'
 import { paintWarden } from './wardenPaint'
@@ -120,8 +120,23 @@ export const loadFigures = async (ids: ReadonlyArray<FigureSculpt | FluxPart>): 
   }))
 }
 
-/** Fetch the light sculpts for the Lab hall's holograms, on every device. One
- *  that fails is shown by the model he has. */
+/** Fetch the figures for the Lab hall's pedestals, on every device. One that
+ *  fails is shown by the model he has. */
+export const loadHallFigures = async (ids: readonly BossId[]): Promise<void> => {
+  await Promise.all(ids.map(async (id) => {
+    const url = HOLO_SCULPTS[id]
+    if (!url || hasHallRig(id)) return
+    try {
+      const d = await loadSculpt(url)
+      useHallRig(id, () => buildSculptedRig(d))
+    } catch (e) {
+      console.warn('[hd-bosses] the hologram keeps the model he has:', id, e)
+    }
+  }))
+}
+
+/** Fetch the light sculpts for those seen at work in a level, on every device.
+ *  One that fails is shown by the model he has. */
 export const loadHoloBosses = async (ids: readonly BossId[]): Promise<void> => {
   await Promise.all(ids.map(async (id) => {
     const url = LITE_SCULPTS[id]

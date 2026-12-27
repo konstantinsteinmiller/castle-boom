@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The lab's ceiling lamp (`sim/hub.ts` buildLabSet): its glowing ring used to
+// The lab's ceiling lamp (`models/labSet.ts` labParts): its glowing ring used to
 // float at 7.2 m with nothing over it (placement audit 2026-10-12). Now it
 // hangs: spokes from the ring into its housing, a rod from the housing up
 // into a gantry, the gantry on posts standing on the lab floor behind the
@@ -13,7 +13,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), levelAtlas: () => new Texture(), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { labLampMounts, labLampParts, LAMP_R, LAMP_Y, GANTRY_Y } from '@/game/sim/hub'
+import { labLampMounts, labLampParts, LAMP_R, LAMP_Y, GANTRY_Y } from '@/game/models/labSet'
 import { coplanarOverlaps } from './coplanar'
 
 const near = (a: number, b: number, eps = 0.02) => Math.abs(a - b) < eps

@@ -299,6 +299,20 @@ export class Soup {
   }
 }
 
+/** The panes of a window wall: `win` across and up it, `c` its light, `panes` how bright. */
+export const PANE_GLSL = /* glsl */`
+float paneHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 paneColor(vec3 c, vec2 win, float panes) {
+  vec2 w = max(fwidth(win), vec2(0.0001));
+  vec2 q = smoothstep(vec2(0.33) + w * 0.6, vec2(0.33) - w * 0.6, abs(fract(win) - 0.5));
+  float h = paneHash(floor(win));
+  float lit = h > 0.45 ? 0.55 + 0.6 * fract(h * 7.0) : 0.10;
+  // Too far to tell the panes apart: their mean
+  float k = mix(q.x * q.y * lit, 0.24, smoothstep(0.45, 1.1, max(w.x, w.y)));
+  return vec3(0.010, 0.013, 0.040) * (1.0 - k) + c * k * panes;
+}
+`
+
 /** A lamp's light, and the lit panes of its windows (`panes`: how bright; a hologram's add up, house behind house). */
 export const lampMaterial = (o: MeshBasicMaterialParameters, panes = 1): MeshBasicMaterial => {
   const m = new MeshBasicMaterial({ toneMapped: false, ...o })
@@ -308,17 +322,9 @@ export const lampMaterial = (o: MeshBasicMaterialParameters, panes = 1): MeshBas
       .replace('#include <common>', '#include <common>\nattribute vec2 aWin;\nvarying vec2 vWin;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = aWin;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vWin;\nfloat paneHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+      .replace('#include <common>', `#include <common>\nvarying vec2 vWin;${PANE_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-        if (vWin.x > -0.5) {
-          vec2 w = max(fwidth(vWin), vec2(0.0001));
-          vec2 q = smoothstep(vec2(0.33) + w * 0.6, vec2(0.33) - w * 0.6, abs(fract(vWin) - 0.5));
-          float h = paneHash(floor(vWin));
-          float lit = h > 0.45 ? 0.55 + 0.6 * fract(h * 7.0) : 0.10;
-          // Too far to tell the panes apart: their mean
-          float k = mix(q.x * q.y * lit, 0.24, smoothstep(0.45, 1.1, max(w.x, w.y)));
-          diffuseColor.rgb = vec3(0.010, 0.013, 0.040) * (1.0 - k) + diffuseColor.rgb * k * PANES;
-        }`)
+        if (vWin.x > -0.5) diffuseColor.rgb = paneColor(diffuseColor.rgb, vWin, PANES);`)
   }
   m.customProgramCacheKey = () => 'cityLamp'
   return m

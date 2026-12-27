@@ -301,6 +301,118 @@ export const bdisc = (r: number, t: number, bevel = 0.06, segs = 14): BufferGeom
 export const openPost = (w: number, h: number, d: number): BufferGeometry =>
   stripUv(new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, h, 4, 1, true).rotateY(Math.PI / 4).scale(w, 1, d))
 
+/** A part narrowed toward its top: `kx`, `kz` the share of its width and depth
+ *  left up there (a `bbox` becomes a hood, a `bcyl` a cone), leaning by `lean`
+ *  (m along z at the top). */
+export const tapered = (g: BufferGeometry, kx: number, kz = kx, lean = 0): BufferGeometry => {
+  g.computeBoundingBox()
+  const { min, max } = g.boundingBox!
+  const pos = g.attributes.position!
+  for (let i = 0; i < pos.count; i++) {
+    const t = (pos.getY(i) - min.y) / Math.max(1e-6, max.y - min.y)
+    pos.setXYZ(i, pos.getX(i) * (1 + (kx - 1) * t), pos.getY(i), pos.getZ(i) * (1 + (kz - 1) * t) + lean * t)
+  }
+  g.boundingBox = null
+  return g
+}
+
+/** A flat hoop lying on y = 0 round Y: a slope up its outside, its top, a slope
+ *  down its inside (`segs` × 6 triangles; its foot is open, on the floor). */
+export const bhoop = (R: number, w: number, h: number, segs = 20, bevel = Math.min(w * 0.3, h)): BufferGeometry => {
+  const rings: Array<[number, number, number, number]> = [[R + w / 2, 0, 0.8, 0.6], [R + w / 2 - bevel, h, 0.2, 1], [R - w / 2 + bevel, h, -0.2, 1], [R - w / 2, 0, -0.8, 0.6]]
+  const pos: V3[] = []
+  const nor: V3[] = []
+  for (const [q, y, out, up] of rings) for (let k = 0; k < segs; k++) {
+    const a = (k / segs) * Math.PI * 2
+    const l = Math.hypot(out, up)
+    pos.push([Math.sin(a) * q, y, Math.cos(a) * q])
+    nor.push([Math.sin(a) * out / l, up / l, Math.cos(a) * out / l])
+  }
+  const tris: V3[] = []
+  for (let r = 0; r < 3; r++) for (let k = 0; k < segs; k++) {
+    const n = (k + 1) % segs
+    const [i, j, u, v] = [r * segs + k, r * segs + n, (r + 1) * segs + k, (r + 1) * segs + n]
+    tris.push([i, j, v], [i, v, u])
+  }
+  return fromTris(pos, nor, tris)
+}
+
+/** A ring round Z cut square (`segs` × 8 triangles over its `arc`). */
+export const ring4 = (R: number, r: number, segs = 16, arc = Math.PI * 2): BufferGeometry =>
+  stripUv(new TorusGeometry(R, r, 4, segs, arc))
+
+/** A little cut stone: eight triangles. */
+export const gem8 = (r: number, ry = r): BufferGeometry => {
+  const pos: V3[] = [[0, ry, 0], [0, -ry, 0], [r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]]
+  const tris: V3[] = []
+  for (let k = 0; k < 4; k++) tris.push([0, 2 + (k + 1) % 4, 2 + k], [1, 2 + k, 2 + (k + 1) % 4])
+  return fromTris(pos, pos.map(p => { const l = Math.hypot(...p); return [p[0] / l, p[1] / l, p[2] / l] as V3 }), tris)
+}
+
+/** Which faces of a box: x X the left and right, y Y the lower and upper, z Z the back and front. */
+export type Faces = string
+
+/** A sharp box spanning [x0, x1] × [y0, y1] × [z0, z1], only the faces asked
+ *  for (two triangles each); `hex` its colour, or one by height. */
+export const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, hex: string | ((y: number) => string), faces: Faces = 'xXyYzZ'): BufferGeometry => {
+  const pos: number[] = []
+  const nor: number[] = []
+  const col: number[] = []
+  const idx: number[] = []
+  const c = new Color()
+  const face = (n: V3, q: V3[]): void => {
+    const o = pos.length / 3
+    for (const p of q) {
+      pos.push(...p)
+      nor.push(...n)
+      c.set(typeof hex === 'string' ? hex : hex(p[1]))
+      col.push(c.r, c.g, c.b)
+    }
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3)
+  }
+  if (faces.includes('x')) face([-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]])
+  if (faces.includes('X')) face([1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]])
+  if (faces.includes('y')) face([0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]])
+  if (faces.includes('Y')) face([0, 1, 0], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]])
+  if (faces.includes('z')) face([0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]])
+  if (faces.includes('Z')) face([0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3))
+  g.setAttribute('color', new Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
+  return g
+}
+
+/** The same by its middle and size, without its back unless asked for. */
+export const plate = (w: number, h: number, d: number, hex: string, p: V3, faces: Faces = 'xXyYZ', r?: V3): BufferGeometry => {
+  const g = slab(-w / 2, w / 2, -h / 2, h / 2, -d / 2, d / 2, hex, faces)
+  return xform(g, p, r ?? [0, 0, 0])
+}
+
+/** A disc of light or steel lying on something: its cut rim and its top, no
+ *  foot (`segs` × 3 − 2 triangles). */
+export const topDisc = (r: number, h: number, segs = 16, bevel = 0.02): BufferGeometry => {
+  const pos: number[] = []
+  const nor: number[] = []
+  const idx: number[] = []
+  for (const [q, y] of [[r, 0], [r - bevel, h]] as const) for (let k = 0; k < segs; k++) {
+    const a = (k / segs) * Math.PI * 2
+    pos.push(Math.sin(a) * q, y, Math.cos(a) * q)
+    nor.push(...(y ? [0, 1, 0] : [Math.sin(a), 0, Math.cos(a)]))
+  }
+  for (let k = 0; k < segs; k++) {
+    const n = (k + 1) % segs
+    idx.push(k, n, segs + n, k, segs + n, segs + k)
+  }
+  for (let k = 1; k < segs - 1; k++) idx.push(segs, segs + k, segs + k + 1)
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3))
+  g.setIndex(idx)
+  return g
+}
+
 /** A geometry's index without the faces that look (nearly) straight up:
  *  for things only ever seen from below. */
 export const withoutTops = (g: BufferGeometry, from = 0, count = g.index!.count): number[] => {

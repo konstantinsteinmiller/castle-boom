@@ -3,7 +3,7 @@ import { SECTORS, SECTOR_BY_ID } from '../data/regions'
 import type { SectorId } from '../world/themes'
 import { perfFlag } from '@/use/perfVariants'
 import type { BossId } from './bosses'
-import { FIGURE_SCULPTS, LITE_SCULPTS, SCULPTS } from './hdFiles'
+import { FIGURE_SCULPTS, HOLO_SCULPTS, LITE_SCULPTS, SCULPTS } from './hdFiles'
 import type { FigureSculpt, FluxPart } from './figureRigs'
 import { hasPupSculpt } from './scrapPup'
 
@@ -59,10 +59,10 @@ export const figuresReady = async (ids: ReadonlyArray<FigureSculpt | FluxPart>, 
   if (want.length) await capped(m => m.loadFigures(want), capMs)
 }
 
-/** The same wait for the Lab hall's holograms (ten Masters, Dr. Vex over the gate): the light sculpts, on every device. */
+/** The same wait for the Lab hall's holograms (ten Masters, Dr. Vex over the gate): figures of their own, on every device. */
 export const holoModelsReady = async (capMs = 15000): Promise<void> => {
-  const want = DRAWN ? [] : SECTORS.map(s => s.boss as BossId).filter(id => LITE_SCULPTS[id])
-  if (want.length) await capped(m => m.loadHoloBosses(want), capMs)
+  const want = DRAWN ? [] : SECTORS.map(s => s.boss as BossId).filter(id => HOLO_SCULPTS[id])
+  if (want.length) await capped(m => m.loadHallFigures(want), capMs)
 }
 
 /** The Master at work in the middle of this level, seen before his fight (his cameo). */

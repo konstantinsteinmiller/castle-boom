@@ -1,7 +1,7 @@
 import {
-  AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, type BufferGeometry, type Material
+  AdditiveBlending, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, RingGeometry, ShaderMaterial, Vector4, type Material
 } from 'three'
-import { bar, block, column, crag, cupola, gem, hoop, lampMaterial, line, Part, Soup, strip, windows } from './cityKit'
+import { bar, block, column, crag, cupola, gem, hoop, lampMaterial, line, PANE_GLSL, Part, Soup, strip, windows } from './cityKit'
 import { dome } from './kit'
 import { toonVC, outlineMat } from './toon'
 import { SECTORS } from '../data/regions'
@@ -23,7 +23,8 @@ import { SECTOR_COLOR } from '../data/signature'
  *   Red Signal out from the Spire: every lamp the ring passes flips to red.
  * - HOLO (Pip's projection, shot 4): the same shapes as cyan light, five
  *   sectors red, the Fortress inside a red shield, the Scrapyard's relay
- *   blinking cyan (`setHolo`).
+ *   blinking cyan (`setHolo`). One draw for all of it (`HoloCity`), each
+ *   corner told which lamp it belongs to and what carries it about.
  *
  * Cut from flat faces (`cityKit.ts`), windows and all: about a third of the
  * triangles of the rounded boxes and spheres it was first built of.
@@ -43,7 +44,7 @@ const VEX_RED = '#ff2d3f'
 export const DIORAMA_R = 14
 
 interface Lamp {
-  mat: MeshBasicMaterial
+  mat: { color: Color }
   base: Color
   /** Distance from the Spire (m). */
   dist: number
@@ -112,12 +113,123 @@ const scaled = (p: Part, k: number): Part => {
 
 /** How strongly the hologram's walls shine: they add up, house behind house. */
 const HOLO_BODY = 0.13
+/** How strongly its window panes do (`lampMaterial`'s `panes`). */
+const HOLO_PANES = 0.4
 
-export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Diorama => {
+/** Lamps, and things that move, one hologram may have. */
+const HOLO_LAMPS = 96
+const HOLO_MOVERS = 4
+
+/** The hologram: every part of it in one mesh of light. */
+class HoloCity {
+  private readonly pos: number[] = []
+  private readonly win: number[] = []
+  private readonly tag: number[] = []
+  private readonly idx: number[] = []
+  /** Each lamp's colour and strength; each mover's place and turn. */
+  readonly lamps = Array.from({ length: HOLO_LAMPS }, () => new Vector4())
+  readonly movers = Array.from({ length: HOLO_MOVERS }, () => new Vector4())
+  private readonly colors: Color[] = []
+  readonly strength: number[] = []
+
+  /** `least`: faces smaller than this (m²) are left out, and those that look
+   *  down: light has no holes, and at a fourteenth of its size nobody misses them. */
+  constructor(private readonly least = 0) {}
+
+  /** A new lamp: it shines in `color` as it stands at the draw. */
+  lamp(color: Color, strength = 1): number {
+    if (this.colors.length >= HOLO_LAMPS) throw new Error('[diorama] more lamps than the hologram has')
+    this.strength.push(strength)
+    return this.colors.push(color) - 1
+  }
+
+  add(g: BufferGeometry, lamp: number, mover = -1, m: Matrix4 | null = null, both = false): void {
+    if (m) g.applyMatrix4(m)
+    const p = g.attributes.position!
+    const w = g.attributes.aWin
+    const o = this.pos.length / 3
+    for (let i = 0; i < p.count; i++) {
+      this.pos.push(p.getX(i), p.getY(i), p.getZ(i))
+      this.win.push(w ? w.getX(i) : -1, w ? w.getY(i) : -1)
+      this.tag.push(lamp, mover + 1)
+    }
+    const x = g.index!
+    for (let i = 0; i < x.count; i += 3) {
+      const [a, b, c] = [o + x.getX(i), o + x.getX(i + 1), o + x.getX(i + 2)]
+      if (this.least && !this.worth(a, b, c)) continue
+      this.idx.push(a, b, c)
+      if (both) this.idx.push(a, c, b)
+    }
+    g.dispose()
+  }
+
+  private worth(a: number, b: number, c: number): boolean {
+    const at = (i: number, k: number): number => this.pos[i * 3 + k]!
+    const [ux, uy, uz, vx, vy, vz] = [at(b, 0) - at(a, 0), at(b, 1) - at(a, 1), at(b, 2) - at(a, 2), at(c, 0) - at(a, 0), at(c, 1) - at(a, 1), at(c, 2) - at(a, 2)]
+    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+    const twice = Math.hypot(nx, ny, nz)
+    return twice > this.least * 2 && ny > -0.5 * twice
+  }
+
+  build(): Mesh {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(this.pos, 3))
+    g.setAttribute('aWin', new Float32BufferAttribute(this.win, 2))
+    g.setAttribute('aTag', new Float32BufferAttribute(this.tag, 2))
+    g.setIndex(this.idx)
+    const mat = new ShaderMaterial({
+      uniforms: { uLamp: { value: this.lamps }, uMove: { value: this.movers } },
+      vertexShader: /* glsl */`
+        attribute vec2 aWin;
+        attribute vec2 aTag;
+        uniform vec4 uLamp[${HOLO_LAMPS}];
+        uniform vec4 uMove[${HOLO_MOVERS}];
+        varying vec2 vWin;
+        varying vec4 vLamp;
+        void main() {
+          vWin = aWin;
+          vLamp = uLamp[int(aTag.x + 0.5)];
+          vec3 p = position;
+          if (aTag.y > 0.5) {
+            vec4 m = uMove[int(aTag.y + 0.5) - 1];
+            float c = cos(m.w), s = sin(m.w);
+            p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + m.xyz;
+          }
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec2 vWin;
+        varying vec4 vLamp;
+        ${PANE_GLSL}
+        void main() {
+          vec3 c = vLamp.rgb;
+          if (vWin.x > -0.5) c = paneColor(c, vWin, ${HOLO_PANES.toFixed(2)});
+          gl_FragColor = vec4(c, vLamp.a);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    })
+    const mesh = new Mesh(g, mat)
+    // (What moves on it leaves its box; on the table that is nothing)
+    mesh.frustumCulled = this.least > 0
+    mesh.onBeforeRender = () => {
+      this.colors.forEach((c, k) => this.lamps[k]!.set(c.r, c.g, c.b, this.strength[k]!))
+    }
+    return mesh
+  }
+}
+
+/** `table`: the hologram over the hub's briefing table, a rough
+ *  shape of it, under 5,000 triangles (nobody stops to look at it there; the debriefing has the whole one). */
+export const buildDiorama = (opts: { holo?: boolean; low?: boolean; table?: boolean } = {}): Diorama => {
   const holo = !!opts.holo
+  const table = !!opts.table
   // `low` (budget phones, `engine/quality.ts`): under half the city's towers
   // and fewer hills; the landmarks and the relay ring all stay.
-  const low = !!opts.low
+  const low = !!opts.low || table
   const root = new Group()
   const toon = new Soup()
   const lampGeos = new Map<string, { soup: Soup; color: string; sector: Lamp['sector']; cx: number; cz: number; n: number }>()
@@ -175,7 +287,7 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
     }
     return top
   }
-  const hills = low ? 14 : 24
+  const hills = table ? 9 : low ? 14 : 24
   for (let k = 0; k < hills; k++) {
     const a = (k / hills) * Math.PI * 2 + rr() * 0.16
     const r = DIORAMA_R * (1.16 + rr() * 0.12)
@@ -530,7 +642,7 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
       body(column(6, w * 0.16, w * 0.16, 0.18).at(w * 0.28, q, -w * 0.12), trim)
     }
   }
-  const step = low ? 1.5 : 1.02
+  const step = table ? 2.1 : low ? 1.5 : 1.02
   let seed = 0
   for (let r = 3.4; r < DIORAMA_R * 0.99; r += step) {
     const n = Math.floor((r * Math.PI * 2) / (step * 1.02))
@@ -561,10 +673,12 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
       // Split each sector's windows by distance, so the wave crosses a sector.
       const band = Math.floor(Math.hypot(x - sx, z - sz) / 4)
       const wall = `#${new Color(WALLS[seed % WALLS.length]!).lerp(new Color(col), 0.1).getHexString()}`
+      // (On the table a house is its hull and its windows; trim is lost at a hand's breadth)
+      let hull = 0
       tower(
-        (p, c) => toon.add(p.at(x, 0, z, a), c, 0.5),
-        p => lamp(`city-${best}-${band}`, col, best, p.at(x, 0, z, a), x, z),
-        w, h, kind, seed, wall, seed % 3 ? '#7482b0' : '#8d99c4'
+        (p, c) => { if (!table || hull++ < 1) toon.add(p.at(x, 0, z, a), c, 0.5) },
+        p => { if (!table || hull++ === 1) lamp(`city-${best}-${band}`, col, best, p.at(x, 0, z, a), x, z) },
+        table ? w * 1.7 : w, table ? h * 1.15 : h, table ? 0.8 : kind, seed, wall, seed % 3 ? '#7482b0' : '#8d99c4'
       )
     }
   }
@@ -574,10 +688,11 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   for (const [ux, uz, l] of roads) {
     const end = l - 2.2
     toon.add(strip(ux * 2.2, uz * 2.2, ux * end, uz * end, 0.5, 0.05), '#121735', 1)
-    for (let d = 2.45; d < end - 0.2; d += 0.5) lamp('roads', '#7fb8ff', 'lab', strip(ux * d, uz * d, ux * (d + 0.24), uz * (d + 0.24), 0.05, 0.09), ux * d, uz * d)
+    for (let d = 2.45; d < end - 0.2; d += table ? 1 : 0.5) lamp('roads', '#7fb8ff', 'lab', strip(ux * d, uz * d, ux * (d + 0.24), uz * (d + 0.24), 0.05, 0.09), ux * d, uz * d)
   }
-  for (let k = 0; k < 64; k++) {
-    const p = (j: number, r: number): readonly [number, number, number] => [Math.sin((j / 64) * Math.PI * 2) * r, 0.02, Math.cos((j / 64) * Math.PI * 2) * r]
+  const roadSides = table ? 32 : 64
+  for (let k = 0; k < roadSides; k++) {
+    const p = (j: number, r: number): readonly [number, number, number] => [Math.sin((j / roadSides) * Math.PI * 2) * r, 0.02, Math.cos((j / roadSides) * Math.PI * 2) * r]
     toon.add(new Part().face([p(k, RING_ROAD + 0.25), p(k + 1, RING_ROAD + 0.25), p(k + 1, RING_ROAD - 0.25), p(k, RING_ROAD - 0.25)]), '#121735', 1)
   }
 
@@ -664,14 +779,13 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   }
 
   // ── Assemble ──
-  let holoMat: MeshBasicMaterial | null = null
+  // (Small and rough on the table: brighter)
+  const body = table ? HOLO_BODY * 1.7 : HOLO_BODY
+  const city = holo ? new HoloCity(table ? 0.05 : 0) : null
   const toonGeo = toon.toon()
-  if (holo) {
-    holoMat = new MeshBasicMaterial({
-      color: new Color(LAB_CYAN), transparent: true, opacity: HOLO_BODY, blending: AdditiveBlending, depthWrite: false, toneMapped: false
-    })
-    root.add(new Mesh(toonGeo, holoMat))
-  } else {
+  const bodyLamp = city?.lamp(new Color(LAB_CYAN), body) ?? 0
+  if (city) city.add(toonGeo, bodyLamp)
+  else {
     root.add(new Mesh(toonGeo, toonVC()))
     const ol = new Mesh(toon.hull(), outlineMat(0.022))
     ol.renderOrder = -1
@@ -679,13 +793,9 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   }
   const lamps: Lamp[] = []
   for (const [, e] of lampGeos) {
-    const mat = lampMaterial({ color: new Color(e.color) }, holo ? 0.4 : 1)
-    if (holo) {
-      mat.transparent = true
-      mat.blending = AdditiveBlending
-      mat.depthWrite = false
-    }
-    root.add(new Mesh(e.soup.lamp(), mat))
+    const mat = city ? { color: new Color(e.color) } : lampMaterial({ color: new Color(e.color) })
+    if (city) city.add(e.soup.lamp(), city.lamp(mat.color))
+    else root.add(new Mesh(e.soup.lamp(), mat as MeshBasicMaterial))
     const cx = e.cx / e.n
     const cz = e.cz / e.n
     lamps.push({ mat, base: new Color(e.color), dist: Math.hypot(cx - sx, cz - sz), sector: e.sector })
@@ -701,14 +811,17 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   const own = (p: Part): BufferGeometry => { const s = new Soup(); s.add(p, '#ffffff', 1); return s.lamp() }
   const voltMat = new MeshBasicMaterial({ color: new Color(SECTOR_GLOW.volt), toneMapped: false })
   const coil = new Group()
+  const voltLamp = city?.lamp(voltMat.color) ?? 0
   for (let k = 0; k < 3; k++) {
-    const m = new Mesh(own(hoop(18, 0.95 - k * 0.14, 0.07, 0.06)), voltMat)
+    const m = new Mesh(own(hoop(table ? 8 : 18, 0.95 - k * 0.14, 0.07, 0.06)), voltMat)
     m.position.y = (k - 2) * 0.55
     m.rotation.x = (k - 1) * 0.26
-    coil.add(m)
+    m.updateMatrix()
+    if (city) city.add(m.geometry, voltLamp, 0, m.matrix)
+    else coil.add(m)
   }
   coil.position.set(coilAt[0], coilAt[1], coilAt[2])
-  root.add(coil)
+  if (!city) root.add(coil)
   moving.coil = coil
   lamps.push({ mat: voltMat, base: new Color(SECTOR_GLOW.volt), dist: Math.hypot(coilAt[0] - sx, coilAt[2] - sz), sector: 'volt' })
   const shipMat = new MeshBasicMaterial({ color: new Color(SECTOR_GLOW.gale), toneMapped: false })
@@ -726,11 +839,15 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   hull.add(block(0.4, 0.13, 0.16).at(0.05, -0.46, 0), '#5d6b98')
   const hullGeo = hull.toon()
   const stripe = own(bar([-0.16, -0.39, 0.09], [0.26, -0.39, 0.09], 0.05).add(bar([-0.16, -0.39, -0.09], [0.26, -0.39, -0.09], 0.05)).add(gem(0.06).at(0.98, 0, 0)).add(gem(0.05).at(-0.98, 0, 0)))
+  const shipLamp = city?.lamp(shipMat.color) ?? 0
   for (let k = 0; k < 2; k++) {
     const ship = new Group()
-    ship.add(new Mesh(hullGeo, holo ? holoMat! : toonVC()), new Mesh(stripe, shipMat))
+    if (city) {
+      city.add(hullGeo.clone(), bodyLamp, 1 + k)
+      city.add(stripe.clone(), shipLamp, 1 + k)
+    } else ship.add(new Mesh(hullGeo, toonVC()), new Mesh(stripe, shipMat))
     ship.userData.base = [pos.gale[0] + (k ? 2.4 : -2.2), 4.0 + k * 0.7, pos.gale[1] + (k ? -1.6 : 1.8)]
-    root.add(ship)
+    if (!city) root.add(ship)
     moving.ships.push(ship)
   }
   lamps.push({ mat: shipMat, base: new Color(SECTOR_GLOW.gale), dist: Math.hypot(pos.gale[0] - sx, pos.gale[1] - sz), sector: 'gale' })
@@ -744,20 +861,18 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
   ring.position.set(sx, 0.35, sz)
   ring.visible = false
   root.add(ring)
-  const shieldMat = new MeshBasicMaterial({
-    color: new Color(VEX_RED), transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false
-  })
-  const shield = new Mesh(dome(3.4, Math.PI / 2, 24, 10), shieldMat)
-  shield.position.set(sx, cliffH - 0.2, sz)
-  shield.visible = holo
-  root.add(shield)
+  // (Seen from both sides: its far half shines through the near one.)
+  const shieldLamp = city?.lamp(new Color(VEX_RED), 0.35) ?? 0
+  if (city) city.add(dome(3.4, Math.PI / 2, table ? 12 : 24, table ? 5 : 10), shieldLamp, -1, new Matrix4().makeTranslation(sx, cliffH - 0.2, sz), true)
   // Beam pulses hopping round the ring.
   const hopMat = new MeshBasicMaterial({ color: new Color('#e8fbff'), toneMapped: false })
-  const hops = [0, 1, 2].map(() => {
+  const hops = (city ? [] : [0, 1, 2]).map(() => {
     const m = new Mesh(own(gem(0.13, 0.4)), hopMat)
     root.add(m)
     return m
   })
+
+  if (city) root.add(city.build())
 
   const red = new Color(VEX_RED)
   const blue = new Color(CLEARED_BLUE)
@@ -835,7 +950,9 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
         const b = s.userData.base as [number, number, number]
         s.position.set(b[0] + Math.sin(t * 0.4 + i * 2) * 0.8, b[1] + Math.sin(t * 1.1 + i) * 0.15, b[2] + Math.cos(t * 0.4 + i * 2) * 0.5)
         s.rotation.y = t * 0.2 + i * 2
+        city?.movers[1 + i]!.set(s.position.x, s.position.y, s.position.z, s.rotation.y)
       })
+      city?.movers[0]!.set(coilAt[0], coilAt[1], coilAt[2], coil.rotation.y)
       // Hops: each pulse runs one relay-to-relay leg, then the next.
       hops.forEach((m, i) => {
         const u = t * 1.4 + i * (relays.length / hops.length)
@@ -854,9 +971,9 @@ export const buildDiorama = (opts: { holo?: boolean; low?: boolean } = {}): Dior
           l.mat.color.copy(red).lerp(tmp.set(LAB_CYAN), scrapBlink * (0.6 + 0.4 * Math.sin(t * 14)))
         } else l.mat.color.copy(red).multiplyScalar(0.8)
       }
-      shieldMat.opacity = 0.28 + Math.sin(t * 5) * 0.06
-      if (holoMat) holoMat.opacity = HOLO_BODY + Math.sin(t * 23) * 0.02
-      for (const m of hops) m.visible = false
+      if (!city) return
+      city.strength[shieldLamp] = 0.28 + Math.sin(t * 5) * 0.06
+      city.strength[bodyLamp] = body + Math.sin(t * 23) * 0.02
     }
   }
 }
@@ -867,6 +984,7 @@ export const disposeDiorama = (d: Diorama): void => {
     const m = o as Mesh
     if (m.geometry) m.geometry.dispose()
     const mat = m.material as Material | Material[] | undefined
+    if (mat instanceof ShaderMaterial && mat.uniforms.uLamp) mat.dispose()
     if (mat && !Array.isArray(mat) && mat instanceof MeshBasicMaterial && (mat.vertexColors === false || mat.userData.own)) mat.dispose()
   })
 }
