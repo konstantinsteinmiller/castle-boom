@@ -1,7 +1,7 @@
 {
   "source": "https://mega-adventure-leaderboard.rodent-race.workers.dev",
-  "fetchedAt": 1798331877946,
-  "updatedAt": 1798331858752,
+  "fetchedAt": 1798338526359,
+  "updatedAt": 1798338526327,
   "total": 1940,
   "entries": [
     {
@@ -13,7 +13,7 @@
     {
       "rank": 2,
       "name": "Servo456471",
-      "score": 322949,
+      "score": 331043,
       "flair": 40
     },
     {
@@ -432,92 +432,92 @@
     },
     {
       "rank": 72,
+      "name": "Circuit193006",
+      "score": 36850,
+      "flair": 18
+    },
+    {
+      "rank": 73,
       "name": "Circuit325712",
       "score": 36354,
       "flair": 18
     },
     {
-      "rank": 73,
+      "rank": 74,
       "name": "Erikaandreea",
       "score": 34447,
       "flair": 17
     },
     {
-      "rank": 74,
+      "rank": 75,
       "name": "GoldPunk.7JxA",
       "score": 33839,
       "flair": 17
     },
     {
-      "rank": 75,
+      "rank": 76,
       "name": "StrongDream",
       "score": 33713,
       "flair": 17
     },
     {
-      "rank": 76,
+      "rank": 77,
       "name": "Circuit949683",
       "score": 32891,
       "flair": 17
     },
     {
-      "rank": 77,
+      "rank": 78,
       "name": "JuicySpider.Moty",
       "score": 32715,
       "flair": 17
     },
     {
-      "rank": 78,
+      "rank": 79,
       "name": "edfgbnhgfd",
       "score": 31752,
       "flair": 17
     },
     {
-      "rank": 79,
+      "rank": 80,
       "name": "Gizmo567335",
       "score": 31591,
       "flair": 17
     },
     {
-      "rank": 80,
+      "rank": 81,
       "name": "JollyGhost.7zlE",
       "score": 31192,
       "flair": 17
     },
     {
-      "rank": 81,
+      "rank": 82,
       "name": "Realfurys",
       "score": 31191,
       "flair": 17
     },
     {
-      "rank": 82,
+      "rank": 83,
       "name": "Circuit435698",
       "score": 30251,
       "flair": 17
     },
     {
-      "rank": 83,
+      "rank": 84,
       "name": "FluffyBot.jpjX",
       "score": 30196,
       "flair": 17
     },
     {
-      "rank": 84,
+      "rank": 85,
       "name": "DrivingBanshee.q",
       "score": 29842,
       "flair": 16
     },
     {
-      "rank": 85,
+      "rank": 86,
       "name": "Rivet412598",
       "score": 29760,
-      "flair": 16
-    },
-    {
-      "rank": 86,
-      "name": "Circuit193006",
-      "score": 29627,
       "flair": 16
     },
     {
@@ -552,56 +552,56 @@
     },
     {
       "rank": 92,
+      "name": "SmellyCactus.HYq",
+      "score": 23713,
+      "flair": 15
+    },
+    {
+      "rank": 93,
       "name": "ezamob",
       "score": 23032,
       "flair": 15
     },
     {
-      "rank": 93,
+      "rank": 94,
       "name": "Dynamo772334",
       "score": 22688,
       "flair": 15
     },
     {
-      "rank": 94,
+      "rank": 95,
       "name": "SmellyWaffle.QjF",
       "score": 22482,
       "flair": 15
     },
     {
-      "rank": 95,
+      "rank": 96,
       "name": "Sprocket129509",
       "score": 22235,
       "flair": 15
     },
     {
-      "rank": 96,
+      "rank": 97,
       "name": "EvilGoat.hWnu",
       "score": 21992,
       "flair": 15
     },
     {
-      "rank": 97,
+      "rank": 98,
       "name": "LeSuperGoat",
       "score": 20871,
       "flair": 14
     },
     {
-      "rank": 98,
+      "rank": 99,
       "name": "angmutya",
       "score": 20853,
       "flair": 14
     },
     {
-      "rank": 99,
+      "rank": 100,
       "name": "MUAAZGAMER",
       "score": 20707,
-      "flair": 14
-    },
-    {
-      "rank": 100,
-      "name": "Dynamo158375",
-      "score": 20252,
       "flair": 14
     }
   ],
@@ -611,7 +611,7 @@
       1
     ],
     [
-      322949,
+      331043,
       1
     ],
     [
@@ -835,6 +835,10 @@
       1
     ],
     [
+      47649,
+      1
+    ],
+    [
       47628,
       1
     ],
@@ -872,10 +876,6 @@
     ],
     [
       39082,
-      1
-    ],
-    [
-      38415,
       1
     ],
     [
@@ -1596,6 +1596,10 @@
     ],
     [
       6090,
+      1
+    ],
+    [
+      6050,
       1
     ],
     [
@@ -3720,7 +3724,7 @@
     ],
     [
       811,
-      16
+      15
     ],
     [
       810,

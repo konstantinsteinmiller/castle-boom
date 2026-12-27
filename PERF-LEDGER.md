@@ -1492,3 +1492,21 @@ A second weak run gave no result. Not measured on a real phone.
 - Left alone: the two Scraplings (10,848 with ink); the one-off hitch when a machine breaks into its parts
   (20-40 ms here, both versions).
 - So nothing in the arena explains 4 fps against 14 in the rest of that session. NOT reproduced, and not measured on a real phone.
+
+## 2026-12-27 (later) — Bevelled crates and cranes (kept)
+
+- Owner: the cranes are too costly, bevel the crates, leave out upper faces nobody sees.
+- `bbox`, `bcyl`, `bdisc` (kit): flat faces with one cut along every edge, shared corners (the ink hull stays closed), the
+  same few triangles on every device. A box is 44 instead of 352 (weak 140).
+- Every supply crate in the game, and the golem that sleeps as one: 2,992 (weak 960) -> 720 with ink.
+- Room cranes: girders, trucks, trolley, magnet from those; stripes as faces of their own; no running rail or walkway on
+  top of a girder; bracing bars of two faces, without ink. Upper faces of rails, bridge and trolley left out where no floor of
+  the level reaches within 2.6 m of the rails (all of the first level; not the Polarity Works, whose high halls look down
+  on them). The ink keeps its upper faces: they draw the line along the top edge.
+- First level, all nine cranes with their hanging crates, exact:
+  | | before | after |
+  |---|---|---|
+  | strong | 62,392 | 19,296 (-69 %) |
+  | weak | 35,336 | 18,224 (-48 %) |
+  One room crane with its crate: 7,300-8,250 -> 2,260-2,450; weak 4,140-4,240 -> 2,180-2,230.
+- The `cranes-legacy` arm (separate meshes) is gone. Frame time not measured.

@@ -1,8 +1,8 @@
-import { Group, Mesh, type Object3D } from 'three'
+import { BufferGeometry, Group, Mesh, type Object3D } from 'three'
 import { CELL, Cell, WALL_H, type Room } from '../world/levelGen'
-import { RAIL_POST_H } from '../models/gantryCrane'
+import { RAIL_POST_H, hiddenTops } from '../models/gantryCrane'
 import { floorAt, type Nav } from '../world/nav'
-import { rbox, rcyl, xform, paint, merge } from '../models/kit'
+import { bbox, bcyl, bdisc, openPost, withoutTops, xform, paint, merge } from '../models/kit'
 import { toonVC, outlineMat } from '../models/toon'
 import { buildCrate } from '../models/props'
 import type { Theme } from '../world/themes'
@@ -98,6 +98,8 @@ export class BossCrane {
     const wallTop = map.terrain?.wallTop?.[room.id] ?? WALL_H
     const railY = wallTop + RAIL_POST_H + GIRDER / 2
     this.crateY = railY - this.y - HANG - 1.5
+    const floors = map.terrain ? map.terrain.floor.filter((_, k) => map.cell[k] !== Cell.Void) : [0]
+    const below = hiddenTops(floors, railY)
     // A post on every cell of the long walls that has one. Few corners: posts and
     // feet as full boxes were 7,800 triangles with their ink, a fifth of the
     // Scrapper's fight on a weak phone (PERF-LEDGER, 2026-12-27).
@@ -106,32 +108,32 @@ export class BossCrane {
     const railGeo = [-1, 1].flatMap(s => {
       const z = s * span / 2
       const jEdge = s < 0 ? room.z0 : room.z0 + room.h - 1
-      const parts = [xform(paint(rbox(len, GIRDER, 0.45, 0.08, 8, 6), t.pilaster), [0, 0, z])]
+      const parts = [xform(paint(bbox(len, GIRDER, 0.45, 0.06), t.pilaster), [0, 0, z])]
       for (let n = 0; n < room.w; n++) {
         if (!wallAt(room.x0 + n, jEdge, s)) continue
         const u = (n + 0.5 - room.w / 2) * CELL
-        parts.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06, 4, 2), t.trim), [u, -GIRDER / 2 - RAIL_POST_H / 2 + 0.03, z]))
-        parts.push(xform(paint(rbox(0.4, 0.08, 0.3, 0.03, 4, 2), t.trim), [u, -GIRDER / 2 - RAIL_POST_H + 0.03, z]))
+        parts.push(xform(paint(openPost(0.24, RAIL_POST_H + 0.1, 0.2), t.trim), [u, -GIRDER / 2 - RAIL_POST_H / 2 + 0.03, z]))
+        parts.push(xform(paint(openPost(0.4, 0.08, 0.3), t.trim), [u, -GIRDER / 2 - RAIL_POST_H + 0.03, z]))
       }
       return parts
     })
-    const railMesh = this.toon(merge(railGeo))
+    const railMesh = this.toon(merge(railGeo), below)
     railMesh.position.set(cx, railY, cz)
     this.root.add(railMesh)
     // The bridge spans the rails and rolls along x; the trolley rolls along it.
     this.bridge = new Group()
     this.bridge.add(this.toon(merge([
-      xform(paint(rbox(0.6, 0.5, span - 0.6, 0.1, 8, 6), '#e0a21a'), [0, 0, 0]),
-      ...[-1, 1].map(s => xform(paint(rbox(0.9, 0.35, 0.6, 0.08, 8, 6), t.trim), [0, 0.1, s * (span / 2 - 0.4)]))
-    ])))
+      xform(paint(bbox(0.6, 0.5, span - 0.6, 0.07), '#e0a21a'), [0, 0, 0]),
+      ...[-1, 1].map(s => xform(paint(bbox(0.9, 0.35, 0.6, 0.06), t.trim), [0, 0.1, s * (span / 2 - 0.4)]))
+    ]), below))
     this.bridge.position.set(cx, railY, cz)
     this.trolley = new Group()
-    this.trolley.add(this.toon(paint(rbox(0.9, 0.5, 0.9, 0.12), '#3a3f4a')))
-    this.cable = this.toon(paint(rcyl(0.04, 1, 0.01, 6), '#202430'))
+    this.trolley.add(this.toon(paint(bbox(0.9, 0.58, 0.9, 0.09), '#3a3f4a'), below))
+    this.cable = this.toon(paint(openPost(0.07, 1, 0.07), '#202430'))
     this.trolley.add(this.cable)
     const magnet = this.toon(merge([
-      xform(paint(rcyl(0.62, 0.32, 0.08, 18), '#c43a2a'), [0, 0, 0]),
-      xform(paint(rcyl(0.5, 0.06, 0.02, 18), '#d8dde6'), [0, -0.18, 0])
+      xform(paint(bcyl(0.62, 0.32, 0.08), '#c43a2a'), [0, 0, 0]),
+      xform(paint(bdisc(0.5, 0.05, 0.03), '#d8dde6'), [0, -0.16, 0], [Math.PI / 2, 0, 0])
     ]))
     magnet.name = 'magnet'
     this.trolley.add(magnet)
@@ -144,8 +146,16 @@ export class BossCrane {
     host.propParent(cx, cz).add(this.root)
   }
 
-  private toon(geo: ReturnType<typeof merge>): Mesh {
-    const m = new Mesh(geo, toonVC())
+  /** `below`: seen from below only, its upper faces left out (the ink keeps
+   *  them: they draw the line along the top edge). */
+  private toon(geo: BufferGeometry, below = false): Mesh {
+    let body = geo
+    if (below) {
+      body = new BufferGeometry()
+      for (const [name, attr] of Object.entries(geo.attributes)) body.setAttribute(name, attr)
+      body.setIndex(withoutTops(geo))
+    }
+    const m = new Mesh(body, toonVC())
     const o = new Mesh(geo, outlineMat(0.03))
     o.renderOrder = -1
     m.add(o)

@@ -1250,3 +1250,6 @@ pasted image.)
 - 00:34 /btw what is the estimated time left
 - 00:45 do "Hologram: fade it out within about 3 m of the camera, both the cyan and the red figure, and end the loop once the lesson is done." and "Store room: a weaker first Bulwark(he should have 25% less hp, as right now its quite a challenge for a first-time player)" and "Charge room: when the drones are down, the spy cam flies ahead" and "Add rows for "mouse released" and "clicked back in", and check what the game answers when gel or a weapon key is refused: one player pressed H 11 times and 3 nine times." and "Profile the Scrapper arena on the weak tier."
 - 01:02 /btw what is the estimated time left
+- 02:20 commit and push
+- 02:21 how many triangles do the cranes cost on the scrapyard level?
+- 02:25 use beveled crates to save triangles on the rounded edges, the cranes seems too costly imho, can we cut the cost without loosing too much detail? also the top triangles that are never seen by the player from below, can be left out.

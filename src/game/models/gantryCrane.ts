@@ -1,12 +1,6 @@
-import { Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Skeleton, SkinnedMesh, Sphere, Uint16BufferAttribute, type Object3D } from 'three'
-import { merge, paint, paintBy, rbox, rcyl, sph, stripUv, torus, xform } from './kit'
+import { Bone, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, Skeleton, SkinnedMesh, Sphere, Uint16BufferAttribute, type Object3D } from 'three'
+import { bbox, bcyl, bdisc, merge, openPost, paint, sph, stripUv, torus, tube, withoutTops, xform } from './kit'
 import { toonVC, glowVC, outlineMat, skinTwin, OUTLINE_COLOR } from './toon'
-import { perfFlag } from '@/use/perfVariants'
-
-/** Baseline arm (`?perf=cranes-legacy`): a crane of separate meshes, one
- *  per moving part and its outline (thirteen draw calls with its crate),
- *  as before 2026-12-21. */
-const CRANE_LEGACY = perfFlag('cranes-legacy')
 
 /**
  * ─── A room's gantry crane (#114) ────────────────────────────────────────────
@@ -16,6 +10,12 @@ const CRANE_LEGACY = perfFlag('cranes-legacy')
  * cross bracing and striped end trucks rolling on them, a trolley with its
  * cable drum, the cable, and a magnet hook block with an amber beacon. The
  * Polarity Works' casting shuttle is the same crane carrying a claw casting.
+ *
+ * All of it bevelled boxes and drums, the same on every device (owner,
+ * 2026-12-27: "too costly": 4,300 to 5,300 triangles, now about 1,600), and only what
+ * is seen from the floor: no running rail or walkway on top of a girder, and
+ * no upper faces where nobody in the level can look down on it (`hiddenTops`).
+ * The ink hull keeps its upper faces: they draw the line along the top edge.
  *
  * Local frame: the rails run along x (±len/2) at z = ±span/2, their tops at
  * y = 0; `at(u, v)` puts the hook over (u, v) of that frame; `setDrop(d)`
@@ -42,17 +42,28 @@ const DARK = '#2a2d36'
 const STEEL = '#8c96a8'
 const IRON = '#3a3f4a'
 
-const toonMesh = (geos: BufferGeometry[]): Mesh => {
-  const g = merge(geos)
-  const m = new Mesh(g, toonVC())
-  const o = new Mesh(g, outlineMat(0.03))
-  o.renderOrder = -1
-  m.add(o)
-  return m
-}
+/** A box striped along x in `n` equal bands (each band faces of its own:
+ *  stripes painted over a bevel smear). Its ink is a `bbox` round it. */
+const stripeBox = (w: number, h: number, d: number, n: number): BufferGeometry[] =>
+  Array.from({ length: n }, (_, k) => {
+    const g = stripUv(new BoxGeometry(w / n, h, d))
+    // The ends between two bands are inside: only the outer two are drawn.
+    const all = Array.from(g.index!.array)
+    g.setIndex(all.filter((_v, i) => i >= 12 || (i < 6 ? k === n - 1 : k === 0)))
+    return xform(paint(g, k % 2 ? DARK : YELLOW), [-w / 2 + (k + 0.5) * (w / n), 0, 0])
+  })
 
-const stripes = (g: BufferGeometry, along: 'x' | 'z'): BufferGeometry =>
-  paintBy(g, (x, _y, z) => (Math.floor(((along === 'x' ? x : z) + 10) / 0.22) % 2 ? DARK : YELLOW))
+/** The magnet's rim, striped like the end trucks: a band without ends. */
+const stripeBand = (r: number, h: number, segs: number): BufferGeometry => {
+  const g = tube(r, r, h, segs).toNonIndexed()
+  const n = g.attributes.position!.count
+  const col = new Float32Array(n * 3)
+  const [a, b] = [new Color(DARK), new Color(YELLOW)]
+  for (let v = 0; v < n; v++) (Math.floor(v / 6) % 2 ? a : b).toArray(col, v * 3)
+  g.setAttribute('color', new Float32BufferAttribute(col, 3))
+  g.setIndex(Array.from({ length: n }, (_, v) => v))
+  return g
+}
 
 /** The girders sit this far over their wall's top on steel posts (m). */
 export const RAIL_POST_H = 0.5
@@ -71,90 +82,103 @@ export interface CranePosts {
   plus: readonly number[]
 }
 
-/** `lite` (a weak or medium device): without the girder's bracing. (Wheels,
- *  foot plates and a handrail nobody made out from the floor were most of its
- *  triangles until 2026-12-26.) */
+/** The highest a player's eyes get over the floor he stands on (m): his own
+ *  height and a kick off a wall. */
+const EYES_OVER_FLOOR = 2.6
+
+/** Nobody in the level can look down on rails at `railY`: `floors`, every
+ *  floor there is (the Polarity Works' high halls do look over its cranes). */
+export const hiddenTops = (floors: Iterable<number>, railY: number): boolean => {
+  for (const f of floors) if (f + EYES_OVER_FLOOR > railY) return false
+  return true
+}
+
+type BoneId = 'rails' | 'bridge' | 'trolley' | 'cable' | 'hook'
+/** Pieces of one moving part. `ink`: drawn as they are and as the hull
+ *  ('both'), without a line ('none'), or as a hull only ('hull': a simple box
+ *  round a striped one). */
+interface Piece { bone: BoneId; geos: BufferGeometry[]; ink: 'both' | 'none' | 'hull' }
+
+/** `lite` (a weak or medium device): without the girder's bracing. `below`:
+ *  seen from below only (`hiddenTops`). */
 export const buildGantryCrane = (
-  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts, lite = false
+  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts, lite = false, below = false
 ): GantryCrane => {
   const root = new Group()
-  // ── Rails: a girder each side, a running rail on top, end stops ──
-  const rails: BufferGeometry[] = []
+  const parts: Piece[] = []
+  const add = (bone: BoneId, ink: Piece['ink'], ...geos: BufferGeometry[]): void => { parts.push({ bone, geos, ink }) }
+  const striped = (bone: BoneId, w: number, h: number, d: number, n: number, p: [number, number, number]): void => {
+    add(bone, 'none', ...stripeBox(w, h, d, n).map(g => xform(g, p)))
+    add(bone, 'hull', xform(paint(bbox(w, h, d, 0.02), DARK), p))
+  }
+  // ── Rails: a girder each side, striped end stops a little past its ends ──
   for (const s of [-1, 1]) {
     const z = s * span / 2
-    rails.push(xform(paint(rbox(len, 0.32, 0.42, 0.12, 8, 6), IRON), [0, -0.2, z]))
-    rails.push(xform(paint(rbox(len - 0.1, 0.08, 0.12, 0.3, 8, 2), STEEL), [0, 0.0, z]))
-    for (const e of [-1, 1]) rails.push(xform(stripes(rbox(0.3, 0.42, 0.5, 0.2, 8, 6), 'x'), [e * (len / 2 - 0.15), 0.02, z]))
+    add('rails', 'both', xform(paint(bbox(len, 0.32, 0.42, 0.05), IRON), [0, -0.2, z]))
+    for (const e of [-1, 1]) striped('rails', 0.3, 0.42, 0.5, 2, [e * (len / 2 - 0.12), 0.02, z])
     // Posts: from the wall's top (a hair into it) up under the girder.
     for (const u of (s < 0 ? posts?.minus : posts?.plus) ?? []) {
-      rails.push(xform(paint(rbox(0.24, RAIL_POST_H + 0.1, 0.2, 0.06, 4, 2), DARK), [u, GIRDER_BOTTOM - RAIL_POST_H / 2 + 0.03, z]))
+      add('rails', 'both', xform(paint(openPost(0.24, RAIL_POST_H + 0.1, 0.2), DARK), [u, GIRDER_BOTTOM - RAIL_POST_H / 2 + 0.03, z]))
     }
   }
-  const parts: Array<{ bone: 'rails' | 'bridge' | 'trolley' | 'cable' | 'hook'; geos: BufferGeometry[]; outline: boolean }> = []
-  parts.push({ bone: 'rails', geos: rails, outline: true })
-  if (CRANE_LEGACY) root.add(toonMesh(rails))
 
-  // ── Bridge: the box girder across, bracing, walkway rail, end trucks ──
-  let bridge: Object3D = new Group()
-  const bg: BufferGeometry[] = [
-    xform(paint(rbox(0.56, 0.6, span - 0.5, 0.15, 8, 6), YELLOW), [0, 0.55, 0]),
-    xform(paint(rbox(0.6, 0.06, span - 0.6, 0.3, 8, 2), DARK), [0, 0.87, 0])
-  ]
-  // Cross bracing down both sides of the girder: a zigzag of thin bars.
+  // ── Bridge: the box girder across, bracing, end trucks ──
+  const bridge = new Group()
+  add('bridge', 'both', xform(paint(bbox(0.56, 0.6, span - 0.5, 0.07), YELLOW), [0, 0.55, 0]))
+  // Cross bracing down both sides of the girder: a zigzag of thin dark bars,
+  // each its outer face and its underside.
   const n = Math.max(2, Math.round((span - 1.2) / 0.9))
   for (let q = 0; q < (lite ? 0 : n); q++) {
     const z0 = -span / 2 + 0.6 + q * (span - 1.2) / n
     const z1 = z0 + (span - 1.2) / n
-    for (const s of [-1, 1]) bg.push(xform(paint(stripUv(new BoxGeometry(0.06, Math.hypot(z1 - z0, 0.45), 0.06)), IRON), [s * 0.3, 0.55, (z0 + z1) / 2], [q % 2 ? 0.95 : -0.95, 0, 0]))
+    const lean = q % 2 ? 0.95 : -0.95
+    for (const s of [-1, 1]) {
+      const bar = stripUv(new BoxGeometry(0.06, Math.hypot(z1 - z0, 0.45), 0.06))
+      // BoxGeometry's faces, six indices each: +x −x +y −y +z −z
+      const face = (k: number): number[] => Array.from(bar.index!.array).slice(k * 6, k * 6 + 6)
+      bar.setIndex([...face(s > 0 ? 0 : 1), ...face(lean > 0 ? 4 : 5)])
+      add('bridge', 'none', xform(paint(bar, DARK), [s * 0.3, 0.55, (z0 + z1) / 2], [lean, 0, 0]))
+    }
   }
   // End trucks, striped, on the rails.
-  for (const s of [-1, 1]) {
-    const z = s * (span / 2)
-    bg.push(xform(stripes(rbox(1.2, 0.42, 0.66, 0.18, 12, 6), 'x'), [0, 0.35, z]))
-  }
-  parts.push({ bone: 'bridge', geos: bg, outline: true })
-  if (CRANE_LEGACY) bridge.add(toonMesh(bg))
+  for (const s of [-1, 1]) striped('bridge', 1.2, 0.42, 0.66, 6, [0, 0.35, s * (span / 2)])
   // An amber beacon on the girder (glow).
-  bridge.add(new Mesh(merge([xform(paint(sph(0.09, 10, 8), '#ffb12a'), [0.12, 1.0, 0.4])]), glowVC()))
+  bridge.add(new Mesh(xform(paint(sph(0.09, 6, 4), '#ffb12a'), [0.12, 0.9, 0.4]), glowVC()))
   root.add(bridge)
 
   // ── Trolley: a box with its cable drum ──
-  let trolley: Object3D = new Group()
-  const tg = [
-    xform(paint(rbox(1.0, 0.46, 0.9, 0.16, 8, 6), '#3a4458'), [0, 1.12, 0]),
-    xform(paint(rcyl(0.22, 0.7, 0.04, 12, 1), STEEL), [0, 1.42, 0], [0, 0, Math.PI / 2]),
-  ]
-  parts.push({ bone: 'trolley', geos: tg, outline: true })
-  if (CRANE_LEGACY) trolley.add(toonMesh(tg))
+  const trolley = new Group()
+  add('trolley', 'both',
+    xform(paint(bbox(1.0, 0.46, 0.9, 0.08), '#3a4458'), [0, 1.12, 0]),
+    xform(paint(bcyl(0.22, 0.7, 0.04, 8), STEEL), [0, 1.42, 0], [0, 0, Math.PI / 2]))
   bridge.add(trolley)
 
   // ── Cable and hook block (a magnet with a striped rim) ──
-  const cableGeo = paint(rcyl(0.035, 1, 0.01, 6), '#202430')
-  parts.push({ bone: 'cable', geos: [cableGeo], outline: false })
-  let cable: Object3D = CRANE_LEGACY ? new Mesh(merge([cableGeo]), toonVC()) : new Group()
+  add('cable', 'none', paint(openPost(0.06, 1, 0.06), '#202430'))
+  const cable = new Group()
   trolley.add(cable)
-  let hook: Object3D = new Group()
-  const hookGeos: BufferGeometry[] = [
-    xform(paint(rbox(0.36, 0.3, 0.36, 0.3, 8, 6), IRON), [0, 0.15, 0]),
-    xform(paint(rcyl(0.6, 0.3, 0.08, 16, 1), '#c43a2a'), [0, -0.12, 0]),
-    xform(stripes(rcyl(0.62, 0.08, 0.02, 16, 1), 'x'), [0, -0.02, 0]),
-    xform(paint(rcyl(0.48, 0.06, 0.02, 16, 1), '#d8dde6'), [0, -0.3, 0])
-  ]
+  const hook = new Group()
+  add('hook', 'both',
+    xform(paint(bbox(0.36, 0.3, 0.36, 0.07), IRON), [0, 0.15, 0]),
+    xform(paint(bcyl(0.6, 0.3, 0.07), '#c43a2a'), [0, -0.12, 0]))
+  add('hook', 'none',
+    xform(stripeBand(0.615, 0.09, 14), [0, -0.02, 0]),
+    xform(paint(bdisc(0.48, 0.06, 0.03), '#d8dde6'), [0, -0.27, 0], [Math.PI / 2, 0, 0]))
   if (carry === 'claw') {
     // The Polarity Works' casting: a claw of three curved prongs.
     for (let q = 0; q < 3; q++) {
       const a = q * Math.PI * 2 / 3
-      hookGeos.push(xform(paint(torus(0.55, 0.09, 8, 14, Math.PI * 0.75), '#3f7bff'), [Math.sin(a) * 0.15, -0.9, Math.cos(a) * 0.15], [0, a + Math.PI / 2, Math.PI * 0.6]))
+      add('hook', 'both', xform(paint(torus(0.55, 0.09, 5, 9, Math.PI * 0.75), '#3f7bff'), [Math.sin(a) * 0.15, -0.9, Math.cos(a) * 0.15], [0, a + Math.PI / 2, Math.PI * 0.6]))
     }
-    hookGeos.push(xform(paint(rcyl(0.3, 0.3, 0.06, 14, 2), '#2f5bcf'), [0, -0.45, 0]))
+    add('hook', 'both', xform(paint(bcyl(0.3, 0.3, 0.06, 10), '#2f5bcf'), [0, -0.45, 0]))
   }
-  parts.push({ bone: 'hook', geos: hookGeos, outline: true })
-  if (CRANE_LEGACY) hook.add(toonMesh(hookGeos))
   const hookTip = new Group()
   hookTip.position.y = -0.34
   hook.add(hookTip)
   trolley.add(hook)
 
+  // The moving parts are bones from here on: `at` and `setDrop` move them.
+  let moving: Record<'bridge' | 'trolley' | 'cable' | 'hook', Object3D> = { bridge, trolley, cable, hook }
   let u = 0
   let v = 0
   const crane: GantryCrane = {
@@ -163,26 +187,20 @@ export const buildGantryCrane = (
     at(nu: number, nv: number) {
       u = Math.max(-len / 2 + 0.8, Math.min(len / 2 - 0.8, nu))
       v = Math.max(-span / 2 + 0.9, Math.min(span / 2 - 0.9, nv))
-      bridge.position.x = u
-      trolley.position.z = v
+      moving.bridge.position.x = u
+      moving.trolley.position.z = v
     },
     setDrop(d: number) {
-      hook.position.y = 0.9 - d
-      cable.scale.set(1, Math.max(0.05, d), 1)
-      cable.position.y = 0.9 - d / 2
+      moving.hook.position.y = 0.9 - d
+      moving.cable.scale.set(1, Math.max(0.05, d), 1)
+      moving.cable.position.y = 0.9 - d / 2
     },
     get u() { return u },
     get v() { return v }
   }
   crane.setDrop(HOOK_DROP)
-  if (!CRANE_LEGACY) {
-    // The moving parts are bones from here on: `at` and `setDrop` move them.
-    const b = skinCrane(root, { bridge, trolley, cable, hook }, parts)
-    bridge = b.get('bridge')!
-    trolley = b.get('trolley')!
-    cable = b.get('cable')!
-    hook = b.get('hook')!
-  }
+  const b = skinCrane(root, moving, parts, below)
+  moving = { bridge: b.get('bridge')!, trolley: b.get('trolley')!, cable: b.get('cable')!, hook: b.get('hook')! }
   return crane
 }
 
@@ -196,7 +214,8 @@ export const buildGantryCrane = (
 const skinCrane = (
   root: Group,
   groups: Record<'bridge' | 'trolley' | 'cable' | 'hook', Object3D>,
-  parts: ReadonlyArray<{ bone: 'rails' | keyof typeof groups; geos: BufferGeometry[]; outline: boolean }>
+  parts: readonly Piece[],
+  below: boolean
 ): Map<string, Bone> => {
   // Each moving group becomes a bone in its place: its children (the hook's
   // tip, the beacon) and its transform carry over.
@@ -226,7 +245,7 @@ const skinCrane = (
   const rootInv = root.matrixWorld.clone().invert()
   // Every part's geometry posed at its bone's rest place, in the root's frame.
   const posed: BufferGeometry[] = []
-  const lined: boolean[] = []
+  const from: Piece[] = []
   for (const p of parts) {
     const bi = (order as readonly string[]).indexOf(p.bone)
     const m = bones.get(p.bone)!.matrixWorld.clone().premultiply(rootInv)
@@ -242,22 +261,28 @@ const skinCrane = (
       c.setAttribute('skinIndex', new Uint16BufferAttribute(idx, 4))
       c.setAttribute('skinWeight', new Float32BufferAttribute(w, 4))
       posed.push(c)
-      lined.push(p.outline)
+      from.push(p)
     }
   }
   const geo = merge(posed)
-  // The outline: the same vertices, the index without the cable's triangles.
+  // Body and outline: the same vertices, each its own triangles. From below
+  // the hook's upper faces stay (a player on a ledge sees them).
   let at = 0
-  const keep: number[] = []
+  const seen: number[] = []
+  const lined: number[] = []
   const all = geo.index!
   posed.forEach((g, k) => {
     const c = g.index!.count
-    if (lined[k]) for (let i = at; i < at + c; i++) keep.push(all.getX(i))
+    const { ink, bone } = from[k]!
+    const whole = (): number[] => Array.from({ length: c }, (_, i) => all.getX(at + i))
+    if (ink !== 'hull') seen.push(...(below && bone !== 'hook' && bone !== 'cable' ? withoutTops(geo, at, c) : whole()))
+    if (ink !== 'none') lined.push(...whole())
     at += c
   })
   const olGeo = new BufferGeometry()
   for (const [name, attr] of Object.entries(geo.attributes)) olGeo.setAttribute(name, attr)
-  olGeo.setIndex(keep)
+  olGeo.setIndex(lined)
+  geo.setIndex(seen)
   const skeleton = new Skeleton(order.map(k => bones.get(k)!))
   geo.computeBoundingSphere()
   // Room enough for the bridge's roll and the hook's longest drop.

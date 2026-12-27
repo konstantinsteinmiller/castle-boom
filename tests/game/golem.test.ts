@@ -19,7 +19,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { Scene, Vector3, type Mesh } from 'three'
+import { Scene, Vector3, type BufferGeometry, type Mesh } from 'three'
 import {
   createEnemy, updateEnemy, syncEnemyVisual, wake, wakeGolem, golemShielded, shotThreatens, golemColors,
   GOLEM_UNFOLD, GOLEM_DODGE_MIN, GOLEM_DODGE_CD, GOLEM_RAM_R, GOLEM_RAM_TELE, GOLEM_RAM_TIME
@@ -30,7 +30,8 @@ import { planWalkthrough } from '@/game/sim/walkthrough'
 import { MissionObjects, objectiveTarget, type ObjectiveHost, type TargetSource } from '@/game/sim/objectives'
 import { buildEnemyRig, poseGolem, BASE_COLORS } from '@/game/models/enemies'
 import { buildCrate } from '@/game/models/props'
-import { rbox, rboxSplit } from '@/game/models/kit'
+import { bbox, bboxSplit } from '@/game/models/kit'
+import { CRATE_BEVEL } from '@/game/models/cratePieces'
 import { createNav } from '@/game/world/nav'
 import { generateMap, cellCenter, type MapData } from '@/game/world/levelGen'
 import { THEMES } from '@/game/world/themes'
@@ -180,10 +181,12 @@ describe('crate golem: asleep it is a crate', () => {
       const x = Math.abs(v.x) / h
       const y = Math.abs(v.y - h) / h
       const z = Math.abs(v.z) / h
-      const n = 2 / 0.28
-      if (x ** n + y ** n + z ** n <= 0.985) return true
+      // The bevelled box: inside its faces and inside every edge's cut
+      const e = 1e-3
+      const cut = 2 - CRATE_BEVEL / h - e
+      if (Math.max(x, y, z) <= 1 - e && x + y <= cut && y + z <= cut && x + z <= cut) return true
       for (const a of [-1, 1]) for (const b of [-1, 1]) {
-        if (Math.hypot(v.x - a * s * 0.42, v.y - s * 0.9, v.z - b * s * 0.42) <= 0.18) return true
+        if (Math.max(Math.abs(v.x - a * s * 0.42), Math.abs(v.y - s * 0.9), Math.abs(v.z - b * s * 0.42)) <= 0.12) return true
       }
       for (const f of [-1, 1]) {
         const dz = (v.z - f * h) / 0.06
@@ -207,24 +210,19 @@ describe('crate golem: asleep it is a crate', () => {
     expect(missing.length, 'crate points the sleeping golem lacks').toBe(0)
   })
 
-  it('its lid is the box cut along a ring: same vertices, same normals, no seam to see', () => {
-    const whole = rbox(1.15, 1.15, 1.15, 0.28)
-    const cut = rboxSplit(1.15, 1.15, 1.15, 0.28, 4)
-    const wp = whole.attributes.position!
-    const wn = whole.attributes.normal!
-    const row = 17
-    const check = (g: typeof whole, first: number): void => {
-      const p = g.attributes.position!
-      const n = g.attributes.normal!
-      for (let i = 0; i < p.count; i++) {
-        const j = first * row + i
-        expect(Math.abs(p.getY(i) - wp.getY(j)) + Math.abs(p.getX(i) - wp.getX(j)) + Math.abs(p.getZ(i) - wp.getZ(j))).toBeLessThan(1e-9)
-        expect(Math.abs(n.getX(i) - wn.getX(j)) + Math.abs(n.getY(i) - wn.getY(j)) + Math.abs(n.getZ(i) - wn.getZ(j))).toBeLessThan(1e-9)
-      }
+  it('its lid is the box cut along its bevel: same vertices, same normals, closed, no seam to see', () => {
+    const key = (g: BufferGeometry, i: number): string => ['position', 'normal'].flatMap(a => [0, 1, 2].map(k => g.attributes[a]!.getComponent(i, k).toFixed(5))).join()
+    const faces = (g: BufferGeometry): string[] => {
+      const out: string[] = []
+      for (let i = 0; i < g.index!.count; i += 3) out.push([0, 1, 2].map(k => key(g, g.index!.getX(i + k))).sort().join('|'))
+      return out
     }
-    check(cut.top, 0)
-    check(cut.bottom, 4)
-    expect(cut.top.attributes.position!.count + cut.bottom.attributes.position!.count).toBe(wp.count + row)
+    const whole = bbox(1.15, 1.15, 1.15, CRATE_BEVEL)
+    const cut = bboxSplit(1.15, 1.15, 1.15, CRATE_BEVEL)
+    expect(whole.index!.count / 3).toBe(44)
+    expect([...faces(cut.top), ...faces(cut.bottom)].sort()).toEqual(faces(whole).sort())
+    expect(cut.y).toBeCloseTo(0.575 - CRATE_BEVEL, 5)
+    for (let i = 0; i < cut.top.attributes.position!.count; i++) expect(cut.top.attributes.position!.getY(i)).toBeGreaterThan(cut.y - 1e-5)
   })
 
   it('unfolded it stands on its legs, lid open, a head taller than the crate', () => {

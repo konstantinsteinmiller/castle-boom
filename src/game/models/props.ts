@@ -1,8 +1,9 @@
 import { Group, Mesh, MeshBasicMaterial, AdditiveBlending, Color, CylinderGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute, PlaneGeometry, CanvasTexture, SRGBColorSpace } from 'three'
 import { drawVexFace } from './street'
 import { buildEnemyRig, type EnemyColors } from './enemies'
-import { rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
+import { bbox, rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv } from './kit'
 import { toonVC, glowVC, outlineMat, morphTwin } from './toon'
+import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
 import { PAL, RARITY_COLOR } from './palette'
 import type { Theme } from '../world/themes'
 import { CELL, WALL_H } from '../world/levelGen'
@@ -691,17 +692,17 @@ export const buildTeleporter = (theme: Theme): PadMesh => {
 // ─── Crate & barrel (breakable) ──────────────────────────────────────────────
 
 export const buildCrate = (theme: Theme): PropMesh => {
-  const s = 1.15
+  const s = CRATE_S
   const toon = [
-    xform(paint(rbox(s, s, s, 0.28), theme.crate), [0, s / 2, 0]),
-    // Rounded corner bumpers
-    ...[-1, 1].flatMap(a => [-1, 1].map(b => xform(paint(sph(0.2, 10, 8), theme.crateTrim), [a * s * 0.42, s * 0.9, b * s * 0.42]))),
-    xform(paint(ell(s * 0.36, s * 0.36, 0.06), theme.crateTrim), [0, s / 2, s * 0.5]),
-    xform(paint(ell(s * 0.36, s * 0.36, 0.06), theme.crateTrim), [0, s / 2, -s * 0.5])
+    xform(paint(bbox(s, s, s, CRATE_BEVEL), theme.crate), [0, s / 2, 0]),
+    // Corner guards
+    ...[-1, 1].flatMap(a => [-1, 1].map(b => xform(paint(crateBumper(), theme.crateTrim), [a * s * 0.42, s * 0.9, b * s * 0.42]))),
+    xform(paint(crateDisc(), theme.crateTrim), [0, s / 2, s * 0.5]),
+    xform(paint(crateDisc(), theme.crateTrim), [0, s / 2, -s * 0.5], [0, Math.PI, 0])
   ]
   const glowParts = [
-    xform(paint(sph(0.09, 8, 6), theme.accent), [0, s / 2, s * 0.54]),
-    xform(paint(sph(0.09, 8, 6), theme.accent), [0, s / 2, -s * 0.54])
+    xform(paint(crateNub(), theme.accent), [0, s / 2, s * 0.54]),
+    xform(paint(crateNub(), theme.accent), [0, s / 2, -s * 0.54])
   ]
   return assemble(toon, glowParts, 0.028)
 }

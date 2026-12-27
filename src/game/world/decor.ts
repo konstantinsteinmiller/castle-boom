@@ -4,7 +4,7 @@ import { crateSpots, leverSpot } from './cameoSpots'
 import { mulberry32 } from './rng'
 import { DECOR, SECTOR_DECOR, type DecorKind } from '../models/decorProps'
 import type { SectorId } from './themes'
-import { RAIL_POST_H } from '../models/gantryCrane'
+import { RAIL_POST_H, hiddenTops } from '../models/gantryCrane'
 import { liteDecor } from '../engine/sceneTier'
 import { trimFits } from '../engine/trimWatch'
 import { trimPick } from './wallTrim'
@@ -79,6 +79,9 @@ export interface CraneSpot {
    *  steel post, per side (the girders run along the walls' tops). Absent:
    *  none (a bare frame). */
   posts?: { minus: number[]; plus: number[] }
+  /** No floor of the level is high enough to look down on it: its upper faces
+   *  are left out. */
+  below?: boolean
 }
 
 export interface DecorPlan {
@@ -462,6 +465,8 @@ const planDecorFull = (map: MapData, sector: SectorId, t: Terrain): DecorPlan =>
     return true
   }
 
+  // Every floor there is to stand on (`hiddenTops`).
+  const floors = t.floor.filter((_, k) => map.cell[k] !== Cell.Void && !t.pit[k])
   // A crane over a near-rectangular open room.
   const craneFor = (r: number, box?: { x0: number; z0: number; w: number; h: number }): CraneSpot | null => {
     const room = box ? { ...map.rooms[r]!, ...box } : map.rooms[r]!
@@ -495,9 +500,10 @@ const planDecorFull = (map: MapData, sector: SectorId, t: Terrain): DecorPlan =>
       }
     }
     const cable = map.round?.some(q => q.room === r) ? Math.max(0, (t.wallTop[r] ?? 0) - floor - 5) : 0
+    const railY = (t.wallTop[r] ?? floor + 5) + 0.36 + RAIL_POST_H
     return {
       ...(cable ? { cable } : {}), room: r, alongX, x0: room.x0 * CELL, z0: room.z0 * CELL, x1: (room.x0 + room.w) * CELL, z1: (room.z0 + room.h) * CELL,
-      y: (t.wallTop[r] ?? floor + 5) + 0.36 + RAIL_POST_H, floor, carry: sector === 'magnet' ? 'claw' : 'crate', posts
+      y: railY, below: hiddenTops(floors, railY), floor, carry: sector === 'magnet' ? 'claw' : 'crate', posts
     }
   }
 

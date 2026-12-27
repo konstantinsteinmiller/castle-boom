@@ -3,8 +3,9 @@ import { poseSpiderLegs } from './spiderLegs'
 import { Color, Euler, Quaternion } from 'three'
 import {
   RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, paintBy, xform, type Rig, pose, nudge, scaleBone,
-  rbox, rboxSplit, stone
+  rbox, bboxSplit, stone
 } from './kit'
+import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
 import { PAL } from './palette'
 import {
   GAIT, TAU, HOP_H, bump, frac, fidgetEnv, fidgetP, gaitAmp, smoothstep, type EnemyMotion, type GaitSpec
@@ -1254,11 +1255,11 @@ export const poseTurret = (rig: Rig, pitch: number, recoil: number, m?: EnemyMot
 // ─── Crate Golem ─────────────────────────────────────────────────────────────
 //
 // Asleep it IS the sector's supply crate (models/props.ts buildCrate): the
-// same 1.15 m rounded box in the crate's wood, the four trim-coloured corner
-// bumpers, the trim discs on its front and back with an accent nub on each,
-// the same outline. Nothing else shows. The lid is the box's own top rows cut
-// off along a ring (kit.rboxSplit: the same vertices and normals, so the cut
-// cannot be seen), and the visor, core, arms, legs and rocks sit INSIDE the
+// same 1.15 m bevelled box in the crate's wood, the four trim-coloured corner
+// guards, the trim discs on its front and back with an accent nub on each,
+// the same outline. Nothing else shows. The lid is the box's own top with its
+// bevel (kit.bboxSplit: the same vertices and normals, so the cut cannot be
+// seen), and the visor, core, arms, legs and rocks sit INSIDE the
 // closed box, the limbs scaled to nothing. Awake it unfolds: stone legs punch
 // out under it and lift it half a metre, the front disc drops open like a jaw
 // on a glowing visor slit, the lid tips back on a glowing core, and stubby
@@ -1266,15 +1267,13 @@ export const poseTurret = (rig: Rig, pitch: number, recoil: number, m?: EnemyMot
 // of itself: one hand into the crate for a throw, both for the boulder lob.
 
 /** props.ts buildCrate's `s`: asleep, the golem is exactly this box. */
-export const GOLEM_CRATE = 1.15
+export const GOLEM_CRATE = CRATE_S
 /** How high the legs lift the box off the floor, awake (m). */
 export const GOLEM_LIFT = 0.5
 /** Hip bone → sole, at scale 1 (GAIT.golem.L). */
 const GOLEM_LEG = 0.615
 /** The hips sit this far above the box's bottom face (inside it). */
 const GOLEM_HIP_IN = 0.115
-/** The lid: the box's top 4 of 12 rings (its top face and rounded edge, 10 cm). */
-const GOLEM_LID_ROWS = 4
 /** The inside of the box (seen once the lid opens): its trim's wood, in shadow.
  *  Near-black read as a hole in the model, not as a crate's inside. */
 const golemInside = (c: EnemyColors): string => `#${new Color(c.deep).multiplyScalar(0.7).getHexString()}`
@@ -1286,7 +1285,7 @@ const HIDE = 0.001
 export const buildGolem = (c: EnemyColors = BASE_COLORS.golem): Rig => {
   const s = GOLEM_CRATE
   const h = s / 2
-  const cut = rboxSplit(s, s, s, 0.28, GOLEM_LID_ROWS)
+  const cut = bboxSplit(s, s, s, CRATE_BEVEL)
   const b = new RigBuilder()
   b.bone('root', null, [0, 0, 0])
     .bone('body', 'root', [0, h, 0])
@@ -1312,13 +1311,13 @@ export const buildGolem = (c: EnemyColors = BASE_COLORS.golem): Rig => {
   b.part('lid', cut.top, c.main, { p: [0, -cut.y, cut.halfD] })
   for (const x of [-1, 1]) {
     for (const z of [-1, 1]) {
-      b.part('lid', sph(0.2, 10, 8), c.deep, { p: [x * s * 0.42, s * 0.9 - h - cut.y, z * s * 0.42 + cut.halfD] })
+      b.part('lid', crateBumper(), c.deep, { p: [x * s * 0.42, s * 0.9 - h - cut.y, z * s * 0.42 + cut.halfD] })
     }
   }
-  b.part('hatch', ell(s * 0.36, s * 0.36, 0.06), c.deep, { p: [0, s * 0.36, 0] })
-  b.part('hatch', sph(0.09, 8, 6), c.eye, { p: [0, s * 0.36, s * 0.54 - h], glow: true, outline: false })
-  b.part('body', ell(s * 0.36, s * 0.36, 0.06), c.deep, { p: [0, 0, -h] })
-  b.part('body', sph(0.09, 8, 6), c.eye, { p: [0, 0, -s * 0.54], glow: true, outline: false })
+  b.part('hatch', crateDisc(), c.deep, { p: [0, s * 0.36, 0] })
+  b.part('hatch', crateNub(), c.eye, { p: [0, s * 0.36, s * 0.54 - h], glow: true, outline: false })
+  b.part('body', crateDisc(), c.deep, { p: [0, 0, -h], r: [0, Math.PI, 0] })
+  b.part('body', crateNub(), c.eye, { p: [0, 0, -s * 0.54], glow: true, outline: false })
   // ── Inside the box (never outlined: a hull would poke through the crate) ──
   // Behind the jaw: a dark visor band with the glowing slit, both shallower
   // than the closed disc in front of them

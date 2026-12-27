@@ -154,7 +154,7 @@ export const rcone = (rb: number, rt: number, h: number, bevel = 0.04, segs = 16
 export const rbox = (w: number, h: number, d: number, round = 0.35, ws = 16, hs = 12): BufferGeometry =>
   rboxAt(w, h, d, round, sgEven(ws, 8), sgEven(hs, 6))
 
-/** `rbox` at exactly these segment counts (`rboxSplit` indexes its rows). */
+/** `rbox` at exactly these segment counts. */
 const rboxAt = (w: number, h: number, d: number, round: number, ws: number, hs: number): BufferGeometry => {
   // Four sides: their corners must lie on the box's corners, not on the middles
   // of its faces (that drew a diamond); two rows have no side wall at all (a
@@ -175,39 +175,146 @@ const rboxAt = (w: number, h: number, d: number, round: number, ws: number, hs: 
   return stripUv(g)
 }
 
-/**
- * `rbox` cut along one of its latitude rings into two pieces: rows 0..k (the
- * top cap) and rows k..hs (the rest). A superellipsoid ring is flat, so the
- * cut is a clean plane, and both pieces take their positions AND normals from
- * the whole box — put back together they shade pixel-for-pixel like
- * `rbox(w, h, d, round, ws, hs)`, with no line where they meet (normals
- * recomputed per piece would band the toon ramp along the cut). The crate
- * golem's lid is invisible until it opens. `y` is the cut's height, `halfD`
- * the ring's half-depth (where a back hinge goes).
- */
-export const rboxSplit = (
-  w: number, h: number, d: number, round = 0.35, k = 4, ws = 16, hs = 12
-): { top: BufferGeometry; bottom: BufferGeometry; y: number; halfD: number } => {
-  const whole = rboxAt(w, h, d, round, ws, hs)
-  const wp = whole.attributes.position!
-  const wn = whole.attributes.normal!
-  const row = ws + 1
-  // A partial sphere for the index layout; every vertex is then the whole's
-  const piece = (first: number, rows: number): BufferGeometry => {
-    const g = new SphereGeometry(1, ws, rows, 0, Math.PI * 2, (first * Math.PI) / hs, (rows * Math.PI) / hs)
-    const pos = g.attributes.position!
-    const nor = g.attributes.normal!
-    for (let i = 0; i < pos.count; i++) {
-      const src = first * row + i
-      pos.setXYZ(i, wp.getX(src), wp.getY(src), wp.getZ(src))
-      nor.setXYZ(i, wn.getX(src), wn.getY(src), wn.getZ(src))
-    }
-    return stripUv(g)
+/** A bevelled box's corners, three to each (one on every face they join, with
+ *  that face's own normal), and its 44 triangles. */
+const bevelled = (w: number, h: number, d: number, bevel: number): { pos: V3[]; nor: V3[]; tris: V3[] } => {
+  const half = [w / 2, h / 2, d / 2]
+  const b = Math.min(bevel, 0.49 * Math.min(w, h, d))
+  const pos: V3[] = []
+  const nor: V3[] = []
+  const sign = (c: number, a: number): number => (c >> a) & 1 ? 1 : -1
+  for (let c = 0; c < 8; c++) for (let f = 0; f < 3; f++) {
+    pos.push([0, 1, 2].map(a => sign(c, a) * (half[a]! - (a === f ? 0 : b))) as unknown as V3)
+    nor.push([0, 1, 2].map(a => a === f ? sign(c, a) : 0) as unknown as V3)
   }
-  let halfD = 0
-  for (let ix = 0; ix < row; ix++) halfD = Math.max(halfD, Math.abs(wp.getZ(k * row + ix)))
-  const out = { top: piece(0, k), bottom: piece(k, hs - k), y: wp.getY(k * row), halfD }
-  whole.dispose()
+  const tris: V3[] = []
+  // Wound outward: away from the box's middle.
+  const tri = (i: number, j: number, k: number): void => {
+    const [p, q, r] = [pos[i]!, pos[j]!, pos[k]!]
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const
+    const v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]] as const
+    const out = (u[1] * v[2] - u[2] * v[1]) * (p[0] + q[0] + r[0]) + (u[2] * v[0] - u[0] * v[2]) * (p[1] + q[1] + r[1]) + (u[0] * v[1] - u[1] * v[0]) * (p[2] + q[2] + r[2])
+    tris.push(out > 0 ? [i, j, k] : [i, k, j])
+  }
+  const quad = (i: number, j: number, k: number, l: number): void => { tri(i, j, k); tri(i, k, l) }
+  for (let a = 0; a < 3; a++) {
+    const p = (a + 1) % 3
+    const q = (a + 2) % 3
+    for (const s of [0, 1]) {
+      const at = (x: number, y: number): number => ((s << a) | (x << p) | (y << q)) * 3 + a
+      quad(at(0, 0), at(1, 0), at(1, 1), at(0, 1))
+    }
+    // The four edges along this axis
+    for (const x of [0, 1]) for (const y of [0, 1]) {
+      const c0 = (x << p) | (y << q)
+      const c1 = c0 | (1 << a)
+      quad(c0 * 3 + p, c1 * 3 + p, c1 * 3 + q, c0 * 3 + q)
+    }
+  }
+  for (let c = 0; c < 8; c++) tri(c * 3, c * 3 + 1, c * 3 + 2)
+  return { pos, nor, tris }
+}
+
+/** The geometry of some of those triangles, without the corners they leave out. */
+const fromTris = (pos: V3[], nor: V3[], tris: V3[]): BufferGeometry => {
+  const at = new Map<number, number>()
+  const index = tris.flat().map((i) => {
+    if (!at.has(i)) at.set(i, at.size)
+    return at.get(i)!
+  })
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute([...at.keys()].flatMap(i => pos[i]!), 3))
+  g.setAttribute('normal', new Float32BufferAttribute([...at.keys()].flatMap(i => nor[i]!), 3))
+  g.setIndex(index)
+  return g
+}
+
+/**
+ * Bevelled box: six flat faces, a cut along every edge, 44 triangles on every
+ * device (an `rbox` has 352, or 140). The faces shade flat and the cuts blend
+ * between them; its corners are shared, so an ink hull round it has no cracks.
+ */
+export const bbox = (w: number, h: number, d: number, bevel = 0.1): BufferGeometry => {
+  const { pos, nor, tris } = bevelled(w, h, d, bevel)
+  return fromTris(pos, nor, tris)
+}
+
+/** A `bbox` in two along the lower edge of its top cuts, every corner and
+ *  normal the whole one's: closed, no line shows (the crate golem's lid is
+ *  invisible until it opens). `y`: the cut's height, `halfD`: half the depth
+ *  there (where a back hinge goes). */
+export const bboxSplit = (w: number, h: number, d: number, bevel = 0.1): { top: BufferGeometry; bottom: BufferGeometry; y: number; halfD: number } => {
+  const { pos, nor, tris } = bevelled(w, h, d, bevel)
+  const y = h / 2 - Math.min(bevel, 0.49 * Math.min(w, h, d))
+  const up = (k: V3): boolean => k.every(i => pos[i]![1] > y - 1e-6)
+  return { top: fromTris(pos, nor, tris.filter(up)), bottom: fromTris(pos, nor, tris.filter(k => !up(k))), y, halfD: d / 2 }
+}
+
+/** Bevelled drum along Y: flat ends, one cut round each rim (`segs` × 8 − 4
+ *  triangles, the same on every device). */
+export const bcyl = (r: number, h: number, bevel = 0.05, segs = 14): BufferGeometry => {
+  const b = Math.min(bevel, r * 0.9, h * 0.49)
+  const rings: Array<[number, number, number]> = [[r - b, -h / 2, -1], [r, -h / 2 + b, 0], [r, h / 2 - b, 0], [r - b, h / 2, 1]]
+  const pos: V3[] = []
+  const nor: V3[] = []
+  for (const [q, y, up] of rings) for (let s = 0; s < segs; s++) {
+    const a = (s / segs) * Math.PI * 2
+    pos.push([Math.sin(a) * q, y, Math.cos(a) * q])
+    nor.push(up ? [0, up, 0] : [Math.sin(a), 0, Math.cos(a)])
+  }
+  const tris: V3[] = []
+  for (let k = 0; k < 3; k++) for (let s = 0; s < segs; s++) {
+    const n = (s + 1) % segs
+    const [i, j, u, v] = [k * segs + s, k * segs + n, (k + 1) * segs + s, (k + 1) * segs + n]
+    tris.push([i, j, v], [i, v, u])
+  }
+  for (let s = 1; s < segs - 1; s++) tris.push([0, s + 1, s], [3 * segs, 3 * segs + s, 3 * segs + s + 1])
+  return fromTris(pos, nor, tris)
+}
+
+/**
+ * Bevelled disc on a surface at z = 0, facing +z, `t` proud of it. Its rim
+ * stands a hair off the surface and its back closes on the rim's own corners:
+ * the ink hull's back is then a ring round the disc, in front of the surface
+ * (`segs` × 4 − 4 triangles).
+ */
+export const bdisc = (r: number, t: number, bevel = 0.06, segs = 14): BufferGeometry => {
+  const off = 0.012
+  const pos: V3[] = []
+  const nor: V3[] = []
+  for (const [q, z] of [[r - bevel, t], [r, off]] as const) for (let k = 0; k < segs; k++) {
+    const a = (k / segs) * Math.PI * 2
+    pos.push([Math.cos(a) * q, Math.sin(a) * q, z])
+    nor.push(z === t ? [0, 0, 1] : [Math.cos(a), Math.sin(a), 0])
+  }
+  const tris: V3[] = []
+  for (let k = 0; k < segs; k++) {
+    const n = (k + 1) % segs
+    tris.push([segs + k, segs + n, n], [segs + k, n, k])
+  }
+  for (let k = 1; k < segs - 1; k++) tris.push([0, k, k + 1], [segs, segs + k + 1, segs + k])
+  return fromTris(pos, nor, tris)
+}
+
+/** Four-sided post along Y without its ends (both sit in something): 8
+ *  triangles. */
+export const openPost = (w: number, h: number, d: number): BufferGeometry =>
+  stripUv(new CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, h, 4, 1, true).rotateY(Math.PI / 4).scale(w, 1, d))
+
+/** A geometry's index without the faces that look (nearly) straight up:
+ *  for things only ever seen from below. */
+export const withoutTops = (g: BufferGeometry, from = 0, count = g.index!.count): number[] => {
+  const idx = g.index!
+  const pos = g.attributes.position!
+  const [p, q, r] = [new Vector3(), new Vector3(), new Vector3()]
+  const out: number[] = []
+  for (let i = from; i < from + count; i += 3) {
+    const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]
+    p.fromBufferAttribute(pos, a)
+    q.fromBufferAttribute(pos, b).sub(p)
+    r.fromBufferAttribute(pos, c).sub(p)
+    if (q.cross(r).normalize().y < 0.9) out.push(a, b, c)
+  }
   return out
 }
 

@@ -159,11 +159,14 @@ describe('the Steel Hound\'s room (#237)', () => {
     const at = tops[0]!
     const took = (how: 'block' | 'slide' | 'parry'): string[] => {
       hits.length = 0
-      tick(9, () => {
+      // Until a pounce came and is over: which attack he picks is dice, and nine
+      // seconds of breath and lunges said nothing about the parry (2026-12-27)
+      const pounced = (): boolean => hits.some(h => h.attack === 'pounce') && !e.leap
+      for (let s = 0; s < 60 && !pounced(); s++) tick(1, () => {
         put(at.x, at.z)
         m.player.yaw = Math.atan2(-(e.x - at.x), -(e.z - at.z))
         const u = e.leap && e.attack === 'pounce' ? e.leap.t / e.leap.dur : 0
-        const held = how === 'block' || (how === 'parry' && u > 0.72)
+        const held = how === 'block' || (how === 'parry' && u > 0.5) // from close by he bites on the way, not only as he lands
         if (held && !input.blockHeld) input.blockPressed = true
         input.blockHeld = held
         if (how === 'slide' && u > 0.2) { m.combat.iframes = 0.2; m.combat.slideT = 0.2 }
@@ -178,6 +181,7 @@ describe('the Steel Hound\'s room (#237)', () => {
     const pa = took('parry')
     expect(b.length).toBeGreaterThan(0)
     expect(new Set(b).has('hit')).toBe(false)
+    expect(sl.length).toBeGreaterThan(0)
     expect(sl.includes('hit')).toBe(false)
     expect(pa.includes('parry')).toBe(true)
     let low = -1
