@@ -1,4 +1,5 @@
 import { STAT_COLUMNS, type FightRow } from './fightRow'
+import { SAMPLE_COLUMNS, type FightSample } from './fightSample'
 export { STAT_COLUMNS, type FightRow } from './fightRow'
 
 /** Pure: the CSV and what the numbers say about the player (`/fight-analysis`). */
@@ -26,21 +27,23 @@ const splitLine = (line: string): string[] => {
   return out
 }
 
-/** Read by the head line's names, so an older file still loads. */
-export const parseCsv = (text: string): FightRow[] => {
+/** Read by the head line's names, so an older file still loads. `none`: what an empty number is. */
+const parse = (text: string, columns: ReadonlyArray<readonly [string, 'text' | 'num']>, none: 0 | ''): Array<Record<string, string | number>> => {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim())
   const head = lines.length ? splitLine(lines[0]!) : []
   return lines.slice(1).map(l => {
     const v = splitLine(l)
     const row: Record<string, string | number> = {}
-    for (const [k, kind] of STAT_COLUMNS) {
+    for (const [k, kind] of columns) {
       const at = head.indexOf(k)
       const raw = at < 0 ? '' : v[at] ?? ''
-      row[k] = kind === 'num' ? Number(raw) || 0 : raw
+      row[k] = kind !== 'num' ? raw : raw === '' ? none : Number(raw) || 0
     }
-    return row as unknown as FightRow
+    return row
   }).filter(r => r.boss && r.started_at)
 }
+export const parseCsv = (text: string): FightRow[] => parse(text, STAT_COLUMNS, 0) as unknown as FightRow[]
+export const parseSamples = (text: string): FightSample[] => parse(text, SAMPLE_COLUMNS, '') as unknown as FightSample[]
 
 // ─── Skilled or not ──────────────────────────────────────────────────────────
 

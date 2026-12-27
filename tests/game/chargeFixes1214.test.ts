@@ -176,13 +176,28 @@ describe('the Scrapper\'s two little clones', () => {
     boss.offstage = false
     const m = Object.assign(Object.create(Mission.prototype) as Record<string, unknown>, {
       map, nav, enemies, player: { x: cx, y: 0, z: cz + 6 }, time: 0,
-      boss, bossStarted: true, bossRoom: room, scraplingsOut: false,
+      boss, bossStarted: true, bossRoom: room, scraplingPairs: 0,
       setup: { enemyLevel: 1 },
       fx: { sparks: noop, flash: noop }, sfx: noop,
       addEnemy: (e: Enemy) => { enemies.push(e) }
     }) as unknown as Spit
     return { m, enemies, boss }
   }
+
+  it('two more under half its health, once', () => {
+    const { m, enemies, boss } = rig('engage')
+    for (let k = 0; k < 3; k++) m.stepScraplings()
+    expect(enemies.length).toBe(2)
+    boss.phase2 = true
+    boss.state = 'act'
+    boss.attack = 'roar'
+    for (let k = 0; k < 3; k++) m.stepScraplings()
+    expect(enemies.map(e => e.kind)).toEqual(Array(4).fill('scrapling'))
+    for (const e of enemies.slice(2)) {
+      expect(e.attack).toBe('hop')
+      expect(roomAt(map, e.tx, e.tz)).toBe(room.id)
+    }
+  })
 
   it('none during its entrance; two, once, the moment it fights, hopping out toward Flux', () => {
     const a = rig('idle')

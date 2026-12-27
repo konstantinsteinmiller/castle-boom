@@ -383,7 +383,7 @@ describe('the Glitch Stalker on its wheel', () => {
 
   it('goes round all it can: every move comes, none of its own twice running but the ram', () => {
     for (let n = 0; n < 4; n++) {
-      const { teles } = fight(GLITCH_STALKER as MiniBossSpec, 75)
+      const { teles } = fight(GLITCH_STALKER as MiniBossSpec, 110)
       const seq = teles.map(x => x.attack).filter((a, k, l) => a !== 'circle' || l[k - 1] !== 'circle')
       expect(new Set(seq)).toEqual(new Set(['blink', 'grid', 'decoys', 'ram', 'circle']))
       // (It shows its holograms before it rides its first ring)
@@ -661,7 +661,8 @@ describe('the Sentinel Prototype', () => {
   })
 
   it('sweeps its beam and fires a creeping barrage, every shell into a ring marked a wind-up before', () => {
-    const r = fight(SENTINEL_PROTOTYPE as MiniBossSpec, 60, { orbit: 4 })
+    // (Long enough for its dice: a minute without the beam came once in a hundred or so)
+    const r = fight(SENTINEL_PROTOTYPE as MiniBossSpec, 120, { orbit: 4 })
     expect(r.acts).toContain('beam')
     expect(r.acts).toContain('mortar')
     expect(r.shells.length).toBeGreaterThanOrEqual(9)

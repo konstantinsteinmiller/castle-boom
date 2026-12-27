@@ -934,8 +934,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private optionalUp = false
   /** The Store room's floor lift (`sim/chestLift.ts`): its Bulwark rides it up. */
   private chestLift: ChestLift | null = null
-  /** The Scrapper's two clones are out (`stepScraplings`). */
-  private scraplingsOut = false
+  /** How many pairs of clones the Scrapper has sent out (`stepScraplings`). */
+  private scraplingPairs = 0
   /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
    *  since 2.6.4, medium ones too since 2026-12-21. */
   private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
@@ -1299,7 +1299,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       y: sy, py: sy, vy: 0, ground: true, ladder: -1, plat: -1, air: 0, safeY: sy, mantle: 0, mx: 0, mz: 0
     }
 
-    this.foresight = new Foresight(profile.world.skill, { gentle: !!setup.tutorial })
+    this.foresight = new Foresight(profile.world.skill, { lessons: !!setup.tutorial, first: !profile.world.tutorialDone })
     this.markers.watched = this.player
     this.markers.onEscaped = (by) => { if (!markerDead(by as Enemy)) this.foresight?.dodged(by as Enemy) }
 
@@ -3028,13 +3028,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    * The Scrapper opens its fight with two little clones of itself (owner,
    * 2026-12-21): the moment its entrance is over it spits them out of its
    * chest, one to each side, a step toward Flux; they hop down and run at him
-   * (`enemies.ts` 'scrapling'). They fall apart when it does.
+   * (`enemies.ts` 'scrapling'). Under half its health, as it roars, two more
+   * come out (owner, 2026-12-27). They all fall apart when it does.
    */
   private stepScraplings(): void {
     const b = this.boss
-    if (this.scraplingsOut || !b || b.bossId !== 'scrapper' || !this.bossStarted) return
+    if (!b || this.scraplingPairs >= (b.phase2 ? 2 : 1) || b.bossId !== 'scrapper' || !this.bossStarted) return
     if (b.state === 'idle' || b.state === 'alert' || b.state === 'dead' || b.offstage) return
-    this.scraplingsOut = true
+    this.scraplingPairs++
     const room = this.bossRoom
     const p = this.player
     const a = Math.atan2(p.x - b.x, p.z - b.z)

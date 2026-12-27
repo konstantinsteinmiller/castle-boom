@@ -675,7 +675,7 @@ export const BURROW_WYRM: MiniBossSpec<WyrmMem> = {
   reach: WYRM_REACH,
   def: {
     kind: 'miniboss', hp: 525, dmg: 17, speed: 3.6, radius: 1.0, hitR: 1.25, aimY: 1.3, fly: 0,
-    aggro: 30, range: [4.5, 7], xp: 175, bolts: [28, 42], cooldown: 1.5, tele: SPIT_TELE, unblockable: false, armor: 1,
+    aggro: 30, range: [4.5, 7], xp: 175, bolts: [28, 42], cooldown: 1.125, tele: SPIT_TELE, unblockable: false, armor: 1,
     // Its head: the glowing maw and the eyes over the drill (seen from anywhere).
     weak: { part: 'head', up: HEAD_R + REAR_H, fwd: 0.45, side: 0, r: 0.42 },
     color: WYRM_COLORS.seam

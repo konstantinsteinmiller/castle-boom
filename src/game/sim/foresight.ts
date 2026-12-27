@@ -2,7 +2,7 @@ import type { Enemy, World } from './world'
 import { hasLineOfSight, isSolidAt } from '../world/nav'
 import { HARMLESS } from './rush'
 import { PLAYER_R } from './constants'
-import { LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, type Answer } from './skill'
+import { LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, type Answer } from './skill'
 
 /**
  * ─── What the machines know about the player ─────────────────────────────────
@@ -80,8 +80,11 @@ const _spot: Spot = { x: 0, z: 0 }
 
 export class Foresight {
   readonly meter: SkillMeter
-  /** The first mission: nobody is paced up, led or read there, only eased. */
-  private readonly gentle: boolean
+  /** The mission with the lessons: a lesson's machine must aim at him, so nobody
+   *  leads, learns or closes in there. Pauses and speeds follow him all the same. */
+  private readonly lessons: boolean
+  /** …and he has never finished it: that goes for its boss too. */
+  private readonly first: boolean
   private vx = 0
   private vz = 0
   private lastX = NaN
@@ -99,20 +102,32 @@ export class Foresight {
   /** A boss's attacks: how he fared (0 dodged … 1 hit) and how often it came. */
   private readonly fared = new Map<string, { n: number; bad: number }>()
 
-  constructor(saved?: unknown, opts: { gentle?: boolean } = {}) {
+  constructor(saved?: unknown, opts: { lessons?: boolean; first?: boolean } = {}) {
     this.meter = new SkillMeter(saved)
-    this.gentle = !!opts.gentle
+    this.lessons = !!opts.lessons
+    this.first = !!opts.first
     const none = (): Habit => ({ w: 0, side: 0, back: 0 })
     this.habits = { left: none(), right: none(), away: none(), in: none(), stay: none() }
   }
 
   /** The score the machines go by. */
   get skill(): number {
-    return this.gentle ? Math.min(SKILL_START, this.meter.score) : this.meter.score
+    return this.meter.score
+  }
+
+  /** Bosses (or the machines) may aim ahead, learn his ways and close in here. */
+  private reads(boss: boolean): boolean {
+    return !this.lessons || (boss && !this.first)
   }
 
   get learned(): boolean {
     return learns(this.skill)
+  }
+
+  /** For the fight log (`dev/fightLog.ts`): what a boss (or a machine) does with it now. */
+  knows(boss: boolean): { leads: boolean; learns: boolean } {
+    const r = this.reads(boss)
+    return { leads: r && leadShare(this.skill) > 0, learns: r && this.learned }
   }
 
   // ─── Pace ──────────────────────────────────────────────────────────────────
@@ -133,7 +148,7 @@ export class Foresight {
 
   /** How long a mini-boss winds up, where it is `s` as built. */
   warn(s: number): number {
-    return this.gentle ? s : Math.max(Math.min(s, WARN_LEAST), s * warnMul(this.skill))
+    return this.lessons ? s : Math.max(Math.min(s, WARN_LEAST), s * warnMul(this.skill))
   }
 
   // ─── What he does ──────────────────────────────────────────────────────────
@@ -166,7 +181,7 @@ export class Foresight {
     this.tuned = score
     const pause = pauseMul(score)
     const speed = speedMul(score)
-    const band = bandMul(score)
+    const band = this.reads(true) ? bandMul(score) : 1
     let fought = false
     for (const e of w.enemies) {
       if (e.state === 'dead') continue
@@ -197,7 +212,7 @@ export class Foresight {
       s.due = d < NEAR ? this.now + e.teleDur + SETTLE : -1
       s.hurt = false
       // The enemy's own length (a mark's or a boss's is settled where it is laid)
-      if (!e.boss && !e.challenge && !MARKED.has(e.attack) && this.learned) e.teleDur *= this.hold()
+      if (!e.boss && !e.challenge && !MARKED.has(e.attack) && this.reads(false) && this.learned) e.teleDur *= this.hold()
     }
     if (slides && winding && d < NEAR) this.slideAt(e.st / Math.max(0.1, e.teleDur))
     // A blow he stood in reach of came to nothing
@@ -254,7 +269,7 @@ export class Foresight {
 
   /** A wind-up's length for one who slides at the same beat every time (×). */
   hold(): number {
-    if (!this.learned || this.timing.n < HABIT_MIN || this.timing.dev > 0.22) return 1
+    if (!this.reads(true) || !this.learned || this.timing.n < HABIT_MIN || this.timing.dev > 0.22) return 1
     return HOLD[0] + Math.random() * (HOLD[1] - HOLD[0])
   }
 
@@ -268,7 +283,7 @@ export class Foresight {
   /** Which of a boss's attacks comes next: any, or rather what he handles worst. */
   pick(pool: readonly string[]): string {
     const roll = Math.random()
-    if (!this.learned) return pool[Math.floor(roll * pool.length)]!
+    if (!this.reads(true) || !this.learned) return pool[Math.floor(roll * pool.length)]!
     const weight = (a: string): number => {
       const f = this.fared.get(a)
       return !f ? 1 : 0.6 + 1.8 * f.bad
@@ -317,7 +332,7 @@ export class Foresight {
   spot(w: World, e: Enemy, after: number, steady: boolean): Spot {
     const p = w.player
     const share = leadShare(this.skill)
-    if (share <= 0) return p
+    if (share <= 0 || !this.reads(!!e.boss)) return p
     const t = Math.min(LEAD_S, Math.max(0, after))
     let mx = this.vx * share
     let mz = this.vz * share
@@ -349,8 +364,11 @@ export class Foresight {
   /** For the readout. */
   describe(): string {
     const s = this.skill
+    const reads = this.reads(true)
+    const pace = `skill ${Math.round(s)} · pause ×${pauseMul(s).toFixed(2)} · speed ×${speedMul(s).toFixed(2)}`
+    if (!reads) return s > LEAD_ABOVE ? `${pace} · first mission: no leading` : pace
     const u = this.learned ? this.usual() : null
-    return `skill ${Math.round(this.meter.score)} · pause ×${pauseMul(s).toFixed(2)} · speed ×${speedMul(s).toFixed(2)}${bandMul(s) < 1 ? ` · distance ×${bandMul(s).toFixed(2)}` : ''}${leadShare(s) > 0 ? ' · leads' : ''}${s > LEARN_ABOVE ? ` · learns${u ? ` (${u.which})` : ''}` : ''}`
+    return `${pace}${bandMul(s) < 1 ? ` · distance ×${bandMul(s).toFixed(2)}` : ''}${leadShare(s) > 0 ? ' · leads' : ''}${s > LEARN_ABOVE ? ` · learns${u ? ` (${u.which})` : ''}` : ''}`
   }
 }
 

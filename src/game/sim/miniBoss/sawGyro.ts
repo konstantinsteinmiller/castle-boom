@@ -674,7 +674,7 @@ export const SAW_GYRO: MiniBossSpec<GyroMem> = {
   reach: GYRO_REACH,
   def: {
     kind: 'miniboss', hp: 590, dmg: 18, speed: 3, radius: 1.2, hitR: 1.3, aimY: 1.0, fly: 0,
-    aggro: 30, range: [4.5, 7.5], xp: 175, bolts: [26, 40], cooldown: 1.5, tele: RICO_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [4.5, 7.5], xp: 175, bolts: [26, 40], cooldown: 1.125, tele: RICO_TELE, unblockable: true, armor: 1,
     // The gyro core on its crown.
     weak: { part: 'core', up: GYRO_CORE_Y * GYRO_SCALE, fwd: 0, side: 0, r: 0.4 },
     color: GYRO_COLORS.hot

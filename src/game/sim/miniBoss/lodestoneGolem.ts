@@ -540,7 +540,7 @@ export const LODESTONE_GOLEM: MiniBossSpec<LodeMem> = {
   reach: LODE_REACH,
   def: {
     kind: 'miniboss', hp: 504, dmg: 17, speed: 2.2, radius: 1.15, hitR: 1.35, aimY: 1.6, fly: 0,
-    aggro: 30, range: [3.5, 6.5], xp: 165, bolts: [26, 40], cooldown: 1.6, tele: PULL_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [3.5, 6.5], xp: 165, bolts: [26, 40], cooldown: 1.2, tele: PULL_TELE, unblockable: true, armor: 1,
     // Its core, in the socket on its back.
     weak: { part: 'back', up: 1.21 * LODE_SCALE, fwd: -0.55 * LODE_SCALE, side: 0, r: 0.3 },
     color: LODE_COLORS.south

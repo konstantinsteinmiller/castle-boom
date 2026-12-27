@@ -104,12 +104,15 @@
               tr
                 th(v-for="c in COLS" :key="c.id" :class="{ text: c.id === 'boss' }" :aria-sort="sort === c.id ? (down ? 'descending' : 'ascending') : 'none'")
                   button.sort(type="button" @click="by(c.id)") {{ c.name }}{{ sort === c.id ? (down ? ' ▼' : ' ▲') : '' }}
+                th Boss stats
             tbody
               template(v-for="r in sorted" :key="r.started_at + r.boss")
                 tr(:class="{ on: open === r }" @click="open = open === r ? null : r")
                   td(v-for="c in COLS" :key="c.id" :class="[c.id === 'result' ? r.result : '', { text: c.id === 'boss' }]") {{ c.show(r) }}
+                  td
+                    button.small(type="button" :aria-label="`${title(r.boss)}: its stats in the fight of ${when(r)}`" @click.stop="layer = r") {{ sampled(r).length ? 'open' : 'open (base)' }}
                 tr.more(v-if="open === r")
-                  td(:colspan="COLS.length")
+                  td(:colspan="COLS.length + 1")
                     div.detail
                       div.parts
                         div.part(v-for="p in view(r).parts" :key="p.id")
@@ -125,6 +128,8 @@
                         template(v-for="[k, v] in details(r)" :key="k")
                           dt {{ k }}
                           dd {{ v }}
+
+      FightBossLayer(v-if="layer" :key="layer.started_at + layer.boss" :row="layer" :samples="sampled(layer)" :name="title(layer.boss)" :when="when(layer)" @close="layer = null")
 
       section.notes
         h2 How it is counted
@@ -144,10 +149,12 @@
  * `tests/boss-fights.csv` (written by `game/dev/fightLog.ts` through the dev
  * server's `tools/fights/plugin.mjs`). Plain strings: never in a build.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { FIGHTS_URL, sendFights } from '@/game/dev/fightFile'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { FIGHTS_URL, SAMPLES_URL, sendFights } from '@/game/dev/fightFile'
+import { samplesOf, type FightSample } from '@/game/dev/fightSample'
+import FightBossLayer from './FightBossLayer.vue'
 import {
-  SKILLED_AT, VERDICT_MIN, attacksOf, counts, evaluate, judge, parseCsv, tierOf, type FightRow, type PartId, type Verdict
+  SKILLED_AT, VERDICT_MIN, attacksOf, counts, evaluate, judge, parseCsv, parseSamples, tierOf, type FightRow, type PartId, type Verdict
 } from '@/game/dev/fightStats'
 
 const rows = ref<FightRow[]>([])
@@ -157,6 +164,10 @@ const boss = ref('')
 const result = ref('')
 const cheats = ref(false)
 const open = ref<FightRow | null>(null)
+/** The fight whose boss stats are open, and every boss sample there is. */
+const layer = shallowRef<FightRow | null>(null)
+const samples = shallowRef<FightSample[]>([])
+const sampled = (r: FightRow): FightSample[] => samplesOf(samples.value, r)
 
 const load = async (): Promise<void> => {
   error.value = ''
@@ -164,6 +175,8 @@ const load = async (): Promise<void> => {
     const waiting = await sendFights()
     const res = await fetch(FIGHTS_URL)
     if (!res.ok || res.headers.get('X-Fights') !== '1') throw new Error('This server does not know the fight file yet: restart it (pnpm dev).')
+    const more = await fetch(SAMPLES_URL)
+    samples.value = more.ok && more.headers.get('X-Fights') === '1' ? parseSamples(await more.text()) : []
     rows.value = parseCsv(await res.text()).map(r => Object.freeze(r))
     open.value = null
     if (waiting) error.value = `${waiting} fights still wait in this browser: the server did not take them.`
@@ -489,6 +502,8 @@ dd
   background: none
   color: inherit
   font-weight: 600
+.small
+  padding: 2px 10px
 .notes
   color: #d9cbc0
   ul

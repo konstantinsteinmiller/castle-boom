@@ -25,7 +25,7 @@ const stubs = (): unknown => new Proxy({}, { get: () => () => {} })
 const saved = (score: number): number[] => [score, score, score, score]
 const MID = 20 * CELL
 
-const world = (score: number | null, gentle = false) => {
+const world = (score: number | null, opts: { lessons?: boolean; first?: boolean } = {}) => {
   const cell = new Uint8Array(N * N).fill(1)
   const map = { w: N, h: N, cell, pillars: [], room: new Int16Array(N * N), navBlock: new Uint8Array(N * N), rooms: [ROOM] } as unknown as MapData
   const noop = (): void => {}
@@ -39,7 +39,7 @@ const world = (score: number | null, gentle = false) => {
     enemies: [] as Enemy[], fx: stubs(), markers, shocks: stubs(),
     fireEnemyShot: (_e: Enemy, _x: number, _y: number, _z: number, dx: number, _dy: number, dz: number) => { shots.push(Math.atan2(dx, dz)) },
     lobShell: noop, spawnWave: noop, spawnRing: noop, fireOrb: noop, hitPlayer: () => 'miss', shake: noop, sfx: noop,
-    foresight: score === null ? undefined : new Foresight(saved(score), { gentle })
+    foresight: score === null ? undefined : new Foresight(saved(score), opts)
   } as unknown as World & { foresight: Foresight }
   markers.onEscaped = by => w.foresight?.dodged(by as Enemy)
   const step = (vx = 0, vz = 0, n = 1): void => {
@@ -139,11 +139,24 @@ describe('pace', () => {
     expect(run(5) / run(50)).toBeLessThan(0.95)
   })
 
-  it('the first mission is only ever eased', () => {
-    const { w } = world(95, true)
-    expect(w.foresight.skill).toBe(50)
-    expect(w.foresight.warn(1)).toBe(1)
-    expect(world(20, true).w.foresight.skill).toBe(20)
+  it('the first mission follows the pace, but nobody leads, learns or closes in; on a replay its boss does', () => {
+    for (const first of [true, false]) {
+      const { w, step } = world(95, { lessons: true, first })
+      const e = foe(w, 'brute', 0, -9)
+      const b = createBoss('scrapper', 3, w.player.x, w.player.z - 9, 0)
+      const built = { ...b.def }
+      step(4, 0, 40)
+      w.foresight.step({ time: 1, player: w.player, combat: w.combat, enemies: [b] }, DT, true)
+      expect(e.def.speed).toBeCloseTo(ENEMIES.brute.speed * 1.2)
+      expect(b.def.cooldown).toBeCloseTo(built.cooldown * 0.8)
+      expect(b.def.speed).toBeCloseTo(built.speed * 1.2)
+      // The lessons' machines aim at him, always
+      expect(aimAt(w, e, 1)).toBe(w.player)
+      step(4, 0, 40)
+      expect(aimAt(w, b, 1) === w.player).toBe(first)
+      expect(closer(b)).toBeCloseTo(first ? 1 : 0.7)
+      expect(w.foresight.describe()).toContain(first ? 'pause ×0.80 · speed ×1.20 · first mission' : '· leads')
+    }
   })
 })
 

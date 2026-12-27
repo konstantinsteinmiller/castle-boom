@@ -120,7 +120,7 @@ const T_ASSEMBLE = 9.2
 const DROP_EVERY = 0.8
 const DROP_S = 0.5
 /** Fight timing. */
-const ARM_EVERY = 2.2
+const ARM_EVERY = 1.65
 /** The arm draws back this long before it fires (inside ARM_EVERY). */
 const ARM_TELL = 0.7
 /** An arm's recoil after it fires (#183): up in a few frames, past its rest
@@ -135,17 +135,17 @@ export const armKickAt = (t: number): number => {
   const w = t < 0.35 ? 1 : 1 - ((t - 0.35) / 0.25) * ((t - 0.35) / 0.25) * (3 - 2 * ((t - 0.35) / 0.25))
   return rise * Math.exp(-u * 6) * Math.cos(u * 9) * w
 }
-const STOMP_EVERY = 3.0
+const STOMP_EVERY = 2.25
 /** The crouch and the hop before a stomp lands (inside STOMP_EVERY), and
  *  the hop's height. */
 const STOMP_TELL = 0.8
 const STOMP_HOP = 0.9
-const LASER_EVERY = 4.2
+const LASER_EVERY = 3.15
 const LASER_TELL = 1.0
 const LASER_SWEEP = 1.3
-const PRISM_EVERY = 9
+const PRISM_EVERY = 6.75
 const PRISM_CHARGE = 1.5
-const BODY_EVERY = 2.0
+const BODY_EVERY = 1.5
 /** The lens takes the next attack's colour this long before it comes. */
 const BODY_TELL = 0.7
 const DEATH_S = 2.4

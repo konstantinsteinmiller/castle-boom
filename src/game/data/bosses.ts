@@ -53,7 +53,7 @@ const base = (o: Partial<BossDef> & Pick<BossDef, 'id' | 'hp' | 'dmg' | 'element
   range: [5, 9],
   xp: 260,
   bolts: [60, 90],
-  cooldown: 1.3,
+  cooldown: 0.975,
   tele: 0.8,
   unblockable: false,
   armor: 1,

@@ -22,7 +22,9 @@ vi.mock('@/game/state/profile', async (orig) => ({ ...(await orig<typeof import(
 
 import { FightLog, localIso, type FightWorld } from '@/game/dev/fightLog'
 import { fightHook } from '@/game/dev/hook'
-import { SKILLED_AT, STAT_COLUMNS, counts, csvHead, evaluate, judge, parseCsv, toCsv, type FightRow } from '@/game/dev/fightStats'
+import { SKILLED_AT, STAT_COLUMNS, counts, csvHead, evaluate, judge, parseCsv, parseSamples, toCsv, type FightRow } from '@/game/dev/fightStats'
+import { SAMPLE_COLUMNS, SAMPLE_S, samplesOf, type FightSample } from '@/game/dev/fightSample'
+import { Foresight } from '@/game/sim/foresight'
 import { baseStats, chargeMul } from '@/game/sim/stats'
 import { hud } from '@/game/state/hud'
 import { flow } from '@/game/flow'
@@ -41,8 +43,9 @@ const ctx: unknown = new Proxy(function () {}, {
 
 const DT = 1 / 60
 type Foe = { state: string; attack: string; hp: number; maxHp: number; awake: boolean; bossId: string; kind: string; boss: boolean }
+const STATS = { def: { speed: 3, cooldown: 1, range: [5, 9], armor: 1 }, x: 6, z: 0, cd: 0, dmg: 14, phase2: false, teleDur: 0.8, room: 1 }
 const world = (): { w: FightWorld; e: Foe } => {
-  const e: Foe = { state: 'alert', attack: '', hp: 1000, maxHp: 1000, awake: true, bossId: 'scrapper', kind: 'boss', boss: true }
+  const e: Foe = { state: 'alert', attack: '', hp: 1000, maxHp: 1000, awake: true, bossId: 'scrapper', kind: 'boss', boss: true, ...STATS }
   const w = {
     setup: { sector: 'scrapyard', enemyLevel: 2 }, boss: e, enemies: [e], combat: { hp: 100, maxHp: 100, dead: false, iframes: 0 },
     stats: baseStats(), input: { device: 'mouse' }, finale: null
@@ -50,10 +53,11 @@ const world = (): { w: FightWorld; e: Foe } => {
   return { w, e }
 }
 let rows: FightRow[] = []
-const make = (): FightLog => new FightLog(r => rows.push(r), () => new Date(2026, 11, 27, 16, 5, 9))
+let samples: FightSample[] = []
+const make = (): FightLog => new FightLog((r, s) => { rows.push(r); samples.push(...s) }, () => new Date(2026, 11, 27, 16, 5, 9))
 const run = (l: FightLog, w: FightWorld, s: number): void => { for (let t = 0; t < s - 1e-6; t += DT) l.step(w, DT) }
 
-beforeEach(() => { rows = []; localStorage.clear(); hud.phase = 'play'; flow.modal = '' })
+beforeEach(() => { rows = []; samples = []; localStorage.clear(); hud.phase = 'play'; flow.modal = '' })
 afterEach(() => { fightHook.log = null })
 
 /** One attack: wound up, struck (`meanwhile`), over. */
@@ -159,6 +163,82 @@ const row = (o: Partial<FightRow> = {}): FightRow => ({
   downs: 0, gels: 0, boss_max_hp: 1800, boss_hp_start: 1, boss_hp_end: 0, player_level: 2, player_max_hp: 100, possible_dps: 38, device: 'mouse', cheats: 'no', version: '1', ...o
 })
 
+describe('the boss, sampled', () => {
+  const fight = (): { w: FightWorld; e: Foe; l: FightLog } => {
+    const { w, e } = world()
+    Object.assign(w, { player: { x: 0, z: 0 } })
+    e.state = 'engage'
+    return { w, e, l: make() }
+  }
+  const fall = (l: FightLog, w: FightWorld, e: Foe): void => { e.hp = 0; e.state = 'dead'; run(l, w, DT) }
+
+  it('at the start, every five seconds of play, at half health and at the end', () => {
+    const { w, e, l } = fight()
+    run(l, w, 12)
+    flow.modal = 'defeat' as typeof flow.modal
+    run(l, w, 20)
+    flow.modal = ''
+    e.hp = 450
+    Object.assign(e, { phase2: true })
+    run(l, w, 1)
+    fall(l, w, e)
+    expect(samples.map(s => s.at)).toEqual(['start', 'beat', 'beat', 'half', 'end'])
+    expect(samples.map(s => Math.round(s.t_s))).toEqual([0, SAMPLE_S, 2 * SAMPLE_S, 12, 13])
+    expect(samples.map(s => s.phase)).toEqual([1, 1, 1, 2, 2])
+    expect(samples.map(s => s.boss_hp)).toEqual([1000, 1000, 1000, 450, 0])
+    expect(samplesOf(samples, rows[0]!)).toHaveLength(5)
+    expect(samples.reduce((n, s) => n + s.damage_dealt, 0)).toBe(rows[0]!.damage_dealt)
+  })
+
+  it('its pace, reach and aim are those of the live score', () => {
+    const { w, e, l } = fight()
+    const fs = new Foresight([95, 95, 95, 95])
+    Object.assign(w, { foresight: fs })
+    Object.assign(e, { pace: { speed: 3, cooldown: 1, pause: 0.8, band: 0.7 }, def: { speed: 3.6, cooldown: 0.8, range: [5, 9], armor: 1 } })
+    run(l, w, 1)
+    strike(l, w, e)
+    Object.assign(e, { cd: 0.72 })
+    run(l, w, 3)
+    fall(l, w, e)
+    expect(samples[1]).toMatchObject({
+      skill: 95, pause_base_s: 1, pause_mul: 0.8, pause_s: 0.8, speed_base: 3, speed_mul: 1.2, speed: 3.6, last_pause_s: 0.72, warning_s: 0.8,
+      keeps_from: 3.5, keeps_to: 6.3, distance_mul: 0.7, distance: 6, damage: 14, leads: 'yes', learns: 'yes', attack: 'charge', attacks: 1
+    })
+  })
+
+  it('the Grand Master has no body of its own to read: its health and pace all the same', () => {
+    const { w } = world()
+    const parts = [{ hp: 500, max: 500 }, { hp: 500, max: 500 }]
+    Object.assign(w, { boss: { dmg: 40 }, enemies: [], finale: { state: 'fight', parts }, foresight: new Foresight([95, 95, 95, 95]) })
+    const l = make()
+    run(l, w, 6)
+    parts[0]!.hp = 0
+    parts[1]!.hp = 0
+    ;(w.finale as { state: string }).state = 'dying'
+    run(l, w, DT)
+    expect(samples[1]).toMatchObject({ boss: 'grandMaster', boss_hp: 1000, damage: 40, pause_mul: 0.8, pause_s: '', speed: '', keeps_from: '', distance: '', leads: 'yes' })
+    expect(samples[samples.length - 1]).toMatchObject({ at: 'end', boss_hp: 0, phase: 2 })
+  })
+
+  it('reads back what the server wrote, unknown numbers as unknown', () => {
+    const { w, e, l } = fight()
+    run(l, w, 6)
+    fall(l, w, e)
+    const dir = mkdtempSync(join(tmpdir(), 'fights-'))
+    try {
+      const file = join(dir, 's.csv')
+      appendFights(file, samples)
+      // Sent once more by a page that never saw the answer
+      appendFights(file, samples)
+      const text = readFileSync(file, 'utf8')
+      expect(text.split('\n')[0]!.split(',')).toEqual(SAMPLE_COLUMNS.map(c => c[0]))
+      const back = parseSamples(text)
+      expect(back).toEqual(samples)
+      expect(back[0]!.skill).toBe('')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
 describe('its file', () => {
   it('reads back what it writes, commas and quotes too', () => {
     const r = row({ device: 'a, "b"' })
@@ -237,6 +317,13 @@ describe('a real mission', () => {
     expect(rows[0]).toMatchObject({ boss: 'scrapper', sector: 'scrapyard', result: 'won', perfect_shots: 1, charged_shots: 1, quick_shots: 1, cheats: 'no' })
     expect(rows[0]!.hits_taken).toBeGreaterThan(0)
     expect(rows[0]!.damage_dealt).toBe(rows[0]!.boss_max_hp)
+    // …and the boss's own numbers, with the pace of the live score
+    expect(samples[0]).toMatchObject({ at: 'start', boss: 'scrapper', pause_base_s: 1, speed_base: 2.4 })
+    expect(samples[samples.length - 1]).toMatchObject({ at: 'end', boss_hp: 0 })
+    for (const s of samples) {
+      expect(s.pause_s as number).toBeCloseTo((s.pause_base_s as number) * (s.pause_mul as number), 1)
+      expect(s.distance as number).toBeGreaterThan(0)
+    }
   }, 60000)
 })
 

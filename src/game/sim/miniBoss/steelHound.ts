@@ -65,6 +65,10 @@ export const BREATH_T = 1.2
 export const BREATH_RANGE = 6.5
 export const BREATH_HALF = 0.5
 const BREATH_TICK = 0.3
+/** Further off than this it closes in as it circles: well inside its breath's
+ *  reach. From outside it all it can do is lunge, and a lunge from there misses
+ *  one who keeps moving. */
+const CLOSE_IN = 6.8
 /** The howl: wind-up (s), the embers, their fall (s) and reach (m). */
 export const HOWL_TELE = 0.7
 const HOWL_T = 1.7
@@ -258,8 +262,8 @@ const outOfReach = (w: World, e: Enemy): boolean => {
 const pick = (w: World, e: Enemy, m: HoundMem, d: number): Attack | null => {
   if (m.phase2 && m.sinceHowl >= 3) return 'howl'
   if (m.phase2 && d > 6 && d < POUNCE_MAX && Math.random() < 0.3) return 'pounce'
-  // Far: it closes the gap with a lunge; near: it breathes fire.
-  const wantLunge = d > 7 ? 0.75 : d < 4.5 ? 0.25 : 0.5
+  // Far or at mid range: rather a lunge; near: it breathes fire.
+  const wantLunge = d > 7 ? 0.75 : d < 4.5 ? 0.25 : 0.85
   let a: Attack = Math.random() < wantLunge ? 'lunge' : 'breath'
   // Never the same attack three times running.
   if (a === m.attack && e.step >= 1) a = a === 'lunge' ? 'breath' : 'lunge'
@@ -505,7 +509,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         const nz = (e.z - w.player.z) / (d || 1)
         let mx = -nz * m.side * 0.8
         let mz = nx * m.side * 0.8
-        if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4 * closer(e)) { mx += nx * 0.8; mz += nz * 0.8 }
+        if (d > CLOSE_IN * closer(e)) { mx -= nx; mz -= nz } else if (d < 4 * closer(e)) { mx += nx * 0.8; mz += nz * 0.8 }
         const ml = Math.hypot(mx, mz) || 1
         const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
         // It walks the way it goes, like a wolf round its prey, never quite turning its back
@@ -743,7 +747,7 @@ export const STEEL_HOUND: MiniBossSpec<HoundMem> = {
   reach: HOUND_REACH,
   def: {
     kind: 'miniboss', hp: 1050, dmg: 15, speed: 3.4, radius: 1.1, hitR: 1.3, aimY: 1.1, fly: 0,
-    aggro: 30, range: [4, 8], xp: 150, bolts: [24, 36], cooldown: 1.5, tele: LUNGE_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [4, 8], xp: 150, bolts: [24, 36], cooldown: 1.125, tele: LUNGE_TELE, unblockable: true, armor: 1,
     // Its molten core, glowing through the grille on its back.
     weak: { part: 'core', up: 1.63, fwd: -0.11, side: 0, r: 0.38 },
     color: HOUND_COLORS.molten

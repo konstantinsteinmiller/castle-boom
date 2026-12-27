@@ -1286,3 +1286,10 @@ pasted image.)
 - 16:50 the challenge mini-bosses have additionally in reduced warning time window for all attack up to -40% (on expert level, > 80, ~-10% on skill level 20-40)
 - 16:54 /btw what is the estimated time left
 - 17:07 expert level player(> 80) also get a shorter average distance to the boss, like the keeps 4-9m away get an up to -30% distance reduction, so the boss tries to get closer for an easier hit on the player.
+- 17:22 yes, commit and push
+- 17:29 [Image #68], at 80+ skill, shouldnt it modulate the boss time between attack and movespeed? the debug says it stays at 1x
+- 17:33 spawn another 2 small scrapper minions after the boss goes below 50%.
+- 17:33 also reduce all other bosses time between attacks by 25% and for mini-bosses too.
+- 19:15 add the current boss stats in a detailed openabled layer to the recorded boss fight evalation on /fight-analytics.
+- 19:15 add the current boss stats in a detailed openabled layer to the recorded boss fight evalation on /fight-analytics. sample every 5 second?
+- 19:26 yes, commit and push

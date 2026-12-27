@@ -712,7 +712,7 @@ export const ICEBREAKER_BRUTE: MiniBossSpec<BruteMem> = {
   reach: BRUTE_REACH,
   def: {
     kind: 'miniboss', hp: 440, dmg: 16, speed: 1.9, radius: 1.25, hitR: 1.5, aimY: 1.9, fly: 0,
-    aggro: 30, range: [2, 7], xp: 160, bolts: [26, 38], cooldown: 1.6, tele: SLAM_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [2, 7], xp: 160, bolts: [26, 38], cooldown: 1.2, tele: SLAM_TELE, unblockable: true, armor: 1,
     // The frost core on its back.
     weak: { part: 'back', up: 2.13, fwd: -0.6, side: 0, r: 0.34 },
     color: ICEBREAKER_COLORS.frost

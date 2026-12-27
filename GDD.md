@@ -645,7 +645,7 @@ the Guardroid across the pit both down, a bridge slides out in the middle, at fl
 The Hardhat alone brings out two more, up on the towers: a short cut for whoever tries the
 wall-kick or the ladder.
 
-**Boss: the Scrapper.** Charges, tosses scrap, stomps, sends two small copies of itself.
+**Boss: the Scrapper.** Charges, tosses scrap, stomps, sends two small copies of itself, and two more under half its health.
 At half health the yard's magnet crane wakes and drops crates on Flux. A crate that lands
 on the Scrapper hurts it. No weakness. A first-time player is caught before the first
 defeat: "Don't you die on me there!" … "You get one more chance, I used a heal pack for
@@ -1217,7 +1217,7 @@ Nobody loses XP, bolts or gear.
 | **Searchlight Drone** (Blackout Boulevard) | Finds Flux with a beam and calls a strike | "Leave its light. Shoot the lamp." |
 | **Hornet Rotor** (Rotor Run) | Dives dead straight | Sidestep |
 | **Ember Sprite** (Blaze's hidden run) | Small, fiery, comes in packs | Shoot first |
-| **Mini Scrapper** | The Scrapper's two little helpers | One charged shot |
+| **Mini Scrapper** | The Scrapper's little helpers: two at the start, two more under half its health | One charged shot |
 | **Bulwark Droid** | Its shield throws shots back | Get close, or use a copied weapon |
 | **Shade** | A black Flux with a sabre: leaps, then slashes twice. From 4.5 to 12 m, in turn with the leap, a **dash**: an orange lane fills for 0.75 s, then it shoots down it behind its levelled blade | Step or slide aside, or block; backing off is too slow. A perfect block stuns it |
 | **Ice Golem** (Glacier Run) | The Icebreaker Brute's cousin, all ice crystal: the same moves and shield, and an **ice breath** in a cone before it (red) | Fire: Flame Wave does triple. Out of the cone; its core is on its back |
@@ -1620,7 +1620,7 @@ document is out of date.
 | XP to the next level | `round(60 × level^1.55)`, cap at level 40 |
 | Levels in the first mission | Every machine pays its own XP (15 % over its kind's; spy cams and training drones 5). All shot on the way: level 2 in the round hall, 3 by the Drone room, a little short of 4 at the Scrapper, whose fall gives it. Finding the hidden way pays 220 XP once: level 4 before the Scrapper |
 | A Core Master's health | About twelve perfect full charges on the body at the level Flux first reaches him with every machine on the way shot (Scrapper 3, Blaze 7, Frost 9, Volt 11, Gale 12, Magnet 14, Drill 15, Tide 17, Neon 18, Rotor 20). Levels and gear won on the way count at his door. Not Vex or the Grand Master Bot |
-| Pause between a Core Master's attacks | 1.3 s, the Scrapper 1 s. Each ±20 %, ×0.7 in phase 2 |
+| Pause between a boss's attacks | About 1 s for every Core Master and Vex, the Twin Masters 0.8 s, the Gatekeeper 1.2 s. Each ±20 %, ×0.7 in phase 2 (Masters and Vex). The challenge mini-bosses 1.1 to 1.3 s, ×0.75 in phase 2. The Grand Master Bot attacks every 1.5 to 3.2 s, by stage |
 | Level-up pick | +10 health, +4 weapon energy or +10 power |
 | Elites | ×2.5 health, ×1.3 damage, one affix |
 | Champions | Silver ring, +50 % health |
@@ -1630,7 +1630,7 @@ document is out of date.
 | Aim | Over skill 60 leaps, lobs, rushes and shots go where Flux is heading, half at 61, fully at 80, at most 4.2 m ahead. Over 80 they learn him: the side he gets out to (two times in three they go there), the beat of his slides (wind-ups then last ×0.92 to ×1.28), and which boss attacks he handles worst. Changing his ways beats it |
 | Distance a boss or mini-boss keeps | By skill: its own up to 80, ×0.7 from 90 (a Core Master 3.5 to 6.3 m instead of 5 to 9), never closer than 0.7 m from body to body. The Arc Spider keeps to the walls and the Icebreaker Brute already stands at arm's length |
 | Warning of the challenge mini-bosses | By skill: ×1 at 10, ×0.9 from 20 to 40, down to ×0.6 at 80 and over; never under 0.45 s |
-| The first mission | Skill only ever eases it: no more than 50 counts there |
+| The first mission | Pauses and speed follow the skill as everywhere. Nobody aims ahead, learns or closes in, so a lesson's attack comes at Flux; on a replay the Scrapper does |
 | Boss tempo | A Master beaten under 15 s: the next has +30 % health and +15 % damage. Under 30 s: +15 % and +7 % |
 | New Game+ | +25 % health per cycle, up to 4 cycles. Boss tells and cooldowns ×0.85 per cycle, floor ×0.6. Follow-up attack chance 20 %, +10 % per cycle, up to 40 % |
 

@@ -548,7 +548,7 @@ export const SENTINEL_PROTOTYPE: MiniBossSpec<SentinelMem> = {
   reach: SENTINEL_REACH,
   def: {
     kind: 'miniboss', hp: 630, dmg: 19, speed: 1.8, radius: 1.3, hitR: 1.35, aimY: 1.25, fly: 0,
-    aggro: 30, range: [5.5, 9], xp: 190, bolts: [28, 44], cooldown: 1.7, tele: BEAM_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [5.5, 9], xp: 190, bolts: [28, 44], cooldown: 1.275, tele: BEAM_TELE, unblockable: true, armor: 1,
     // Its beam-emitter eye.
     weak: { part: 'head', up: EYE_Y * S, fwd: EYE_FWD * S, side: 0, r: 0.26 },
     color: SENTINEL_COLORS.vex

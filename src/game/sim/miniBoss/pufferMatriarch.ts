@@ -695,7 +695,7 @@ export const PUFFER_MATRIARCH: MiniBossSpec<PufferMem> = {
     // `fly` 0: she is solid to Flux, and a magnet pull must not stun-lock a flyer
     // this size; her hover is her own (`HOVER`, `e.y`).
     kind: 'miniboss', hp: 546, dmg: 18, speed: 2.1, radius: 1.15, hitR: 1.4, aimY: 0, fly: 0,
-    aggro: 30, range: [4.5, 7.5], xp: 185, bolts: [30, 44], cooldown: 1.5, tele: BOUNCE_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [4.5, 7.5], xp: 185, bolts: [30, 44], cooldown: 1.125, tele: BOUNCE_TELE, unblockable: true, armor: 1,
     // Her glowing belly, under her lips (seen from in front).
     weak: { part: 'core', up: -0.55 * MATRIARCH_SCALE, fwd: 0.62 * MATRIARCH_SCALE, side: 0, r: 0.4 },
     color: MATRIARCH_COLORS.gem

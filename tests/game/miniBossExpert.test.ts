@@ -19,7 +19,7 @@ import type { Enemy, World } from '@/game/sim/world'
 const DT = 1 / 60
 const SPECS = Object.values(MINI_BOSSES) as MiniBossSpec[]
 
-const fight = (spec: MiniBossSpec, score: number, secs = 45) => {
+const fight = (spec: MiniBossSpec, score: number, secs = 45, walk = false) => {
   const map = generateMap({ seed: 4242, rooms: 9, boss: false, challenge: true })
   const ch = map.challenge!
   const room = map.rooms[ch.room]!
@@ -53,6 +53,8 @@ const fight = (spec: MiniBossSpec, score: number, secs = 45) => {
     // (His answers would move the score)
     w.foresight.meter.parts.defence = score / 100
     w.foresight.meter.parts.health = score / 100
+    // Only its walk: no attack ever comes due
+    if (walk && e.state === 'engage') e.cd = 9
     const was = e.state
     updateMiniBoss(w, e, DT)
     if (was === 'tele') teleFor += DT
@@ -83,8 +85,8 @@ describe.each(SPECS.map(s => [s.id, s] as const))('%s against an expert', (_id, 
   })
 })
 
-it('most of them come closer', () => {
+it('the distance they keep as they walk is shorter', () => {
   // (The spider keeps to the walls, the brute already stands at arm's length)
-  const moved = SPECS.filter(s => !/spider|brute/i.test(s.id)).map(s => fight(s, 95, 30).dist / fight(s, 80, 30).dist)
-  expect(moved.reduce((a, b) => a + b) / moved.length).toBeLessThan(0.93)
+  const moved = SPECS.filter(s => !/spider|brute/i.test(s.id)).map(s => fight(s, 95, 30, true).dist / fight(s, 80, 30, true).dist)
+  expect(moved.reduce((a, b) => a + b) / moved.length).toBeLessThan(0.85)
 })

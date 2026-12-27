@@ -66,6 +66,10 @@ boss and mini-boss fight played by hand is added to `tests/boss-fights.csv`
 when it ends: when it began, how long it took in simulated time, dodges,
 blocks, parries, damage per second, perfect charges and more. The page lists
 and compares them and says whether the player is skilled. No build contains it.
+The boss itself is sampled too, every five seconds of play, at half health and
+at the start and end (`tests/boss-fights-samples.csv`): its health, pause, speed,
+reach, aim and damage as the live skill score sets them, and the real distance.
+**Boss stats: open** in a fight's row shows them beside today's tables.
 With `VITE_APP_HD_BOSSES=true` in `.env` the game itself shows the sculpted
 bosses too, where one exists; without that line every boss is the one drawn in
 code and none of their model files ship. Each scene fetches the models of
@@ -73,7 +77,7 @@ the bosses it shows before it is built, a weak device the light version
 (`src/assets/models/lite`), a medium one too once it has been seen running
 under 35 fps (`src/game/engine/lightModels.ts`, `?perf=models-light` /
 `models-full` pins it); the Lab hall's holograms and Dr. Vex's projection in
-the tutorial are the light ones on every device; the Scrapyard Master's two little clones have one of
+the tutorial are the light ones on every device; the Scrapyard Master's little clones have one of
 their own (`small`). To measure: `?perf=boss-drawn`
 (the drawn bosses), `?perf=boss-full` (every device gets the full sculpt).
 

@@ -63,16 +63,16 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   gatekeeper: {
     kind: 'gatekeeper', hp: 900, dmg: 24, speed: 1.1, radius: 1.4, hitR: 1.5, aimY: 1.4, fly: 0,
-    aggro: 22, range: [5, 11], xp: 160, bolts: [60, 90], cooldown: 1.6, tele: 0.9, unblockable: false, armor: 1
+    aggro: 22, range: [5, 11], xp: 160, bolts: [60, 90], cooldown: 1.2, tele: 0.9, unblockable: false, armor: 1
   },
   // A challenge mini-boss's stand-in sheet: each has its own (`sim/miniBosses.ts`).
   miniboss: {
     kind: 'miniboss', hp: 700, dmg: 22, speed: 3, radius: 1, hitR: 1.1, aimY: 1, fly: 0,
-    aggro: 30, range: [3, 9], xp: 140, bolts: [20, 30], cooldown: 1.6, tele: 0.9, unblockable: false, armor: 1
+    aggro: 30, range: [3, 9], xp: 140, bolts: [20, 30], cooldown: 1.2, tele: 0.9, unblockable: false, armor: 1
   },
   echo: {
     kind: 'echo', hp: 600, dmg: 22, speed: 2.9, radius: 0.95, hitR: 1.1, aimY: 1.6, fly: 0,
-    aggro: 22, range: [4.5, 8], xp: 120, bolts: [40, 60], cooldown: 1.1, tele: 0.75, unblockable: false, armor: 1
+    aggro: 22, range: [4.5, 8], xp: 120, bolts: [40, 60], cooldown: 0.825, tele: 0.75, unblockable: false, armor: 1
   },
   hornet: {
     kind: 'hornet', hp: 44, dmg: 17, speed: 3.8, radius: 0.45, hitR: 0.55, aimY: 0, fly: 2.4,

@@ -684,7 +684,7 @@ export const ARC_SPIDER: MiniBossSpec<SpiderMem> = {
   reach: SPIDER_REACH,
   def: {
     kind: 'miniboss', hp: 460, dmg: 16, speed: 4.2, radius: 1.3, hitR: 1.35, aimY: 1.1, fly: 0,
-    aggro: 30, range: [4, 10], xp: 165, bolts: [26, 38], cooldown: 1.5, tele: PYLON_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [4, 10], xp: 165, bolts: [26, 38], cooldown: 1.125, tele: PYLON_TELE, unblockable: true, armor: 1,
     // The coil's glowing tail end.
     weak: { part: 'tail', up: 1.15, fwd: -1.45, side: 0, r: 0.4 },
     color: SPIDER_COLORS.coil

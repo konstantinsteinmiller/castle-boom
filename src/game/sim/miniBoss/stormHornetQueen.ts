@@ -461,7 +461,7 @@ export const STORM_HORNET_QUEEN: MiniBossSpec<QueenMem> = {
   reach: QUEEN_REACH,
   def: {
     kind: 'miniboss', hp: 480, dmg: 17, speed: 4, radius: 1.1, hitR: 1.25, aimY: 0, fly: HOVER,
-    aggro: 30, range: [5, 9], xp: 170, bolts: [28, 40], cooldown: 1.6, tele: DIVE_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [5, 9], xp: 170, bolts: [28, 40], cooldown: 1.2, tele: DIVE_TELE, unblockable: true, armor: 1,
     // Its glowing stinger, under the end of its abdomen.
     weak: { part: 'tail', up: -0.3, fwd: -0.98 * QUEEN_SCALE, side: 0, r: 0.38 },
     color: QUEEN_COLORS.main

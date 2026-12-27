@@ -4,6 +4,8 @@
  * `/fight-analysis` reads them).
  *
  *   GET  /__fights   the file ('' with none yet)
+ *   …/__fights/samples  the same for the boss's own numbers during them
+ *                    (`tests/boss-fights-samples.csv`)
  *   POST /__fights   rows to append (JSON; the X-Fights header keeps other
  *                    sites' pages out: it takes a preflight nobody answers)
  */
@@ -31,19 +33,22 @@ export const appendFights = (file, rows) => {
     text = head.join(',') + (nl < 0 ? '\n' : text.slice(nl))
     writeFileSync(file, text)
   }
-  const lines = rows.map(r => head.map(k => cell(r[k])).join(',') + '\n').join('')
-  appendFileSync(file, (text.endsWith('\n') ? '' : '\n') + lines)
+  // (A page that went before the answer came sends its rows once more)
+  const had = new Set(text.split(/\r?\n/))
+  const lines = rows.map(r => head.map(k => cell(r[k])).join(',')).filter(l => !had.has(l))
+  if (lines.length) appendFileSync(file, (text.endsWith('\n') ? '' : '\n') + lines.join('\n') + '\n')
 }
 
 export const fightsPlugin = (path = process.env.FIGHTS_CSV || 'tests/boss-fights.csv') => ({
   name: 'boss-fights',
   apply: 'serve',
   configureServer(server) {
-    const file = resolve(server.config.root, path)
+    const files = { '/__fights': resolve(server.config.root, path), '/__fights/samples': resolve(server.config.root, path.replace(/(\.csv)?$/, '-samples.csv')) }
     // Written mid-game: it must not reload the page.
-    server.watcher.unwatch(file)
+    server.watcher.unwatch(Object.values(files))
     server.middlewares.use((req, res, next) => {
-      if ((req.url ?? '').split('?')[0] !== '/__fights') { next(); return }
+      const file = files[(req.url ?? '').split('?')[0]]
+      if (!file) { next(); return }
       res.setHeader('X-Fights', '1')
       res.setHeader('Cache-Control', 'no-store')
       const end = (code, text = '') => { res.statusCode = code; res.end(text) }

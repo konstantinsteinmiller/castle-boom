@@ -873,7 +873,7 @@ export const GLITCH_STALKER: MiniBossSpec<StalkerMem> = {
   reach: STALKER_REACH,
   def: {
     kind: 'miniboss', hp: 560, dmg: 18, speed: 5, radius: 0.75, hitR: 0.95, aimY: 1.35, fly: 0,
-    aggro: 30, range: [4.5, 8], xp: 170, bolts: [26, 40], cooldown: 1.5, tele: BLINK_TELE, unblockable: true, armor: 1,
+    aggro: 30, range: [4.5, 8], xp: 170, bolts: [26, 40], cooldown: 1.125, tele: BLINK_TELE, unblockable: true, armor: 1,
     // Its scanline visor.
     weak: { part: 'head', up: 1.9, fwd: 0.58, side: 0, r: 0.3 },
     color: STALKER_COLORS.magenta
