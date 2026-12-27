@@ -10,7 +10,7 @@ import { stone, paint, staticProp, type Rig } from '../../models/kit'
 import { figureRig } from '../../models/figureRigs'
 import { toonVC, glowVC } from '../../models/toon'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, inCone, teleRing, near, ease, angDiff, floorLayer, eyeAt, sprung, type PoseVel } from './kit'
-import { aimAt, warned } from '../foresight'
+import { aimAt, hurry, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 import { sceneQuality } from '../../engine/quality'
 import { snow } from '../../fx/frostWave'
@@ -481,7 +481,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
         // A slow, heavy advance; it stops at arm's length.
         faceTo(e, w.player.x, w.player.z, 2.6, dt)
         if (d > 3.2) {
-          const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+          const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, e.def.range[1])
           moveBody(w, e, Math.sin(e.yaw) * sp * dt, Math.cos(e.yaw) * sp * dt)
         }
         e.cd -= dt

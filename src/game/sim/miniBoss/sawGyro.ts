@@ -8,7 +8,7 @@ import {
   buildSawGyro, poseSawGyro, newGyroPose, buildSawBlade, poseSawBlade, GYRO_COLORS, GYRO_SCALE, GYRO_CORE_Y, type GyroPose
 } from '../../models/miniBoss/sawGyro'
 import { faceTo, moveBody, distToPlayer, keepInRoom, roomBox, floorLayer, teleRing, near, ease, TAU, sprung, type PoseVel } from './kit'
-import { closer, warned } from '../foresight'
+import { closer, hurry, warned } from '../foresight'
 import { fxLayer, alignFx } from './worldFx'
 import { GyroHeat, LANES, halfEllipse, straight, wayAt, type Way } from '../../fx/gyroHeat'
 import { TELE_ORANGE } from '../../fx/markers'
@@ -430,7 +430,8 @@ export const SAW_GYRO_AI: MiniBossBehaviour<GyroMem> = {
         let mz = nx * m.side * 0.9
         if (d > 7.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
-        if (moveBody(w, e, (mx / ml) * e.def.speed * dt, (mz / ml) * e.def.speed * dt) < 0.3) m.side = -m.side
+        const sp = hurry(e, e.def.speed, d, 7.5 * closer(e))
+        if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.25) m.side = -m.side
         e.cd -= dt
         const a = e.cd <= 0 ? pick(m, d) : null

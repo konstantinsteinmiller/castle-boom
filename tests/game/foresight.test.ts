@@ -9,7 +9,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { Foresight, aimAt, aimYaw, closer, warned } from '@/game/sim/foresight'
+import { Foresight, RUSH, RUSH_TOP, aimAt, aimYaw, closer, hurry, warned } from '@/game/sim/foresight'
 import { FloorMarkers } from '@/game/fx/markers'
 import { createEnemy, updateEnemy } from '@/game/sim/enemies'
 import { createBoss, startBossAttack, updateBoss } from '@/game/sim/bosses'
@@ -125,6 +125,41 @@ describe('pace', () => {
     const e = foe(w, 'trooper', 0, -9)
     step()
     expect(closer(e)).toBe(1)
+  })
+
+  it('an expert’s boss hurries after him when it is too far off, no quicker than he can get away from', () => {
+    const b = createBoss('frostMaster', 3, 0, 0, 0)
+    const paced = (band: number): typeof b => Object.assign(b, { pace: { speed: 3, cooldown: 1, pause: 1, band } })
+    // Up to 80 and within its band: its own speed
+    expect(hurry(paced(1), 3, 20, 6)).toBe(3)
+    expect(hurry(paced(0.7), 3, 6, 6)).toBe(3)
+    // Eased in over the first metre and a half, half of it at 85
+    expect(hurry(b, 3, 6.75, 6)).toBeCloseTo(3 * (1 + (RUSH - 1) / 2))
+    expect(hurry(b, 3, 12, 6)).toBeCloseTo(3 * RUSH)
+    expect(hurry(paced(0.85), 3, 12, 6)).toBeCloseTo(3 * (1 + (RUSH - 1) / 2))
+    // Capped; one that is quicker anyway keeps its own
+    expect(hurry(paced(0.7), 5, 12, 6)).toBe(RUSH_TOP)
+    expect(hurry(b, 7, 12, 6)).toBe(7)
+  })
+
+  it('…and so is there sooner', () => {
+    const takes = (score: number): number => {
+      const { w } = world(score)
+      const b = createBoss('frostMaster', 3, w.player.x, w.player.z - 13, 0)
+      Object.assign(b, { awake: true, offstage: false, state: 'engage' })
+      let t = 0
+      for (; t < 20; t += DT) {
+        w.time += DT
+        w.foresight.step({ time: w.time, player: w.player, combat: w.combat, enemies: [b] }, DT, true)
+        for (const id of ['defence', 'health'] as const) w.foresight.meter.parts[id] = score / 100
+        b.cd = 9
+        updateBoss(w, b, DT)
+        if (Math.hypot(b.x - w.player.x, b.z - w.player.z) < 9.2) break
+      }
+      return t
+    }
+    // (80 already walks 15 % faster than built)
+    expect(takes(95) / takes(80)).toBeLessThan(0.75)
   })
 
   it('really walks faster', () => {

@@ -297,8 +297,7 @@ const FALSE_WALL_SINK = 1.2
 /** Which walkthrough step runs which lesson room. */
 const TRAIN_OF: Partial<Record<string, TrainId>> = { charge: 'charge', block: 'block', slide: 'slide', gap: 'gap' }
 /** …and which hologram stands in it (the crate and chest rooms have one too). */
-/** The duel's hound (#236): Flux's hits do this share, its own to him this one. */
-const DUEL_ARMOR = 0.5
+/** The duel's hound (#236): its hits do this share to Flux (his to it do all of theirs, owner 2026-12-27). */
 const DUEL_DMG = 0.45
 const HOLO_OF: Partial<Record<string, HoloId>> = { ...TRAIN_OF, crate: 'crate', chest: 'chest' }
 /** A shot opens a closed (not held) door within this reach (m) it is aimed at. */
@@ -6433,7 +6432,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // (Come back to it later: that fight is over)
     if (!room || !spec || !fightShowOn() || (this.walk?.passed ?? 0) > (this.walk?.plan.gates.findIndex(g => g.room === room.id) ?? 0)) return
     const e = createMiniBoss(spec, this.setup.enemyLevel, at.x + 1.5, at.z0, room)
-    e.def = { ...e.def, armor: DUEL_ARMOR, xp: 24, bolts: [6, 10] }
+    e.def = { ...e.def, xp: 24, bolts: [6, 10] }
     e.dmg = Math.round(e.dmg * DUEL_DMG)
     e.optional = true
     e.floor = floorAt(this.nav, e.x, e.z)

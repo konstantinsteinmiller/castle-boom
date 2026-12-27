@@ -716,7 +716,8 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   movement and dodge patterns of the player and try to beat him. the challenge mini-bosses have additionally in reduced warning time window    
   for all attack up to -40% (on expert level, > 80, ~-10% on skill level        
   20-40)
-- [ ] #253
+- [ ] #253 the pufferfish Matriarch should execute the blowUp move to increase its size by 120% when falling below 67% of its original hp and gaining another attack move called spikeRelease that shoots spikes in all direction for 2 seconds(low single hit damage, but strong if not blocking or hiding behind a pillar). Add 1 pillar per challenge room and mini-boss in the Vex Fortress.
+  give Lodestone Golem 2 more attacks, one big area mortar over 1.5 seconds, only getting out fast prevent big hits and an attack that inverts the players movement for 3 seconds, so the Golem can follow up with a mortar attack(gained when falling below 67% hp).
 - [ ] #254 
 - [ ] #255
 - [ ] #256

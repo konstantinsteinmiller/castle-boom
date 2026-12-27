@@ -12,8 +12,8 @@ import type { RoomCrane } from './roomCrane'
  *
  *  - SHOW (the Wake-Up Call's second room): his duel with a Steel Hound is on
  *    when Flux looks in, and he wins it about SHOW_KILL seconds after Flux
- *    comes in, with the lasso and his biggest shot. Flux may help (his hits
- *    do half) or watch; the hound hunts whoever it has a grudge against.
+ *    comes in, with the lasso and his biggest shot, sooner with Flux's help
+ *    (a third of the work and more); he may as well watch; the hound hunts whoever it has a grudge against.
  *  - MIRROR (the Steel Hound's challenge room): he drops in as it burst out
  *    of the floor and gives back what Flux deals, hit for hit, with the same
  *    kind of blow: a charge for a charge, fire for a weapon. Flux idle, he
@@ -35,12 +35,17 @@ export interface CrimsonHost extends World {
 }
 
 /** The duel is over this long after Flux comes in (s), about; when he starts on the end of it. */
-export const SHOW_KILL = 8
+export const SHOW_KILL = 15
 /** So long the last lasso holds the hound (s): his biggest shot loads and lands in it. */
 const SHOW_BOUND = 2.9
-const SHOW_FINISH = 4.5
-/** …and what of the hound's health is left by then. */
-const SHOW_LEFT = 0.36
+const SHOW_FINISH = 11.5
+/** …and what of the hound's health is left by then, if he was alone at it. */
+const SHOW_LEFT = 0.18
+/** (Owner, 2026-12-27: a third less of his damage, then a quarter less again, so Flux has a real part in it.)
+ *  What he does by then, a second: Flux's hits come on top and bring the end nearer. */
+export const SHOW_RATE = (1 - SHOW_LEFT) / SHOW_FINISH
+/** …and what his last shot takes at least. */
+const SHOW_LAST = 0.08
 /** Flux this close to its room and the duel is on (m). */
 const SHOW_NEAR = 13
 /** What he gives back of Flux's damage. */
@@ -65,6 +70,8 @@ export class CrimsonRun {
   t = -1
   private readonly hpAt = new Map<Enemy, number>()
   private idle = 0
+  /** What he did to the hound so far (the show). */
+  private paid = 0
   private swapT = 0
   private distractT = 0
   private nextT = 6
@@ -134,6 +141,7 @@ export class CrimsonRun {
   private pay(e: Enemy, n: number, o: AllyHit): void {
     const was = e.hp
     this.w.allyHit(e, n, o, this.kind === 'show' && this.he.finish)
+    this.paid += was - e.hp
     // What he did is not Flux's
     this.hpAt.set(e, (this.hpAt.get(e) ?? was) - (was - e.hp))
   }
@@ -219,13 +227,11 @@ export class CrimsonRun {
     this.turnOn(e, () => (this.idle < 3 || Math.hypot(p.x - e.x, p.z - e.z) < 5 ? 0.45 : 0.85), 1.4)
     if (this.t < 0) return
     this.t += dt
-    const u = Math.min(1, this.t / SHOW_FINISH)
-    const want = e.maxHp * (1 - (1 - SHOW_LEFT) * u)
     // (The lasso just thrown: his last shot alone ends it, so it waits a little)
-    if (this.t >= SHOW_FINISH + (he.lassoed && !he.finish ? 1.3 : 0) || he.finish || e.hp < e.maxHp * 0.3) {
+    if (this.t >= SHOW_FINISH + (he.lassoed && !he.finish ? 1.3 : 0) || he.finish || e.hp < e.maxHp * SHOW_LEFT) {
       he.finish = true
       // What is still in the air and the lasso take some of the rest, his last shot all of it
-      he.owed = he.giga ? e.hp : Math.max(0, e.hp - e.maxHp * 0.16)
+      he.owed = he.giga ? e.hp : Math.max(0, e.hp - e.maxHp * SHOW_LAST)
       // Bound by the last lasso: it reels where it stands until that shot is there
       if (he.bound && e.hp > 0 && e.state !== 'dead' && e.state !== 'stun' && !e.leap) {
         e.state = 'stun'
@@ -233,7 +239,7 @@ export class CrimsonRun {
         e.stunT = SHOW_BOUND
         e.stunAge = 0
       }
-    } else he.owed = Math.max(0, e.hp - want)
+    } else he.owed = Math.max(0, e.maxHp * SHOW_RATE * this.t - this.paid)
   }
 
   /** Each attack anew: is it for him or for Flux? `him`: the chance of it.

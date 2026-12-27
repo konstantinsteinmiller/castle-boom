@@ -1293,3 +1293,9 @@ pasted image.)
 - 19:15 add the current boss stats in a detailed openabled layer to the recorded boss fight evalation on /fight-analytics.
 - 19:15 add the current boss stats in a detailed openabled layer to the recorded boss fight evalation on /fight-analytics. sample every 5 second?
 - 19:26 yes, commit and push
+- 19:31 /btw what is the estimated time left
+- 19:37 yes, let expert bosses rush in faster when too far away
+- 19:38 reduce the Crimson damage in the first steelhound battle by another 33%, so the player can contribute more
+- 19:42 reduce Crimson damage by another 25% then to get the players share higher
+- 19:44 /btw what is the estimated time left
+- 19:57 yes, let my hits do full damage to the hound. commit and push afterwards

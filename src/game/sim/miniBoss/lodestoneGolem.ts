@@ -10,7 +10,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { GolemField } from '../../fx/golemField'
 import { TAU, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
-import { aimAt, closer, warned } from '../foresight'
+import { aimAt, closer, hurry, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -346,7 +346,7 @@ export const LODESTONE_GOLEM_AI: MiniBossBehaviour<LodeMem> = {
         let mz = nx * m.side * 0.5
         if (d > 6.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 3.5 * closer(e)) { mx += nx * 0.7; mz += nz * 0.7 }
         const ml = Math.hypot(mx, mz) || 1
-        const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, 6.5 * closer(e))
         const got = moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt)
         if (got < 0.3) m.side = -m.side
         walk = 1

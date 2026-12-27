@@ -12,7 +12,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { WyrmEarth } from '../../fx/wyrmEarth'
 import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, near, ease, sprung, type PoseVel } from './kit'
-import { closer, warned } from '../foresight'
+import { closer, hurry, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 
 /**
@@ -422,7 +422,7 @@ export const BURROW_WYRM_AI: MiniBossBehaviour<WyrmMem> = {
         const tz = w.player.z + Math.cos(ba) * want
         const head = Math.atan2(tx - e.x, tz - e.z) + Math.sin(e.anim * 2.4) * 0.55
         e.yaw += Math.max(-3 * dt, Math.min(3 * dt, angDiff(head, e.yaw)))
-        const sp = e.def.speed * (m.phase2 ? 1.2 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.2 : 1), d, 8 * near)
         if (moveBody(w, e, Math.sin(e.yaw) * sp * dt, Math.cos(e.yaw) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.2) m.side = -m.side
         rear = 0.9 + 0.1 * Math.sin(e.anim * 2.4)

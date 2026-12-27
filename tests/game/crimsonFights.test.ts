@@ -276,7 +276,7 @@ describe('the Twin hall (#238)', () => {
 })
 
 describe('the duel in the tutorial\'s round hall (#236)', () => {
-  it.each([1, 2, 3, 4, 5, 6])('won about 8 s after Flux comes in, all of it in sight of the door (seed %i)', async seed => {
+  it.each([1, 2, 3, 4, 5, 6])('won about 15 s after Flux comes in, all of it in sight of the door (seed %i)', async seed => {
     const { m, tick, put } = await open('tutorial', seed)
     const run = m.crimson!
     expect(run.kind).toBe('show')
@@ -293,7 +293,7 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     let hid = 0
     let n = 0
     let dead = -1
-    tick(16, () => {
+    tick(21, () => {
       t += STEP
       put(...door)
       if (dead < 0 && e.state === 'dead') dead = t
@@ -303,9 +303,9 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
         if (!hasLineOfSight(m.nav, ...door, o.x, o.z) || terrainBetween(m, door[0], 0.7, door[1], o.x, o.y + 0.7, o.z)) hid++
       }
     })
-    expect(dead).toBeGreaterThan(6)
-    // (24 seeds: 6.3 to 10.7, half of them under 7.9)
-    expect(dead).toBeLessThan(11)
+    expect(dead).toBeGreaterThan(12)
+    // (12 seeds: 13.8 to 17.1, at half the damage a second of the first draft)
+    expect(dead).toBeLessThan(19)
     expect(hid / n).toBeLessThan(0.04)
     expect(run.over).toBe(true)
     // He is gone, the Hardhat is up, the door waits on it alone
@@ -315,7 +315,41 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     expect(hat.hold).toBe(false)
   }, 60000)
 
-  it('Flux\'s hits do half; camped on a platform he is still hunted, and it still ends', async () => {
+  it('every hit of Flux comes on top of the Crimson\'s and brings the end nearer', async () => {
+    const duel = async (seed: number, shoots: boolean): Promise<{ his: number; dead: number }> => {
+      const { m, tick, put } = await open('tutorial', seed)
+      const e = m.crimson!.foes[0]!
+      put(16.7 * 3, cellCenter(4))
+      let t = 0
+      let dead = -1
+      let mine = 0
+      let next = 1
+      tick(21, () => {
+        t += STEP
+        put(16.7 * 3, cellCenter(4))
+        if (shoots && t >= next && e.state !== 'dead') {
+          next += 1
+          const was = e.hp
+          m.system.damageEnemy(e, 60, { crit: false, charge: 2, fromX: m.player.x, fromZ: m.player.z, x: e.x, y: 1, z: e.z, color: '#fff' })
+          mine += was - Math.max(0, e.hp)
+        }
+        if (dead < 0 && e.state === 'dead') dead = t
+      })
+      const max = e.maxHp
+      m.dispose()
+      expect(dead).toBeGreaterThan(0)
+      return { his: (max - mine) / max, dead }
+    }
+    let sooner = 0
+    for (const seed of [1, 2, 3]) {
+      const on = await duel(seed, true)
+      sooner += (await duel(seed, false)).dead - on.dead
+      expect(on.his).toBeLessThan(0.72)
+    }
+    expect(sooner / 3).toBeGreaterThan(1)
+  }, 60000)
+
+  it('Flux\'s hits do all of theirs; camped on a platform he is still hunted, and it still ends', async () => {
     // (Whom it turns on is dice: 24 seeds on 2026-12-27, two or three of them never
     // turned on him, with the old pauses and the shorter ones alike. So: four duels.)
     let hunted = 0
@@ -326,14 +360,14 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       const e = run.foes[0]!
       put(16.7 * 3, cellCenter(4))
       tick(1)
-      expect(e.def.armor).toBe(0.5)
+      expect(e.def.armor).toBe(1)
       const at = run.he.perches.filter(q => q.top)[0]!
       let dead = -1
       let t = 0
       let eyed = 0
-      tick(18, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
-      expect(dead).toBeGreaterThan(5)
-      if (dead < 12) quick++
+      tick(24, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
+      expect(dead).toBeGreaterThan(10)
+      if (dead < 18) quick++
       if (eyed > 30) hunted++
       m.dispose()
     }

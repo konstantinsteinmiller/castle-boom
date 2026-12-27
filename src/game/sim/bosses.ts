@@ -1,7 +1,7 @@
 import { NG_FOLLOW_CD } from './ngPlus'
 import { bossCanStart } from './attackReach'
 import { HARMLESS, SHOTS, aimRush, arrives, rushRing, toFlux } from './rush'
-import { aimAt, aimYaw, closer } from './foresight'
+import { aimAt, aimYaw, closer, hurry } from './foresight'
 import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
 import { TELE_RED } from '../fx/teleRing'
 import { makeBossShield, setBossShield } from '../fx/bossShield'
@@ -375,7 +375,7 @@ const bossWalk = (w: World, e: Enemy, d: number, lo: number, hi: number, pressin
   let r = f.r
   let l = f.l
   if (d > hi || (pressing && d > lo)) { r = 1; l *= 0.6 } else if (d < lo) { r = -1; l *= 0.6 }
-  const v = e.def.speed * (r < -0.3 ? BACK_SPEED : 1)
+  const v = hurry(e, e.def.speed * (r < -0.3 ? BACK_SPEED : 1), d, hi)
   const n = Math.hypot(r, l) || 1
   l *= Math.min(1, (ROUND_RATE * d * n) / Math.max(0.01, v * Math.abs(l)))
   const tx = (w.player.x - e.x) / (d || 1)

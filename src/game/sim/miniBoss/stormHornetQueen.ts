@@ -8,7 +8,7 @@ import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import { buildStormHornetQueen, poseStormHornetQueen, newQueenPose, QUEEN_COLORS, QUEEN_SCALE, type QueenPose } from '../../models/miniBoss/stormHornetQueen'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, floorLayer, sprung, type PoseVel } from './kit'
-import { aimAt, closer, warned } from '../foresight'
+import { aimAt, closer, hurry, warned } from '../foresight'
 import { createEnemy, wake } from '../enemies'
 import { pushHud } from '../../state/hud'
 
@@ -290,7 +290,7 @@ export const STORM_HORNET_QUEEN_AI: MiniBossBehaviour<QueenMem> = {
         let mz = nx * m.side * 0.8
         if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 5 * closer(e)) { mx += nx * 0.9; mz += nz * 0.9 }
         const ml = Math.hypot(mx, mz) || 1
-        const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, 8 * closer(e))
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.2) m.side = -m.side
         fly = 0.5

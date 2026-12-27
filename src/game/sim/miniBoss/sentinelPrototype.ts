@@ -8,7 +8,7 @@ import {
   type SentinelPose
 } from '../../models/miniBoss/sentinelPrototype'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, floorLayer, teleRing, ease, angDiff, TAU, sprung, type PoseVel } from './kit'
-import { aimAt, closer, warned } from '../foresight'
+import { aimAt, closer, hurry, warned } from '../foresight'
 import { SentinelFire } from '../../fx/sentinelFire'
 import { sentinelTube } from '../sentinelTube'
 import { figureRig } from '../../models/figureRigs'
@@ -338,7 +338,7 @@ export const SENTINEL_AI: MiniBossBehaviour<SentinelMem> = {
         const fx = Math.sin(e.yaw)
         const fz = Math.cos(e.yaw)
         const want = d > 9 * closer(e) ? 1 : d < 5.5 * closer(e) ? -1 : 0
-        const sp = e.def.speed * want * dt
+        const sp = hurry(e, e.def.speed, d, 9 * closer(e)) * want * dt
         if (sp !== 0) moveBody(w, e, fx * sp, fz * sp)
         e.cd -= dt
         const a = e.cd <= 0 ? pick(w, e, m, d) : null

@@ -32,6 +32,7 @@
           ul
             li As built now: today's tables at level {{ row.level }}, for a Flux with the plain buster of that level. A stronger Flux meets a boss with more health.
             li Pause, speed and distance follow the live skill score: ×1.00 at 50, quicker and closer above it.
+            li Speed is its walk. Over skill 80, when it is too far away, it hurries on top of that: up to ×1.6, to 6 m/s at most.
             li The pause is before the boss's own dice (±20 %) and its shorter pauses below half health. The last real pause has both in it.
             li(v-if="!last") This fight was recorded before the boss was sampled: only its health is known. Every new fight has the whole course.
 

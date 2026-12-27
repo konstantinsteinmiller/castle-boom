@@ -13,7 +13,7 @@ import {
 import { figureRig } from '../../models/figureRigs'
 import { PufferWater } from '../../fx/pufferWater'
 import { TAU, angDiff, faceTo, floorLayer, moveBody, distToPlayer, keepInRoom, roomBox, teleRing, inCone, near, ease, sprung, type PoseVel } from './kit'
-import { aimYaw, closer, warned } from '../foresight'
+import { aimYaw, closer, hurry, warned } from '../foresight'
 import { PLAYER_R } from '../constants'
 import { pushHud } from '../../state/hud'
 
@@ -443,7 +443,7 @@ export const PUFFER_MATRIARCH_AI: MiniBossBehaviour<PufferMem> = {
         let mz = nx * m.side * 0.7
         if (d > 7.5 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
-        const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, 7.5 * closer(e))
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.2) m.side = -m.side
         e.cd -= dt

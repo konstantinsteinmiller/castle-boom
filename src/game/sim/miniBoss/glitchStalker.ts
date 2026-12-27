@@ -8,7 +8,7 @@ import {
   buildGlitchStalker, poseGlitchStalker, newStalkerPose, twinStalker, rollStalker, BLADE_TIP, STALKER_COLORS, type StalkerPose
 } from '../../models/miniBoss/glitchStalker'
 import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, roomBox, floorLayer, teleRing, near, ease, TAU, eyeAt, sprung, type PoseVel } from './kit'
-import { aimAt, aimYaw, closer, warned } from '../foresight'
+import { aimAt, aimYaw, closer, hurry, warned } from '../foresight'
 import { fxLayer, alignFx } from './worldFx'
 import { figureRig } from '../../models/figureRigs'
 import { LASERS, StalkerNeon, type Laser } from '../../fx/stalkerNeon'
@@ -568,7 +568,7 @@ export const GLITCH_STALKER_AI: MiniBossBehaviour<StalkerMem> = {
         let mz = nx * m.side
         if (d > 8 * closer(e)) { mx -= nx; mz -= nz } else if (d < 4.5 * closer(e)) { mx += nx; mz += nz }
         const ml = Math.hypot(mx, mz) || 1
-        const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, 8 * closer(e))
         if (moveBody(w, e, (mx / ml) * sp * dt, (mz / ml) * sp * dt) < 0.3) m.side = -m.side
         if (Math.random() < dt * 0.3) m.side = -m.side
         e.cd -= dt

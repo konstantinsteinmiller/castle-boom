@@ -2,7 +2,7 @@ import type { Enemy, World } from './world'
 import { hasLineOfSight, isSolidAt } from '../world/nav'
 import { HARMLESS } from './rush'
 import { PLAYER_R } from './constants'
-import { LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, type Answer } from './skill'
+import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, type Answer } from './skill'
 
 /**
  * ─── What the machines know about the player ─────────────────────────────────
@@ -16,7 +16,8 @@ import { LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, 
  *    attacks and its walking speed, on a copy of its own numbers (`Enemy.pace`);
  *  - above 60 it says **where he is going** (`aimAt`, `aimYaw`), so leaps, lobs,
  *    marks, rushes and shots go there and not to where he stood;
- *  - above 80 bosses and mini-bosses keep a shorter distance (`closer`);
+ *  - above 80 bosses and mini-bosses keep a shorter distance (`closer`), and hurry
+ *    after him when he is out of it (`hurry`);
  *  - above 80 it has **learned his ways**: to which side he gets away from an
  *    attack, how early before the blow he slides, and which of a boss's attacks he
  *    handles worst. Marks go to his usual side, wind-ups change their length,
@@ -393,6 +394,18 @@ export const warned = (w: World, e: Enemy, s: number): number => (w.foresight &&
 
 /** The share of its distance to him a boss or mini-boss keeps. */
 export const closer = (e: Enemy): number => e.pace?.band ?? 1
+
+/** An expert's boss that has fallen behind hurries after him: this much faster,
+ *  all of it this far (m) out of its band, and never quicker than this (m/s): a slide still gets away. */
+export const RUSH = 1.6
+export const RUSH_OVER = 1.5
+export const RUSH_TOP = 6
+/** Its speed `v` on the way in, `d` from him where it wants to be `far` at most. */
+export const hurry = (e: Enemy, v: number, d: number, far: number): number => {
+  const share = (1 - closer(e)) / (1 - BAND_EXPERT)
+  if (share <= 0 || d <= far) return v
+  return Math.max(v, Math.min(RUSH_TOP, v * (1 + (RUSH - 1) * share * Math.min(1, (d - far) / RUSH_OVER))))
+}
 
 /** What a pause of its own (not its `def.cooldown`) is multiplied by. */
 export const rest = (e: Enemy): number => e.pace?.pause ?? 1

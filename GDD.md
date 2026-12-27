@@ -462,7 +462,7 @@ shift**.
 | **Intro film** | 73.5 s | Watch, any press skips | Premise, cast, every move of the game |
 | **Shortened intro** | 10 s | Same | Portals that lose players to the long one. It ends after the Red Signal |
 | **Sky and wall cameos** | 5–10 s | Full control | Vex's ship, the Shade, a Master caught at work |
-| **Duel** | about 8 s | Full control, Flux may join in | The Crimson against the Steel Hound |
+| **Duel** | about 15 s, less with Flux's help | Full control, Flux may join in | The Crimson against the Steel Hound |
 | **Landing line** | 2–3 s | Full control | What this place is to the story |
 | **Landing scene** | 8–15 s | Full control | The hack in the Volt Tower, Vex's welcome to the Fortress |
 | **Field hints** | 2–4 s | Full control | Dangers, how a gimmick works, dry asides |
@@ -509,8 +509,8 @@ throughout.
   sits, then leads.
 - **Second room, the round hall.** The Crimson is in the middle of a duel with a Steel
   Hound. He leaps from platform to platform, never out of sight of the door, and ends it
-  about 8 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
-  help at half damage. Whoever camps on a platform is still hunted. Then he salutes,
+  about 15 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
+  help at full damage: his hits come on top of the Crimson's and end it sooner (a good third of the work is his with a charged shot every two seconds). Whoever camps on a platform is still hunted. Then he salutes,
   jets up onto the wall's rim, looks back at Flux and drops off its far side, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
   a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod lies at the foot of the wall, clear of it.
   The hall is a plain drum of 32 flat sides (its two doorways are sides like the others): bare panels, a line of
@@ -1629,6 +1629,7 @@ document is out of date.
 | Walking speed, all machines and bosses | By skill: ×0.9, ×1, ×1.2 at the same points |
 | Aim | Over skill 60 leaps, lobs, rushes and shots go where Flux is heading, half at 61, fully at 80, at most 4.2 m ahead. Over 80 they learn him: the side he gets out to (two times in three they go there), the beat of his slides (wind-ups then last ×0.92 to ×1.28), and which boss attacks he handles worst. Changing his ways beats it |
 | Distance a boss or mini-boss keeps | By skill: its own up to 80, ×0.7 from 90 (a Core Master 3.5 to 6.3 m instead of 5 to 9), never closer than 0.7 m from body to body. The Arc Spider keeps to the walls and the Icebreaker Brute already stands at arm's length |
+| Hurrying after an expert | Over skill 80 a boss or mini-boss farther off than it wants to be walks faster on top of its pace: up to ×1.6 from 90, eased in over the first 1.5 m, never over 6 m/s by it (Flux walks 4.7, a slide gets away). Within its distance it walks as before. The Arc Spider does not; the Twin Masters have their own ×1.7 |
 | Warning of the challenge mini-bosses | By skill: ×1 at 10, ×0.9 from 20 to 40, down to ×0.6 at 80 and over; never under 0.45 s |
 | The first mission | Pauses and speed follow the skill as everywhere. Nobody aims ahead, learns or closes in, so a lesson's attack comes at Flux; on a replay the Scrapper does |
 | Boss tempo | A Master beaten under 15 s: the next has +30 % health and +15 % damage. Under 30 s: +15 % and +7 % |

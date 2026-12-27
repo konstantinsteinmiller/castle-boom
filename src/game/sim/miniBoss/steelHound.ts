@@ -12,7 +12,7 @@ import { BREATH_JET, EmberRain, GroundFire, PuffJet, STACK_SMOKE } from '../../f
 import { figureRig } from '../../models/figureRigs'
 import type { Particles } from '../../fx/particles'
 import { angDiff, faceTo, moveBody, distToPlayer, keepInRoom, inRoom, runIn, teleRing, inCone, near, ease, sprung, floorLayer, type PoseVel } from './kit'
-import { aimAt, aimYaw, closer, warned } from '../foresight'
+import { aimAt, aimYaw, closer, hurry, warned } from '../foresight'
 import { PLAYER_R } from '../constants'
 import { feetY, landBefore, levelRun, startLeap, stepLeap, terrainBetween } from '../leap'
 import { groundAt, hasLineOfSight } from '../../world/nav'
@@ -511,7 +511,7 @@ export const STEEL_HOUND_AI: MiniBossBehaviour<HoundMem> = {
         let mz = nx * m.side * 0.8
         if (d > CLOSE_IN * closer(e)) { mx -= nx; mz -= nz } else if (d < 4 * closer(e)) { mx += nx * 0.8; mz += nz * 0.8 }
         const ml = Math.hypot(mx, mz) || 1
-        const sp = e.def.speed * (m.phase2 ? 1.15 : 1)
+        const sp = hurry(e, e.def.speed * (m.phase2 ? 1.15 : 1), d, CLOSE_IN * closer(e))
         // It walks the way it goes, like a wolf round its prey, never quite turning its back
         const him = Math.atan2(w.player.x - e.x, w.player.z - e.z)
         const way = sp > 0 ? him + Math.max(-STALK, Math.min(STALK, angDiff(Math.atan2(mx, mz), him))) : him
