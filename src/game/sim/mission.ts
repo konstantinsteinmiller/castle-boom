@@ -45,6 +45,7 @@ import { consumeEdges, touchFirst } from '../engine/input'
 import { generateMap, type MapData, type SecretSpec, CELL, WALL_H, pitKindOf } from '../world/levelGen'
 import { createBuildSlicer, createSlicer, type Slice } from '../engine/slicer'
 import { botHook } from '../bot/hook'
+import { fightHook } from '../dev/hook'
 import { createNav, moveCircle, slipCorner, isSolidAt, hasLineOfSight, floorAt, findPath, smoothPath, type Nav, type Slab } from '../world/nav'
 import { buildSlideMarks } from '../fx/slideMarks'
 import { buildLevel, buildWallPlug, doorFramePos, SKY_FAR, type LevelMeshes } from '../world/levelMesh'
@@ -129,7 +130,7 @@ import { isolateSceneMaterials } from '../models/toon'
 import { playfieldOffset } from '../engine/smallPlayfield'
 import * as playtest from '../playtestLog'
 import { guardAction } from './bossGuard'
-import { TutorialXpPace, SWEEP_BONUS } from './tutorialXp'
+import { HIDDEN_WAY_KEY, HIDDEN_WAY_XP, SWEEP_BONUS, firstMissionXp } from './tutorialXp'
 import { BACK_OFF_R, DoorTease, PAYOFF_ROOMS, ownStanding, planTease, teasesFrom, trailSpots } from './roomPayoff'
 import { BlockScreen, SCREEN_W, SCREEN_H, BEZEL_PAD } from '../fx/blockScreen'
 import { LessonScreen } from '../fx/lessonScreen'
@@ -785,8 +786,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    *  been spent, and the hardest hit the boss has landed so far. */
   private guardAtlasUsed = false
   private guardHardest = 0
-  /** The tutorial's placed level-ups (`sim/tutorialXp.ts`); null elsewhere. */
-  private xpPace: TutorialXpPace | null = null
+  /** The first mission itself, not a replay: its own XP (`sim/tutorialXp.ts`). */
+  private get firstMission(): boolean {
+    return !!this.setup.tutorial && (this.setup.quest?.level ?? 1) <= 1
+  }
   /** The early tutorial rooms whose clear has paid off (`sim/roomPayoff.ts`). */
   private payoffDone = new Set<number>()
   /** Doorway teasers on their stroll. */
@@ -1381,7 +1384,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // multiplier of the two, never both.
     this.runMul = isBoardRun(setup.quest) ? runScaling(this.stats, setup.enemyLevel) : null
     if (this.boss) {
-      const mul = Math.max(bossHpMul(this.stats, setup.enemyLevel), this.runMul?.hp ?? 1)
+      this.bossFit = bossHpMul(this.stats, setup.enemyLevel)
+      const mul = Math.max(this.bossFit, this.runMul?.hp ?? 1)
       this.boss.maxHp = Math.round(this.boss.maxHp * mul)
       this.boss.hp = this.boss.maxHp
       if (this.runMul) this.boss.dmg = Math.round(this.boss.dmg * this.runMul.dmg)
@@ -1507,7 +1511,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     performance.mark('mb:weapons')
     this.lessons = new LessonDirector(this, { guided: !!plan })
     if (plan) this.walk = new Walkthrough(this, plan, chest)
-    if (setup.tutorial) this.xpPace = new TutorialXpPace(profile.level)
     if (setup.tutorial && plan) this.life = this.makeLife(plan.path, !!setup.snapshot)
     // The Store room's lift: its hatch in the floor from the start.
     if (setup.tutorial && plan) {
@@ -2122,7 +2125,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return taken
   }
 
-  hitPlayer(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
+  hitPlayer(...hit: Parameters<Mission['takeHit']>): 'hit' | 'block' | 'parry' | 'miss' {
+    const r = this.takeHit(...hit)
+    fightHook.log?.hit(r, hit[0])
+    return r
+  }
+
+  takeHit(e: Enemy | null, dmg: number, o: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss' {
     const c = this.combat
     const p = this.player
     if (c.dead || hud.phase !== 'play') return 'miss'
@@ -2669,6 +2678,26 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return { x, y, z, hang }
   }
 
+  killXp(e: Enemy, xp: number): number {
+    return this.firstMission ? firstMissionXp(e, xp) : xp
+  }
+
+  /** Flux finds the hidden way: XP, once a save (`sim/tutorialXp.ts`). */
+  private stepHiddenWay(): void {
+    if (this.map.hiddenWay === undefined || !this.firstMission || this.hiddenWayPaid) return
+    const p = this.player
+    if (roomAt(this.map, p.x, p.z) !== this.map.hiddenWay) return
+    this.hiddenWayPaid = true
+    if (profile.world.seen.includes(HIDDEN_WAY_KEY)) return
+    profile.world.seen.push(HIDDEN_WAY_KEY)
+    this.xp += HIDDEN_WAY_XP
+    pushHud({ t: 'toast', key: 'mission.hiddenWay', params: { n: HIDDEN_WAY_XP }, color: '#ffd84a' })
+    sfx('objective')
+    this.gainXp(HIDDEN_WAY_XP)
+    this.dirty = true
+  }
+  private hiddenWayPaid = false
+
   onEnemyKilled(e: Enemy, xp: number): void {
     // An ordinary machine breaks into its parts at once; a boss at the end
     // of its death throes (`stepShatter`).
@@ -2726,16 +2755,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.sky?.onKilled(e)
     this.life?.onKill(e)
     this.repairs.onKill(e)
-    const pace = this.xpPace
-    if (pace && !e.boss) {
-      this.gainXp(pace.give(profile.level, profile.hero.xp, xp))
-      // The first Hardhat down: level 2 (Event-Analysis 2.1.3).
-      if (e.kind === 'hardhat') this.gainXp(pace.firstHardhat(profile.level, profile.hero.xp))
-    } else {
-      this.gainXp(xp)
-      // The boss fell: the XP the pacing held back.
-      if (pace && e.boss) this.gainXp(pace.release())
-    }
+    this.gainXp(xp)
     this.dirty = true
     this.maybeKillCam(e)
   }
@@ -2745,6 +2765,22 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return this.doors.find(d => d.to === this.bossRoom!.id) ?? null
   }
 
+  /** A Core Master meets the Flux at his door, not the one who beamed in: the
+   *  levels and the gear of the way count into his health (`bossHpMul`), or
+   *  every one of them made him the easier. About twelve perfect full charges
+   *  the first time (owner, 2026-12-27; `sim/balance.ts` `arrivals`). Not Vex
+   *  (nor the Grand Master, who takes his health), nor a board run. */
+  private fitBoss(b: Enemy): void {
+    if (this.runMul || tempoExempt(b.bossId)) return
+    const grown = bossHpMul(this.stats, this.setup.enemyLevel) / this.bossFit
+    if (grown <= 1) return
+    const left = b.hp / b.maxHp
+    b.maxHp = Math.round(b.maxHp * grown)
+    b.hp = Math.round(b.maxHp * left)
+  }
+  /** `bossHpMul` as the boss was built. */
+  private bossFit = 1
+
   /** Crossing into the boss room: shutter slams, name card, bar fills, fight. */
   private startBoss(): void {
     const b = this.boss
@@ -2752,6 +2788,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (!b || this.bossStarted || b.state === 'dead') return
     this.bossStarted = true
     this.bossFightAt = this.time
+    this.fitBoss(b)
     startBossIntro(b)
     const d = this.bossDoor()
     if (d) {
@@ -2812,6 +2849,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // Said, not just refused: a tap mid-cooldown did nothing visible.
     if (r === 'cooldown') this.refuse(i === 0 ? 'w0' : 'w1')
     if (r === 'ok') {
+      fightHook.log?.shot('special')
       this.coach.use('weapon')
       this.lessons.weaponFired()
       this.vmFlash = 1
@@ -2911,8 +2949,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   onChestOpened(c: Chest): void {
     this.chestsOpened++
     profile.stats.chests++
-    // The tutorial's Store room chest: level 3 (Event-Analysis 2.8.3).
-    if (this.xpPace && roomAt(this.map, c.x, c.z) === this.storeRoom()) this.gainXp(this.xpPace.storeRoom(profile.level, profile.hero.xp))
     const lvl = this.setup.enemyLevel
     // Bolts burst out of every chest; an item drops by rarity chance.
     const bolts = Math.round((12 + lvl * 6) * (c.supply ? 1.2 : 1) * this.stats.boltMul)
@@ -4057,10 +4093,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     playtest.lessonGate(room, waived, seconds)
     const g = this.walk?.plan.gates.find(x => x.room === room)
     if (g) this.life?.onGatePassed(room, g.steps, g.door)
-    // The shutter to the boss opens (the last gate): the second level-up, if
-    // every machine on the way is down (Event-Analysis 2.1.3).
     const plan = this.walk?.plan
-    const pace = this.xpPace
     // An early room's door opens: its payoff, if no machine paid it already
     // (the charge room's drones are the lesson's, not machines), and the
     // next room's teaser in its doorway (Event-Analysis 2.8.3).
@@ -4069,14 +4102,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (!this.payoffDone.has(room) && !this.enemies.some(e => e.room === room && !e.boss && !e.spyCam && !e.bonus && !e.optional)) this.payRoom(room, pg, this.player.x, this.player.z)
       this.startTease(room, pg)
     }
-    // The Store room's door opening (its chest skipped): its level-up (2.8.3).
-    if (pace && room === this.storeRoom()) this.gainXp(pace.storeRoom(profile.level, profile.hero.xp))
-    // The shutter to the boss opens (the last gate): the next level-up
-    // whatever is left standing, and bolts for a full sweep (Event-Analysis 2.8.3).
-    if (pace && plan && room === plan.gates[plan.gates.length - 1]?.room) {
+    // The shutter to the boss opens (the last gate): bolts for a full sweep
+    // (Event-Analysis 2.8.3).
+    if (this.firstMission && plan && room === plan.gates[plan.gates.length - 1]?.room) {
       const all = this.wayCleared(plan.path)
       playtest.tutorialSweep(all)
-      this.gainXp(pace.beforeBoss(profile.level, profile.hero.xp))
       if (all) this.sweepBonus()
     }
   }
@@ -4142,11 +4172,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (t.update(p.x, p.z, room) === 'wait') this.sfx('alert', t.plan.spot[0], t.plan.spot[1])
     }
     this.teases = this.teases.filter(t => t.phase !== 'done')
-  }
-
-  /** The tutorial's Store room (the walkthrough's chest step), or -1. */
-  private storeRoom(): number {
-    return this.walk?.plan.gates.find(g => g.steps.includes('chest'))?.room ?? -1
   }
 
   /** Every machine on the way down when the shutter opened: bolts burst
@@ -4540,6 +4565,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       return false
     }
     profile.inv.tanks--
+    fightHook.log?.gel()
     // The HUD drains the gel from its button and pours it into the bar from
     // where health stood (`ActionButtons`, `HudBars`); the repair itself is
     // instant, the animation only catches up.
@@ -4904,6 +4930,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       else this.fireWeapon((q - 1) as 0 | 1)
     }
     this.system.update(dt)
+    fightHook.log?.step(this, dt)
     this.cameoDuel.step()
     this.stepShatter(dt)
     if (first) this.stepLava()
@@ -4983,7 +5010,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.lessons.weaponLive) this.combat.we = this.combat.maxWe
     this.walk?.update(lt.playing, hud.combat)
     if (this.teases.length) this.stepTeases()
-    if (this.setup.tutorial && lt.playing) this.stepGolemCall()
+    if (this.setup.tutorial && lt.playing) { this.stepGolemCall(); this.stepHiddenWay() }
     this.life?.update(dt, lt.playing)
     if (lt.playing) this.repairs.update(dt)
     this.stepTraining(lt.playing, dt)
@@ -7121,6 +7148,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       c.powerDelay = 0.6
       p.path = null
       sfx('slide')
+      fightHook.log?.slide()
       this.coach.use('slide')
       if (this.slideCounts()) {
         this.walk?.noteSlide()
@@ -7421,6 +7449,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const dmg = Math.round(st.busterDmg * st.pelletMul * (crit ? st.critMul : 1))
     this.system.spawnPlayerShot('pellet', m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
     this.shotOpensDoor(dx, dz)
+    fightHook.log?.shot('quick')
     c.fireCd = 0.2
     c.recoil = Math.min(1, c.recoil + 0.45)
     // Juice (#trailer-8): a bright muzzle flash, a spit of sparks, a small kick.
@@ -7456,6 +7485,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const kind = level === 3 ? 'charge3' : level === 2 ? 'charge2' : 'charge1'
     this.system.spawnPlayerShot(kind, m[0], m[1], m[2], dx, dy, dz, dmg, crit, tgt, weak, weakIdx)
     this.shotOpensDoor(dx, dz)
+    fightHook.log?.shot(perfect ? 'perfect' : 'charged')
     c.fireCd = 0.25
     // The arm is thrown back, further the fuller the charge
     c.recoil = level === 3 ? 1.7 : perfect ? 1.45 : level === 2 ? 1.2 : 1
@@ -8976,6 +9006,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
 
   dispose(): void {
+    fightHook.log?.end(this)
     // Keep its programs linked for the next level (`engine/programKeeper.ts`),
     // while its scene, lights and fog are whole.
     try {

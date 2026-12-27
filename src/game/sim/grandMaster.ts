@@ -25,6 +25,7 @@ import { PARRY_WINDOW } from './enemies'
 import { Drops, type DropHost } from './drops'
 import { GM_HP_MUL, WEAK_SPOT_MUL, WEAKNESS_MUL } from './grandMasterTune'
 import { PLAYER_R } from './constants'
+import { fightHook } from '../dev/hook'
 
 export { GM_HP_MUL, WEAK_SPOT_MUL, WEAKNESS_MUL }
 
@@ -1440,6 +1441,7 @@ export class GrandMaster implements StageFeature {
       this.host.fx.sparks(m.x, m.y, m.z, '#bff4ff', 10, 6, 0.16)
     }
     this.armKick[use] = 0
+    fightHook.log?.attack()
     this.host.shake(0.08)
   }
 
@@ -1461,6 +1463,7 @@ export class GrandMaster implements StageFeature {
       h.fx.flash(x, 0.4, z - 0.4, '#fff1d0', 2.2, 0.16)
     }
     h.sfx('stomp', this.x, this.z)
+    fightHook.log?.attack()
     h.shake(0.45)
   }
 
@@ -1487,6 +1490,8 @@ export class GrandMaster implements StageFeature {
     const lens = this.worldOf(this.lensAt, _o)
     h.fx.flash(lens.x, lens.y, lens.z, color, 1.6, 0.18)
     this.bodyKick = Math.max(this.bodyKick, 0.5)
+    // (A pull or a gust hurts nobody by itself)
+    if (pick !== 'magnetMaster' && pick !== 'galeMaster') fightHook.log?.attack()
     switch (pick) {
       case 'blazeMaster':
         for (const s of [-0.3, -0.1, 0.1, 0.3]) this.fireFrom(lens, 9, Math.round(dmg * 0.6), pick, s)
@@ -1548,6 +1553,7 @@ export class GrandMaster implements StageFeature {
 
   private startSweep(kind: 'laser' | 'prism'): void {
     const p = this.host.player
+    fightHook.log?.attack()
     this.sweepKind = kind
     this.sweepT = 0
     this.sweepHit = false

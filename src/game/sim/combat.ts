@@ -30,7 +30,8 @@ import { noteHit } from '../models/motion'
 import { PLAYER_R, EYE_H, QUICK_HITS_PER_CHARGE } from './constants'
 import { scaleXp } from '../data/enemies'
 import { COUNTER, type BossDef } from '../data/bosses'
-import { weakSpotAt, WEAK_SPOT_MUL } from '../data/weakspots'
+import { fightHook } from '../dev/hook'
+import { weakSpotAt, CRIT_WEAK_SPOT_MUL, WEAK_SPOT_MUL } from '../data/weakspots'
 
 /** An Armour Drone's plating lets this share of a quick shot through: at base
  *  stats a perfect full charge is 4 × 1.5 = 6 quick shots, so a drone one
@@ -79,6 +80,8 @@ export interface CombatHost extends World {
   stats: PlayerStats
   hitStop: number
   onEnemyKilled(e: Enemy, xp: number): void
+  /** What `e`, worth `xp` anywhere else, pays here (the first mission). */
+  killXp?(e: Enemy, xp: number): number
   /** The spots `e`'s bolts land on as a trail (a tutorial room's last
    *  machine, toward its way on), or null for the usual scatter. */
   boltTrail?(e: Enemy): Array<[number, number]> | null
@@ -1606,9 +1609,9 @@ export class CombatSystem {
     // A sky shoot's drone (#178) shrugs off most of a quick shot: a well-timed
     // charge is the way to take it down.
     if (e.sky && o.charge === 0 && !o.special) amount *= SKY_PELLET
-    // A shot on the weak spot: ×1.5, a crit to the eye and the ear, KRANCK!
+    // A shot on the weak spot: ×1.5 (×1.25 for one that crits anyway), a crit to the eye and the ear, KRANCK!
     if (o.weakSpot) {
-      amount *= WEAK_SPOT_MUL
+      amount *= o.crit ? CRIT_WEAK_SPOT_MUL : WEAK_SPOT_MUL
       o = { ...o, crit: true }
       pushHud({ t: 'kranck', x: o.x, y: o.y + 0.35, z: o.z })
     }
@@ -1737,7 +1740,9 @@ export class CombatSystem {
     if (e.state === 'alert' || e.state === 'idle') return
     e.flash = Math.max(e.flash, o.heavy ? 0.9 : 0.5)
     noteHit(e.mo, e.anim, o.heavy ? 0.8 : 0.3, e.x, e.z, e.yaw, o.fromX, o.fromZ, false)
+    const had = e.hp
     e.hp = Math.max(kill ? 0 : 1, e.hp - Math.round(dmg))
+    fightHook.log?.ally(e, had - e.hp)
     e.hurtAt = h.time
     if (e.hp <= 0) this.killEnemy(e)
   }
@@ -1777,7 +1782,8 @@ export class CombatSystem {
       return
     }
     const pay = e.elite ? 3 : e.champion ? CHAMPION_HP : 1
-    const xp = Math.round(scaleXp(e.def.xp, e.level) * pay)
+    const worth = Math.round(scaleXp(e.def.xp, e.level) * pay)
+    const xp = h.killXp?.(e, worth) ?? worth
     pushHud({ t: 'text', x: e.x, y: cy + 0.8, z: e.z, key: 'combat.xp', color: '#9dff5a', params: { n: xp } })
     // Drops
     const [b0, b1] = e.def.bolts

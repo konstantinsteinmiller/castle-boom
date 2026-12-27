@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Nebe čisté! +{n} šroubů',
     'sweepBonus': 'Všechny stroje zničeny! +{n} šroubů',
+    'hiddenWay': 'Tajná cesta nalezena! +{n} XP',
     'skyFail': 'Moc pomalu! Drony jsou zpátky.',
     'skyStart': 'Bonusové kolo! Sestřel všech {n} dronů, než vyprší čas.'
   },

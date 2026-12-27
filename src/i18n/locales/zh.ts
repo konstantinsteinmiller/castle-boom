@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '天空清空！+{n} 螺丝',
     'sweepBonus': '所有机器全部击倒！+{n} 螺丝',
+    'hiddenWay': '发现秘密通道！ +{n} 经验',
     'skyFail': '太慢了！无人机又回来了。',
     'skyStart': '奖励回合！在时间耗尽前击落全部 {n} 架无人机。'
   },

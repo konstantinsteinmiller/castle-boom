@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Cel net! +{n} cargols',
     'sweepBonus': 'Totes les màquines abatudes! +{n} cargols',
+    'hiddenWay': 'Camí secret trobat! +{n} XP',
     'skyFail': 'Massa lent! Els drons tornen.',
     'skyStart': 'Ronda extra! Abat els {n} drons abans que s\'acabi el temps.'
   },

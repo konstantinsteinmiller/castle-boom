@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Langit bersih! +{n} baut',
     'sweepBonus': 'Semua mesin tumbang! +{n} baut',
+    'hiddenWay': 'Jalan rahasia ditemukan! +{n} XP',
     'skyFail': 'Terlalu lambat! Drone kembali lagi.',
     'skyStart': 'Ronde bonus! Jatuhkan semua {n} drone sebelum waktu habis.'
   },

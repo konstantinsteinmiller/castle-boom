@@ -21,6 +21,15 @@
   var hidden = function () { return !NOVIS && document.hidden }
   var HP = [3, 5, 6, 7, 8, 12], N = HP.length, CH = 0.45, AUTO = 3, FX = 30, PI = Math.PI, T2 = PI * 2, V = 210, VC = V * 1.5
   var calm = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches
+  /* The window: 100 units from its foot to the old top, UP more above them for
+     the tall machines. A machine grows a little each lap, but only so far that
+     it still fits, thrown back by a hit too (owner, 2026-12-27: they grew out
+     of the window). TALL: each one's highest point at lap 0, mid-flinch. */
+  var UP = 16, TALL = [64, 41, 60, 43, 68, 74]
+  var big = function (S) { return 1 + Math.min(S.lap, 4) * 0.08 }
+  /* the air left over the machine standing there */
+  var air = function (S) { return 90 + UP - TALL[S.k] * big(S) }
+  var spot = function (S, W) { return W - 45 * big(S) }
   var hpOf = function (k, lap) { return Math.round(HP[k] * (1 + lap * 0.6)) }
   /* who: what holds the charge (a pointerId, or 'k' for a key), null = none */
   var M = function () { return { k: 0, lap: 0, hp: 3, sh: [], pt: [], die: 0, drop: 1, t: 0, hold: -1, who: null, kx: 0, fl: 0, rec: 0, ht: -9, hk: 1 } }
@@ -40,14 +49,14 @@
     if (S.hold < 0) S.hold = S.t, S.who = 'a'
     else if (S.t - S.hold > CH && !S.die && !S.drop) fire(S, 1), S.hold = -1, S.who = null
   }
-  /* Advance dt seconds; W = the field's width (the machine stands at W - 34). */
+  /* Advance dt seconds; W = the field's width (the machine stands at spot()). */
   var step = function (S, dt, W) {
-    var mx = W - 34, i, p
+    var mx = spot(S, W), i, p
     S.t += dt; S.kx *= Math.pow(0.002, dt); S.fl = Math.max(0, S.fl - dt * 5); S.rec = Math.max(0, S.rec - dt * 6)
     if (S.drop) S.drop = Math.max(0, S.drop - dt * 2.5)
     for (i = S.sh.length; i--;) {
       p = S.sh[i]; p.x += dt * (p.c ? VC : V)
-      if (p.x >= mx - 14 && !S.die && !S.drop) {
+      if (p.x >= mx - 14 * big(S) && !S.die && !S.drop) {
         S.sh.splice(i, 1); S.hp -= p.c ? 3 : 1; S.kx = p.c ? 9 : 4; S.fl = 1; S.ht = S.t; S.hk = p.c ? 1.6 : 1
         burst(S, mx - 14, 56, calm ? 2 : p.c ? 8 : 4, 0)
         if (S.hp <= 0) { S.die = 1; burst(S, mx, 62, calm ? 8 : 26, 1) }
@@ -306,8 +315,8 @@
        backing store's width (fractional CSS sizes), and the last column,
        never cleared, kept every spark that crossed it (a yellow dotted line
        down the right edge) */
-    c = cx; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, W + 20, 100); c.lineJoin = c.lineCap = 'round'
-    var mx = W - 34
+    c = cx; c.setTransform(s, 0, 0, s, 0, Math.round(UP * s)); c.clearRect(0, -20, W + 20, 130); c.lineJoin = c.lineCap = 'round'
+    var mx = spot(S, W)
     c.fillStyle = 'rgba(120,160,230,.18)'; c.fillRect(6, 90, W - 12, 1.5)
     /* the machine's origin on a whole device pixel: a fractional one smears
        its outlines across two pixels at 1x */
@@ -315,8 +324,9 @@
     c.save(); c.translate(FX, 90); flux(S); c.restore()
     for (var i = 0; i < S.sh.length; i++) shot(S.sh[i])
     if (!S.die) {
-      c.save(); c.translate(px(mx + S.kx), px(90 - S.drop * S.drop * 100))
-      var sc = 1 + S.lap * 0.08; c.scale(sc, sc)
+      /* it drops in from as high as the window has room for it, fading in */
+      var sc = big(S)
+      c.save(); c.globalAlpha = Math.min(1, (1 - S.drop) * 3); c.translate(px(mx + S.kx), px(90 - S.drop * S.drop * air(S))); c.scale(sc, sc)
       mach(S, S.k)
       c.restore()
       if (S.fl) { c.globalAlpha = S.fl * 0.5; glow(mx - 10, 60, 18, 'rgba(255,255,255,.9)'); c.globalAlpha = 1 }
@@ -335,11 +345,11 @@
       if (cw && ch) {
         var bw = Math.round(cw * dpr), bh = Math.round(ch * dpr)
         if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh }
-        var W = cw / ch * 100
+        var W = cw / ch * (100 + UP)
         var dt = Math.min(0.05, last ? (now - last) / 1000 : 0)
         if (mine()) auto(S, dt)
         step(S, dt, W)
-        draw(cx, S, W, bh / 100)
+        draw(cx, S, W, bh / (100 + UP))
       }
       last = now
       if (on && !hidden()) raf = requestAnimationFrame(frame)
@@ -393,7 +403,7 @@
     if (!hidden()) frame(w.performance ? performance.now() : 0)
     return stop
   }
-  var mdMini = w.mdMini = { run: run, auto: auto, paint: function (cx, S, k) { c = cx; c.lineJoin = c.lineCap = 'round'; mach(S, k) }, S: null, M: M, step: step, fire: fire, next: next, hpOf: hpOf, CH: CH, V: V, VC: VC }
+  var mdMini = w.mdMini = { run: run, auto: auto, paint: function (cx, S, k) { c = cx; c.lineJoin = c.lineCap = 'round'; mach(S, k) }, S: null, M: M, step: step, fire: fire, next: next, hpOf: hpOf, air: air, CH: CH, V: V, VC: VC }
   var cv = document.querySelector('#static-splash canvas')
   if (cv) run(cv)
 })(window)

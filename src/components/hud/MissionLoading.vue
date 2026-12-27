@@ -81,7 +81,7 @@ const label = computed(() => flow.loadingSector ? t(`sector.${flow.loadingSector
   // Leaves the mini-game under the bar clear of the bottom edge (720 px tall).
   padding-top: 30vh
   &:has(.splash)
-    padding-top: 18vh
+    padding-top: 6vh
 .splash
   display: flex
   flex-direction: column

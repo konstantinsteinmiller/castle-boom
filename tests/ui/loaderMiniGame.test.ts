@@ -57,6 +57,12 @@ describe('the loading mini-game', () => {
     }
   })
 
+  it('no machine outgrows the window, however many rounds are played', () => {
+    const m = g as Mini & { air: (s: S) => number }
+    const s = g.M()
+    for (s.lap = 0; s.lap < 40; s.lap++) for (s.k = 0; s.k < 6; s.k++) expect(m.air(s)).toBeGreaterThan(4)
+  })
+
   it('a charged shot does more damage than a normal one', () => {
     const a = g.M(); a.hp = 20; a.drop = 0
     const b = g.M(); b.hp = 20; b.drop = 0

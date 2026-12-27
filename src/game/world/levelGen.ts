@@ -152,6 +152,8 @@ export interface MapData {
   /** (Owner, 2026-12-15) The tutorial's other lesson rooms' wall screens, the
    *  Perfect Block screen's family (`fx/lessonScreen.ts`): the move, its
    *  room, the panel's middle and facing, and its stand-off from the wall. */
+  /** The first room of the tutorial's hidden way (#220): finding it pays XP. */
+  hiddenWay?: number
   /** A crane that shows itself (the tutorial's first): it waits with its crate
    *  at `from`, and as Flux walks into its room it rolls across to `to` and
    *  sets the crate down there, a supply (`Mission.stepCraneShow`). x, z (m). */

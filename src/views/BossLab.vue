@@ -14,6 +14,21 @@
           option(v-for="b in CAST" :key="b" :value="b") {{ b }}{{ REVIEW[b] ? ' · new sculpt, in review' : SCULPTS[b] ? ' · new sculpt' : '' }}
       div.row(v-if="SCULPTS[boss]")
         button(v-for="v in VIEWS.filter(o => !o.endsWith('light') || LIGHTS[boss])" :key="v" type="button" :class="{ on: view === v }" @click="view = v") {{ v }}
+      template(v-if="unit")
+        div.hp
+          span.big {{ num(unit.hp(level)) }}
+          span HP at level {{ level }}
+        div.row.level
+          input(type="range" min="1" max="40" v-model.number="level" aria-label="Level")
+        table.stats
+          tbody
+            tr(v-for="[label, value] in sheetLines(unit, level)" :key="label")
+              td {{ label }}
+              td {{ value }}
+        p.hint for the plain buster of that level; a stronger Flux meets a tougher boss
+      p.hint(v-else) {{ boss === 'flux' ? `${baseStats().maxHp} HP at level 1` : 'cannot be hurt: no health' }}
+      div.row
+        button(type="button" :class="{ on: listed }" @click="listed = !listed") all bosses and units
       table.stats
         thead
           tr
@@ -65,6 +80,16 @@
         button(type="button" :class="{ on: wire }" @click="wire = !wire") wireframe
       p.now {{ state }}
       p.err(v-if="error") {{ error }}
+    div.sheet(v-if="listed")
+      template(v-for="k in KINDS" :key="k")
+        h2 {{ k }}
+        table.stats
+          thead
+            tr
+              th(v-for="h in HEADS" :key="h") {{ h }}
+          tbody
+            tr(v-for="u in UNITS.filter(o => o.kind === k)" :key="u.id" :class="{ now: u === unit }")
+              td(v-for="(c, n) in cells(u)" :key="n") {{ c }}
 </template>
 
 <script setup lang="ts">
@@ -120,6 +145,7 @@ import { ENEMIES } from '@/game/data/enemies'
 import { useFigureRig, type FigureSculpt } from '@/game/models/figureRigs'
 import type { Room } from '@/game/world/levelGen'
 import { FIGURES, isFigure, type FigureId, type FigurePlay, type FigureSpec } from './figureStage'
+import { UNITS, sheetLines, shotsToBeat, unitOf, type UnitKind, type UnitRow } from './unitSheet'
 
 /** Sculpts waiting for the owner's yes: shown here only. Once accepted, the file
  *  moves up one folder and the game has it. */
@@ -171,6 +197,21 @@ const attacks = computed(() => {
   ]
 })
 const num = (n: number): string => n.toLocaleString('en-US')
+
+// ─── Its numbers: health and the rest, at a level (`unitSheet.ts`) ───────────
+
+const unit = computed(() => unitOf(boss.value))
+/** A boss at the first level he is met at, a machine at 1. */
+const level = ref(Number(q.get('level')) || (unit.value?.levels[0] || 1))
+watch(unit, u => { level.value = u?.levels[0] || 1 })
+const listed = ref(q.has('all'))
+const KINDS: UnitKind[] = ['boss', 'mini-boss', 'machine']
+const HEADS = computed(() => ['name', 'levels', 'HP at level 1', 'HP where it is met', `HP at ${level.value}`, `damage at ${level.value}`, `perfect charges at ${level.value}`, 'speed (m/s)', 'damage taken', 'pause (s)', 'warning (s)', 'weak to'])
+const cells = (u: UnitRow): string[] => [
+  u.note ? `${u.id}: ${u.note}` : u.id, u.levels[1] ? `${u.levels[0]}–${u.levels[1]}` : 'any', num(u.hp(1)),
+  u.levels[1] ? `${num(u.hp(u.levels[0]))}–${num(u.hp(u.levels[1]))}` : '–', num(u.hp(level.value)), String(u.dmg(level.value)), String(shotsToBeat(u, level.value)),
+  String(u.def.speed), `${Math.round(u.def.armor * 100)} %`, String(u.def.cooldown), String(u.def.tele), u.weakTo || '–'
+]
 
 // ─── The arena: one per model, so both can do the same thing side by side ────
 
@@ -709,6 +750,42 @@ button, select
     font-size: 11px
 select
   width: 100%
+.hp
+  display: flex
+  align-items: baseline
+  gap: 8px
+  margin-top: 10px
+  .big
+    font-size: 28px
+    font-weight: 700
+    color: #ffb45a
+    font-variant-numeric: tabular-nums
+.level input
+  width: 100%
+.sheet
+  position: absolute
+  inset: 0 320px 0 0
+  overflow: auto
+  box-sizing: border-box
+  padding: 14px 20px 30px
+  background: #1b1216
+  h2
+    font-size: 15px
+    color: #ffb45a
+    text-transform: capitalize
+  .stats th, .stats td
+    padding-left: 14px
+    white-space: nowrap
+    &:first-child
+      padding-left: 0
+      text-align: left
+  .stats th
+    vertical-align: bottom
+    white-space: normal
+    color: #c9b6ac
+    font-weight: 600
+  tr.now td
+    color: #ffb45a
 .stats
   width: 100%
   margin-top: 10px

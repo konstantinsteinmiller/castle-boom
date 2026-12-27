@@ -31,8 +31,9 @@ onUnmounted(() => { stop?.(); stop = null })
   right: 0
   display: block
   width: 100%
-  height: clamp(56px, min(30vmin, 22vh), 176px)
-  margin: clamp(10px, 3vmin, 20px) auto 0
+  height: clamp(65px, min(34.8vmin, 25.5vh), 204px)
+  height: round(clamp(65px, min(34.8vmin, 25.5vh), 204px), 1px)
+  margin: clamp(2px, 0.6vmin, 6px) auto 0
   touch-action: none
   cursor: crosshair
 

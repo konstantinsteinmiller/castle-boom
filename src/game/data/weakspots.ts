@@ -35,6 +35,9 @@ export interface WeakSpot {
 }
 
 export const WEAK_SPOT_MUL = 1.5
+/** …and a hit that is a crit already (every perfect charge): 60 on the body,
+ *  75 on the head at level 1, as the fights are balanced (owner, 2026-12-27). */
+export const CRIT_WEAK_SPOT_MUL = 1.25
 
 const spot = (part: WeakPart, up: number, fwd: number, r: number, side = 0): WeakSpot => ({ part, up, fwd, side, r })
 

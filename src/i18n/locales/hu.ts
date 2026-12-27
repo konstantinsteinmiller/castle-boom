@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Tiszta az ég! +{n} csavar',
     'sweepBonus': 'Minden gép kiütve! +{n} csavar',
+    'hiddenWay': 'Titkos út megtalálva! +{n} TP',
     'skyFail': 'Túl lassú! Visszajöttek a drónok.',
     'skyStart': 'Bónuszkör! Lődd le mind a(z) {n} drónt, mielőtt lejár az idő.'
   },

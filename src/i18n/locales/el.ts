@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Καθαρός ουρανός! +{n} μπουλόνια',
     'sweepBonus': 'Όλες οι μηχανές έπεσαν! +{n} μπουλόνια',
+    'hiddenWay': 'Βρήκες το μυστικό πέρασμα! +{n} XP',
     'skyFail': 'Πολύ αργά! Τα ντρόουν γύρισαν.',
     'skyStart': 'Γύρος μπόνους! Ρίξε και τα {n} drones πριν τελειώσει ο χρόνος.'
   },

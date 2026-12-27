@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Osmon toza! +{n} bolt',
     'sweepBonus': 'Barcha mashinalar yiqitildi! +{n} bolt',
+    'hiddenWay': 'Yashirin yoʻl topildi! +{n} tajriba',
     'skyFail': 'Juda sekin! Dronlar qaytib keldi.',
     'skyStart': 'Bonus raund! Vaqt tugamasidan barcha {n} dronni urib tushir.'
   },

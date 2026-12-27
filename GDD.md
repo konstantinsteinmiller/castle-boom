@@ -510,8 +510,8 @@ throughout.
 - **Second room, the round hall.** The Crimson is in the middle of a duel with a Steel
   Hound. He leaps from platform to platform, never out of sight of the door, and ends it
   about 8 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
-  help at half damage. Whoever camps on a platform is still hunted. Then he salutes
-  and is gone, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
+  help at half damage. Whoever camps on a platform is still hunted. Then he salutes,
+  jets up onto the wall's rim, looks back at Flux and drops off its far side, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
   a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod lies at the foot of the wall, clear of it.
   The hall is a plain drum of 32 flat sides (its two doorways are sides like the others): bare panels, a line of
   ink along the top and the foot, no rails and no posts, on every device.
@@ -1160,7 +1160,7 @@ close and leaves it open.
 **The slide** passes through any attack. It costs power and needs a moment to recover.
 
 **Weak spots.** Every machine has one: an android's head, a drone's tail, a cannon's core. A
-hit there, aimed by hand, does half as much again, with a big "KRANCK!".
+hit there, aimed by hand, does half as much again (a quarter more for a perfect charge, a crit already), with a big "KRANCK!".
 
 **Weakness.** The right copied weapon does 2.5 times its damage to a Master. Machines of an
 element take 1.75 times from its counter: wind beats fire, fire beats ice, ice beats lightning,
@@ -1602,7 +1602,7 @@ document is out of date.
 | Perfect block | A press at most 0.42 s before the hit (×1.3 on touch). Stuns for 1.6 s, then 1.2 s to counter |
 | Slide | 25 power, 0.28 s, 1.5 s cooldown (never under 1 s with skills), untouchable for the first 0.22 s |
 | Power regeneration | 26 per second, after a short pause |
-| Weak spot | ×1.5, only when the crosshair itself is on it. Aim assist never lands one |
+| Weak spot | ×1.5 (×1.25 for a hit that crits anyway: a perfect charge does 60 on the body and 75 on the head at level 1), only when the crosshair itself is on it. Aim assist never lands one |
 | Weakness | ×2.5 on a Core Master, ×2 on a Grand Master part, ×1.75 for the counter element on a machine |
 | Difficulty | Easy ×0.8, medium ×1, hard ×1.25 |
 
@@ -1612,6 +1612,9 @@ document is out of date.
 | --- | --- |
 | Enemy health, damage, XP | +30 %, +14 %, +22 % of the base value per level |
 | XP to the next level | `round(60 × level^1.55)`, cap at level 40 |
+| Levels in the first mission | Every machine pays its own XP (15 % over its kind's; spy cams and training drones 5). All shot on the way: level 2 in the round hall, 3 by the Drone room, a little short of 4 at the Scrapper, whose fall gives it. Finding the hidden way pays 220 XP once: level 4 before the Scrapper |
+| A Core Master's health | About twelve perfect full charges on the body at the level Flux first reaches him with every machine on the way shot (Scrapper 3, Blaze 7, Frost 9, Volt 11, Gale 12, Magnet 14, Drill 15, Tide 17, Neon 18, Rotor 20). Levels and gear won on the way count at his door. Not Vex or the Grand Master Bot |
+| Pause between a Core Master's attacks | 1.3 s, the Scrapper 1 s. Each ±20 %, ×0.7 in phase 2 |
 | Level-up pick | +10 health, +4 weapon energy or +10 power |
 | Elites | ×2.5 health, ×1.3 damage, one affix |
 | Champions | Silver ring, +50 % health |

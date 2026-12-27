@@ -22,12 +22,12 @@ import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorA
 import { CELL, type MapData } from '../world/levelGen'
 import { PLAYER_R, EYE_H, FREEZE_SLOW, FREEZE_SLOW_BOSS } from './constants'
 import { CHARGE_L2 } from './stats'
-import { TEASE_SPEED, TEASE_BACK } from './roomPayoff'
+import { TEASE_SPEED, TEASE_BACK, TEASE_PUSH } from './roomPayoff'
 import { pushHud } from '../state/hud'
 import type { Theme } from '../world/themes'
 import type { Input } from '../engine/input'
 import {
-  newMotion, noteShot, rand, swingA, cycleLen, hopSquash, GAIT, BOSS_GAIT, FIDGET_LEN, BOSS_FIDGET_LEN, TAU, HOP_H, ROLLER_R,
+  newMotion, noteShot, rand, swingA, cycleLen, runLen, hopSquash, GAIT, BOSS_GAIT, FIDGET_LEN, BOSS_FIDGET_LEN, TAU, HOP_H, ROLLER_R,
   type GaitSpec
 } from '../models/motion'
 
@@ -687,7 +687,13 @@ const teaseStep = (e: Enemy, dt: number): void => {
   const dx = t.x - e.x
   const dz = t.z - e.z
   const dist = Math.hypot(dx, dz)
-  const step = Math.min(dist, (t.back ? TEASE_BACK : Math.max(e.def.speed, TEASE_SPEED)) * dt)
+  // Its fastest: a run, for one that can (`GaitSpec.thigh`); else as fast as its walk still draws
+  const g = GAIT[e.kind]
+  const top = !t.back ? Math.max(e.def.speed, TEASE_SPEED) : g && !g.thigh ? Math.min(TEASE_BACK, e.def.speed * 1.7) : TEASE_BACK
+  // It turns to its way first, sets off, and pulls up at its spot
+  const ahead = dist < 0.3 ? 1 : Math.max(0, Math.cos(Math.atan2(dx, dz) - e.yaw))
+  t.v = Math.min(top * ahead * ahead, (t.v ?? 0) + TEASE_PUSH * dt, 0.5 + Math.sqrt(2 * TEASE_PUSH * dist))
+  const step = Math.min(dist, t.v * dt)
   if (dist > 1e-4) {
     e.x += (dx / dist) * step
     e.z += (dz / dist) * step
@@ -1964,7 +1970,11 @@ export const stepMotion = (e: Enemy, dt: number): void => {
   m.speed += (inst - m.speed) * Math.min(1, dt * 20)
   if (inst === 0 && m.speed < 1e-3) m.speed = 0
   // A dash / charge (far past the walk): the legs fold still, not strobe
-  const dash = def.speed > 0 && spd > def.speed * 1.8 ? 1 : 0
+  // …but one that can run, runs (home from the doorway, `teaseStep`)
+  const run = g?.thigh && !e.boss && e.tease?.back && spd > def.speed * 1.05 ? 1 : 0
+  m.run += (run - m.run) * Math.min(1, dt * 12)
+  if (!run && m.run < 1e-3) m.run = 0
+  const dash = def.speed > 0 && spd > def.speed * 1.8 && m.run < 0.05 && !run ? 1 : 0
   m.dash += (dash - m.dash) * Math.min(1, dt * 15)
   m.pstride = m.stride
   if (g) {
@@ -1973,7 +1983,7 @@ export const stepMotion = (e: Enemy, dt: number): void => {
     // tick (≈5 steps a second) so nothing can outrun the frame rate.
     const mag = Math.hypot(m.fwd, m.side)
     const a = swingA(g, m.walk, mag > 1e-6 ? m.side / mag : 0) * Math.min(1, mag)
-    m.stride += Math.min(0.55 * dt * 60, (TAU * m.speed * dt) / (cycleLen(g, a) * scale))
+    m.stride += Math.min(0.55 * dt * 60, (TAU * m.speed * dt) / ((cycleLen(g, a) + (runLen(g) - cycleLen(g, a)) * m.run) * scale))
   }
   if (e.boss) stepBossMotion(e, dt)
   else stepMachineMotion(e, dt, ds, fd, sd, scale)

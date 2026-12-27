@@ -18,6 +18,8 @@ import { ngHpMul, ngTempo } from './ngPlus'
 import { ENEMIES, scaleHp, scaleDmg, scaleXp } from '../data/enemies'
 import { BOSSES } from '../data/bosses'
 import type { BossId } from '../models/bosses'
+import type { SectorId } from '../world/themes'
+import { CHARGE_MUL } from './stats'
 import { RARITY_MUL, MAX_UPG, upgradeCost, mainStat, type Item, type Rarity } from '../data/items'
 import { xpToNext, MAX_LEVEL } from '../data/progression'
 import { GM_HP_MUL } from './grandMasterTune'
@@ -35,11 +37,26 @@ export interface PlayerProfile {
   spend: number
   /** Jobs played in a sector before its story mission. */
   jobsPerSector: number
+  /** Every machine of a story stage shot, each stage with its real cast
+   *  (`STAGE_XP`), not the average mission's. */
+  clears?: boolean
 }
 
 export const REFERENCE: PlayerProfile = { name: 'reference', adEvery: 3, supplyRuns: 0, spend: 0.6, jobsPerSector: 2 }
 export const AD_EVERY_ROUND: PlayerProfile = { name: 'ad every round', adEvery: 1, supplyRuns: 0, spend: 1, jobsPerSector: 2 }
+/** Straight through the story, every machine on the way shot (`arrivals`). */
+export const FIRST_RUN: PlayerProfile = { name: 'first run', adEvery: 3, supplyRuns: 0, spend: 0.6, jobsPerSector: 0, clears: true }
 export const NO_ADS: PlayerProfile = { name: 'no ads', adEvery: 0, supplyRuns: 0, spend: 0.6, jobsPerSector: 2 }
+
+/** A story stage's whole cast in level-1 XP (elites, champions, the challenge
+ *  room and the cart ride's waves included); the tutorial's as it pays
+ *  (`sim/tutorialXp.ts`). `tests/game/bossArrival.test.ts` counts them. */
+export const STAGE_XP: Record<SectorId, number> = {
+  scrapyard: 520, blaze: 1200, cryo: 1110, volt: 775, gale: 595, magnet: 635, drill: 630, tide: 710, neon: 980, rotor: 1095, fortress: 1730
+}
+/** The Core Masters' measure (owner, 2026-12-27): this many perfect full
+ *  charges on the body, the first time Flux stands before them. */
+export const BOSS_SHOTS = 12
 
 // ─── The play model (how a mission goes, on average) ────────────────────────
 
@@ -72,6 +89,10 @@ export interface MissionRow {
   kind: 'tutorial' | 'job' | 'story'
   level: number
   playerLevel: number
+  /** Story missions: the level at the Core Master's door, and the perfect
+   *  full charges he takes there. */
+  doorLevel: number
+  shots: number
   /** The buster: its item level, rarity, upgrades and main stat. */
   arm: string
   power: number
@@ -163,7 +184,11 @@ export const simulate = (p: PlayerProfile, cycles = 0): MissionRow[] => {
     n++
     const lvl = kind === 'tutorial' ? 1 : enemyLevelFor(sector, level, kind === 'story' ? 1 : 0, cycle)
     const foe = average(sector, lvl)
+    const def = BOSSES[sector.boss as BossId]
+    const clears = p.clears && kind !== 'job'
+    if (clears) gainXp(kind === 'tutorial' ? STAGE_XP.scrapyard : scaleXp(STAGE_XP[sector.id], lvl))
     const s = stats()
+    const doorLevel = level
     const pw = powerIndex(s)
     const dps = pw * HITS_PER_S
     // New Game+ (`ngPlus.ts`): every Master counts as beaten, and a cycle's
@@ -173,23 +198,23 @@ export const simulate = (p: PlayerProfile, cycles = 0): MissionRow[] => {
     const foeTtk = (foe.hp * toughen) / dps
     let bossTtk = 0
     let bossTtd = 0
+    let shots = 0
     if (kind !== 'job') {
-      const def = BOSSES[sector.boss as BossId]
-      const hp = scaleHp(def.hp, lvl) * (kind === 'tutorial' ? 1 : bossHpMul(s, lvl)) * ngHp
+      const hp = scaleHp(def.hp, lvl) * bossHpMul(s, lvl) * ngHp
+      shots = hp / (s.busterDmg * s.chargeDmgMul * CHARGE_MUL[2]! * s.critMul)
       bossTtk = hp / dps
       bossTtd = s.maxHp / (scaleDmg(def.dmg, lvl) * s.damageTakenMul * BOSS_HITS_PER_S / ngTempo(cycle))
     }
     // The income: the quest, the machines, the chests, the boss's drop.
     const template = kind === 'tutorial' ? 'tutorial' : kind === 'story' ? 'stage' : 'kill'
     const reward = kind === 'tutorial' ? { xp: 120, bolts: 80 } : rewardFor(template, lvl, kind === 'story')
-    const def = BOSSES[sector.boss as BossId]
     let income = reward.bolts + FOES_PER_MISSION * sector.encounters.density * foe.bolts + CHESTS_PER_MISSION * (12 + lvl * 6)
     if (kind !== 'job') income += ((def.bolts[0] + def.bolts[1]) / 2) * (1 + (lvl - 1) * 0.12)
     income = Math.round(income)
     const ad = p.adEvery > 0 && n % p.adEvery === 0
     const paid = ad ? income * 3 : income
     bank += paid + p.supplyRuns * Math.round(Math.max(40 + 20 * level, 0.5 * income) / 5) * 5
-    gainXp(reward.xp + FOES_PER_MISSION * sector.encounters.density * foe.xp + (kind !== 'job' ? scaleXp(def.xp, lvl) : 0))
+    gainXp(reward.xp + (clears ? 0 : FOES_PER_MISSION * sector.encounters.density * foe.xp) + (kind !== 'job' ? scaleXp(def.xp, lvl) : 0))
     // Finds: the quest's item, the chests'; a better buster is worn (its
     // upgrades start again).
     armFind += BUSTER_SHARE * (1 + CHESTS_PER_MISSION * CHEST_ITEM)
@@ -205,7 +230,7 @@ export const simulate = (p: PlayerProfile, cycles = 0): MissionRow[] => {
     const twinTtk = fortress ? Math.round(scaleHp(ENEMIES.echo.hp, lvl) * gateHp / dps) : 0
     const gmTtk = fortress ? Math.round(bossTtk * GM_HP_MUL) : 0
     rows.push({
-      n, cycle, sector: sector.id, kind, level: lvl, playerLevel: level, arm: armName(arm), gateTtk, twinTtk, gmTtk,
+      n, cycle, sector: sector.id, kind, level: lvl, playerLevel: level, doorLevel, shots: Math.round(shots * 10) / 10, arm: armName(arm), gateTtk, twinTtk, gmTtk,
       power: Math.round(pw * 10) / 10, ratio: Math.round(powerRatio(s, lvl) * 100) / 100,
       foeTtk: Math.round(foeTtk * 10) / 10, bossTtk: Math.round(bossTtk), bossTtd: Math.round(bossTtd),
       income: paid, bank: Math.round(bank)
@@ -228,6 +253,11 @@ export const simulate = (p: PlayerProfile, cycles = 0): MissionRow[] => {
   }
   return rows
 }
+
+/** Each Core Master's door, the first time (`FIRST_RUN`): what their health
+ *  in `data/bosses.ts` is set by. */
+export const arrivals = (): Array<Pick<MissionRow, 'sector' | 'level' | 'doorLevel' | 'shots' | 'ratio'>> =>
+  simulate(FIRST_RUN).filter(r => r.kind !== 'job')
 
 /** How much stronger `b` is than `a` at each Core Master: the ratio of the
  *  times to kill (1.1 = kills it 10% faster). */

@@ -24,8 +24,7 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), levelAtlas: () => new Texture(), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 
-import { xpToNext } from '@/game/data/progression'
-import { TutorialXpPace, SWEEP_BONUS } from '@/game/sim/tutorialXp'
+import { SWEEP_BONUS } from '@/game/sim/tutorialXp'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { generateStage } from '@/game/world/stages'
 import { BLAZE_DEPOT_RETURN } from '@/game/world/stages/blaze'
@@ -50,17 +49,7 @@ const centre = (room: number): [number, number] => {
   return [(r.x0 + r.w / 2) * 3, (r.z0 + r.h / 2) * 3]
 }
 
-describe('the tutorial level-ups, placed in the leak window', () => {
-  it('level 2 at the Hardhat, 3 in the Store room, the next at the shutter (no sweep needed)', () => {
-    const p = new TutorialXpPace(1)
-    expect(p.firstHardhat(1, 10)).toBe(xpToNext(1) - 10)
-    expect(p.storeRoom(2, 4)).toBe(xpToNext(2) - 4)
-    expect(p.beforeBoss(3, 0)).toBe(xpToNext(3))
-    // Kills in between still bank, a point short of the next level.
-    expect(p.give(4, 0, xpToNext(4) * 2)).toBe(xpToNext(4) - 1)
-    expect(p.release()).toBe(xpToNext(4) * 2 - (xpToNext(4) - 1))
-  })
-
+describe('the way swept clean', () => {
   it('a full sweep pays bolts on top', () => {
     expect(SWEEP_BONUS).toBeGreaterThan(0)
   })
@@ -159,11 +148,21 @@ describe('the doorway teaser', () => {
     // He comes: it backs off home.
     w.player.x = t.spot[0] - (BACK_OFF_R - 1)
     w.player.z = t.spot[1]
+    // He runs there, on his legs: never frozen in a dash, never sliding.
+    let ran = 0
     for (let n = 0; n < 60 * 12 && tease.phase !== 'done'; n++) {
+      const at = [e.x, e.z] as const
       updateEnemy(w, e, 1 / 60)
+      const step = Math.hypot(e.x - at[0], e.z - at[1])
+      expect(e.mo!.dash, 'legs folded still').toBeLessThan(0.05)
+      if (step * 60 > 4) {
+        ran += step
+        if (ran > 1.5) expect(Math.min(e.mo!.run!, e.mo!.walk), 'a full run').toBeGreaterThan(0.8)
+      }
       const ph = tease.update(w.player.x, w.player.z, 2)
       if (ph) phases.push(ph)
     }
+    expect(ran).toBeGreaterThan(2)
     expect(phases).toEqual(['wait', 'back', 'done'])
     expect(Math.hypot(e.x - t.home[0], e.z - t.home[1])).toBeLessThan(0.25)
     expect(e.tease).toBeUndefined()

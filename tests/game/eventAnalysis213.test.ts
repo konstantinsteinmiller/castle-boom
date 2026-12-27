@@ -18,8 +18,6 @@ vi.mock('@/game/world/textures', async (orig) => {
 
 import { Group } from 'three'
 import { guardAction, inDanger, GUARD_AT } from '@/game/sim/bossGuard'
-import { TutorialXpPace, PACE_MAX_START } from '@/game/sim/tutorialXp'
-import { xpToNext } from '@/game/data/progression'
 import { createEnemy, updateEnemy, wake, BURST_DEF, BURST_TOO_CLOSE, BURST_SINK } from '@/game/sim/enemies'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { createNav } from '@/game/world/nav'
@@ -57,43 +55,6 @@ describe("the first boss's safety net", () => {
   it('out of gel, Atlas saves him once; then a down is a down', () => {
     expect(guardAction({ ...s, hp: 10, tanks: 0 })).toBe('atlas')
     expect(guardAction({ ...s, hp: 10, tanks: 0, atlasUsed: true })).toBeNull()
-  })
-})
-
-describe('the placed level-ups', () => {
-  it('no kill crosses a level until the first Hardhat, which tops the bar up', () => {
-    const p = new TutorialXpPace(1)
-    const need = xpToNext(1)
-    expect(p.give(1, 0, need * 3)).toBe(need - 1)
-    expect(p.bank).toBe(need * 3 - (need - 1))
-    expect(p.firstHardhat(1, need - 1)).toBe(1)
-    // Once only.
-    expect(p.firstHardhat(2, 0)).toBe(0)
-  })
-
-  it('the shutter tops up to the next level whatever was left standing, once (2.8.3)', () => {
-    const p = new TutorialXpPace(1)
-    expect(p.beforeBoss(3, 5)).toBe(xpToNext(3) - 5)
-    expect(p.beforeBoss(3, 5)).toBe(0)
-  })
-
-  it('the Store room tops up to level 3, once (2.8.3)', () => {
-    const p = new TutorialXpPace(1)
-    expect(p.storeRoom(2, 7)).toBe(xpToNext(2) - 7)
-    expect(p.storeRoom(2, 7)).toBe(0)
-    // Past level 3 already: nothing.
-    expect(new TutorialXpPace(1).storeRoom(3, 0)).toBe(0)
-  })
-
-  it('the boss pays the bank out, and a replaying hero is never paced', () => {
-    const p = new TutorialXpPace(1)
-    p.give(1, 0, xpToNext(1) + 40)
-    const banked = p.bank
-    expect(p.release()).toBe(banked)
-    expect(p.give(2, 0, 999)).toBe(999)
-    const old = new TutorialXpPace(PACE_MAX_START + 1)
-    expect(old.give(3, 0, 999)).toBe(999)
-    expect(old.firstHardhat(3, 0)).toBe(0)
   })
 })
 

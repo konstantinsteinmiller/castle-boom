@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'السماء صافية! +{n} برغي',
     'sweepBonus': 'كل الآلات سقطت! +{n} برغي',
+    'hiddenWay': 'اكتشفت الطريق السري! +{n} خبرة',
     'skyFail': 'أبطأت كثيرًا! عادت المسيّرات.',
     'skyStart': 'جولة مكافأة! أسقط جميع الطائرات الـ{n} قبل نفاد الوقت.'
   },

@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Lucht vrij! +{n} bouten',
     'sweepBonus': 'Alle machines neer! +{n} bouten',
+    'hiddenWay': 'Geheime weg gevonden! +{n} XP',
     'skyFail': 'Te traag! De drones zijn terug.',
     'skyStart': 'Bonusronde! Haal alle {n} drones neer voordat de tijd op is.'
   },

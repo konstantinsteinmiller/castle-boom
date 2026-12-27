@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Cer curat! +{n} șuruburi',
     'sweepBonus': 'Toate mașinăriile doborâte! +{n} șuruburi',
+    'hiddenWay': 'Drum secret găsit! +{n} XP',
     'skyFail': 'Prea încet! Dronele s-au întors.',
     'skyStart': 'Rundă bonus! Doboară toate cele {n} drone înainte să expire timpul.'
   },

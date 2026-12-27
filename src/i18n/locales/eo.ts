@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Ĉielo klara! +{n} boltoj',
     'sweepBonus': 'Ĉiuj maŝinoj faligitaj! +{n} boltoj',
+    'hiddenWay': 'Sekreta vojo trovita! +{n} SP',
     'skyFail': 'Tro malrapide! La dronoj revenis.',
     'skyStart': 'Bonusa rondo! Faligu ĉiujn {n} dronojn antaŭ ol la tempo finiĝos.'
   },

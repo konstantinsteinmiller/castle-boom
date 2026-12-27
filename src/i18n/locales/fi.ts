@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Taivas tyhjä! +{n} pulttia',
     'sweepBonus': 'Kaikki koneet kaadettu! +{n} pulttia',
+    'hiddenWay': 'Salareitti löytyi! +{n} XP',
     'skyFail': 'Liian hidas! Droonit palasivat.',
     'skyStart': 'Bonuskierros! Ammu kaikki {n} lennokkia alas ennen kuin aika loppuu.'
   },

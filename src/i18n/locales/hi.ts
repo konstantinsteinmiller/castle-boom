@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'आसमान साफ़! +{n} बोल्ट',
     'sweepBonus': 'सारी मशीनें ढेर! +{n} बोल्ट',
+    'hiddenWay': 'गुप्त रास्ता मिला! +{n} XP',
     'skyFail': 'बहुत धीमे! ड्रोन वापस आ गए।',
     'skyStart': 'बोनस राउंड! समय खत्म होने से पहले सभी {n} ड्रोन गिराओ।'
   },

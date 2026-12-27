@@ -1,8 +1,8 @@
 {
   "source": "https://mega-adventure-leaderboard.rodent-race.workers.dev",
-  "fetchedAt": 1798343702834,
-  "updatedAt": 1798343702779,
-  "total": 1944,
+  "fetchedAt": 1798384741167,
+  "updatedAt": 1798384741131,
+  "total": 1964,
   "entries": [
     {
       "rank": 1,
@@ -13,7 +13,7 @@
     {
       "rank": 2,
       "name": "Servo456471",
-      "score": 357301,
+      "score": 387753,
       "flair": 40
     },
     {
@@ -222,387 +222,387 @@
     },
     {
       "rank": 37,
+      "name": "SmellyCactus.HYq",
+      "score": 65981,
+      "flair": 22
+    },
+    {
+      "rank": 38,
       "name": "MoinyMoiny",
       "score": 65680,
       "flair": 22
     },
     {
-      "rank": 38,
+      "rank": 39,
       "name": "Servo705782",
       "score": 65510,
       "flair": 22
     },
     {
-      "rank": 39,
+      "rank": 40,
       "name": "RichHippo.vwuC",
       "score": 64927,
       "flair": 22
     },
     {
-      "rank": 40,
+      "rank": 41,
       "name": "Rivet165129",
       "score": 64925,
       "flair": 22
     },
     {
-      "rank": 41,
+      "rank": 42,
       "name": "kootbing",
       "score": 64384,
       "flair": 22
     },
     {
-      "rank": 42,
+      "rank": 43,
       "name": "DelusiveSnake.t5",
       "score": 63702,
       "flair": 22
     },
     {
-      "rank": 43,
+      "rank": 44,
       "name": "Circuit380825",
       "score": 63676,
       "flair": 22
     },
     {
-      "rank": 44,
+      "rank": 45,
       "name": "Cannon450413",
       "score": 63262,
       "flair": 22
     },
     {
-      "rank": 45,
+      "rank": 46,
       "name": "Servo227104",
       "score": 63250,
       "flair": 22
     },
     {
-      "rank": 46,
+      "rank": 47,
       "name": "keme_invoke",
       "score": 62362,
       "flair": 22
     },
     {
-      "rank": 47,
+      "rank": 48,
       "name": "MicahRR",
       "score": 61653,
       "flair": 22
     },
     {
-      "rank": 48,
+      "rank": 49,
       "name": "HairyUnicorn.67p",
       "score": 60570,
       "flair": 22
     },
     {
-      "rank": 49,
+      "rank": 50,
       "name": "Gizmo998214",
-      "score": 58854,
+      "score": 59474,
       "flair": 22
     },
     {
-      "rank": 50,
+      "rank": 51,
       "name": "Dynamo877688",
       "score": 57012,
       "flair": 21
     },
     {
-      "rank": 51,
+      "rank": 52,
       "name": "Dynamo877813",
       "score": 52984,
       "flair": 21
     },
     {
-      "rank": 52,
+      "rank": 53,
+      "name": "Cannon115250",
+      "score": 50589,
+      "flair": 20
+    },
+    {
+      "rank": 54,
       "name": "Sprocket687376",
       "score": 50528,
       "flair": 20
     },
     {
-      "rank": 53,
+      "rank": 55,
       "name": "Gizmo961052",
       "score": 50200,
       "flair": 20
     },
     {
-      "rank": 54,
+      "rank": 56,
       "name": "Dynamo503671",
       "score": 49758,
       "flair": 20
     },
     {
-      "rank": 55,
+      "rank": 57,
       "name": "Circuit643441",
       "score": 48951,
       "flair": 20
     },
     {
-      "rank": 56,
+      "rank": 58,
       "name": "Dynamo475548",
       "score": 48101,
       "flair": 20
     },
     {
-      "rank": 57,
+      "rank": 59,
       "name": "Blaster337978",
       "score": 47873,
       "flair": 20
     },
     {
-      "rank": 58,
+      "rank": 60,
       "name": "Creeps_123",
       "score": 47649,
       "flair": 20
     },
     {
-      "rank": 59,
+      "rank": 61,
       "name": "ErraticQueen.0Ae",
       "score": 47628,
       "flair": 20
     },
     {
-      "rank": 60,
-      "name": "Cannon115250",
-      "score": 47571,
-      "flair": 20
-    },
-    {
-      "rank": 61,
+      "rank": 62,
       "name": "ieuuyfuuruuru",
       "score": 47553,
       "flair": 20
     },
     {
-      "rank": 62,
+      "rank": 63,
       "name": "DancingKitty.iAr",
       "score": 47128,
       "flair": 20
     },
     {
-      "rank": 63,
+      "rank": 64,
       "name": "Piston290838",
       "score": 46059,
       "flair": 20
     },
     {
-      "rank": 64,
+      "rank": 65,
       "name": "WhiteGuardian.gx",
       "score": 44217,
       "flair": 19
     },
     {
-      "rank": 65,
+      "rank": 66,
       "name": "Dynamo677200",
       "score": 43015,
       "flair": 19
     },
     {
-      "rank": 66,
+      "rank": 67,
       "name": "CharmingAlien.5r",
       "score": 39497,
       "flair": 18
     },
     {
-      "rank": 67,
+      "rank": 68,
       "name": "Sprocket514619",
       "score": 39314,
       "flair": 18
     },
     {
-      "rank": 68,
+      "rank": 69,
       "name": "Eggsmcgiga",
       "score": 39082,
       "flair": 18
     },
     {
-      "rank": 69,
+      "rank": 70,
       "name": "Android259705",
       "score": 38110,
       "flair": 18
     },
     {
-      "rank": 70,
+      "rank": 71,
       "name": "LazerSeal.fzQQ",
       "score": 37863,
       "flair": 18
     },
     {
-      "rank": 71,
+      "rank": 72,
       "name": "Blaster165093",
       "score": 37193,
       "flair": 18
     },
     {
-      "rank": 72,
+      "rank": 73,
       "name": "Circuit193006",
       "score": 36850,
       "flair": 18
     },
     {
-      "rank": 73,
+      "rank": 74,
       "name": "Circuit325712",
       "score": 36354,
       "flair": 18
     },
     {
-      "rank": 74,
+      "rank": 75,
       "name": "Erikaandreea",
       "score": 34447,
       "flair": 17
     },
     {
-      "rank": 75,
+      "rank": 76,
       "name": "GoldPunk.7JxA",
       "score": 33839,
       "flair": 17
     },
     {
-      "rank": 76,
+      "rank": 77,
       "name": "StrongDream",
       "score": 33713,
       "flair": 17
     },
     {
-      "rank": 77,
+      "rank": 78,
       "name": "Circuit949683",
       "score": 32891,
       "flair": 17
     },
     {
-      "rank": 78,
+      "rank": 79,
       "name": "JuicySpider.Moty",
       "score": 32715,
       "flair": 17
     },
     {
-      "rank": 79,
+      "rank": 80,
       "name": "edfgbnhgfd",
       "score": 31752,
       "flair": 17
     },
     {
-      "rank": 80,
+      "rank": 81,
       "name": "Gizmo567335",
       "score": 31591,
       "flair": 17
     },
     {
-      "rank": 81,
+      "rank": 82,
       "name": "JollyGhost.7zlE",
       "score": 31192,
       "flair": 17
     },
     {
-      "rank": 82,
+      "rank": 83,
       "name": "Realfurys",
       "score": 31191,
       "flair": 17
     },
     {
-      "rank": 83,
+      "rank": 84,
+      "name": "mikeylikey5553",
+      "score": 30378,
+      "flair": 17
+    },
+    {
+      "rank": 85,
       "name": "Circuit435698",
       "score": 30251,
       "flair": 17
     },
     {
-      "rank": 84,
+      "rank": 86,
       "name": "FluffyBot.jpjX",
       "score": 30196,
       "flair": 17
     },
     {
-      "rank": 85,
+      "rank": 87,
       "name": "DrivingBanshee.q",
       "score": 29842,
       "flair": 16
     },
     {
-      "rank": 86,
+      "rank": 88,
       "name": "Rivet412598",
       "score": 29760,
       "flair": 16
     },
     {
-      "rank": 87,
+      "rank": 89,
       "name": "Piston533976",
       "score": 29396,
       "flair": 16
     },
     {
-      "rank": 88,
+      "rank": 90,
       "name": "SmoothPilot.fGCJ",
       "score": 27463,
       "flair": 16
     },
     {
-      "rank": 89,
+      "rank": 91,
       "name": "tarke77",
       "score": 26164,
       "flair": 16
     },
     {
-      "rank": 90,
+      "rank": 92,
       "name": "Android679754",
       "score": 26120,
       "flair": 16
     },
     {
-      "rank": 91,
+      "rank": 93,
+      "name": "LeSuperGoat",
+      "score": 25975,
+      "flair": 16
+    },
+    {
+      "rank": 94,
+      "name": "Blaster761951",
+      "score": 25315,
+      "flair": 15
+    },
+    {
+      "rank": 95,
       "name": "AmazingMilkshake",
       "score": 25291,
       "flair": 15
     },
     {
-      "rank": 92,
-      "name": "SmellyCactus.HYq",
-      "score": 23713,
+      "rank": 96,
+      "name": "BouncyKing.Srn9",
+      "score": 25122,
       "flair": 15
     },
     {
-      "rank": 93,
+      "rank": 97,
       "name": "ezamob",
       "score": 23032,
       "flair": 15
     },
     {
-      "rank": 94,
+      "rank": 98,
       "name": "Dynamo772334",
       "score": 22688,
       "flair": 15
     },
     {
-      "rank": 95,
+      "rank": 99,
       "name": "SmellyWaffle.QjF",
       "score": 22482,
       "flair": 15
     },
     {
-      "rank": 96,
+      "rank": 100,
       "name": "Sprocket129509",
       "score": 22235,
       "flair": 15
-    },
-    {
-      "rank": 97,
-      "name": "EvilGoat.hWnu",
-      "score": 21992,
-      "flair": 15
-    },
-    {
-      "rank": 98,
-      "name": "LeSuperGoat",
-      "score": 20871,
-      "flair": 14
-    },
-    {
-      "rank": 99,
-      "name": "angmutya",
-      "score": 20853,
-      "flair": 14
-    },
-    {
-      "rank": 100,
-      "name": "MUAAZGAMER",
-      "score": 20707,
-      "flair": 14
     }
   ],
   "dist": [
@@ -611,7 +611,7 @@
       1
     ],
     [
-      357301,
+      387753,
       1
     ],
     [
@@ -751,6 +751,10 @@
       1
     ],
     [
+      65981,
+      1
+    ],
+    [
       65680,
       1
     ],
@@ -799,7 +803,7 @@
       1
     ],
     [
-      58854,
+      59474,
       1
     ],
     [
@@ -808,6 +812,10 @@
     ],
     [
       52984,
+      1
+    ],
+    [
+      50589,
       1
     ],
     [
@@ -840,10 +848,6 @@
     ],
     [
       47628,
-      1
-    ],
-    [
-      47571,
       1
     ],
     [
@@ -935,6 +939,10 @@
       1
     ],
     [
+      30378,
+      1
+    ],
+    [
       30251,
       1
     ],
@@ -967,11 +975,19 @@
       1
     ],
     [
+      25975,
+      1
+    ],
+    [
+      25315,
+      1
+    ],
+    [
       25291,
       1
     ],
     [
-      23713,
+      25122,
       1
     ],
     [
@@ -992,10 +1008,6 @@
     ],
     [
       21992,
-      1
-    ],
-    [
-      20871,
       1
     ],
     [
@@ -1103,10 +1115,6 @@
       1
     ],
     [
-      15003,
-      1
-    ],
-    [
       14202,
       1
     ],
@@ -1116,10 +1124,6 @@
     ],
     [
       13997,
-      1
-    ],
-    [
-      13942,
       1
     ],
     [
@@ -1204,6 +1208,10 @@
     ],
     [
       12416,
+      1
+    ],
+    [
+      12372,
       1
     ],
     [
@@ -1559,6 +1567,10 @@
       1
     ],
     [
+      6327,
+      1
+    ],
+    [
       6318,
       1
     ],
@@ -1584,6 +1596,10 @@
     ],
     [
       6116,
+      1
+    ],
+    [
+      6115,
       1
     ],
     [
@@ -1963,10 +1979,6 @@
       1
     ],
     [
-      3887,
-      1
-    ],
-    [
       3879,
       1
     ],
@@ -1992,10 +2004,6 @@
     ],
     [
       3802,
-      1
-    ],
-    [
-      3796,
       1
     ],
     [
@@ -2031,11 +2039,19 @@
       1
     ],
     [
+      3750,
+      1
+    ],
+    [
       3747,
       1
     ],
     [
       3746,
+      1
+    ],
+    [
+      3727,
       1
     ],
     [
@@ -2096,6 +2112,10 @@
     ],
     [
       3625,
+      1
+    ],
+    [
+      3620,
       1
     ],
     [
@@ -2899,6 +2919,10 @@
       1
     ],
     [
+      1516,
+      1
+    ],
+    [
       1508,
       1
     ],
@@ -3049,6 +3073,10 @@
     [
       1302,
       2
+    ],
+    [
+      1301,
+      1
     ],
     [
       1293,
@@ -3299,6 +3327,10 @@
       2
     ],
     [
+      1007,
+      1
+    ],
+    [
       1005,
       1
     ],
@@ -3496,7 +3528,7 @@
     ],
     [
       907,
-      1
+      2
     ],
     [
       906,
@@ -3556,7 +3588,7 @@
     ],
     [
       887,
-      1
+      2
     ],
     [
       886,
@@ -3632,7 +3664,7 @@
     ],
     [
       851,
-      2
+      4
     ],
     [
       848,
@@ -3696,7 +3728,7 @@
     ],
     [
       825,
-      16
+      17
     ],
     [
       823,
@@ -3763,6 +3795,14 @@
       4
     ],
     [
+      801,
+      1
+    ],
+    [
+      800,
+      1
+    ],
+    [
       798,
       10
     ],
@@ -3784,7 +3824,7 @@
     ],
     [
       793,
-      1
+      2
     ],
     [
       791,
@@ -3812,7 +3852,7 @@
     ],
     [
       775,
-      1
+      2
     ],
     [
       774,
@@ -4075,6 +4115,10 @@
       92
     ],
     [
+      627,
+      1
+    ],
+    [
       622,
       1
     ],
@@ -4268,7 +4312,7 @@
     ],
     [
       235,
-      5
+      6
     ],
     [
       234,
@@ -4284,6 +4328,10 @@
     ],
     [
       208,
+      1
+    ],
+    [
+      196,
       1
     ],
     [

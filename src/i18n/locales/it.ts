@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Cielo libero! +{n} bulloni',
     'sweepBonus': 'Tutte le macchine abbattute! +{n} bulloni',
+    'hiddenWay': 'Passaggio segreto trovato! +{n} XP',
     'skyFail': 'Troppo lento! I droni sono tornati.',
     'skyStart': 'Round bonus! Abbatti tutti i {n} droni prima che scada il tempo.'
   },

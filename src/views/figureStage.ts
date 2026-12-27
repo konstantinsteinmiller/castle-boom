@@ -100,7 +100,7 @@ const PLAYS: Record<string, [arm: CrimsonArm | 'giga' | 'enter' | 'bow', len: nu
   'flame arm': ['flame', 2, 'answers a special weapon'],
   'giga shot': ['giga', 2.6, 'ends the duel'],
   'drops in': ['enter', 2, 'beside Flux'],
-  'salute and off': ['bow', 3.4, 'the fight won']
+  'salute and off': ['bow', 5.8, 'the fight won']
 }
 /** One move at a time, on bare floor: how long, and his channels at `t`. */
 const MOVES: Record<string, [number, (t: number, p: RivalPose) => number]> = {

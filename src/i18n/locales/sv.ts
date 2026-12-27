@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Himlen rensad! +{n} bultar',
     'sweepBonus': 'Alla maskiner nere! +{n} bultar',
+    'hiddenWay': 'Hemlig väg hittad! +{n} XP',
     'skyFail': 'För långsamt! Drönarna är tillbaka.',
     'skyStart': 'Bonusrunda! Skjut ner alla {n} drönare innan tiden tar slut.'
   },

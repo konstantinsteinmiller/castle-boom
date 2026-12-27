@@ -1,8 +1,10 @@
 import { Group, Vector3, type Mesh, type Object3D } from 'three'
 import type { CombatPlayer, Enemy, Shot, World } from './world'
-import { CELL, WALL_H, type Room } from '../world/levelGen'
+import { CELL, type Room } from '../world/levelGen'
 import { groundAt, hasLineOfSight, isSolidAt, isSolidCell, resolveCircle } from '../world/nav'
 import { terrainBetween } from './leap'
+import { RIM_IN, leapAt, rimLeap, rimSpot, type Rim, type RimLeap } from './crimsonExit'
+import type { RoomCrane } from './roomCrane'
 import { figureRig } from '../models/figureRigs'
 import { buildRival, easeRival, newRivalPose, poseRival, type RivalPose } from '../models/rival'
 import type { Rig } from '../models/kit'
@@ -48,6 +50,8 @@ export interface CrimsonOpts {
   seen?(x: number, y: number, z: number): boolean
   /** Not on these cells (a door's mouth). */
   avoid?(x: number, z: number): boolean
+  /** The level's room cranes: he leaves clear of them. */
+  cranes?(): readonly RoomCrane[]
   rng?: () => number
   /** His body, where it is not the game's own choice (the boss lab). */
   rig?: Rig
@@ -83,7 +87,19 @@ const SPEED: Record<string, number> = { pellet: 27, charge2: 25, charge3: 23 }
 /** His entrance: from this high, in this long (s). */
 const DROP_H = 9
 export const ENTER_T = 0.75
-const GONE_H = 11
+/** The end of it: the cannon held up (s), then he turns to the wall and crouches (s)… */
+const BOW_T = 1.25
+const READY_T = 0.45
+/** …up on the rim he comes out of the landing, looks back (till LOOK_T), turns and goes (s). */
+const RIM_UP = 0.24
+const LOOK_T = 1.25
+const RIM_T = 1.62
+/** Off the rim: out, up, and what pulls him down behind the wall (m/s, m/s²). */
+const OFF_V = 5.4
+const OFF_UP = 4.4
+const OFF_G = 19
+/** This far under the rim, all of him, he is out of sight (m). */
+const GONE = 2.3
 
 const clamp01 = (u: number): number => Math.max(0, Math.min(1, u))
 const smooth = (u: number): number => { const k = clamp01(u); return k * k * (3 - 2 * k) }
@@ -97,12 +113,13 @@ const _v = new Vector3()
 const _d = new Vector3()
 const _m = new Vector3()
 const _c = new Vector3()
+const _at = { u: 0, h: 0 }
 
 export class Crimson {
   readonly rig: Rig
   readonly group = new Group()
   /** 'away': not here (before he comes, after he left). */
-  mode: 'away' | 'stand' | 'run' | 'hop' | 'land' | 'bow' = 'away'
+  mode: 'away' | 'stand' | 'run' | 'hop' | 'land' | 'bow' | 'up' | 'rim' | 'off' = 'away'
   x = 0
   y = 0
   z = 0
@@ -221,10 +238,12 @@ export class Crimson {
   }
 
   get here(): boolean { return this.mode !== 'away' }
-  /** In the air (nothing on the floor reaches him). */
   /** The lasso is round its prey, both yanks done. */
   get bound(): boolean { return this.arm === 'lasso' && this.fired > LASSO_YANKS.length }
-  get air(): boolean { return this.mode === 'hop' }
+  /** In the air (nothing on the floor reaches him). */
+  get air(): boolean { return this.mode === 'hop' || this.gone }
+  /** On his way out, over the floor for good. */
+  private get gone(): boolean { return this.mode === 'up' || this.mode === 'rim' || this.mode === 'off' }
 
   /** He comes down out of the sky onto the perch nearest (x, z). */
   enter(x: number, z: number): void {
@@ -254,6 +273,7 @@ export class Crimson {
     this.wait = 0.2
     this.arm = null
     this.leaving = false
+    this.rim = this.leap = null
     this.show(true)
   }
 
@@ -269,7 +289,7 @@ export class Crimson {
 
   /** The fight is won: the cannon raised, then up and away over the walls. */
   bow(): void {
-    if (this.mode === 'away' || this.mode === 'bow') return
+    if (this.mode === 'away' || this.mode === 'bow' || this.gone) return
     this.drop()
     if (this.mode !== 'hop') { this.mode = 'bow'; this.t = 0 }
     this.foe = null
@@ -289,7 +309,7 @@ export class Crimson {
 
   /** An attack of a machine that hunts him reached him: his shield takes it. */
   struck(e: Enemy | null, kind: 'melee' | 'aoe' | 'shot', fromX: number, fromZ: number): 'block' | 'miss' {
-    if (!this.here || this.mode === 'bow' || (this.air && kind !== 'shot')) return 'miss'
+    if (!this.here || this.mode === 'bow' || this.gone || (this.air && kind !== 'shot')) return 'miss'
     if (this.guardT <= 0.1) this.shield.impact('block')
     this.guardT = 0.5
     this.drop()
@@ -335,8 +355,11 @@ export class Crimson {
         if (this.t >= 0.16) { this.mode = 'stand'; this.t = 0 }
         break
       case 'bow':
-        if (this.t >= 1.5) this.flyOff()
+        this.bowing(dt)
         break
+      case 'up': this.rising(dt); break
+      case 'rim': this.onRim(dt); break
+      case 'off': this.dropping(dt); break
     }
     if (this.arm) this.attack(foe, dt)
     this.vx = (this.x - this.px) / Math.max(1e-4, dt)
@@ -506,8 +529,6 @@ export class Crimson {
     this.x = h.x0 + (h.x1 - h.x0) * u
     this.z = h.z0 + (h.z1 - h.z0) * u
     this.y = h.y0 + (h.y1 - h.y0) * (h.h ? u : u * u) + 4 * h.h * u * (1 - u)
-    if (h.y1 >= GONE_H + this.base && u > 0.9) { this.mode = 'away'; this.hop = null; this.leaving = false; this.show(false); return }
-    if (this.leaving && h.y1 >= GONE_H + this.base) { this.jets(1); return }
     if (!h.flip) this.face(foe, u > 0.25 ? 12 : 4, dt)
     if (u < 0.5 || !h.h) this.jets(h.h ? 1 - u : 1)
     if (this.airShots && foe && u > 0.6 - 0.22 * this.airShots + 0.12) {
@@ -529,18 +550,86 @@ export class Crimson {
     }
   }
 
-  private flyOff(): void {
-    this.mode = 'hop'
-    this.t = 0
-    const cx = (this.room.x0 + this.room.w / 2) * CELL
-    const cz = (this.room.z0 + this.room.h / 2) * CELL
-    const l = Math.hypot(this.x - cx, this.z - cz) || 1
-    const y = this.base + GONE_H + WALL_H
-    this.hop = { x0: this.x, y0: this.y, z0: this.z, x1: this.x + ((this.x - cx) / l) * 16, y1: y, z1: this.z + ((this.z - cz) / l) * 16, t: 0, dur: 1.15, h: 1.5, flip: false }
-    this.airShots = 0
-    this.yaw = Math.atan2(this.x - cx, this.z - cz)
+  // ─── The way out: a leap onto the wall's rim, a look back, off it on the far side (`sim/crimsonExit.ts`) ───
+
+  private rim: Rim | null = null
+  private leap: RimLeap | null = null
+  private readonly from = { x: 0, y: 0, z: 0 }
+  /** His speed up, off the rim (m/s). */
+  private vUp = 0
+
+  /** Toward Flux while the cannon is up, then to the wall he goes over, and into the crouch. */
+  private bowing(dt: number): void {
+    if (this.t < BOW_T) { this.turn(Math.atan2(this.w.player.x - this.x, this.w.player.z - this.z), 7, dt); return }
+    if (!this.leap) {
+      this.rim = rimSpot(this.w, this.room, this.x, this.y, this.z, this.o.cranes?.() ?? [])
+      const r = this.rim
+      // (No wall to land on: straight up, and out of sight)
+      this.leap = r ? rimLeap(r.y - this.y, r.d) : { up: 1.4, g: 30, v: 42, dur: 1.1, pow: 1 }
+    }
+    const r = this.rim
+    if (r) this.turn(Math.atan2(r.nx, r.nz), 10, dt)
+    if (this.t > BOW_T + READY_T * 0.55) this.jets(0.8)
+    if (this.t < BOW_T + READY_T) return
+    this.from.x = this.x
+    this.from.y = this.y
+    this.from.z = this.z
+    this.goTo('up')
     this.w.sfx('liftOff', this.x, this.z)
-    this.dust(1.4)
+    this.dust(1.6)
+  }
+
+  private goTo(mode: 'up' | 'rim' | 'off' | 'away'): void {
+    this.mode = mode
+    this.t = 0
+    if (mode !== 'away') return
+    this.leaving = false
+    this.rim = this.leap = null
+    this.show(false)
+  }
+
+  private rising(dt: number): void {
+    const l = this.leap!
+    const r = this.rim
+    leapAt(l, Math.min(l.dur, this.t), _at)
+    this.y = this.from.y + _at.h
+    if (r) {
+      this.x = this.from.x + (r.x - this.from.x) * _at.u
+      this.z = this.from.z + (r.z - this.from.z) * _at.u
+      this.turn(Math.atan2(r.nx, r.nz), 10, dt)
+    }
+    if (this.t < l.up * 0.8) { this.jets(1); this.jets(1) }
+    if (this.t < l.dur) return
+    if (!r) { this.goTo('away'); return }
+    this.x = r.x
+    this.y = r.y
+    this.z = r.z
+    this.goTo('rim')
+    this.dust(0.6)
+    this.w.sfx('stomp', this.x, this.z)
+  }
+
+  private onRim(dt: number): void {
+    const r = this.rim!
+    const p = this.w.player
+    if (this.t > RIM_UP && this.t < LOOK_T) this.turn(Math.atan2(p.x - this.x, p.z - this.z), 8, dt)
+    else if (this.t >= LOOK_T) this.turn(Math.atan2(r.nx, r.nz), 11, dt)
+    if (this.t < RIM_T) return
+    this.goTo('off')
+    this.vUp = OFF_UP
+    this.w.sfx('jump', this.x, this.z)
+    this.dust(0.6)
+  }
+
+  private dropping(dt: number): void {
+    const r = this.rim!
+    this.vUp -= OFF_G * dt
+    this.x += r.nx * OFF_V * dt
+    this.z += r.nz * OFF_V * dt
+    this.y += this.vUp * dt
+    this.turn(Math.atan2(r.nx, r.nz), 11, dt)
+    if (this.vUp > 0) this.jets(0.7)
+    if (this.y < r.y - GONE) this.goTo('away')
   }
 
   // ─── What he does ───────────────────────────────────────────────────────────
@@ -757,15 +846,22 @@ export class Crimson {
       triumph = t < LASSO_SPIN - 0.05 ? 0.92 : 0
       aim = t < LASSO_SPIN - 0.05 ? 0 : 1
     } else if (this.airShots || (h && this.recoil > 0)) aim = 1
-    if (this.mode === 'bow') triumph = smooth((this.t - 0.15) / 0.4)
+    const bow = this.mode === 'bow'
+    if (bow) triumph = smooth((this.t - 0.15) / 0.4) * (1 - smooth((this.t - BOW_T + 0.2) / 0.25))
+    // Out over the wall: legs drawn up in the rise, reaching for the rim; the landing taken in the knees
+    const up = this.mode === 'up' ? clamp01(this.t / this.leap!.dur) : 0
+    const flight = this.mode === 'up' ? (up < 0.86 ? 0.35 + 0.65 * smooth(up / 0.45) : 0.35) : this.mode === 'off' ? 0.85 : 0
+    const squat = bow ? smooth((this.t - BOW_T - 0.12) / 0.22) : this.mode === 'up' ? (up > 0.9 ? 0.5 : 0)
+      : this.mode === 'rim' ? (this.t < RIM_UP ? 1 : this.t > RIM_T - 0.2 ? 0.8 : 0) : 0
+    const push = bow ? 0.7 * smooth((this.t - BOW_T - 0.2) / 0.2) : this.mode === 'up' ? (this.t < this.leap!.up * 0.8 ? 1 : 0.25) : this.mode === 'off' && this.vUp > 0 ? 0.8 : 0
     if (this.hold && !a && this.mode === 'stand') aim = 0
     else if (this.mode === 'stand' && !a && foe && !this.leaving) aim = 0.55
     p.run = ease(p.run, run && !this.dash ? 1 : 0, 14)
     p.dash = ease(p.dash, run && this.dash ? 1 : 0, 16)
     p.phase = this.phase
-    p.jump = ease(p.jump, h ? Math.min(1, 1.25 * Math.sin(Math.PI * Math.min(1, u + 0.1)) + (h.h ? 0 : 0.5)) : 0, 18)
-    p.crouch = ease(p.crouch, this.mode === 'land' ? 0.85 : h && u < 0.1 ? 0.5 : 0, 20)
-    p.thrust = ease(p.thrust, h && (u < 0.55 || !h.h || this.leaving) ? 1 : run && this.dash ? 0.8 : 0, 16)
+    p.jump = ease(p.jump, h ? Math.min(1, 1.25 * Math.sin(Math.PI * Math.min(1, u + 0.1)) + (h.h ? 0 : 0.5)) : flight, 18)
+    p.crouch = ease(p.crouch, this.mode === 'land' ? 0.85 : h && u < 0.1 ? 0.5 : squat, 20)
+    p.thrust = ease(p.thrust, h && (u < 0.55 || !h.h) ? 1 : run && this.dash ? 0.8 : push, 16)
     p.flip = h?.flip ? TAU * smooth((u - 0.12) / 0.7) : 0
     p.aim = ease(p.aim, aim, 18)
     p.charge = ease(p.charge, charge, 16)
@@ -835,9 +931,11 @@ export class Crimson {
     const z = this.pz + (this.z - this.pz) * alpha
     this.rig.root.position.set(x, y, z)
     this.rig.root.rotation.y = this.yaw
-    const g = groundAt(this.w.map, x, z)
+    // (Past the wall's face the ground is its top)
+    const r = this.gone ? this.rim : null
+    const g = r && (x - r.x) * r.nx + (z - r.z) * r.nz > -RIM_IN ? r.y : groundAt(this.w.map, x, z)
     const high = Math.max(0, y - g)
-    this.shade.visible = g > -50 && high < 6
+    this.shade.visible = g > -50 && high < 6 && this.mode !== 'off'
     this.shade.position.set(x, g + 0.03, z)
     this.shade.scale.setScalar(0.55 * (1 - Math.min(0.6, high * 0.15)))
     // The shield, before his off hand

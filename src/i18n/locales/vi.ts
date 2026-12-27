@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Bầu trời sạch bóng! +{n} bu lông',
     'sweepBonus': 'Hạ gục mọi cỗ máy! +{n} bu lông',
+    'hiddenWay': 'Đã tìm ra lối đi bí mật! +{n} XP',
     'skyFail': 'Chậm quá! Drone quay lại rồi.',
     'skyStart': 'Vòng thưởng! Bắn hạ cả {n} drone trước khi hết giờ.'
   },

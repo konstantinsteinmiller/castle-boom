@@ -61,7 +61,7 @@ export interface Enemy {
   /** A tutorial doorway teaser (`sim/roomPayoff.ts`): asleep, it walks to
    *  (x, z), facing its way and then (lx, lz) (`back`: at a run, home), and
    *  does not wake from sight meanwhile. */
-  tease?: { x: number; z: number; lx: number; lz: number; back: boolean }
+  tease?: { x: number; z: number; lx: number; lz: number; back: boolean; /** Its speed now (m/s). */ v?: number }
   /** A rooted machine hit away from its spot (while it peeked): it goes back
    *  there whatever else it does. */
   backTo?: { x: number; z: number }

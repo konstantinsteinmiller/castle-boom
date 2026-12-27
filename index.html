@@ -100,6 +100,7 @@
       .s-logo {
           display: block;
           width: min(100%, 256px);
+          height: auto;
           aspect-ratio: 1;
           margin: 0;
       }
@@ -155,7 +156,8 @@
          where they were. On a short screen (a landscape phone) it joins the
          column instead, smaller, under a smaller logo, so the whole stack
          still fits; hidden only where there is truly no room.
-         LoaderMiniGame.vue's .mini-game draws the same box. */
+         LoaderMiniGame.vue's .mini-game draws the same box. Its height is
+         rounded: at 183.6 px the picture was resampled and soft at 1x. */
       .s-mini {
           position: absolute;
           top: 100%;
@@ -163,8 +165,9 @@
           right: 0;
           display: block;
           width: 100%;
-          height: clamp(56px, min(30vmin, 22vh), 176px);
-          margin: clamp(10px, 3vmin, 20px) auto 0;
+          height: clamp(65px, min(34.8vmin, 25.5vh), 204px);
+          height: round(clamp(65px, min(34.8vmin, 25.5vh), 204px), 1px);
+          margin: clamp(2px, 0.6vmin, 6px) auto 0;
           touch-action: none;
           cursor: crosshair;
       }

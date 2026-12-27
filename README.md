@@ -60,6 +60,12 @@ The sculpt is built by the scripts in `tools/blender`.
 The lab also shows the Crimson, the Steel Hound and Flux. The first two are in
 the game with the switch below (the tutorial's window fight, Blaze's challenge
 room); Flux's sculpt is for review only.
+
+`#/fight-analysis` shows how you play the boss fights. On the dev server every
+boss and mini-boss fight played by hand is added to `tests/boss-fights.csv`
+when it ends: when it began, how long it took in simulated time, dodges,
+blocks, parries, damage per second, perfect charges and more. The page lists
+and compares them and says whether the player is skilled. No build contains it.
 With `VITE_APP_HD_BOSSES=true` in `.env` the game itself shows the sculpted
 bosses too, where one exists; without that line every boss is the one drawn in
 code and none of their model files ship. Each scene fetches the models of

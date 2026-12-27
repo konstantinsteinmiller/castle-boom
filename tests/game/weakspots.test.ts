@@ -15,8 +15,9 @@ vi.mock('@/game/world/textures', async (orig) => {
 })
 
 import { Scene } from 'three'
+import { baseStats, chargeMul } from '@/game/sim/stats'
 import {
-  BOSS_WEAK, ENEMY_WEAK, ENEMY_WEAK_MORE, WEAK_SPOT_MUL, weakSpotCount, raySphere, weakSpotAt, weakSpotFacing, weakSpotOf, weakSpotUnderRay,
+  BOSS_WEAK, CRIT_WEAK_SPOT_MUL, ENEMY_WEAK, ENEMY_WEAK_MORE, WEAK_SPOT_MUL, weakSpotCount, raySphere, weakSpotAt, weakSpotFacing, weakSpotOf, weakSpotUnderRay,
   type WeakBody
 } from '@/game/data/weakspots'
 import { createEnemy } from '@/game/sim/enemies'
@@ -159,6 +160,15 @@ describe('Weak spots: in combat', () => {
     fly(sys, shootAt(sys, p.x, p.y, p.z, null, e))
     expect(hp0 - e.hp).toBe(Math.round(10 * e.def.armor * WEAK_SPOT_MUL))
     expect(kranks()).toBe(1)
+  })
+
+  it('a hit that crits anyway gains less there: a perfect charge does 60 on the body, 75 on the head', () => {
+    expect(chargeMul(2, true, false, baseStats().critMul) * baseStats().busterDmg).toBe(60)
+    expect(60 * CRIT_WEAK_SPOT_MUL).toBe(75)
+    const { sys, e } = setup()
+    e.maxHp = e.hp = 1000
+    sys.damageEnemy(e, 60, { crit: true, charge: 2, fromX: e.x, fromZ: e.z + 5, x: e.x, y: 1, z: e.z, color: '#fff', weakSpot: true })
+    expect(1000 - e.hp).toBe(Math.round(75 * e.def.armor))
   })
 
   it('an auto-aimed shot never lands one, even aimed dead on the spot', () => {

@@ -1260,3 +1260,23 @@ pasted image.)
 - 03:59 the valley hologram does not need to be detailed at all, nobody looks at it outside of the debriefing, so it must only be a very rough shape, max 3-5k triangles and one mesh and max 1 draw call, as everybody directly walks away from it after landing in the lab and turning around.
 - 04:54 the archway in the lab is not too optimized and disappears when standing right below it[Image #62].
 - 04:55 that fire should be animated and not fake[Image #63], doesnt need to be high res.
+- 05:34 yes, commit and push
+- 15:15 the green shielded guard droid slided away when going back to his position instead of using his walk animation[Image #64]. Crimson jumps into the wall when leaving the arena with the steel-hound, check visually and fix it to make it very realistic.
+- 15:21 the scrapper boss has too few hp now, its boring to kill him with 4 perfect charged shots, increase his hp by 100%.
+- 15:23 add an hp value to the bosses in /boss-lab and the units stats. Also give me a list of all bosses and their stats. this task has higher priority
+- 15:30 blaze master also need 35% more life
+- 15:31 reduce the scrapper hp by 15%
+- 15:37 for the localhost play, track the amounts of dodges, blocks, parries and average damage dealt per second and amount of perfect charged shots during each boss fight and save it an an .csv in /tests/ folder for later analysis on a /fight-analysis page that should well structured display how boss fights are played by me. All figths are timestamped by when it begann and how long it lasted to kill the boss(just simulated time, exclude menu time). also give an evaluation if the player is skilled or not.
+- 15:38 /btw what is the estimated time left
+- 15:47 the player levels too fast in the first rooms, after room 3(arena with crimson) the player is already level 4, that is like 1 level up per room and out of balance, also damage wise Flux becomes too strong to fast, at level 5 one perfect charged shot does 105 damage on a big guard droid, thats too much. 1 fully charged perfect shot does 125 damage to the scrapper, the game was balanced around 60 damage on the scrapper boss for a perfect charged shot and 75 for a head shot(critical hit), therefore the boss felt so easy. The player should only reach level 4 after killing the scrapper boss and reach the boss with level 3 and missing only a bit of xp in the tutorial level (after this change rebalance the scrapper boss hp to how it was before, 10 perfect charged shots to kill the scrapper boss at Fluxs current level is whats a good fight is about I think).
+- 15:47 /btw what is the estimated time left
+- 15:54 the loading screen mini-game window is clipping the animated enemies, make that window a bit bigger to prevent clipping due to overflow issue[Image #65]
+- 15:54 reduce to +15% instead of  +35% for Blaze Master
+- 15:58 /btw what is the estimated time left
+- 16:08 ok, scale bosses hp(except Vex and Grandmaster bot) at about 12 times a perfect charged shot damage at the estimated level the player reaches the boss the first time, assuming he killed all enemies on his way. in the tutorial level, taking the secret path should bring the player to level 4 before the scrapper fight, the xp distribution in the tutorial level feels artificial now, the hardhat in the cliff room gives like 25% of the level 3 exp bar, but the big guard droid on kill give 0 exp.
+- 16:11 reduce scrappers pause between attacks to 1 second from 1.3 seconds
+- 16:19 /btw what is the estimated time left
+- 16:20 the glasses clip into the hat[Image #66], analyse such inconsistencies for all egg designs and fix them.
+- 16:21 /btw what is the estimated time left
+- 16:23 ignore the egg snap request I posted it to the other sesssion
+- 16:24 /btw what is the estimated time left

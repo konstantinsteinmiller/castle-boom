@@ -10,7 +10,8 @@ const routes: RouteRecordRaw[] = [
     ? [
         { path: '/models', name: 'models', component: () => import('@/views/ModelLab.vue') },
         { path: '/levels', name: 'levels', component: () => import('@/views/LevelLab.vue') },
-        { path: '/boss-lab', name: 'boss-lab', component: () => import('@/views/BossLab.vue') }
+        { path: '/boss-lab', name: 'boss-lab', component: () => import('@/views/BossLab.vue') },
+        { path: '/fight-analysis', name: 'fight-analysis', component: () => import('@/views/FightAnalysis.vue') }
       ]
     : []),
   { path: '/:pathMatch(.*)*', redirect: '/' }

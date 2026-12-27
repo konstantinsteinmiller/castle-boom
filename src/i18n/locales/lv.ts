@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Debesis tīras! +{n} skrūves',
     'sweepBonus': 'Visas mašīnas iznīcinātas! +{n} skrūves',
+    'hiddenWay': 'Atrasts slepenais ceļš! +{n} XP',
     'skyFail': 'Par lēnu! Droni ir atpakaļ.',
     'skyStart': 'Bonusa raunds! Notriec visus {n} dronus, pirms beidzas laiks.'
   },

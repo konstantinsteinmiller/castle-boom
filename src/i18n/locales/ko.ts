@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '하늘 정리 완료! +{n} 나사',
     'sweepBonus': '모든 기계 격파! +{n} 나사',
+    'hiddenWay': '비밀 통로 발견! +{n} 경험치',
     'skyFail': '너무 느려! 드론이 돌아왔다.',
     'skyStart': '보너스 라운드! 시간 안에 드론 {n}대를 모두 격추하세요.'
   },

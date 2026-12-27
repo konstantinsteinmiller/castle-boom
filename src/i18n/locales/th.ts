@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'ท้องฟ้าโล่งแล้ว! +{n} โบลต์',
     'sweepBonus': 'ล้มเครื่องจักรครบทุกตัว! +{n} โบลต์',
+    'hiddenWay': 'พบเส้นทางลับ! +{n} ค่าประสบการณ์',
     'skyFail': 'ช้าไป! โดรนกลับมาแล้ว',
     'skyStart': 'รอบโบนัส! ยิงโดรนทั้ง {n} ลำให้ร่วงก่อนหมดเวลา'
   },

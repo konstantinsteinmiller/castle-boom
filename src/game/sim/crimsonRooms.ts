@@ -5,6 +5,7 @@ import { hasLineOfSight, groundAt } from '../world/nav'
 import { Crimson, ENTER_T, type AllyHit, type CrimsonArm } from './crimson'
 import { terrainBetween } from './leap'
 import { startMiniBoss } from './miniBosses'
+import type { RoomCrane } from './roomCrane'
 
 /**
  * ─── The Crimson's three fights (#236, #237, #238) ──────────────────────────
@@ -22,14 +23,15 @@ import { startMiniBoss } from './miniBosses'
  *    for DISTRACT seconds.
  *
  * In the last two the last blow is always Flux's: he leaves a machine its last
- * point of health. The fight won, he raises his cannon and is off over the
- * walls. Nobody says who he is.
+ * point of health. The fight won, he raises his cannon, leaps onto the wall's
+ * rim, looks back once and is off behind it. Nobody says who he is.
  */
 
 export type CrimsonFight = 'show' | 'mirror' | 'twins'
 
 export interface CrimsonHost extends World {
   allyHit(e: Enemy, dmg: number, o: AllyHit, kill: boolean): void
+  readonly roomCranes?: readonly RoomCrane[]
 }
 
 /** The duel is over this long after Flux comes in (s), about; when he starts on the end of it. */
@@ -85,6 +87,7 @@ export class CrimsonRun {
     this.he = new Crimson(w, room, scene, {
       rng,
       hit: (e, n, o) => this.pay(e, n, o),
+      cranes: () => w.roomCranes ?? [],
       ...(kind === 'show' ? {
         // Never out of the sight of whoever stands in the doorway
         seen: (x: number, y: number, z: number) => this.inSight(x, y, z)

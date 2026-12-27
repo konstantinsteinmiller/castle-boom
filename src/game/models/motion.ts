@@ -42,6 +42,10 @@ export interface EnemyMotion {
   /** 0..1 eased: moving far faster than its walk (a boss's dash or charge).
    *  The legs fold still instead of strobing through ten steps a second. */
   dash: number
+  /** 0..1 eased: it runs (`GaitSpec.thigh`): long strides with both feet off
+   *  the ground between them (`models/gait.ts` runLegs), where `dash` would
+   *  have it glide. */
+  run: number
   /** `stride` at the previous tick (render interpolation, like px/pz). */
   pstride: number
   /** View scratch: `stride` interpolated to the rendered frame. */
@@ -140,7 +144,7 @@ export const rand = (m: EnemyMotion): number => {
  *  and gait phase between machines; the result is the same for the same seed. */
 export const newMotion = (seed: number, kind?: EnemyKind): EnemyMotion => {
   const m: EnemyMotion = {
-    walk: 0, speed: 0, stride: 0, dash: 0, pstride: 0, phase: 0, fwd: 1, side: 0, turn: 0, pyaw: 0, roll: 0, heading: 0, hop: 0, squash: 0,
+    walk: 0, speed: 0, stride: 0, dash: 0, run: 0, pstride: 0, phase: 0, fwd: 1, side: 0, turn: 0, pyaw: 0, roll: 0, heading: 0, hop: 0, squash: 0,
     calm: 1, startle: 0, tempo: 1, fid: 0, fidT: 0, fidCd: 0, look: 0, lookTo: 0, lookT: 0,
     rng: (Math.imul(seed | 0, 2654435761) >>> 0) || 1,
     tilt: kind === 'heli' ? 0.08 : kind === 'roller' ? 0.2 : 0, armL: 0, armR: 0, slam: 0, air: 0, daze: 0,
@@ -195,7 +199,17 @@ export interface GaitSpec {
    *  0.65): short for the machines' narrow stances; a boss strafing at full
    *  speed needs longer ones, or its cadence would outrun the frame rate. */
   side?: number
+  /** Hip pivot → knee (m): a kind that has it can RUN (`runLegs`). */
+  thigh?: number
 }
+
+/** A run: how far ahead of the hips a foot comes down (a share of the leg),
+ *  and the share of the cycle it stays there; under a half, so between two
+ *  steps the body flies. */
+export const RUN_REACH = 0.58
+export const RUN_BETA = 0.3
+/** Metres per cycle (two steps) at the run: the planted foot sweeps 2·reach. */
+export const runLen = (g: GaitSpec): number => (2 * RUN_REACH * g.L) / RUN_BETA
 
 /**
  * Legged kinds. `L` is measured from the rig's bones (hip → knee → sole),
@@ -204,7 +218,7 @@ export interface GaitSpec {
  */
 export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   hardhat: { L: 1, A: 0.1, beta: 0.5, knee: 0.05, hipW: 0.16 },
-  trooper: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
+  trooper: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13, thigh: 0.3 },
   // The Shade jogs on Flux's legs, as he does through the Lab (`JOG_GAIT`,
   // the same rig). On the exit walk's short steps (0.75 m a cycle, 4.4 a
   // second at its speed) the legs flickered and it seemed to glide (owner,
@@ -213,7 +227,7 @@ export const GAIT: Partial<Record<EnemyKind, GaitSpec>> = {
   // The Scrapper's legs (`BOSS_GAIT.scrapper`), with shorter steps.
   scrapling: { L: 0.86, A: 0.49, beta: 0.55, knee: 1.1, hipW: 0.28, side: 0.6 },
   // The Bulwark walks on the Shield Trooper's legs (the same bones).
-  bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13 },
+  bulwark: { L: 0.68, A: 0.5, beta: 0.5, knee: 1.0, hipW: 0.13, thigh: 0.3 },
   // Six legs, three down at a time (`spiderLegs.ts`: its own steps, this clock)
   warden: { L: 0.62, A: 0.28, beta: 0.5, knee: 0, hipW: 0.6, side: 0 },
   brute: { L: 1.03, A: 0.38, beta: 0.55, knee: 0.8, hipW: 0.22 },

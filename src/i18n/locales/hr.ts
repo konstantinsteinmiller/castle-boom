@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Nebo čisto! +{n} vijaka',
     'sweepBonus': 'Svi strojevi oboreni! +{n} vijaka',
+    'hiddenWay': 'Tajni put pronađen! +{n} XP',
     'skyFail': 'Presporo! Dronovi su se vratili.',
     'skyStart': 'Bonus runda! Obori svih {n} dronova prije nego što istekne vrijeme.'
   },

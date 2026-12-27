@@ -306,6 +306,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': 'Gökyüzü temiz! +{n} cıvata',
     'sweepBonus': 'Tüm makineler yere serildi! +{n} cıvata',
+    'hiddenWay': 'Gizli yol bulundu! +{n} XP',
     'skyFail': 'Çok yavaş! Dronlar geri döndü.',
     'skyStart': 'Bonus tur! Süre bitmeden {n} dronun hepsini düşür.'
   },

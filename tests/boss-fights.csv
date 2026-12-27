@@ -1,0 +1,4 @@
+started_at,boss,kind,sector,level,result,duration_s,dodges,blocks,parries,dps,perfect_shots,charged_shots,quick_shots,specials,slides,hits_taken,damage_dealt,damage_taken,attacks_blocked,attacks_parried,attacks_hit,downs,gels,boss_max_hp,boss_hp_start,boss_hp_end,player_level,player_max_hp,possible_dps,device,cheats,version
+2026-12-27T15:43:58+01:00,scrapper,boss,scrapyard,1,left,13.3,2,0,0,50.9,5,2,7,0,0,4,678,24,0,0,2,0,0,1883,1,0.64,5,100,78.6,mouse,no,3.1.4
+2026-12-27T16:01:20+01:00,scrapper,boss,scrapyard,1,won,14,1,0,0,79.3,6,4,9,0,1,3,1108,20,0,0,2,0,0,1108,1,0,5,100,78.6,mouse,no,3.2.1
+2026-12-27T16:05:26+01:00,scrapper,boss,scrapyard,1,won,18.2,3,0,0,34.7,3,4,21,0,2,2,629,18,0,0,1,0,0,629,1,0,3,100,41.8,mouse,no,3.2.1

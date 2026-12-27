@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { scanVoiceFiles } from './tools/voice/hash.mjs'
+import { fightsPlugin } from './tools/fights/plugin.mjs'
 
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
 
@@ -647,6 +648,8 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       tailwindcss(),
       vue(),
+      // The dev server's boss-fight log (`/fight-analysis`); in no build.
+      fightsPlugin(),
       // vueDevTools(),
       VueI18nPlugin({
         // 1. Tell the plugin where your global translation files are

@@ -225,6 +225,8 @@ export const primeGame = (onProgress: (p01: number) => void): Promise<void> => {
     // on teardown; the in-memory log readable on a developer's machine only.
     installPlaytestLog(() => flow.screen, () => ({ level: profile.level, masters: profile.world.bosses.length }))
     if (isLocalhost()) exposeAnalytics()
+    // How the owner plays each boss, for `/fight-analysis` (dev server only).
+    if (import.meta.env.DEV && isLocalhost()) void import('./dev/fightLog').then(m => m.installFightLog())
     // Drop-in files (only those that exist; see game/assets/overrides.ts).
     // (The SFX files follow once the first scene is up, below.) The detail
     // maps must land before the atlas bakes, and cost nothing when there are none.

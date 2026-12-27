@@ -408,6 +408,7 @@ export const generateWakeUpCall = (seed: number): MapData => {
   // clear of the training drones: a supply with a health capsule in it.
   map.craneShow = { room: 1, from: [12.6 * CELL, 2.9 * CELL], to: [13 * CELL, 6.4 * CELL] }
   map.roomStyle = TUTORIAL_ROOM_STYLE
+  map.hiddenWay = den
   // The charge lesson's pose (its drones are placed ahead of it, its demo
   // shot plays from it): just inside the charge room's door, facing in.
   map.chargeAt = { x: cellCenter(9), z: cellCenter(4), yaw: YAW_PX }

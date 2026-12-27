@@ -304,6 +304,7 @@ export default {
     // The sky shoot (#178): all eight drones down in time, and too slow.
     'skyClear': '空がクリア！ +{n} ネジ',
     'sweepBonus': '全マシン撃破！ +{n} ネジ',
+    'hiddenWay': '隠し通路を発見！ +{n} 経験値',
     'skyFail': '遅すぎ！ドローンが戻ってきた。',
     'skyStart': 'ボーナスラウンド！時間内にドローン{n}機をすべて撃ち落とせ。'
   },

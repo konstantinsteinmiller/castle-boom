@@ -82,7 +82,9 @@ export const teasesFrom = (at: number): boolean => at >= TEASE_ROOMS[0] && at <=
 export const BACK_OFF_R = 13
 /** Its walk to the doorway (m/s): at least this brisk; and its run back. */
 export const TEASE_SPEED = 2.2
-export const TEASE_BACK = 7
+export const TEASE_BACK = 5
+/** How hard it sets off and pulls up (m/s²). */
+export const TEASE_PUSH = 14
 /** It walks there only from this close (m). */
 const TEASE_REACH = 12
 

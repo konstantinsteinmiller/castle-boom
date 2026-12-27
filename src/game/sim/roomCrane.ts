@@ -131,6 +131,27 @@ export class RoomCrane {
     return x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1
   }
 
+  /** A body that leaps from (x0, z0) up onto the wall at (x, z), and on off it
+   *  to (x1, z1), would meet this crane: a rail (they run along the walls'
+   *  tops), its bridge, or what hangs in the way. */
+  inWay(x0: number, z0: number, x: number, z: number, x1: number, z1: number): boolean {
+    const s = this.spot
+    const len = this.alongX ? s.x1 - s.x0 : s.z1 - s.z0
+    const span = this.alongX ? s.z1 - s.z0 : s.x1 - s.x0
+    const a = this.uv(x, z)
+    const b = this.uv(x1, z1)
+    if (Math.abs(a.u - this.crane.u) < 2.6) return true
+    for (let k = 0; k <= 1; k += 0.1) {
+      const u = a.u + (b.u - a.u) * k
+      const v = a.v + (b.v - a.v) * k
+      if (Math.abs(Math.abs(v) - span / 2) < 1.1 && Math.abs(u) < len / 2 + 0.9) return true
+    }
+    const h = this.hookAt()
+    const l2 = (x - x0) ** 2 + (z - z0) ** 2 || 1
+    const k = Math.max(0, Math.min(1, ((h.x - x0) * (x - x0) + (h.z - z0) * (z - z0)) / l2))
+    return Math.hypot(x0 + (x - x0) * k - h.x, z0 + (z - z0) * k - h.z) < 1.5
+  }
+
   /** The idle crate's middle, while it hangs there (null: none, broken, or
    *  away while the hook carries a delivery). */
   loadAt(): { x: number; y: number; z: number } | null {

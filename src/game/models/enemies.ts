@@ -8,9 +8,9 @@ import {
 import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
 import { PAL } from './palette'
 import {
-  GAIT, TAU, HOP_H, bump, frac, fidgetEnv, fidgetP, gaitAmp, smoothstep, type EnemyMotion, type GaitSpec
+  GAIT, RUN_REACH, TAU, HOP_H, bump, frac, fidgetEnv, fidgetP, gaitAmp, smoothstep, type EnemyMotion, type GaitSpec
 } from './motion'
-import { legL, legR, gaitDir, gaitLegs, stanceDrop, poseLegs } from './gait'
+import { legL, legR, gaitDir, gaitLegs, runLegs, stanceDrop, poseLegs } from './gait'
 import { actBlock, actHit, actShot, applyTrooperAct, newTrooperAct, resetTrooperAct } from './trooperAct'
 import { buildShade, buildBulwark } from './newFoes'
 import { buildSmallBossRig } from './bosses'
@@ -301,11 +301,13 @@ const animateTrooper = (rig: Rig, guard: number, aim: number, t: number, m: Enem
   const wk = gaitAmp(m.walk)
   const still = 1 - wk
   gaitLegs(g, m, wk)
+  const run = m.run
+  const drop = runLegs(g, m, RUN_REACH * GAIT.trooper!.L, GAIT.trooper!.thigh!)
   poseLegs(rig)
   const u = frac(m.phase / TAU)
   const br = Math.sin(T * 2.4)
   const sh = Math.sin(T * 0.55 + 1.3)
-  nudge(rig, 'hips', 0, -stanceDrop(g) + 0.008 * br * still + 0.05 * m.startle, 0)
+  nudge(rig, 'hips', 0, -drop + 0.008 * br * still + 0.05 * m.startle, 0)
   const p = fidgetP(m, 'trooper')
   const fe = m.fid ? fidgetEnv(p) * calm : 0
   let hX = 0
@@ -340,20 +342,21 @@ const animateTrooper = (rig: Rig, guard: number, aim: number, t: number, m: Enem
   // Weight on the chest, never on the hips (a sway on the hips drags the
   // planted foot); walking, it rides over the stance leg (L side while u < ½)
   const shiftX = 0.015 * sh * still - 0.018 * Math.sin(TAU * u) * wk
-  const twist = ((legL.th - legR.th) * 0.5 * 0.1 / g.A) * wk * gaitDir.f
+  // At the run (`run`) he leans into it, his shoulders and the gun arm pumping
+  const twist = mix(((legL.th - legR.th) * 0.5 * 0.1 / g.A) * wk * gaitDir.f, 0.26 * Math.cos(TAU * u), run)
   nudge(rig, 'chest', shiftX, 0, 0)
-  pose(rig, 'chest', 0.05 * guard + 0.1 * wk * gaitDir.f + 0.025 * br * still, 0.15 * aim - twist + 0.15 * look + cY * fe, -1.5 * shiftX + cZ * fe)
-  pose(rig, 'head', -0.1 * aim - 0.015 * br * still + hX * fe - 0.1 * m.startle, clamp(0.6 * look + hY * fe, -1.1, 1.1), hZ * fe)
+  pose(rig, 'chest', 0.05 * guard + 0.1 * wk * gaitDir.f + 0.2 * run + 0.025 * br * still, 0.15 * aim - twist + 0.15 * look + cY * fe, -1.5 * shiftX + cZ * fe)
+  pose(rig, 'head', -0.1 * aim - 0.18 * run - 0.015 * br * still + hX * fe - 0.1 * m.startle, clamp(0.6 * look + hY * fe, -1.1, 1.1), hZ * fe)
   // Gun arm: low ready + counter-swing (with the L leg) + fidget → the aim pose by `aim`
-  const swing = -(legL.th / g.A) * 0.38 * wk * gaitDir.f
+  const swing = mix(-(legL.th / g.A) * 0.38 * wk * gaitDir.f, 0.1 - 0.75 * Math.cos(TAU * u), run)
   const R = TROOPER_GUN_REST
   const A = TROOPER_GUN_AIM
   pose(rig, 'shoulderR', mix(R.x + swing + gX * fe - 0.2 * m.startle, A.x, aim), mix(R.y + gY * fe, A.y, aim), mix(R.z, A.z, aim))
-  pose(rig, 'elbowR', mix(R.elbow + gE * fe, A.elbow, aim), 0, 0)
+  pose(rig, 'elbowR', mix(R.elbow + gE * fe - 0.75 * run, A.elbow, aim), 0, 0)
   // Shield: the low carry (guard 0) … raised (guard 1); breath and steps bob it
   const D = TROOPER_SHIELD_DOWN
   const U = TROOPER_SHIELD_UP
-  const bobS = (0.03 * br * still + 0.04 * wk * Math.abs(Math.sin(TAU * u)) + sX * fe) * guard
+  const bobS = (0.03 * br * still + 0.04 * wk * Math.abs(Math.sin(TAU * u)) + sX * fe + 0.13 * run * Math.cos(TAU * u)) * guard
   pose(rig, 'shoulderL', mix(D.x, U.x, guard) + bobS, mix(D.y, U.y, guard), mix(D.z, U.z, guard))
   pose(rig, 'elbowL', mix(D.elbow, U.elbow, guard), 0, 0)
   // The acting on top (`models/trooperAct.ts`), from the sim's real events:
