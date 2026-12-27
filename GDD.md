@@ -462,7 +462,7 @@ shift**.
 | **Intro film** | 73.5 s | Watch, any press skips | Premise, cast, every move of the game |
 | **Shortened intro** | 10 s | Same | Portals that lose players to the long one. It ends after the Red Signal |
 | **Sky and wall cameos** | 5–10 s | Full control | Vex's ship, the Shade, a Master caught at work |
-| **Duel** | about 15 s, less with Flux's help | Full control, Flux may join in | The Crimson against the Steel Hound |
+| **Duel** | 16 to 22 s, 12 to 16 with Flux's help | Full control, Flux may join in | The Crimson against the Steel Hound |
 | **Landing line** | 2–3 s | Full control | What this place is to the story |
 | **Landing scene** | 8–15 s | Full control | The hack in the Volt Tower, Vex's welcome to the Fortress |
 | **Field hints** | 2–4 s | Full control | Dangers, how a gimmick works, dry asides |
@@ -509,8 +509,8 @@ throughout.
   sits, then leads.
 - **Second room, the round hall.** The Crimson is in the middle of a duel with a Steel
   Hound. He leaps from platform to platform, never out of sight of the door, and ends it
-  about 15 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
-  help at full damage: his hits come on top of the Crimson's and end it sooner (a good third of the work is his with a charged shot every two seconds). Whoever camps on a platform is still hunted. Then he salutes,
+  about 20 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
+  help at full damage: his hits come on top of the Crimson's and end it sooner (a good third of the work is his with a charged shot every two seconds, and it is over in 12 to 16 s). This hound has 30 % more health than its kind. The Crimson fights until it is down; his last shot comes once a fifth of it is left and takes no more than that. Whoever camps on a platform is still hunted. Then he salutes,
   jets up onto the wall's rim, looks back at Flux and drops off its far side, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
   a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod lies at the foot of the wall, clear of it.
   The hall is a plain drum of 32 flat sides (its two doorways are sides like the others): bare panels, a line of
@@ -1624,8 +1624,9 @@ document is out of date.
 | Level-up pick | +10 health, +4 weapon energy or +10 power |
 | Elites | ×2.5 health, ×1.3 damage, one affix |
 | Champions | Silver ring, +50 % health |
-| The player's skill, live | 0 to 100, a stranger has 50. Defence 40 points (a real dodge or a perfect block full, a block 60 %, a hit none; only attacks that would have hit count), aim 25 (shots aimed at a machine; a missed charged one weighs three times a quick one, with the lock-on half), health kept in a fight 20, perfect releases 15. Kept in the save |
-| Pause between attacks, all machines and bosses | By skill: ×1.2 at 10 and under, ×1 at 50, ×0.8 at 90 and over, in a straight line |
+| The player's skill, live | 0 to 100, a stranger has 50. Defence 40 points (a real dodge or a perfect block full, a block 60 %, a hit none; only attacks that would have hit count), aim 25 (shots aimed at a machine; a missed charged one weighs three times a quick one, with the lock-on half; 3.5 s under attack with no machine within 30° of the crosshair count as a missed one, so a player who struggles to turn is seen too), health kept in a fight 20, perfect releases 15. Kept in the save |
+| Pause between attacks, bosses and mini-bosses | By skill: ×1.2 at 10 and under, ×1 at 50, ×0.8 at 90 and over, in a straight line |
+| Pause between attacks, ordinary machines | The same from 50 up. Under it far longer breaks for a player in trouble: ×1.4 at 35, ×2.1 at 20, ×2.6 at 10 and under. The pause is about 40 % of a round, so from attack to attack that is up to two thirds longer |
 | Walking speed, all machines and bosses | By skill: ×0.9, ×1, ×1.2 at the same points |
 | Aim | Over skill 60 leaps, lobs, rushes and shots go where Flux is heading, half at 61, fully at 80, at most 4.2 m ahead. Over 80 they learn him: the side he gets out to (two times in three they go there), the beat of his slides (wind-ups then last ×0.92 to ×1.28), and which boss attacks he handles worst. Changing his ways beats it |
 | Distance a boss or mini-boss keeps | By skill: its own up to 80, ×0.7 from 90 (a Core Master 3.5 to 6.3 m instead of 5 to 9), never closer than 0.7 m from body to body. The Arc Spider keeps to the walls and the Icebreaker Brute already stands at arm's length |

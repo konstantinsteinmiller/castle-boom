@@ -2,7 +2,7 @@ import type { Enemy, World } from './world'
 import { hasLineOfSight, isSolidAt } from '../world/nav'
 import { HARMLESS } from './rush'
 import { PLAYER_R } from './constants'
-import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, type Answer } from './skill'
+import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, type Answer } from './skill'
 
 /**
  * ─── What the machines know about the player ─────────────────────────────────
@@ -14,6 +14,7 @@ import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEA
  *    made of them, which aimed shots struck;
  *  - it sets every machine's and boss's **pace** (`tune`): the pause between its
  *    attacks and its walking speed, on a copy of its own numbers (`Enemy.pace`);
+ *    ordinary machines give a player in trouble much longer breaks than bosses do;
  *  - above 60 it says **where he is going** (`aimAt`, `aimYaw`), so leaps, lobs,
  *    marks, rushes and shots go there and not to where he stood;
  *  - above 80 bosses and mini-bosses keep a shorter distance (`closer`), and hurry
@@ -53,6 +54,12 @@ const HABIT_USE = 0.65
 const HOLD = [0.92, 1.28] as const
 /** Machines this near count as fighting him (m). */
 const NEAR = 22
+/** One this near he ought to turn to (m); it is before his sights within this angle
+ *  (its cosine, 30°), or right on top of him (m). Since the last attack: this long (s). */
+const TURN_NEAR = 16
+const SIGHTS = 0.866
+const ON_TOP = 2
+const AFTER_HIM = 2
 /** Blows without a mark on the floor: dodged when he stood in reach (m) as they were wound up. */
 const BLOWS: ReadonlySet<string> = new Set(['combo', 'slash', 'slam'])
 const BLOW_REACH = 3.4
@@ -66,7 +73,7 @@ interface Watched { state: string; attack: string; t0: number; x: number; z: num
 /** What it reads of the mission. */
 export interface ForesightWorld {
   time: number
-  player: { x: number; z: number }
+  player: { x: number; z: number; yaw?: number }
   combat: { hp: number; maxHp: number; dead: boolean; slideT: number; iframes: number }
   enemies: Enemy[]
 }
@@ -91,6 +98,8 @@ export class Foresight {
   private lastX = NaN
   private lastZ = NaN
   private hp = -1
+  /** When a machine last wound up or struck at him. */
+  private hotAt = -9
   private wasDead = false
   private slid = false
   private now = 0
@@ -142,7 +151,7 @@ export class Foresight {
       e.def = { ...e.def }
     }
     e.pace.pause = pause
-    e.pace.band = e.boss || e.challenge || e.twin ? band : 1
+    e.pace.band = e.boss || e.challenge || e.kind === 'echo' ? band : 1
     e.def.speed = e.pace.speed * speed
     e.def.cooldown = e.pace.cooldown * pause
   }
@@ -181,18 +190,30 @@ export class Foresight {
     const fresh = score !== this.tuned
     this.tuned = score
     const pause = pauseMul(score)
+    const mob = mobPauseMul(score)
     const speed = speedMul(score)
     const band = this.reads(true) ? bandMul(score) : 1
     let fought = false
+    // (Ahead of him is (−sin, −cos) of his yaw)
+    const sin = Math.sin(p.yaw ?? 0)
+    const cos = Math.cos(p.yaw ?? 0)
+    let faced = false
     for (const e of w.enemies) {
       if (e.state === 'dead') continue
-      if (fresh || !!e.pace !== (score !== SKILL_START) || (e.pace && e.pace.pause !== pause)) this.tune(e, pause, speed, band)
+      // (A Twin Master is an 'echo' before it has its memory)
+      const own = e.boss || e.mini || e.challenge || e.kind === 'echo' ? pause : mob
+      if (fresh || !!e.pace !== (score !== SKILL_START) || (e.pace && e.pace.pause !== own)) this.tune(e, own, speed, band)
       if (!e.awake || e.offstage || e.dormant || e.harmless || e.prey) continue
       const d = Math.hypot(p.x - e.x, p.z - e.z)
-      if (d < NEAR && (e.state === 'tele' || e.state === 'act')) fought = true
+      if (d < NEAR && (e.state === 'tele' || e.state === 'act')) {
+        fought = true
+        if (d < TURN_NEAR) this.hotAt = this.now
+      }
+      if (d < ON_TOP || (d < TURN_NEAR && (p.x - e.x) * sin + (p.z - e.z) * cos > d * SIGHTS)) faced = true
       this.watch(e, p, d, slides)
     }
     if (fought || lost > 0) this.meter.fought(dt, lost)
+    if (p.yaw !== undefined && this.now - this.hotAt < AFTER_HIM) this.meter.facing(dt, faced)
   }
 
   private of(e: Enemy): Watched {
@@ -366,7 +387,7 @@ export class Foresight {
   describe(): string {
     const s = this.skill
     const reads = this.reads(true)
-    const pace = `skill ${Math.round(s)} · pause ×${pauseMul(s).toFixed(2)} · speed ×${speedMul(s).toFixed(2)}`
+    const pace = `skill ${Math.round(s)} · pause ×${pauseMul(s).toFixed(2)}${mobPauseMul(s) > pauseMul(s) ? ` (machines ×${mobPauseMul(s).toFixed(2)})` : ''} · speed ×${speedMul(s).toFixed(2)}`
     if (!reads) return s > LEAD_ABOVE ? `${pace} · first mission: no leading` : pace
     const u = this.learned ? this.usual() : null
     return `${pace}${bandMul(s) < 1 ? ` · distance ×${bandMul(s).toFixed(2)}` : ''}${leadShare(s) > 0 ? ' · leads' : ''}${s > LEARN_ABOVE ? ` · learns${u ? ` (${u.which})` : ''}` : ''}`

@@ -2,7 +2,7 @@
 // pause between attacks +20 % … -20 %, walking speed -10 % … +20 %, a
 // mini-boss's warning down to -40 %.
 import { describe, expect, it } from 'vitest'
-import { SkillMeter, bandMul, leadShare, learns, pauseMul, speedMul, warnMul, PART_POINTS, SKILL_START } from '@/game/sim/skill'
+import { SkillMeter, bandMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, PART_POINTS, SKILL_START } from '@/game/sim/skill'
 
 const play = (m: SkillMeter, rounds: number, o: { dodge: number; hit: number; aim: number; perfect: number; lost: number }): number => {
   // Spread evenly, so the result does not hang on luck
@@ -66,6 +66,17 @@ describe('what it steers', () => {
     expect(pauseMul(10)).toBeCloseTo(1.2)
     expect(pauseMul(90)).toBeCloseTo(0.8)
     expect(pauseMul(100)).toBeCloseTo(0.8)
+  })
+
+  it('an ordinary machine: up to ×2.6 for a player in trouble, the same as a boss from 50 on', () => {
+    for (const s of [0, 10]) expect(mobPauseMul(s)).toBeCloseTo(2.6)
+    expect(mobPauseMul(20)).toBeCloseTo(2.1)
+    expect(mobPauseMul(35)).toBeCloseTo(1.4)
+    for (const s of [50, 70, 90, 100]) expect(mobPauseMul(s)).toBe(pauseMul(s))
+    for (let s = 1; s <= 100; s++) {
+      expect(mobPauseMul(s)).toBeLessThanOrEqual(mobPauseMul(s - 1))
+      expect(mobPauseMul(s)).toBeGreaterThanOrEqual(pauseMul(s))
+    }
   })
 
   it('walking speed: -10 % for the weakest, +20 % for the best', () => {

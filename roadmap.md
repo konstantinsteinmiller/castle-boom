@@ -718,10 +718,10 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   20-40)
 - [ ] #253 the pufferfish Matriarch should execute the blowUp move to increase its size by 120% when falling below 67% of its original hp and gaining another attack move called spikeRelease that shoots spikes in all direction for 2 seconds(low single hit damage, but strong if not blocking or hiding behind a pillar). Add 1 pillar per challenge room and mini-boss in the Vex Fortress.
   give Lodestone Golem 2 more attacks, one big area mortar over 1.5 seconds, only getting out fast prevent big hits and an attack that inverts the players movement for 3 seconds, so the Golem can follow up with a mortar attack(gained when falling below 67% hp).
-- [ ] #254 
-- [ ] #255
-- [ ] #256
-- [ ] #257
+- [ ] #254 Lava from the walls dripping to the Blaze Master arena room and there are open tiles where flux can fall down into like with the spikes. metal wagons on hanging trails all over the Blaze Master level. 
+- [ ] #255 conveyer belt puzzle in tutorial level.
+- [ ] #256 Add platforms for the gale boss, so wind can blow you off. in the level, add one room with a weapon shooting at you 20 shots rapidly and with lookahead so it would hit you if you move in a line () with a 2 seconds window to reload, big enough to get to the next), the player needs to hide hehind pillar and elevated platforms to not get hit and run at the right time. 
+- [ ] #257 add a crane into the Crimson arena in tutorial level(build inside, leave no wholes open so almost no skycity needs to be rendered), that crane drops crates.
 - [ ] #258
 - [ ] #259
 - [ ] #261

@@ -67,7 +67,7 @@ const foe = (w: World, kind: Parameters<typeof createEnemy>[0], dx: number, dz: 
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('pace', () => {
-  it.each([[5, 1.2, 0.9], [95, 0.8, 1.2]])('score %i: pause ×%f, walking speed ×%f, and its kind stays as it was', (score, pause, speed) => {
+  it.each([[5, 2.6, 0.9], [95, 0.8, 1.2]])('score %i: pause ×%f, walking speed ×%f, and its kind stays as it was', (score, pause, speed) => {
     const { w, step } = world(score)
     const e = foe(w, 'brute', 0, -9)
     const built = { ...ENEMIES.brute }
@@ -79,6 +79,47 @@ describe('pace', () => {
     // Again and again, it is never paced twice
     step(0, 0, 30)
     expect(e.def.speed).toBeCloseTo(built.speed * speed)
+  })
+
+  it('a weak player’s bosses pause a little longer, ordinary machines much longer', () => {
+    const { w, step } = world(10)
+    const b = createBoss('scrapper', 3, w.player.x, w.player.z - 9, 0)
+    const e = foe(w, 'hardhat', 3, -9)
+    const was = b.def.cooldown
+    w.foresight.step({ time: 1, player: w.player, combat: w.combat, enemies: [b, e] }, DT, true)
+    expect(b.def.cooldown).toBeCloseTo(was * 1.2)
+    expect(e.def.cooldown).toBeCloseTo(ENEMIES.hardhat.cooldown * 2.6)
+    step()
+  })
+
+  it('a Twin Master pauses like a boss from the first moment', () => {
+    const { w } = world(10)
+    const e = foe(w, 'echo', 0, -9)
+    expect(e.twin).toBeUndefined()
+    w.foresight.step({ time: 1, player: w.player, combat: w.combat, enemies: [e] }, DT, true)
+    expect(e.def.cooldown).toBeCloseTo(ENEMIES.echo.cooldown * 1.2)
+  })
+
+  it('one who is attacked and cannot turn to them loses his aim points; one who faces them, or is left alone, does not', () => {
+    const after = (yaw: number, state: Enemy['state'], s = 25): number => {
+      const { w } = world(50)
+      const e = foe(w, 'trooper', 0, -9)
+      w.player.yaw = yaw
+      for (let t = 0; t < s; t += DT) {
+        w.time += DT
+        e.state = state
+        e.attack = 'burst'
+        w.foresight.step({ time: w.time, player: w.player, combat: w.combat, enemies: [e] }, DT, true)
+      }
+      return w.foresight.meter.save()[1]!
+    }
+    // Ahead of him is −z
+    expect(after(0, 'act')).toBe(50)
+    expect(after(Math.PI, 'act')).toBeLessThan(10)
+    expect(after(Math.PI / 2, 'act')).toBeLessThan(10)
+    expect(after(Math.PI, 'engage')).toBe(50)
+    // A moment's back turned is none of it
+    expect(after(Math.PI, 'act', 3)).toBe(50)
   })
 
   it('covers the bosses too', () => {
@@ -117,9 +158,12 @@ describe('pace', () => {
       return { mean: sum / n, least }
     }
     for (const id of ['frostMaster', 'neonMaster'] as const) {
-      const near = keeps(id, 95)
-      expect(near.mean / keeps(id, 80).mean).toBeLessThan(0.88)
-      expect(near.least).toBeGreaterThan(1.4)
+      // (Its walk is dice of its own number: three of them)
+      const near = [1, 2, 3].map(() => keeps(id, 95))
+      const far = [1, 2, 3].map(() => keeps(id, 80))
+      const mean = (l: typeof near): number => l.reduce((s, k) => s + k.mean, 0)
+      expect(mean(near) / mean(far)).toBeLessThan(0.88)
+      for (const k of near) expect(k.least).toBeGreaterThan(1.4)
     }
     const { w, step } = world(95)
     const e = foe(w, 'trooper', 0, -9)

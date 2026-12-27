@@ -299,6 +299,8 @@ const TRAIN_OF: Partial<Record<string, TrainId>> = { charge: 'charge', block: 'b
 /** …and which hologram stands in it (the crate and chest rooms have one too). */
 /** The duel's hound (#236): its hits do this share to Flux (his to it do all of theirs, owner 2026-12-27). */
 const DUEL_DMG = 0.45
+/** …and it has this much more health than its kind (owner, 2026-12-27). */
+const DUEL_HP = 1.3
 const HOLO_OF: Partial<Record<string, HoloId>> = { ...TRAIN_OF, crate: 'crate', chest: 'chest' }
 /** A shot opens a closed (not held) door within this reach (m) it is aimed at. */
 const SHOT_DOOR_R = 10
@@ -6434,6 +6436,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const e = createMiniBoss(spec, this.setup.enemyLevel, at.x + 1.5, at.z0, room)
     e.def = { ...e.def, xp: 24, bolts: [6, 10] }
     e.dmg = Math.round(e.dmg * DUEL_DMG)
+    e.hp = e.maxHp = Math.round(e.maxHp * DUEL_HP)
     e.optional = true
     e.floor = floorAt(this.nav, e.x, e.z)
     e.yaw = Math.PI / 2

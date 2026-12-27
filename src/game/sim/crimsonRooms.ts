@@ -34,18 +34,17 @@ export interface CrimsonHost extends World {
   readonly roomCranes?: readonly RoomCrane[]
 }
 
-/** The duel is over this long after Flux comes in (s), about; when he starts on the end of it. */
-export const SHOW_KILL = 15
+/** The duel is over this long after Flux comes in (s), about, if he only looks on. */
+export const SHOW_KILL = 19
 /** So long the last lasso holds the hound (s): his biggest shot loads and lands in it. */
 const SHOW_BOUND = 2.9
-const SHOW_FINISH = 11.5
-/** …and what of the hound's health is left by then, if he was alone at it. */
-const SHOW_LEFT = 0.18
-/** (Owner, 2026-12-27: a third less of his damage, then a quarter less again, so Flux has a real part in it.)
- *  What he does by then, a second: Flux's hits come on top and bring the end nearer. */
-export const SHOW_RATE = (1 - SHOW_LEFT) / SHOW_FINISH
-/** …and what his last shot takes at least. */
-const SHOW_LAST = 0.08
+/** What he takes off the hound a second, as a share of its health. (Owner, 2026-12-27:
+ *  half of the first draft's, so Flux has a real part in it. Flux's hits come on top.) */
+export const SHOW_RATE = 0.055
+/** He goes for the end of it once this much is left, and his last shot takes no more than that. */
+export const SHOW_LAST = 0.2
+/** …of which he leaves it this much until that shot is there. */
+const SHOW_KEEP = 0.06
 /** Flux this close to its room and the duel is on (m). */
 const SHOW_NEAR = 13
 /** What he gives back of Flux's damage. */
@@ -227,11 +226,12 @@ export class CrimsonRun {
     this.turnOn(e, () => (this.idle < 3 || Math.hypot(p.x - e.x, p.z - e.z) < 5 ? 0.45 : 0.85), 1.4)
     if (this.t < 0) return
     this.t += dt
-    // (The lasso just thrown: his last shot alone ends it, so it waits a little)
-    if (this.t >= SHOW_FINISH + (he.lassoed && !he.finish ? 1.3 : 0) || he.finish || e.hp < e.maxHp * SHOW_LEFT) {
+    // He keeps at it until it is down: no clock ends the duel, only what is left of the hound
+    const due = Math.max(0, e.maxHp * SHOW_RATE * this.t - this.paid)
+    if (he.finish || e.hp <= e.maxHp * SHOW_LAST) {
       he.finish = true
-      // What is still in the air and the lasso take some of the rest, his last shot all of it
-      he.owed = he.giga ? e.hp : Math.max(0, e.hp - e.maxHp * SHOW_LAST)
+      // The lasso, then his biggest shot: that one ends it
+      he.owed = he.giga ? Math.min(e.hp, e.maxHp * SHOW_LAST) : Math.min(due, Math.max(0, e.hp - e.maxHp * SHOW_KEEP))
       // Bound by the last lasso: it reels where it stands until that shot is there
       if (he.bound && e.hp > 0 && e.state !== 'dead' && e.state !== 'stun' && !e.leap) {
         e.state = 'stun'
@@ -239,7 +239,7 @@ export class CrimsonRun {
         e.stunT = SHOW_BOUND
         e.stunAge = 0
       }
-    } else he.owed = Math.max(0, e.maxHp * SHOW_RATE * this.t - this.paid)
+    } else he.owed = due
   }
 
   /** Each attack anew: is it for him or for Flux? `him`: the chance of it.

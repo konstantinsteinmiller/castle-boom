@@ -10,14 +10,16 @@
  *    dodged or perfectly blocked 1, blocked 0.6, hit 0. An attack that would have
  *    missed anyway says nothing.
  *  - **aim** (25): shots aimed at a machine or a boss (inside a narrow window
- *    round it) that struck. A charged one weighs three times a quick one.
+ *    round it) that struck. A charged one weighs three times a quick one. One who
+ *    is attacked and cannot bring any machine before his sights (a trackpad, a
+ *    thumb that does not get round) aims at nothing: that counts against it too.
  *  - **health** (20): how little he loses while he is fought.
  *  - **timing** (15): perfect releases among the charged shots.
  *
  * What it steers (`Foresight` puts it on the machines):
  *
  *  | score | pause between attacks | walking speed | aim |
- *  | ≤ 10  | +20 %                 | −10 %         | where he stands |
+ *  | ≤ 10  | +20 %, a machine ×2.6 | −10 %        | where he stands |
  *  | 50    | as built              | as built      | where he stands |
  *  | > 60  | shorter               | faster        | where he is going |
  *  | > 80  | shorter               | faster        | …and how he usually gets away |
@@ -50,8 +52,24 @@ const between = (skill: number, weak: number, expert: number): number =>
     ? 1 + (expert - 1) * clamp((skill - SKILL_START) / (SKILL_EXPERT - SKILL_START))
     : 1 + (weak - 1) * clamp((SKILL_START - skill) / (SKILL_START - SKILL_WEAK))
 
-/** Time between two attacks of a machine or boss, against its own number. */
+const along = (points: ReadonlyArray<readonly [number, number]>, skill: number): number => {
+  let was = points[0]!
+  if (skill <= was[0]) return was[1]
+  for (const p of points) {
+    if (skill <= p[0]) return p[0] === was[0] ? p[1] : was[1] + (p[1] - was[1]) * (skill - was[0]) / (p[0] - was[0])
+    was = p
+  }
+  return was[1]
+}
+
+/** Time between two attacks of a boss or mini-boss, against its own number. */
 export const pauseMul = (skill: number): number => between(skill, PAUSE_WEAK, PAUSE_EXPERT)
+/** …of an ordinary machine: many of them come at once, so a player who is in real
+ *  trouble gets far longer breaks from them than from a boss: [score, ×], straight between.
+ *  (The pause is about 40 % of a machine's round; walking up, winding up and striking
+ *  are the rest. ×2.6 makes it two thirds longer from attack to attack.) */
+export const MOB_PAUSE: ReadonlyArray<readonly [number, number]> = [[10, 2.6], [20, 2.1], [35, 1.4], [SKILL_START, 1]]
+export const mobPauseMul = (skill: number): number => (skill >= SKILL_START ? pauseMul(skill) : along(MOB_PAUSE, skill))
 /** …and its walking speed. */
 export const speedMul = (skill: number): number => between(skill, SPEED_WEAK, SPEED_EXPERT)
 /** How much of his way a machine aims ahead (0: at where he stands). */
@@ -64,15 +82,7 @@ export const learns = (skill: number): boolean => skill > LEARN_ABOVE
 
 /** A mini-boss's wind-up, against its own: [score, share], straight between. */
 export const WARN: ReadonlyArray<readonly [number, number]> = [[10, 1], [20, 0.9], [40, 0.9], [80, 0.6]]
-export const warnMul = (skill: number): number => {
-  let was = WARN[0]!
-  if (skill <= was[0]) return was[1]
-  for (const p of WARN) {
-    if (skill <= p[0]) return p[0] === was[0] ? p[1] : was[1] + (p[1] - was[1]) * (skill - was[0]) / (p[0] - was[0])
-    was = p
-  }
-  return was[1]
-}
+export const warnMul = (skill: number): number => along(WARN, skill)
 /** …but never shorter than a player needs to see it and press (s). */
 export const WARN_LEAST = 0.45
 
@@ -97,6 +107,9 @@ const shareOf = (id: PartId, m: number): number =>
 /** A charged shot says this much more than a quick one, and one the lock-on aimed for him this much less. */
 export const CHARGED_WEIGHT = 3
 export const ASSISTED_WEIGHT = 0.5
+/** Attacked for this long (s) with no machine near his sights: he cannot turn to them, as bad as a missed shot of this weight. */
+export const LOST_S = 3.5
+const LOST_WEIGHT = 2
 /** Every HEALTH_BEAT s of being fought are judged: this share of his bar lost in one scores nothing. */
 export const HEALTH_BEAT = 10
 const HEALTH_LOST = 0.25
@@ -116,6 +129,7 @@ export class SkillMeter {
   /** Something moved it since `save()`. */
   changed = false
   private foughtT = 0
+  private lostT = 0
   private lost = 0
 
   /** `saved`: the four parts in percent, as `save()` gave them (anything else: a stranger). */
@@ -148,6 +162,14 @@ export class SkillMeter {
   shot(charged: boolean, landed: boolean, assisted = false): void {
     this.note('aim', landed ? 1 : 0, (charged ? CHARGED_WEIGHT : 1) * (assisted ? ASSISTED_WEIGHT : 1))
     this.counts[charged ? (landed ? 'chargedHit' : 'chargedMissed') : landed ? 'quickHit' : 'quickMissed']++
+  }
+
+  /** `dt` s in which machines were after him; `faced`: one of them was before his sights. */
+  facing(dt: number, faced: boolean): void {
+    this.lostT = Math.max(0, this.lostT + (faced ? -2 * dt : dt))
+    if (this.lostT < LOST_S) return
+    this.lostT = 0
+    this.note('aim', 0, LOST_WEIGHT)
   }
 
   /** A charged shot at a machine left the buster: let go in the perfect moment?

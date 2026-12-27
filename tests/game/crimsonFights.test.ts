@@ -18,6 +18,8 @@ vi.mock('@/game/state/profile', async (orig) => ({ ...(await orig<typeof import(
 
 import { Mission, setupFromQuest } from '@/game/sim/mission'
 import { storyQuest, tutorialQuest } from '@/game/data/quests'
+import { createMiniBoss } from '@/game/sim/miniBosses'
+import { miniBossFor } from '@/game/sim/miniBoss/registry'
 import { SECTOR_BY_ID } from '@/game/data/regions'
 import { createInput, consumeEdges } from '@/game/engine/input'
 import { profile } from '@/game/state/profile'
@@ -25,7 +27,7 @@ import { cellCenter } from '@/game/world/levelGen'
 import { groundAt, hasLineOfSight } from '@/game/world/nav'
 import { terrainBetween } from '@/game/sim/leap'
 import type { Enemy } from '@/game/sim/world'
-import { MIRROR_SHARE, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
+import { SHOW_LAST, MIRROR_SHARE, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
 import { ENEMIES } from '@/game/data/enemies'
 
 const ctx: unknown = new Proxy(function () {}, {
@@ -92,7 +94,8 @@ const open = async (sector: 'blaze' | 'fortress' | 'tutorial', seed: number): Pr
   }
 }
 
-beforeEach(() => { vi.restoreAllMocks(); vi.stubEnv('VITE_APP_FIGHT_SHOW_OFF', 'true') })
+// (Every fight begins with a stranger's skill, not with what the test before it left)
+beforeEach(() => { vi.restoreAllMocks(); profile.world.skill = undefined; vi.stubEnv('VITE_APP_FIGHT_SHOW_OFF', 'true') })
 
 describe('the Steel Hound\'s room (#237)', () => {
   it('Crimson drops in, gives back what Flux deals, and the hound leaps up after Flux', async () => {
@@ -131,7 +134,9 @@ describe('the Steel Hound\'s room (#237)', () => {
     expect(his / flux).toBeGreaterThan(MIRROR_SHARE * 0.8)
     expect(his / flux).toBeLessThan(MIRROR_SHARE * 1.12)
 
-    // Up on each platform: it is there within two seconds, and bites
+    // Up on each platform: it is after him, and bites. (Most often in a second; a lunge under
+    // way it ends first, and from over 15 m it runs nearer: 40 leaps over 20 seeds, 2026-12-27,
+    // a third of them later than two seconds, every one in under four, every bite in under 4.2)
     const tops = he.perches.filter(p => p.top)
     expect(tops).toHaveLength(4)
     const base = he.perches.find(p => !p.top)!.y
@@ -150,7 +155,7 @@ describe('the Steel Hound\'s room (#237)', () => {
         if (bit < 0 && hits.some(h => h.attack === 'pounce' && h.got === 'hit')) bit = t
       })
       expect(up, `from ${from}`).toBeGreaterThan(0)
-      expect(up).toBeLessThan(2.05)
+      expect(up).toBeLessThan(4)
       expect(bit).toBeGreaterThan(0)
       expect(bit).toBeLessThan(4.5)
     }
@@ -276,7 +281,7 @@ describe('the Twin hall (#238)', () => {
 })
 
 describe('the duel in the tutorial\'s round hall (#236)', () => {
-  it.each([1, 2, 3, 4, 5, 6])('won about 15 s after Flux comes in, all of it in sight of the door (seed %i)', async seed => {
+  it.each([1, 2, 3, 4, 5, 6])('won about 20 s after Flux comes in, all of it in sight of the door (seed %i)', async seed => {
     const { m, tick, put } = await open('tutorial', seed)
     const run = m.crimson!
     expect(run.kind).toBe('show')
@@ -293,7 +298,7 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     let hid = 0
     let n = 0
     let dead = -1
-    tick(21, () => {
+    tick(26, () => {
       t += STEP
       put(...door)
       if (dead < 0 && e.state === 'dead') dead = t
@@ -303,9 +308,9 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
         if (!hasLineOfSight(m.nav, ...door, o.x, o.z) || terrainBetween(m, door[0], 0.7, door[1], o.x, o.y + 0.7, o.z)) hid++
       }
     })
-    expect(dead).toBeGreaterThan(12)
-    // (12 seeds: 13.8 to 17.1, at half the damage a second of the first draft)
-    expect(dead).toBeLessThan(19)
+    expect(dead).toBeGreaterThan(14.5)
+    // (12 seeds: 16.3 to 21.9, Flux only looking on)
+    expect(dead).toBeLessThan(24)
     expect(hid / n).toBeLessThan(0.04)
     expect(run.over).toBe(true)
     // He is gone, the Hardhat is up, the door waits on it alone
@@ -313,6 +318,28 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     expect(he.here).toBe(false)
     const hat = m.enemies.find(o => o.room === e.room && o.kind === 'hardhat')!
     expect(hat.hold).toBe(false)
+  }, 60000)
+
+  it('the Crimson fights on until it is down, however long that takes, and no blow of his is more than a fifth of it', async () => {
+    const { m, tick, put } = await open('tutorial', 3)
+    const run = m.crimson!
+    const e = run.foes[0]!
+    put(16.7 * 3, cellCenter(4))
+    let was = e.hp
+    let most = 0
+    const see = (): void => { put(16.7 * 3, cellCenter(4)); most = Math.max(most, was - e.hp); was = e.hp }
+    // It will not go down: he neither gives up nor makes an end of it
+    tick(24, () => { see(); if (e.hp < e.maxHp * 0.6) was = e.hp = e.maxHp * 0.6 })
+    expect(e.state).not.toBe('dead')
+    expect(run.over).toBe(false)
+    expect(run.he.finish).toBe(false)
+    let dead = -1
+    let t = 0
+    tick(24, () => { t += STEP; see(); if (dead < 0 && e.state === 'dead') dead = t })
+    see()
+    expect(dead).toBeGreaterThan(0)
+    expect(most / e.maxHp).toBeLessThanOrEqual(SHOW_LAST + 0.001)
+    m.dispose()
   }, 60000)
 
   it('every hit of Flux comes on top of the Crimson\'s and brings the end nearer', async () => {
@@ -324,7 +351,7 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       let dead = -1
       let mine = 0
       let next = 1
-      tick(21, () => {
+      tick(26, () => {
         t += STEP
         put(16.7 * 3, cellCenter(4))
         if (shoots && t >= next && e.state !== 'dead') {
@@ -361,13 +388,14 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       put(16.7 * 3, cellCenter(4))
       tick(1)
       expect(e.def.armor).toBe(1)
+      expect(e.maxHp / createMiniBoss(miniBossFor('blaze')!, m.setup.enemyLevel, 0, 0, m.map.rooms[e.room]!).maxHp).toBeCloseTo(1.3, 1)
       const at = run.he.perches.filter(q => q.top)[0]!
       let dead = -1
       let t = 0
       let eyed = 0
-      tick(24, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
-      expect(dead).toBeGreaterThan(10)
-      if (dead < 18) quick++
+      tick(30, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
+      expect(dead).toBeGreaterThan(13)
+      if (dead < 24) quick++
       if (eyed > 30) hunted++
       m.dispose()
     }

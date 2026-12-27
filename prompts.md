@@ -1299,3 +1299,7 @@ pasted image.)
 - 19:42 reduce Crimson damage by another 25% then to get the players share higher
 - 19:44 /btw what is the estimated time left
 - 19:57 yes, let my hits do full damage to the hound. commit and push afterwards
+- 20:05 increase the first arena steel-hound(the one with Crimson) hp by 30%.
+- 20:11 let the Crimsons finishing shot do only max 20% max-life and let him keep fighting till the steel-hound is down.
+- 20:17 let the normal enemies also use the skill based balancing system and meaning that they attack with bigger time between attacks when the player is playing realy bad(e.g. a trackpad user or mobile player struggeling to turn with the thumbpads)
+- 20:21 yes, commit and push
