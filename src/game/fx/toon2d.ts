@@ -1,11 +1,11 @@
 /**
  * ─── Canvas 2D in the game's toon look ──────────────────────────────────────
  *
- * The loading mini-game's drawing kit (public/js/mini-game.js: flat fills, a
+ * The first, drawn loading mini-game's kit (3D since #262): flat fills, a
  * shade tone, a highlight, ink outlines, the light from the upper left), as a
  * module for the bundle's own canvases — the Perfect Block screen
  * (`fx/blockScreen.ts`) draws Flux and the Shield Trooper with it. `toonFlux`
- * is the mini-game's Flux, line for line (feet at (0, 0), facing right, about
+ * is that mini-game's Flux, line for line (feet at (0, 0), facing right, about
  * 75 units tall); scale the context to size him.
  */
 
@@ -91,8 +91,8 @@ export interface FluxPose {
   hold: number
 }
 
-/** The mini-game's Flux, feet at (0, 0), a three-quarter turn to the right,
- *  his buster raised (`public/js/mini-game.js`'s `flux`). */
+/** That mini-game's Flux, feet at (0, 0), a three-quarter turn to the right,
+ *  his buster raised. */
 export const toonFlux = (o: Toon, s: FluxPose): void => {
   const c = o.c
   const hold = s.hold

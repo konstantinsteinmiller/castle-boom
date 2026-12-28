@@ -26,7 +26,7 @@
         //- charge / crates: the demo — press and hold, the rings fill, the
         //- shot grows, let go and it flies into the target
         div.glyph-box.demo-box(v-if="demo" :style="{ '--bounce': `${DEMO_CLIP.bounce}s` }")
-          ChargeDemo(:device="hud.device" :aim="lesson.id === 'crate' || over ? 'down' : 'up'" :clip="clip")
+          ChargeDemo(:device="hud.device" :aim="lesson.id === 'crate' || over ? 'down' : 'up'" :clip="clip" :idle="!cardOn")
           span.no(v-if="nudging")
         template(v-else)
           div.glyph-box
@@ -51,7 +51,7 @@
     //- Subject off screen, player in its room: the lesson's own glyph in a
     //- small bubble on that side. Never an arrow — an arrow reads "go this way".
     div.edge(ref="edgeEl" aria-hidden="true")
-      ChargeDemo(v-if="demo" :device="hud.device" compact)
+      ChargeDemo(v-if="demo" :device="hud.device" compact :idle="!edgeOn")
       InputGlyph(v-else-if="lesson.id === 'gel'" kind="key" code="KeyH")
       InputGlyph(v-else-if="hud.device === 'mouse'" kind="key" :code="`Digit${lesson.slot}`")
       InputGlyph(v-else kind="finger" mode="tap")
@@ -181,6 +181,24 @@ const sizer = typeof ResizeObserver === 'function'
   })
   : null
 
+/** Is the card, or its edge bubble, up? A hidden one plays no film, and the
+ *  bubble is not there at all. Written on a change only. */
+const cardOn = ref(false)
+const edgeOn = ref(false)
+const showCard = (on: boolean): void => {
+  if (cardOn.value === on && cardEl.value?.style.opacity) return
+  cardOn.value = on
+  if (cardEl.value) cardEl.value.style.opacity = on ? '1' : '0'
+}
+const showEdge = (on: boolean): void => {
+  const el = edgeEl.value
+  if (edgeOn.value === on && el?.style.opacity) return
+  edgeOn.value = on
+  if (!el) return
+  el.style.opacity = on ? '1' : '0'
+  el.style.display = on ? '' : 'none'
+}
+
 const place = (): void => {
   const m = currentMission()
   const card = cardEl.value
@@ -189,9 +207,9 @@ const place = (): void => {
   if (hud.lesson.id === 'gel') {
     // The gel's subject is its button: the card stands just above it (and
     // above its pips), right-aligned to it, so it never leaves the screen.
-    edge.style.opacity = '0'
+    showEdge(false)
     const btn = document.querySelector<HTMLElement>('[data-lesson="gel"]')
-    if (!btn) { card.style.opacity = '0'; return }
+    if (!btn) { showCard(false); return }
     // Wherever the layout put it (docked under the health bar on a phone, by
     // slide and block on a tablet): a button on the left gets a left-aligned
     // card, one near the top a card under it (playtest 2026-12-14: the hand
@@ -204,13 +222,13 @@ const place = (): void => {
     const y = below ? r.bottom + gap : r.top - gap
     card.style.transform = `translate3d(${x}px, ${y}px, 0) translate(${onLeft ? '0' : '-100%'}, ${below ? '0' : '-100%'})`
     card.classList.toggle('under', below)
-    card.style.opacity = '1'
+    showCard(true)
     return
   }
   const n = m.lessonAnchors(anchors)
   if (n === 0) {
-    card.style.opacity = '0'
-    edge.style.opacity = '0'
+    showCard(false)
+    showEdge(false)
     return
   }
   const el = m.camera
@@ -237,7 +255,7 @@ const place = (): void => {
     if (btn) {
       const r = btn.getBoundingClientRect()
       card.style.transform = `translate3d(${r.left + r.width / 2}px, ${r.top - 8}px, 0) translate(-50%, -100%)`
-      card.style.opacity = '1'
+      showCard(true)
     }
   } else if (onScreen && demo.value && !hud.lesson.done) {
     // The demo: its shot's column right under the training drone's bubble
@@ -266,13 +284,13 @@ const place = (): void => {
     // target's rather than the card leaving the screen.
     const left = Math.max(EDGE_PAD, Math.min(w - EDGE_PAD - cardW, pt.x - cardW * DEMO_ANCHOR))
     card.style.transform = `translate3d(${left}px, ${top}px, 0)`
-    card.style.opacity = '1'
+    showCard(true)
   } else if (onScreen) {
     // Above a crate, a drone row or a popped drone's check.
     card.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -115%)`
-    card.style.opacity = '1'
+    showCard(true)
   } else {
-    card.style.opacity = '0'
+    showCard(false)
   }
   // The glyph's bubble on the side the subject is on — only in its room, and
   // never rotated into a pointer.
@@ -282,9 +300,9 @@ const place = (): void => {
     const ex = right ? w - 64 : 64
     const ey = behind ? h * 0.5 : Math.max(90, Math.min(h - 90, pt.visible ? pt.y : h * 0.5))
     edge.style.transform = `translate3d(${ex}px, ${ey}px, 0) translate(-50%, -50%)`
-    edge.style.opacity = '1'
+    showEdge(true)
   } else {
-    edge.style.opacity = '0'
+    showEdge(false)
   }
   // Guide lines: from the buster (right-low of the view) to each drone.
   if (hud.lesson.id === 'weapon' && !hud.lesson.done) {
@@ -335,6 +353,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/tech' as *
 .lessons
   position: absolute
   inset: 0
@@ -392,7 +411,7 @@ onUnmounted(() => {
   will-change: transform
 // Under its button (the gel docked high on a phone): the tapping finger
 // turns to point up at it.
-.card.under .glyph-box :deep(svg)
+.card.under .glyph-box :deep(.glyph)
   transform: rotate(180deg)
 .glyph-box
   position: relative
@@ -402,12 +421,14 @@ onUnmounted(() => {
 .weapon.mouse .glyph-box
   width: clamp(46px, 8vmin, 64px)
   aspect-ratio: 60 / 64
+  +key-grow(100% 50%)
 .weapon.touch .glyph-box
   width: clamp(62px, 12vmin, 88px)
   aspect-ratio: 140 / 130
 .gel.mouse .glyph-box
   width: clamp(40px, 7vmin, 56px)
   aspect-ratio: 60 / 64
+  +key-grow(100% 50%)
 .gel.touch .glyph-box
   width: clamp(54px, 10vmin, 76px)
   aspect-ratio: 140 / 130

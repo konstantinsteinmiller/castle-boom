@@ -188,7 +188,8 @@ describe('generateMeltdown', () => {
           const k = j * m.w + i
           expect(t.floor[k]).toBe(0)
           expect(t.ramp[k]).toBe(0)
-          expect(t.pit[k]).toBe(0)
+          // (Its open lava cells, #254: `oreTrail.test.ts`)
+          if (t.pit[k]) expect(t.pitKind![arena.id]).toBe('lava')
         }
       }
       const doors = m.doors.filter(d => d.boss)
@@ -511,7 +512,8 @@ describe('generateMeltdown', () => {
     // …and the hammer gallery's levers (#219, after them all).
     // …then the blue drone over the hidden path's tower, and Vex's ship
     // that drops the yard's Shade (2026-12-21).
-    expect(feats).toHaveLength(9)
+    // …and the hanging ore trail with the forge (#254).
+    expect(feats).toHaveLength(10)
     // A Tower Run in the same sector builds neither: only its secret and its
     // crumbling path.
     expect(buildStageFeatures(host, generateClimb(7).terrain!, run)).toHaveLength(2)
@@ -531,11 +533,11 @@ describe('generateMeltdown', () => {
   it('runs under ClimbRun: the features ride in its save', () => {
     const m = generateMeltdown(11)
     const run = new ClimbRun(hostFor(m), 3)
-    // Vents, Atlas's tips, the secret rooms' puzzles, the crumbling slabs, the lorry and its drones, Vex's drop.
-    expect(run.features).toHaveLength(9)
+    // Vents, Atlas's tips, the secret rooms' puzzles, the crumbling slabs, the lorry and its drones, Vex's drop, the ore trail.
+    expect(run.features).toHaveLength(10)
     const p = body(m.start.x, m.start.z, 21)
     for (let n = 0; n < 30; n++) run.update(DT, n * DT, p, true)
-    expect(run.save().feat).toHaveLength(9)
+    expect(run.save().feat).toHaveLength(10)
   })
 })
 

@@ -52,7 +52,8 @@ describe('DamageMarkers', () => {
     tickHud(1 / 60)
     expect(rotation(on[0]!.element)).toBeCloseTo(0, 2)
     tickHud(MARKER_HOLD + MARKER_FADE)
-    expect((on[0]!.element as SVGElement).style.opacity).toBe('0')
+    // Off is off: no layer over the canvas for a wedge nobody sees.
+    expect((on[0]!.element as SVGElement).style.display).toBe('none')
   })
 
   it('an edge bloom only for a source off the screen', () => {
@@ -80,6 +81,6 @@ describe('DamageMarkers', () => {
     hud.phase = 'beamOut'
     tickHud(1 / 60)
     expect(damageFeed.markers.some(m => m.active)).toBe(false)
-    expect(w.findAll('.dmg-arc').every(a => Number((a.element as SVGElement).style.opacity || 0) === 0)).toBe(true)
+    expect(w.findAll('.dmg-arc').every(a => (a.element as SVGElement).style.display === 'none')).toBe(true)
   })
 })

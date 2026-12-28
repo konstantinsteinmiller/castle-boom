@@ -43,6 +43,7 @@ export default {
     'parry': 'ATREMTA!',
     'guardBreak': 'GYNYBA PRALAUŽTA!',
     'guardCracked': 'Gynyba įskelta!',
+    'flipped': 'Judėjimas apverstas!',
     'xp': '+{n} PT',
     'lastStand': 'Paskutinė kova! Sistemos paleistos iš naujo.',
     'weak': 'SILPNYBĖ!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch sėlinys',
     'sawGyro': 'Pjūklinis giroskopas',
     'sentinelPrototype': 'Sargo prototipas',
+    'mirrorShade': 'Tavo paties Šešėlis',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Ledo skydas! Šauk į šerkšno branduolį jo nugaroje arba sudaužyk skydą pilnu užtaisu.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Pusiau pastatyta. Tavo darbas.',
+      'mirror': 'Šis Šešėlis kautis išmoko iš tavęs! Padaryk tai geriau nei įprastai!',
     },
     'warn': {
       'boss': 'Priekyje šerdies meistras.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Nuslysk, kol raudonas žiedas tavęs nepasiekė!',
       'block': 'Laikyk blokavimą, kai jis šauna. Tobula – tiksliai pataikymo akimirką!',
       'blockMiss': 'Skydą aukštyn! Blokuok pataikymo akimirką ir grąžink!',
-      'chargeMiss': 'Pabandyk įkrautą šūvį – laikyk nuspaudęs patrankos mygtuką!',
+      'chargeMiss': 'Laikyk nuspaudęs atakos mygtuką – ataka bus stipresnė!',
       'charge': 'Laikyk šūvį, kol patranka sužibs, tada atleisk!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Per gilu! Lipk iš vandens!',
         'valve': 'Užlietas šliuzas! Šauk į sklendę, kad nuleistum vandenį.',
         'rise': 'Vanduo kyla. Lipk laiptais!',
+        'piranha': 'Piranijos! Šauk, kai jos iškyla į paviršių.',
+        'gun': 'Patranka po vandeniu nešaudo. Pirma ištrauk ją!',
       },
       'gm': {
         'button': 'Vex kažką spaudžia... Pasiruošk!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnetinis bėgis! Rodyklės rodo trauką. Prasiveržk arba važiuok kartu.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Juostos juda prieš tave? Šauk į didžiąją lempą, ir visos apsisuks!',
+        'riders': 'Šauk į mėlyną jungiklį! Išėjimas trumpam atsidaro. Bėk juostos kryptimi!',
         'bridge': 'Tiltas užrakintas. Sunaikink abi mašinas!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Tarpas per platus pereiti. Nuslysk nuo krašto – perskrisi.',
         'wind': 'Palauk, kol gūsis nurims, tada judėk. Arba slėpkis už kolonos.',
+        'gun': 'Dvidešimt šūvių, tada persitaiso. Lik priedangoje ir bėk, kai lempos taps žalios!',
       }
     },
     'secret': {

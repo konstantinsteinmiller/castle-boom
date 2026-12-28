@@ -112,3 +112,10 @@ html:is(:lang(th), :lang(hi), :lang(ar)) body *
 // 0–5 fps with the controls panel open; software GL 9 → 60 fps without them).
 html.tier-weak .f-modal *
   animation: none !important
+
+// A key being taught (`=key-grow`, `_tech.sass`): up to 1.5 times its size.
+@keyframes key-grow
+  0%, 100%
+    scale: 1
+  45%, 55%
+    scale: 1.5

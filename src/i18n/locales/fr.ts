@@ -43,6 +43,7 @@ export default {
     'parry': 'PARADE !',
     'guardBreak': 'GARDE BRISÉE !',
     'guardCracked': 'Garde percée !',
+    'flipped': 'Déplacement inversé !',
     'xp': '+{n} XP',
     'lastStand': 'Dernier rempart ! Systèmes redémarrés.',
     'weak': 'FAIBLESSE !',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Rôdeur Glitch',
     'sawGyro': 'Gyro-Scie',
     'sentinelPrototype': 'Prototype Sentinelle',
+    'mirrorShade': 'Ta propre Ombre',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Bouclier de glace ! Tire sur le noyau de givre dans son dos, ou brise le bouclier avec une charge complète.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': "À moitié construit. C'est ton œuvre.",
+      'mirror': 'Cette Ombre a appris à se battre en t\'observant ! Fais mieux que d\'habitude !',
     },
     'warn': {
       'boss': 'Maître du Noyau droit devant.',
@@ -899,7 +902,7 @@ export default {
       'slide': "Glisse juste avant que l'anneau rouge ne t'atteigne !",
       'block': "Maintiens bloquer quand il tire. Pile à l'impact, c'est parfait !",
       'blockMiss': 'Bouclier levé ! Bloque pile à l\'impact pour le renvoyer !',
-      'chargeMiss': 'Essaie un tir chargé en maintenant le bouton du canon !',
+      'chargeMiss': 'Maintiens ton bouton d’attaque pour une attaque plus puissante !',
       'charge': "Maintiens le tir jusqu'à ce que le canon brille, puis relâche !",
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Trop profond ! Sors de l’eau !',
         'valve': 'Écluse inondée ! Tire sur la vanne pour la vider.',
         'rise': 'La marée monte. Grimpe les marches !',
+        'piranha': 'Des piranhas ! Tire quand ils remontent à la surface.',
+        'gun': 'Le canon ne tire pas sous l’eau. Sors-le d’abord !',
       },
       'drill': {
         'drop': 'Chute de pierres ! Sors des ombres.',
@@ -953,7 +958,9 @@ export default {
         'rail': "Rail magnétique ! Les flèches montrent l'attraction. Résiste, ou laisse-toi porter.",
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Les tapis roulent contre toi ? Tire sur la grosse lampe, ils font tous demi-tour !',
+        'riders': 'Tire sur un interrupteur bleu ! La sortie s\'ouvre un instant. Fonce dans le sens du tapis !',
         'bridge': 'Pont verrouillé. Élimine les deux machines !',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Trop large pour marcher. Glisse depuis le bord, ton élan fera le reste.',
         'wind': 'Attends que la rafale retombe, puis avance. Ou abrite-toi derrière un pilier.',
+        'gun': 'Vingt tirs, puis il recharge. Reste à couvert et cours quand les lampes passent au vert !',
       },
       'vex': {
         'roof': 'Foudre ! Bouge quand l’anneau s’allume !',

@@ -12,7 +12,7 @@ import type { BufferGeometry } from 'three'
 import { cargoPodParts, podGeometry, podSees, POD_BACK, POD_INK, LID_LIFT } from '@/game/models/cargoPod'
 import { POD_SEEN } from '@/game/models/podSeen'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
-import { curvePieces } from '@/game/world/roundRoom'
+import { CELL } from '@/game/world/levelGen'
 
 type V = readonly [number, number, number]
 interface Tri { a: V; b: V; c: V; n: V }
@@ -138,24 +138,29 @@ ${line('glow', hex(grown(g.glow, s.glow)))}
       expect(count(podGeometry())).toBeLessThan(count({ ...g }) * 0.8)
     }, 20000)
 
-    it('stands clear of the round hall\'s wall, and of the floor', () => {
+    it('stands clear of every wall and doorway, and of the floor', () => {
       const map = generateWakeUpCall(1)
       const pod = map.cargoPod!
-      const walls = curvePieces(map.round![0]!)
+      const r = map.rooms[pod.room]!
       let low = Infinity
       let near = Infinity
+      let door = Infinity
+      const [c, s] = [Math.cos(pod.yaw), Math.sin(pod.yaw)]
+      // Its room's way on into the round hall: nothing of the pod in front of it.
+      const way = map.doors.find(d => d.from === pod.room && d.to === 2)!
       const parts = cargoPodParts()
       for (const g of [...parts.toon, ...parts.glow, parts.beacon]) {
         const p = g.attributes.position!
         for (let i = 0; i < p.count; i++) {
-          const [x, z] = [pod.x + p.getX(i), pod.z + p.getZ(i)]
-          for (const w of walls) near = Math.min(near, (x - w.ax) * w.nx + (z - w.az) * w.nz)
+          const [x, z] = [pod.x + p.getX(i) * c + p.getZ(i) * s, pod.z - p.getX(i) * s + p.getZ(i) * c]
+          near = Math.min(near, x - r.x0 * CELL, z - r.z0 * CELL, (r.x0 + r.w) * CELL - x, (r.z0 + r.h) * CELL - z)
+          door = Math.min(door, z - (way.j + 1) * CELL)
         }
       }
       const lid = parts.toon.at(-2)!.attributes.position!
       for (let i = 0; i < lid.count; i++) low = Math.min(low, lid.getY(i))
-      // (The wall's rail and lamps stand up to 0.3 proud of it)
-      expect(near).toBeGreaterThan(0.35)
+      expect(near).toBeGreaterThan(0.2)
+      expect(door).toBeGreaterThan(0.5)
       expect(low).toBeGreaterThan(LID_LIFT * 0.3)
     })
   })

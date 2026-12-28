@@ -43,6 +43,7 @@ export default {
     'parry': 'TANGKIS!',
     'guardBreak': 'PERTAHANAN JEBOL!',
     'guardCracked': 'Pertahanan retak!',
+    'flipped': 'Gerakan terbalik!',
     'xp': '+{n} XP',
     'lastStand': 'Perlawanan Terakhir! Sistem dinyalakan ulang.',
     'weak': 'LEMAH!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Pengintai Glitch',
     'sawGyro': 'Giro Gergaji',
     'sentinelPrototype': 'Prototipe Penjaga',
+    'mirrorShade': 'Bayanganmu Sendiri',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Perisai es! Tembak inti beku di punggungnya, atau hancurkan perisainya dengan tembakan isi penuh.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Setengah jadi. Itu berkatmu.',
+      'mirror': 'Bayangan itu belajar bertarung darimu! Bertarunglah lebih baik dari biasanya!',
     },
     'warn': {
       'boss': 'Master Inti di depan.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Meluncurlah tepat sebelum cincin merah mengenaimu!',
       'block': 'Tahan blok saat dia menembak. Tepat saat kena itu sempurna!',
       'blockMiss': 'Perisai naik! Blok tepat saat kena untuk memantulkannya!',
-      'chargeMiss': 'Coba tembakan bermuatan dengan menahan tombol meriam!',
+      'chargeMiss': 'Tahan tombol serangmu untuk serangan yang lebih kuat!',
       'charge': 'Tahan tembak sampai meriam bercahaya, lalu lepas!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Terlalu dalam! Keluar dari air!',
         'valve': 'Pintu air banjir! Tembak katupnya untuk mengurasnya.',
         'rise': 'Air pasang datang. Naik tangga!',
+        'piranha': 'Piranha! Tembak saat mereka naik ke permukaan.',
+        'gun': 'Meriam tidak bisa menembak di dalam air. Keluarkan dulu!',
       },
       'drill': {
         'drop': 'Batu berjatuhan! Keluar dari bayangan.',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Rel magnet! Panah menunjukkan tarikannya. Lawan arusnya, atau ikuti saja.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Sabuknya melawan arahmu? Tembak lampu besar itu, semuanya berbalik!',
+        'riders': 'Tembak sakelar biru! Jalan keluar terbuka sebentar. Cepat lari searah ban berjalan!',
         'bridge': 'Jembatan terkunci. Hancurkan kedua mesin!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Terlalu lebar untuk dilewati. Meluncurlah dari tepi, momentummu akan membawamu.',
         'wind': 'Tunggu embusan reda, lalu maju. Atau sembunyi di balik pilar.',
+        'gun': 'Dua puluh tembakan, lalu isi ulang. Tetap berlindung, lari saat lampunya hijau!',
       },
       'vex': {
         'roof': 'Petir! Bergerak saat cincinnya menyala!',

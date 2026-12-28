@@ -9,6 +9,7 @@ import { distToPlayer, keepInRoom, moveBody, shoulderPlayer } from './miniBoss/k
 import { dropFoe, stepTug } from './leap'
 import { preyWorld } from './crimson'
 import { STEP_PAST, closer, stepIn } from './foresight'
+import { flushOut } from './flushOut'
 import { TWIN_WARM_LEGACY } from '../engine/screenTarget'
 import { newBodyDyn, stepBodyDyn, WALKER, FLYER } from '../models/bodyDyn'
 
@@ -150,9 +151,11 @@ export const updateMiniBoss = (w: World, e: Enemy, dt: number): void => {
     }
   } else ai.fight(e.prey ? (e.preyWorld ??= preyWorld(w, e.prey)) : w, e, c.mem, c.room, dt)
   comeNearer(w, e, dt)
+  flushOut(w, e, dt)
   if (e.state !== 'tele' && !e.leap) e.ring.visible = false
-  if (!e.leap) keepInRoom(e, c.room)
-  if (e.def.fly === 0 && !e.leap) shoulderPlayer(w, e)
+  if (!e.leap && !ai.offFloor?.(e, c.mem)) keepInRoom(e, c.room)
+  // (One that hangs over him has no shoulders down there)
+  if (e.def.fly === 0 && !e.leap && e.y < 1.6) shoulderPlayer(w, e)
   stepBodyDyn(body, e, e.def.fly > 0 ? FLYER : WALKER, dt)
 }
 

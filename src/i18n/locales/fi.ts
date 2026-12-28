@@ -43,6 +43,7 @@ export default {
     'parry': 'TORJUNTA!',
     'guardBreak': 'SUOJA MURTUI!',
     'guardCracked': 'Suoja säröili!',
+    'flipped': 'Liike kääntyi!',
     'xp': '+{n} XP',
     'lastStand': 'Viimeinen voima! Järjestelmät käynnistetty.',
     'weak': 'HEIKKOUS!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-Vaanija',
     'sawGyro': 'Sahagyro',
     'sentinelPrototype': 'Vartijaprototyyppi',
+    'mirrorShade': 'Oma Varjosi',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Jääkilpi! Ammu sen selässä olevaa huurreydintä tai riko kilpi täydellä latauksella.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Puolivalmis. Sinun ansiotasi.',
+      'mirror': 'Tuo Varjo oppi taistelemaan sinulta! Tee se paremmin kuin yleensä!',
     },
     'warn': {
       'boss': 'Ydinmestari edessä.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Liu\'u pois juuri ennen kuin punainen rengas ehtii luoksesi!',
       'block': 'Pidä suojaa, kun se ampuu. Juuri osuman hetkellä on täydellistä!',
       'blockMiss': 'Kilpi ylös! Suojaa juuri osumahetkellä, niin se palaa takaisin!',
-      'chargeMiss': 'Kokeile ladattua laukausta pitämällä tykin nappia pohjassa!',
+      'chargeMiss': 'Pidä hyökkäysnappia pohjassa, niin hyökkäät voimakkaammin!',
       'charge': 'Pidä liipaisinta, kunnes tykki hehkuu, ja päästä irti!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Liian syvää! Pois vedestä!',
         'valve': 'Tulvinut sulku! Ammu venttiiliä tyhjentääksesi sen.',
         'rise': 'Vesi nousee. Portaita ylös!',
+        'piranha': 'Piraijoja! Ammu, kun ne nousevat pintaan.',
+        'gun': 'Tykki ei ammu veden alla. Nosta se ensin ylös!',
       },
       'gm': {
         'button': 'Vex painaa jotain... Valmistaudu!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magneettikisko! Nuolet näyttävät vedon. Puske vastaan tai mene kyydissä.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Kulkevatko hihnat sinua vastaan? Ammu isoa lamppua, niin ne kaikki kääntyvät!',
+        'riders': 'Ammu sinistä kytkintä! Uloskäynti aukeaa hetkeksi. Juokse hihnan suuntaan!',
         'bridge': 'Silta on lukossa. Tuhoa molemmat koneet!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Rako on liian leveä käveltäväksi. Liu\'u reunan yli – vauhti kantaa.',
         'wind': 'Odota, että puuska laantuu, ja liiku. Tai piiloudu pylvään taakse.',
+        'gun': 'Kaksikymmentä laukausta, sitten se lataa. Pysy suojassa ja juokse, kun lamput muuttuvat vihreiksi!',
       }
     },
     'secret': {

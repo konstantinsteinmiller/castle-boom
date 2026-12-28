@@ -20,6 +20,10 @@ import { liteDecor, deviceTier } from '../engine/sceneTier'
 import { perfFlag } from '@/use/perfVariants'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { decorParts } from '../models/decorProps'
+import { wallBeltFrame } from '../models/stageProps/wallBelt'
+import { runLines } from './wallBelts'
+import { forgeParts, trailFrame } from '../models/stageProps/oreTrail'
+import { oreTrail } from './oreTrail'
 import { indexRuns } from './indexRuns'
 import { showTrimRange, postBall, postGeo, trimPick, trimRange, wallRails, wallTrim, type TrimRange } from './wallTrim'
 import { trimFits } from '../engine/trimWatch'
@@ -361,8 +365,8 @@ export const buildClimbLevel = async (
           const y = t.floor[k]!
           const fc0 = c === Cell.Corridor ? cCorr : ((i + j) & 1 ? cFloor : cFloorAlt)
           const fc = t.ice?.[k] ? fc0.clone().lerp(cIce, 0.7) : fc0
-          // (A slide plate is its own floor: `models/stageProps/slideIce.ts`.)
-          if (!t.slide?.[k]) b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0], FLOOR_UV, fc, fc, fc, fc)
+          // (A slide plate is its own floor, and so is a belt: `models/stageProps/slideIce.ts`, `belts.ts`.)
+          if (!t.slide?.[k] && !t.belt?.[k]) b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0], FLOOR_UV, fc, fc, fc, fc)
           if (t.ice?.[k]) {
             const off = ((i + j) % 3 - 1) * 0.6
             glows[o]!.push(xform(piece('iceGlint', () => paint(rbox(0.12, 0.02, 1.7, 0.5, 4, 2), '#e9f9ff')), [x0 + CELL / 2 + off, y + 0.015, z0 + CELL / 2 - off * 0.5], [0, Math.PI / 4, 0]))
@@ -572,6 +576,44 @@ export const buildClimbLevel = async (
       onProgress((j + 1) / map.h * 0.6)
     }
 
+    // ── Over the doorways of a hall far higher than its corridor (`Terrain.roofs`):
+    // the wall goes on, inside and out, as thick as the rest of it ──
+    for (const f of t.roofs ?? []) {
+      const o = f.room
+      const r = map.rooms[o]
+      if (!r) continue
+      const topY = t.wallTop[o]!
+      for (let j = r.z0; j < r.z0 + r.h; j++) {
+        for (let i = r.x0; i < r.x0 + r.w; i++) {
+          const k = K(i, j)
+          if (map.room[k] !== o) continue
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const nk = K(i + di, j + dj)
+            if (!walkable(i + di, j + dj) || map.room[nk] === o || corridorTop(nk) >= topY - 1) continue
+            // (a→b as the face is wound: up × (b − a) points into the room)
+            const [x0, z0, x1, z1] = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL]
+            const [ax, az, bx, bz] = di < 0 ? [x0, z1, x0, z0] : di > 0 ? [x1, z0, x1, z1] : dj < 0 ? [x0, z0, x1, z0] : [x1, z1, x0, z1]
+            const y0 = t.floor[k]! + DOOR_HEAD
+            inkWalls.push({ owner: o, ax, az, bx, bz, nx: -di, nz: -dj, low: y0, top: topY, foot: null, soft: true })
+            if (!keep(o)) continue
+            const look = lookOf(k)
+            const [cl, ch] = [look?.low ?? cWallLow, look?.high ?? cWall]
+            const b = batches[o]!
+            face(b, k, ax, az, bx, bz, [-di, 0, -dj], y0, () => topY, 1, cl, ch)
+            // Its outside, and the corners beside it that `outerEnd` leaves to the corridor
+            const [ox, oz] = [di * WALL_T, dj * WALL_T]
+            const [ux, uz] = [Math.sign(bx - ax) * WALL_T, Math.sign(bz - az) * WALL_T]
+            face(b, k, bx + ox + ux, bz + oz + uz, ax + ox - ux, az + oz - uz, [di, 0, dj], y0, () => topY, 1, cl, ch)
+            const under: V3[] = [[ax, y0, az], [bx, y0, bz], [bx + ox, y0, bz + oz], [ax + ox, y0, az + oz]]
+            const down = (bz - az) * ox - (bx - ax) * oz < 0
+            const [u0, u1, u2, u3] = down ? under : [under[0]!, under[3]!, under[2]!, under[1]!]
+            b.quad(u0!, u1!, u2!, u3!, [0, -1, 0], PLAIN_UV, cl, cl, cl, cl)
+          }
+        }
+      }
+      await slice()
+    }
+
     // ── A round room's wall: a plain drum of flat sides (`curvePieces`), its
     // straight stretches and doorways among them, with the flat top behind it, a
     // light on every third side and the wall closed over the doorways. No trim:
@@ -685,6 +727,31 @@ export const buildClimbLevel = async (
       decor[o]!.push(xform(paint(torus(p.r * 0.97, 0.1, 4, 14), theme.trim), [p.x, y + 2.7, p.z], [Math.PI / 2, 0, 0]))
       decor[o]!.push(xform(paint(rbox(p.r * 2.3, 0.3, p.r * 2.3, 0.1, 4, 2), theme.trim), [p.x, y + 0.12, p.z]))
       glows[o]!.push(xform(paint(sph(p.r * 0.45, 12, 6), theme.accent), [p.x, y + 3.25, p.z]))
+      await slice()
+    }
+
+    // ── A ceiling (`Terrain.roofs`, the Arc Spider's hall): a slab let into the
+    // walls just under their tops, ribs across it and two power rails along it ──
+    for (const f of t.roofs ?? []) {
+      const r = map.rooms[f.room]
+      if (!r || !keep(f.room)) continue
+      const [cw, cd] = [r.w * CELL, r.h * CELL]
+      const [cx, cz] = [r.x0 * CELL + cw / 2, r.z0 * CELL + cd / 2]
+      decor[f.room]!.push(xform(paint(rbox(cw + 0.12, 0.2, cd + 0.12, 0.05, 4, 2), theme.wall), [cx, f.y + 0.1, cz]))
+      const along = cw >= cd
+      const n = along ? r.w : r.h
+      for (let i = 1; i < n; i++) {
+        const u = i * CELL - (along ? cw : cd) / 2
+        const geo = paint(rbox(along ? 0.34 : cw - 0.3, 0.3, along ? cd - 0.3 : 0.34, 0.08, 4, 2), theme.pilaster)
+        decor[f.room]!.push(xform(geo, [cx + (along ? u : 0), f.y - 0.1, cz + (along ? 0 : u)]))
+      }
+      for (const s of [-1, 1]) {
+        const [w, d] = along ? [cw - 1.2, 0.16] : [0.16, cd - 1.2]
+        const at = s * (along ? cd : cw) * 0.29
+        const [x, z] = along ? [cx, cz + at] : [cx + at, cz]
+        decor[f.room]!.push(xform(paint(rbox(along ? w : 0.42, 0.16, along ? 0.42 : d, 0.05, 4, 2), theme.trim), [x, f.y - 0.3, z]))
+        glows[f.room]!.push(xform(paint(rbox(w, 0.1, d, 0.04, 4, 2), theme.accent), [x, f.y - 0.41, z]))
+      }
       await slice()
     }
 
@@ -831,6 +898,23 @@ export const buildClimbLevel = async (
           decor[o]!.push(xform(paint(cap(0.1, len, 8, 2), theme.pipe), [mx + (alongX ? 0 : s), lf.ay - 0.75, mz + (alongX ? s : 0)], alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]))
         }
       }
+    }
+
+    // ── The conveyors' frames and hatches (#259; `sim/stages/wallBelts.ts` runs them) ──
+    for (const w of t.wallBelts ?? []) {
+      runLines(w).forEach((l, n) => {
+        if (keep(l.run.room)) decor[l.run.room]!.push(...wallBeltFrame(w, l, n === w.runs.length - 1))
+      })
+    }
+
+    // ── The hanging ore trail and the forge at its end (#254; `sim/stages/oreTrail.ts` runs them) ──
+    for (const r of oreTrail(map)?.rooms ?? []) if (keep(r.room)) decor[r.room]!.push(...trailFrame(r))
+    if (t.forge && keep(t.forge.room)) {
+      const f = t.forge
+      const parts = forgeParts(f, t.floor[K(Math.floor(f.x / CELL), Math.floor(f.z / CELL))]!)
+      decor[f.room]!.push(...parts.toon)
+      glows[f.room]!.push(...parts.glow)
+      lava[f.room]!.push(...parts.lava)
     }
 
     // ── A shortcut's signpost: back to the challenge door it lets out past ──

@@ -1,14 +1,14 @@
 import { Group, Mesh, type BufferGeometry, type Object3D } from 'three'
 import { buildHoloBossRig, poseBoss } from '../../models/bosses'
 import { BOSSES } from '../../data/bosses'
-import { dropGeometry, merge, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
+import { bbox, bcyl, dropGeometry, merge, openPost, paint, rbox, rcyl, sph, xform, type Rig } from '../../models/kit'
 import { buildCrate, type PropMesh } from '../../models/props'
 import { glowVC, outlineMat, toonVC } from '../../models/toon'
 import { makeBlobShadow } from '../../fx/markers'
 import { CELL, WALL_H, type CameoSpec, type MapData, type Terrain } from '../../world/levelGen'
 import { hasLineOfSight, isSolidAt, type Nav } from '../../world/nav'
 import { roomAt } from '../lessons'
-import { CAMEO_CRATES, CAMEO_QUEUE_GAP, MASTER_LEVER, crateSpots, leverLean, leverSpot } from '../../world/cameoSpots'
+import { CAMEO_CRATES, CAMEO_QUEUE_GAP, MASTER_LEVER, crateSpots, leverLean, leverSpot, queueSide } from '../../world/cameoSpots'
 import { leapTop } from '../scrapperCameo'
 import { PoseEase, poseLever, poseMasterScratch, posePanic } from '../../models/cameoPoses'
 import { CameoGait, walkEase } from '../cameoGait'
@@ -26,7 +26,9 @@ import type { StageFeature } from '../stageFeatures'
  * a press, the Frost Master at a freezer — with a row of supply crates. The
  * moment Flux steps in it gets to work: it pulls the lever, the press slams a
  * crate flat (the freezer blasts one into a block of ice that bursts), and the
- * supplies spill, one crate a second. Three seconds in it notices Flux: turns,
+ * supplies spill, one crate a second. A loader beside the bed (#258) feeds it:
+ * its ram shoves the waiting crate under the press as the head goes up, and the
+ * crane over it lets the next one fall onto its rollers. Three seconds in it notices Flux: turns,
  * waves a hand in a panic for a second and a half, backs off toward the way
  * out for two seconds, never taking its eyes off him (caught, and quietly
  * leaving), then turns, crouches and leaps over the wall into the next room,
@@ -52,6 +54,16 @@ const QUEUE_GAP = CAMEO_QUEUE_GAP
 const CRATE = 1.15
 /** The machine's bed: its top over the floor (m). */
 const BED_TOP = 0.25
+/** The loader's shove and its way back (s into a crate's second, and how long);
+ *  the freezer's crate stands longer, so its loader waits for it. */
+const PUSH = { press: 0.58, freezer: 0.62 } as const
+const PUSH_FOR = 0.26
+const BACK_FOR = 0.26
+/** The crane lets its crate go as the ram is on its way back; the fall's pull (m/s²). */
+const DROP_AT = 1
+const FALL_G = 22
+/** The hanging crate's underside over the floor (m). */
+const HANG = 2.05
 /** What each crate spills: bolt pickups worth BOLT_V each, and a capsule. */
 export const BOLT_V = 5
 export const DROPS: ReadonlyArray<{ bolts: number; also?: PickupKind }> = [{ bolts: 3, also: 'hp' }, { bolts: 3 }, { bolts: 2, also: 'we' }]
@@ -119,6 +131,9 @@ export { crateSpots, leverSpot }
 
 interface Machine {
   root: Group
+  /** The loader's ram (slides toward the bed) and the crane's cable and hook. */
+  ram: Group
+  hook: Group
   /** The part that works (the press's head; the freezer's nozzle glow). */
   head: Group
   parts: BufferGeometry[]
@@ -130,7 +145,7 @@ const STEEL = '#7a8396'
 
 /** A C-frame press, its column at the wall behind the bed and its arm over it
  *  (the head hangs from the arm on a telescoping rod; local +z into the room). */
-export const buildPress = (): Machine => {
+export const buildPress = (side = 1): Machine => {
   const parts: BufferGeometry[] = [
     // Bed plate, sunk a little into the floor (no face on the floor's plane).
     xform(paint(rbox(1.6, BED_TOP + 0.05, 1.6, 0.06), DARK), [0, (BED_TOP - 0.05) / 2, 0]),
@@ -148,12 +163,12 @@ export const buildPress = (): Machine => {
     // The rod: up from the head into the arm (it slides in the arm's sleeve).
     xform(paint(rcyl(0.18, 2.4, 0.02, 12), STEEL), [0, 0.6 + 1.2, 0])
   ]
-  return machine(parts, headParts, [xform(paint(sph(0.14, 10, 8), '#ff5a2a'), [0.3, 3.7, 0.69])])
+  return machine(parts, headParts, [xform(paint(sph(0.14, 10, 8), '#ff5a2a'), [0.3, 3.7, 0.69])], side, '#a8452a')
 }
 
 /** A freezer cabinet against the wall, its nozzle out over the bed (a pad on
  *  the floor) at a crate's height; local +z into the room. */
-export const buildFreezer = (): Machine => {
+export const buildFreezer = (side = 1): Machine => {
   const parts: BufferGeometry[] = [
     xform(paint(rbox(1.6, BED_TOP + 0.05, 1.6, 0.06), '#33475e'), [0, (BED_TOP - 0.05) / 2, 0]),
     xform(paint(rbox(1.3, 0.06, 1.3, 0.03), '#bfe9ff'), [0, BED_TOP + 0.02, 0]),
@@ -167,13 +182,57 @@ export const buildFreezer = (): Machine => {
   const headParts: BufferGeometry[] = [
     xform(paint(rcyl(0.24, 0.55, 0.05, 14), STEEL), [0, 0, 0], [Math.PI / 2 + 0.6, 0, 0])
   ]
-  const m = machine(parts, headParts, [xform(paint(sph(0.12, 10, 8), '#7ae8ff'), [0.6, 2.2, -1.08])])
+  const m = machine(parts, headParts, [xform(paint(sph(0.12, 10, 8), '#7ae8ff'), [0.6, 2.2, -1.08])], side, '#4f6d8f')
   m.head.position.set(0, 2.0, -0.4)
   return m
 }
 
-const machine = (parts: BufferGeometry[], headParts: BufferGeometry[], glow: BufferGeometry[]): Machine => {
+/** The arm the crane's hook hangs from: its underside over the floor (m). */
+const ARM_Y = 4.3
+/** The ram's face at rest, from the loader's middle away from the bed (m). */
+const RAM_AT = 0.62
+
+/**
+ * The loader at the bed's side and the crane over it (#258), in the machine's
+ * frame: `side` ±1, which way of the bed (its local x) the crates come from.
+ * Standing parts go into the machine's own mesh; the ram and the hook move.
+ */
+const loader = (side: number, color: string): { still: BufferGeometry[]; ram: BufferGeometry[]; hook: BufferGeometry[]; cable: BufferGeometry } => {
+  const x0 = side * CAMEO_QUEUE_GAP
+  const at = (g: BufferGeometry, x: number, y: number, z: number, r?: [number, number, number]): BufferGeometry => xform(g, [x0 + side * x, y, z], r)
+  const still: BufferGeometry[] = [
+    // Two rails with rollers between them, level with the bed
+    ...[-1, 1].map(s => at(paint(bbox(1.42, 0.3, 0.12, 0.03), HAZARD), -0.08, 0.13, s * 0.66)),
+    ...[-0.6, -0.2, 0.2, 0.6].map(x => at(paint(bcyl(0.09, 1.2, 0.015, 8), STEEL), x - 0.1, BED_TOP - 0.09, 0, [Math.PI / 2, 0, 0])),
+    // The ram's cylinder in its housing
+    at(paint(bbox(1.66, 0.62, 0.86, 0.1), color), RAM_AT + 0.92, 0.27, 0),
+    at(paint(bcyl(0.24, 1.5, 0.05, 12), STEEL), RAM_AT + 0.88, 0.72, 0, [0, 0, Math.PI / 2]),
+    ...[0.42, 1.36].map(x => at(paint(bbox(0.14, 0.62, 0.62, 0.05), DARK), RAM_AT + x, 0.7, 0)),
+    // The crane: a post by the wall, its arm and a striped trolley over the rollers
+    at(paint(openPost(0.34, ARM_Y + 0.35, 0.34), DARK), 0, (ARM_Y + 0.35) / 2 - 0.05, -1.2),
+    at(paint(bbox(0.7, 0.16, 0.6, 0.05), HAZARD), 0, 0.06, -1.2),
+    at(paint(bbox(0.42, 0.36, 2.0, 0.06), '#e0a21a'), 0, ARM_Y + 0.18, -0.42),
+    at(paint(bbox(0.16, 1.0, 0.16, 0.04), '#e0a21a'), 0, ARM_Y - 0.28, -0.76, [0.8, 0, 0]),
+    at(paint(bbox(0.56, 0.3, 0.6, 0.06), '#3a4458'), 0, ARM_Y - 0.03, 0.12),
+    at(paint(bcyl(0.17, 0.5, 0.04, 10), STEEL), 0, ARM_Y + 0.44, 0.12, [0, 0, Math.PI / 2])
+  ]
+  const ram: BufferGeometry[] = [
+    at(paint(bbox(0.12, 0.66, 0.96, 0.04), HAZARD), RAM_AT + 0.06, BED_TOP + 0.47, 0),
+    at(paint(bcyl(0.11, 1.6, 0.02, 10), '#c8d0dc'), RAM_AT + 0.9, 0.72, 0, [0, 0, Math.PI / 2])
+  ]
+  // Its magnet, as on the scrapyard's cranes; y = 0 where a crate hangs
+  const hook: BufferGeometry[] = [
+    at(paint(bcyl(0.46, 0.22, 0.06, 14), '#c43a2a'), 0, 0.13, 0),
+    at(paint(bcyl(0.475, 0.07, 0.01, 14), HAZARD), 0, 0.15, 0),
+    at(paint(bbox(0.3, 0.24, 0.3, 0.05), '#3a3f4a'), 0, 0.33, 0)
+  ]
+  return { still, ram, hook, cable: at(paint(openPost(0.06, 1, 0.06), '#202430'), 0, 0.9, 0) }
+}
+
+const machine = (parts: BufferGeometry[], headParts: BufferGeometry[], glow: BufferGeometry[], side: number, color: string): Machine => {
   const root = new Group()
+  const ld = loader(side, color)
+  parts.push(...ld.still)
   const body = merge(parts)
   const line = new Mesh(body, outlineMat(0.03))
   line.renderOrder = -1
@@ -184,7 +243,18 @@ const machine = (parts: BufferGeometry[], headParts: BufferGeometry[], glow: Buf
   hl.renderOrder = -1
   head.add(new Mesh(hg, toonVC()), hl)
   root.add(head)
-  return { root, head, parts: [...parts, ...headParts] }
+  const moving = (geos: BufferGeometry[], bare: BufferGeometry[] = []): Group => {
+    const g = new Group()
+    const l = new Mesh(merge(geos), outlineMat(0.03))
+    l.renderOrder = -1
+    g.add(new Mesh(merge([...geos, ...bare]), toonVC()), l)
+    root.add(g)
+    return g
+  }
+  const ram = moving(ld.ram)
+  const hook = moving(ld.hook, [ld.cable])
+  hook.position.y = HANG + CRATE
+  return { root, head, ram, hook, parts: [...parts, ...headParts, ...ld.ram] }
 }
 
 /** A floor lever: a base, and a yoke with a bar across it for a Master's big
@@ -234,6 +304,9 @@ export class MasterCameo implements StageFeature {
   private readonly mach: Machine
   private readonly lever: ReturnType<typeof buildLever>
   private readonly crates: Array<{ p: PropMesh; x: number; z: number; ice: Mesh | null; gone: boolean }> = []
+  /** How far the ram is out (0..1), the hanging crate's fall (m/s; < 0: it hangs). */
+  private out = 0
+  private fallV = -1
   private readonly land: [number, number] | null
   private readonly y0: number
   private readonly y1: number
@@ -249,6 +322,8 @@ export class MasterCameo implements StageFeature {
   /** It has left; its actor and crates are gone (the machine stays). */
   done = false
   private released = false
+  /** Solid: the bed, the rollers and the ram's housing (nobody walks through them). */
+  private solids: Array<{ x: number; z: number; r: number; active: boolean }> = []
   /** Its legs, stepped by how far it really goes (`CameoGait`). */
   private readonly gait: CameoGait
   private readonly ease = new PoseEase()
@@ -264,7 +339,9 @@ export class MasterCameo implements StageFeature {
     this.top = this.land ? leapTop([c.away.x, c.away.z], this.land, wallTop - Math.min(this.y0, this.y1) + CLEAR - 0.8, solid) : 0
     const parent = h.propParent(c.x, c.z)
     // The machine and its lever.
-    this.mach = c.machine === 'press' ? buildPress() : buildFreezer()
+    this.mach = (c.machine === 'press' ? buildPress : buildFreezer)(queueSide(c))
+    this.solids = [0, 1, 1.75, 2.2].map(k => ({ x: c.bed.x + c.queue.dx * QUEUE_GAP * k, z: c.bed.z + c.queue.dz * QUEUE_GAP * k, r: k < 1.5 ? 0.72 : 0.45, active: true }))
+    h.nav.props.push(...this.solids)
     this.mach.root.position.set(c.bed.x, floorY(h.map, c.bed.x, c.bed.z), c.bed.z)
     this.mach.root.rotation.y = c.bed.yaw
     parent.add(this.mach.root)
@@ -274,10 +351,10 @@ export class MasterCameo implements StageFeature {
     this.lever.root.position.set(lv.x, floorY(h.map, lv.x, lv.z), lv.z)
     this.lever.root.rotation.y = lv.face
     parent.add(this.lever.root)
-    // The crates, the first on the bed.
+    // The crates: one on the bed, one on the loader, one on the crane's hook.
     crateSpots(c).forEach(([x, z], n) => {
       const p = buildCrate(h.theme)
-      p.root.position.set(x, floorY(h.map, x, z) + (n === 0 ? BED_TOP : 0), z)
+      p.root.position.set(x, floorY(h.map, x, z) + (n < 2 ? BED_TOP : HANG), z)
       p.root.rotation.y = c.bed.yaw
       parent.add(p.root)
       let ice: Mesh | null = null
@@ -332,7 +409,10 @@ export class MasterCameo implements StageFeature {
   }
 
   update(dt: number, _time: number, p: ClimbBody, playing: boolean): void {
-    if (this.done) return
+    if (this.done) {
+      if (this.out > 0) this.shove(Math.max(0, this.out - dt / BACK_FOR))
+      return
+    }
     if (this.flash > 0) {
       this.flash = Math.max(0, this.flash - dt * 8)
       this.rig.material.emissive.setScalar(this.flash * 0.5)
@@ -389,6 +469,7 @@ export class MasterCameo implements StageFeature {
       poseLever(this.rig, id, pull)
       this.lever.handle.rotation.x = leverLean(pull)
       if (n < WORK_CRATES) this.work(n, u)
+      this.load(t, dt)
       if (n !== this.worked && n < WORK_CRATES) {
         this.worked = n
         this.h.sfx('trapClick', this.c.x, this.c.z)
@@ -481,12 +562,12 @@ export class MasterCameo implements StageFeature {
   /** Crate n's second at the machine: u 0..1. */
   private work(n: number, u: number): void {
     const c = this.crates[n]
+    // The press down 0.25..0.42 (the crate squashed under it), the burst, and
+    // up again before the ram brings the next one (crate gone or not).
+    if (this.c.machine === 'press') this.pose(u < 0.25 ? 0 : u < 0.42 ? (u - 0.25) / 0.17 : u < 0.66 ? 1 - (u - 0.42) / 0.24 : 0)
     if (!c || c.gone) return
     const bed = this.crates[0]!
     if (this.c.machine === 'press') {
-      // Down 0.25..0.42 (the crate squashed under it), the burst, up again.
-      const down = u < 0.25 ? 0 : u < 0.42 ? (u - 0.25) / 0.17 : u < 0.8 ? 1 - (u - 0.42) / 0.38 : 0
-      this.pose(down)
       const headY = this.mach.head.position.y - BED_TOP
       c.p.root.scale.y = Math.max(0.15, Math.min(1, headY / CRATE))
       if (u >= 0.42) this.burst(n, '#ffb04a')
@@ -500,22 +581,52 @@ export class MasterCameo implements StageFeature {
       }
       if (u >= 0.62) this.burst(n, '#bfe9ff')
     }
-    // The next crate slides onto the bed.
-    const next = this.crates[n + 1]
-    if (next && !next.gone && u >= 0.55) {
-      const k = Math.min(1, (u - 0.55) / 0.3)
-      // Every waiting crate moves up one place; the front one climbs the bed.
-      this.crates.forEach((q, m) => {
-        if (m <= n || q.gone) return
-        const from = m - n
-        const x0 = bed.x + this.c.queue.dx * QUEUE_GAP * from
-        const z0 = bed.z + this.c.queue.dz * QUEUE_GAP * from
-        q.p.root.position.x = x0 - this.c.queue.dx * QUEUE_GAP * k
-        q.p.root.position.z = z0 - this.c.queue.dz * QUEUE_GAP * k
-        if (m === n + 1) q.p.root.position.y = this.y0 + BED_TOP * Math.min(1, k * 1.5)
-        q.x = q.p.root.position.x
-        q.z = q.p.root.position.z
-      })
+  }
+
+  /** The ram out by `k` (0 at rest, 1: its crate on the bed). */
+  private shove(k: number): void {
+    this.out = k
+    this.mach.ram.position.x = -queueSide(this.c) * QUEUE_GAP * k
+  }
+
+  /** The loader and the crane (#258), `t` into the show: each crate but the
+   *  first is shoved onto the bed after the one before it is done; the last
+   *  falls off the hook onto the rollers in between. */
+  private load(t: number, dt: number): void {
+    const at = PUSH[this.c.machine]
+    const n = Math.floor((t - at) / WORK_EVERY)
+    const next = n >= 0 ? this.crates[n + 1] : undefined
+    if (next) {
+      const s = t - at - n * WORK_EVERY
+      const was = this.out
+      this.shove(smooth(s / PUSH_FOR) * (1 - smooth((s - PUSH_FOR) / BACK_FOR)))
+      if (s < PUSH_FOR + dt && !next.gone) {
+        if (was === 0) this.h.sfx('trapClick', next.x, next.z)
+        const k = s >= PUSH_FOR ? 1 : this.out
+        const b = this.c.bed
+        next.x = b.x + this.c.queue.dx * QUEUE_GAP * (1 - k)
+        next.z = b.z + this.c.queue.dz * QUEUE_GAP * (1 - k)
+        next.p.root.position.x = next.x
+        next.p.root.position.z = next.z
+      }
+    }
+    const last = this.crates[WORK_CRATES - 1]!
+    const r = last.p.root.position
+    const low = this.y0 + BED_TOP
+    if (t < DROP_AT || last.gone || r.y <= low) return
+    if (this.fallV < 0) {
+      this.fallV = 0
+      this.h.sfx('trapClick', last.x, last.z)
+    }
+    this.fallV += FALL_G * dt
+    r.y = Math.max(low, r.y - this.fallV * dt)
+    if (r.y > low) return
+    // Down on the rollers: a thud and dust out to all sides
+    this.h.sfx('stomp', last.x, last.z)
+    this.h.shake(0.1)
+    for (let k = 0; k < 10; k++) {
+      const a = k * Math.PI / 5
+      this.h.fx.emit({ x: last.x + Math.cos(a) * 0.5, y: low + 0.05, z: last.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 2.2, vy: 0.6, vz: Math.sin(a) * 2.2, color: '#c9bba4', size: 0.22, sizeEnd: 0.4, life: 0.4 })
     }
   }
 
@@ -533,9 +644,8 @@ export class MasterCameo implements StageFeature {
     c.gone = true
     c.p.root.visible = false
     const h = this.h
-    const x = this.crates[0]!.x
-    const z = this.crates[0]!.z
-    const y = this.y0 + BED_TOP + 0.5
+    const { x, y: cy, z } = c.p.root.position
+    const y = cy + 0.5
     h.fx.sparks(x, y, z, color, 18, 7, 0.2)
     h.fx.orbBurst(x, y, z, color, 1)
     for (let k = 0; k < 10; k++) {
@@ -577,6 +687,8 @@ export class MasterCameo implements StageFeature {
 
   dispose(): void {
     this.finish()
+    const props = this.h.nav.props
+    for (const s of this.solids) { const i = props.indexOf(s); if (i >= 0) props.splice(i, 1) }
     for (const o of [this.mach.root, this.lever.root] as Object3D[]) {
       o.removeFromParent()
       o.traverse(m => { if ((m as Mesh).isMesh) (m as Mesh).geometry.dispose() })

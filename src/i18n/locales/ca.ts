@@ -43,6 +43,7 @@ export default {
     'parry': 'PARADA!',
     'guardBreak': 'GUÀRDIA TRENCADA!',
     'guardCracked': 'Guàrdia esquerdada!',
+    'flipped': 'Moviment invertit!',
     'xp': '+{n} XP',
     'lastStand': 'Últim alè! Sistemes reiniciats.',
     'weak': 'PUNT FEBLE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Aguaitador Glitch',
     'sawGyro': 'Giro Serra',
     'sentinelPrototype': 'Prototip Sentinella',
+    'mirrorShade': 'La teva pròpia Ombra',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Escut de gel! Dispara al nucli gelat de l\'esquena o trenca l\'escut amb una càrrega completa.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'A mig construir. Això és cosa teva.',
+      'mirror': 'Aquesta Ombra ha après a lluitar de tu! Fes-ho millor que mai!',
     },
     'warn': {
       'boss': 'Mestre del Nucli al davant.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Llisca just abans que l\'anell vermell t\'arribi!',
       'block': 'Mantén el bloqueig quan dispari. Just a l\'impacte és perfecte!',
       'blockMiss': 'Escut amunt! Bloqueja just a l\'impacte i torna\'l!',
-      'chargeMiss': 'Prova un tret carregat mantenint premut el botó del canó!',
+      'chargeMiss': 'Mantén premut el botó d’atac per fer un atac més fort!',
       'charge': 'Mantén el tret fins que el canó brilli, i deixa anar!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Massa fondo! Surt de l\'aigua!',
         'valve': 'Resclosa inundada! Dispara a la vàlvula per buidar-la.',
         'rise': 'Puja la marea. Amunt pels graons!',
+        'piranha': 'Piranyes! Dispara-les quan pugin a la superfície.',
+        'gun': 'El canó no dispara sota l\'aigua. Treu-lo primer!',
       },
       'gm': {
         'button': 'En Vex està prement alguna cosa... Prepara\'t!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Rail magnètic! Les fletxes marquen l\'atracció. Resisteix o deixa\'t portar.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Les cintes van en contra teu? Dispara al llum gros i totes giren!',
+        'riders': 'Dispara a un interruptor blau! La sortida s\'obre un moment. Corre a favor de la cinta!',
         'bridge': 'El pont està bloquejat. Acaba amb les dues màquines!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Massa ample per passar caminant. Llisca per la vora: l\'impuls et porta.',
         'wind': 'Espera que passi la ràfega i avança. O amaga\'t darrere d\'un pilar.',
+        'gun': 'Vint trets i després recarrega. Queda\'t a cobert i corre quan els llums es posin verds!',
       }
     },
     'secret': {

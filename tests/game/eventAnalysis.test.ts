@@ -189,12 +189,12 @@ describe('the opening', () => {
 })
 
 describe('the weapon tease', () => {
-  it("lends the Blaze Master's flame from a capsule in the salvage bay's cargo pod (and only what the map names after it)", () => {
+  it("lends the Blaze Master's flame from a capsule in the cargo pod by the round hall's door (and only what the map names after it)", () => {
     const map = generateWakeUpCall(1)
     const spots = planBorrowed(map, { tutorial: true, owned: [], slots: [] })
     expect(spots[0]!.weapon).toBe('flameWave')
-    // (Event-Analysis 2.1.3: in the burning cargo pod's mouth, the salvage bay.)
-    expect(spots[0]!.room).toBe(2)
+    // (In the burning cargo pod's mouth; #255: in the charge room, by the round hall's door.)
+    expect(spots[0]!.room).toBe(1)
     // The rest: the map's way capsules (2026-12-07, tests/game/tutorialHooks.test.ts).
     expect(spots.length).toBe(1 + (map.wayCapsules?.length ?? 0))
     expect(planBorrowed({ ...map, teaseCapsule: undefined, wayCapsules: undefined }, { tutorial: true })).toEqual([])

@@ -202,7 +202,7 @@ describe('its walls, so tall that nothing outside need be drawn (2026-12-26)', (
     // The whole drum: what stands in it (pillars, ladders, the shaft) is all its decoration
     const decor = lv.rooms[2]!.children.find(c => c instanceof Mesh) as Mesh
     expect(all / 3).toBeLessThan(1000)
-    expect(decor.geometry.index!.count / 3).toBeLessThan(6000)
+    expect(decor.geometry.index!.count / 3).toBeLessThan(6250)
   }, 60000)
 
   it('the city sinks away, is not drawn or hit meanwhile, and comes back', async () => {

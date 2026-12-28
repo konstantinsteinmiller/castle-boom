@@ -70,39 +70,23 @@
       circle(cx="54" cy="54" r="6" class="stick-shine")
 
   //- ── A finger tracing an ∞: drag to move (touch) ──
-  svg.glyph(v-else-if="kind === 'infinity'" :class="{ still }" :viewBox="INFINITY.viewBox" aria-hidden="true")
-    path.inf-halo(:d="INFINITY.d")
-    path.inf-guide(:d="INFINITY.d")
-    //- Twice: riding the ∞, and resting on it for reduced motion (CSS shows
-    //- one). SMIL moves the finger and its streak on one clock, so the
-    //- streak's head never leaves the fingertip.
-    g(v-for="pose in poses" :key="pose" :class="`inf-${pose}`")
-      path.inf-streak(:d="INFINITY.d" :stroke-dasharray="INFINITY.dashArray" :stroke-dashoffset="INFINITY.dashRest")
-        animate(
-          v-if="pose === 'live'"
-          attributeName="stroke-dashoffset"
-          :values="INFINITY.dashOffsets"
-          :keyTimes="INFINITY.keyTimes"
-          calcMode="linear"
-          :dur="INFINITY.dur"
-          repeatCount="indefinite"
-        )
-      g
-        animateMotion(
-          v-if="pose === 'live'"
-          :path="INFINITY.motion"
-          :keyPoints="INFINITY.keyPoints"
-          :keyTimes="INFINITY.keyTimes"
-          calcMode="linear"
-          :dur="INFINITY.dur"
-          repeatCount="indefinite"
-        )
-        g(:transform="INFINITY.hand")
-          g.hand-outline
-            rect(v-for="(r, i) in HAND" :key="`o${i}`" v-bind="r")
-          g.hand-fill
-            rect(v-for="(r, i) in HAND" :key="`f${i}`" v-bind="r")
-          rect(x="62" y="10" width="16" height="10" rx="5" class="nail")
+  //- Three drawings over each other: the hand is a layer of its own, so its
+  //- ride repaints nothing (`glyphMotion.ts`). Unmoved, it rests on the ∞.
+  div.glyph.inf(v-else-if="kind === 'infinity'" :class="{ still }" aria-hidden="true")
+    div.inf-fit
+      svg(:viewBox="INFINITY.viewBox")
+        path.inf-halo(:d="INFINITY.d")
+        path.inf-guide(:d="INFINITY.d")
+      svg.inf-lit(:viewBox="INFINITY.viewBox")
+        path.inf-streak(ref="streakEl" :d="INFINITY.d" :stroke-dasharray="INFINITY.dashArray" :stroke-dashoffset="INFINITY.dashRest")
+      div.inf-ride(ref="handEl")
+        svg(:viewBox="INFINITY.viewBox")
+          g(:transform="INFINITY.hand")
+            g.hand-outline
+              rect(v-for="(r, i) in HAND" :key="`o${i}`" v-bind="r")
+            g.hand-fill
+              rect(v-for="(r, i) in HAND" :key="`f${i}`" v-bind="r")
+            rect(x="62" y="10" width="16" height="10" rx="5" class="nail")
 
   //- ── A finger: tap or hold (dragging is the ∞'s) ──
   svg.glyph(v-else viewBox="0 0 140 130" aria-hidden="true")
@@ -126,7 +110,7 @@
  * Wordless input glyphs for the control coach (and the pause menu's controls
  * panel): keycaps, the WASD cluster, a mouse with the button to press lit, a
  * finger tracing an ∞ (drag to move), and a finger that taps or holds.
- * Pure SVG + CSS (+ SMIL for the ∞), in the HUD's toon style (white fill,
+ * Pure SVG + CSS, in the HUD's toon style (white fill,
  * navy outline, yellow = "press this"). Key LETTERS are drawn; words never are.
  *
  * Every glyph must read in a single frozen frame (a screenshot, a player who
@@ -141,9 +125,10 @@
  * with a stopwatch tick, so any frame shows a timer) fills toward that side
  * and a glow builds, then lets go.
  */
-import { computed, useId } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { actionKeyLabel, keyLabel } from '@/game/engine/keyLabels'
 import { boundCode, shownAltCode } from '@/game/engine/keyBindings'
+import { rideInfinity } from './glyphMotion'
 import {
   FINGER_HOLD, HAND, INFINITY, MOUSE_BODY, MOUSE_BUTTONS, MOUSE_HOLD, MOUSE_MID, MOUSE_SIDES, type MouseSide
 } from './glyphGeometry'
@@ -176,8 +161,8 @@ const props = withDefaults(defineProps<{
   /** mouse: no key cap beside it (the capture glyph: that click takes the
    *  mouse, no key does). */
   noKey?: boolean
-  /** infinity: the resting pose only, no SVG animation. On a weak device's
-   *  controls panel the ∞'s SMIL clock repainted the whole filtered modal and
+  /** infinity: the resting pose only. On a weak device's
+   *  controls panel the ∞'s old SMIL clock repainted the whole filtered modal and
    *  its blurred backdrop every frame (2.6.4 playtests: a Mali-G52 phone at
    *  0–5 fps for 4 s after landing, the panel open over the game). */
   still?: boolean
@@ -223,9 +208,17 @@ const keyCap = computed(() => {
 const mouseMode = computed(() => props.move ? 'move' : props.drag ? 'drag' : props.hold ? 'hold' : props.click ? 'click' : 'lit')
 /** The hold glow's gradient, one per glyph on screen. */
 const glowId = `mglow-${useId()}`
-/** The ∞ finger, in motion and at rest. */
-const POSES = ['live', 'rest'] as const
-const poses = computed(() => (props.still ? (['rest'] as const) : POSES))
+/** The ∞'s moving parts (`glyphMotion.ts`). */
+const handEl = ref<HTMLElement | null>(null)
+const streakEl = ref<SVGPathElement | null>(null)
+let stopRide: (() => void) | null = null
+const ride = (): void => {
+  stopRide?.()
+  stopRide = props.kind === 'infinity' && !props.still ? rideInfinity(handEl.value, streakEl.value) : null
+}
+onMounted(ride)
+watch(() => [props.kind, props.still], ride, { flush: 'post' })
+onUnmounted(() => stopRide?.())
 </script>
 
 <style scoped lang="sass">
@@ -396,10 +389,25 @@ const poses = computed(() => (props.still ? (['rest'] as const) : POSES))
   opacity: 0.5
 .inf-streak
   stroke-width: 8
-.inf-rest
-  display: none
-.still .inf-rest
-  display: inline
+.inf
+  display: grid
+  place-items: center
+.inf-fit
+  position: relative
+  width: 100%
+  aspect-ratio: 265 / 184
+  svg, .inf-ride
+    position: absolute
+    inset: 0
+    width: 100%
+    height: 100%
+    overflow: visible
+// Their own layers: the streak's paint and the hand's ride leave the rest of
+// the HUD alone.
+.inf-lit, .inf-ride
+  will-change: transform
+.still .inf-lit, .still .inf-ride
+  will-change: auto
 // Hand
 .hand-outline rect
   fill: #141a33
@@ -571,7 +579,8 @@ const poses = computed(() => (props.still ? (['rest'] as const) : POSES))
 // with its streak behind it, the hold ring stands at 3/4, a tap keeps one
 // ripple round the fingertip. The mouse: a click keeps its ripple and marks
 // on the lit button; a hold keeps that button down inside a ring standing
-// three quarters round on its side, softly lit.
+// three quarters round on its side, softly lit. (The ∞ rests by script:
+// `rideInfinity` never starts.)
 @media (prefers-reduced-motion: reduce)
   .sway, .press, .hold-press, .knob, .ripple, .arrow, .hot, .hold-ring, .m-ripple, .m-marks, .m-fill-edge, .m-fill, .m-glow
     animation: none
@@ -585,10 +594,6 @@ const poses = computed(() => (props.still ? (['rest'] as const) : POSES))
     opacity: 0.7
     &.late
       display: none
-  .inf-live
-    display: none
-  .inf-rest
-    display: inline
   .m-click
     .m-ripple
       transform: scale(0.9)

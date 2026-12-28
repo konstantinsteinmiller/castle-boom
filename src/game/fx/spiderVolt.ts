@@ -22,6 +22,8 @@ import { arcGeometry, arcMaterial, arcTime, buildArcs } from './arcs'
 export const PYLONS = 3
 const LINES = 3
 const STRIKES = 4
+/** Threads its brood comes down on, or its bolts are about to. */
+export const THREADS = 4
 export const BALLS = 3
 export const WEBS = 6
 /** A pylon's drawn column (m): how thick it is, how high, and its lens, where the lightning leaves it. */
@@ -310,6 +312,7 @@ export class SpiderVolt {
   private readonly lines: Line[]
   private readonly strikes: Line[]
   private readonly rope: Line
+  private readonly threads: Line[]
   private readonly pools: Array<{ mesh: Mesh; mat: ShaderMaterial }> = []
   readonly webs: Array<{ mesh: Mesh; mat: ShaderMaterial }> = []
   private readonly balls: Group[] = []
@@ -325,6 +328,7 @@ export class SpiderVolt {
     this.lines = Array.from({ length: LINES }, () => new Line(geo, this.root))
     this.strikes = Array.from({ length: STRIKES }, () => new Line(bolt, this.root))
     this.rope = new Line(bolt, this.root)
+    this.threads = Array.from({ length: THREADS }, () => new Line(bolt, this.root))
     const strip = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     for (let k = 0; k < LINES; k++) {
       const mat = new ShaderMaterial({
@@ -417,6 +421,22 @@ export class SpiderVolt {
     this.rope.set(power, 0, y)
   }
 
+  /** The same thread shot out along the floor, from its jaws to (bx, by, bz). */
+  cord(ax: number, ay: number, az: number, bx: number, by: number, bz: number, power: number, live = 0): void {
+    this.rope.a.set(ax, ay, az)
+    this.rope.b.set(bx, by, bz)
+    this.rope.set(power, live, Math.min(ay, by) - 1)
+  }
+
+  /** Thread `k` from its coil to what it lets down on it; `power` 0: none. */
+  dangle(k: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, power: number): void {
+    const l = this.threads[k]
+    if (!l) return
+    l.a.set(ax, ay, az)
+    l.b.set(bx, by, bz)
+    l.set(power, 0, Math.min(ay, by) - 1)
+  }
+
   /** Ball `k` at (x, y, z), turned by `spin`; not there: `null`. */
   ball(k: number, at: readonly [number, number, number] | null, spin = 0): void {
     const b = this.balls[k]
@@ -445,7 +465,7 @@ export class SpiderVolt {
   /** Everything gone, at once. */
   clear(): void {
     this.hidePylons()
-    for (const s of [...this.strikes, this.rope]) { s.left = 0; s.set(0, 0, 0) }
+    for (const s of [...this.strikes, this.rope, ...this.threads]) { s.left = 0; s.set(0, 0, 0) }
     for (const w of this.webs) w.mesh.visible = false
     for (const b of this.balls) b.visible = false
   }

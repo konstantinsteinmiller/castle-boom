@@ -112,12 +112,12 @@ const shape = (v: View, strength: number): void => {
 
 const hide = (v: View): void => {
   if (v.shown) {
-    v.arc.style.opacity = '0'
+    v.arc.style.display = 'none'
     v.shown = false
     v.o = 0
   }
   if (v.edgeOn) {
-    v.edge.style.opacity = '0'
+    v.edge.style.display = 'none'
     v.edgeOn = false
     v.eo = 0
   }
@@ -170,6 +170,7 @@ const tick = (dt: number): void => {
       v.arc.style.opacity = o.toFixed(3)
       v.o = o
     }
+    if (!v.shown) v.arc.style.display = ''
     v.shown = true
     const reach = ringR * (RM / 100) * s
     const sx = Math.sin(b)
@@ -193,9 +194,10 @@ const tick = (dt: number): void => {
         v.edge.style.opacity = eo.toFixed(3)
         v.eo = eo
       }
+      if (!v.edgeOn) v.edge.style.display = ''
       v.edgeOn = true
     } else if (v.edgeOn) {
-      v.edge.style.opacity = '0'
+      v.edge.style.display = 'none'
       v.edgeOn = false
       v.eo = 0
     }
@@ -217,9 +219,12 @@ onMounted(() => {
     const shine = document.createElementNS(SVG, 'path')
     shine.setAttribute('class', 'shine')
     arc.append(glow, body, shine)
+    // Idle, a wedge is not there: six empty layers cost a weak phone every frame.
+    arc.style.display = 'none'
     ring.appendChild(arc)
     const edge = document.createElement('div')
     edge.className = 'dmg-edge'
+    edge.style.display = 'none'
     edges.appendChild(edge)
     views.push({ arc, glow, body, shine, edge, gen: -1, shown: false, edgeOn: false, b: 0, s: 0, o: 0, ex: 0, ey: 0, eo: 0 })
   }

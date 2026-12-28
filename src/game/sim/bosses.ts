@@ -3,8 +3,10 @@ import { bossCanStart } from './attackReach'
 import { HARMLESS, SHOTS, aimRush, arrives, rushRing, toFlux } from './rush'
 import { STEP_PAST, aimAt, aimYaw, closer, hurry, stepIn, warned } from './foresight'
 import { Color, Group, SRGBColorSpace, Vector3 } from 'three'
-import { TELE_RED } from '../fx/teleRing'
+import { TELE_ORANGE, TELE_RED } from '../fx/teleRing'
 import { makeBossShield, setBossShield } from '../fx/bossShield'
+import { refloor, walkLevel } from './leap'
+import { apart, clearArc, keepFooting, landAt, roundabout, uneven } from './bossGround'
 import type { Enemy, World } from './world'
 import { BOSSES, type BossDef } from '../data/bosses'
 import { buildBossRig, poseBoss, type BossId } from '../models/bosses'
@@ -22,7 +24,7 @@ import { moveCircle, hasLineOfSight, isSolidAt } from '../world/nav'
 import type { Pillar } from '../world/levelGen'
 import { CELL, cellCenter, type Room } from '../world/levelGen'
 import { PARRY_WINDOW, stepMotion, keepOffPlayer } from './enemies'
-import { PLAYER_R, EYE_H } from './constants'
+import { PLAYER_R, EYE_H, chill } from './constants'
 import { pushHud } from '../state/hud'
 
 /**
@@ -87,9 +89,16 @@ const faceTo = (e: Enemy, x: number, z: number, rate: number, dt: number): void 
 }
 
 const _o: [number, number] = [0, 0]
+/** Move against the walls, frozen at half the pace (`chill`); the share of the move it made. */
 const step = (w: World, e: Enemy, dx: number, dz: number): number => {
+  const k = chill(e)
+  return leapTo(w, e, dx * k, dz * k)
+}
+/** The same for a jump's arc, which no ice slows. */
+const leapTo = (w: World, e: Enemy, dx: number, dz: number): number => {
   const want = Math.hypot(dx, dz)
   if (want < 1e-6) return 1
+  if (uneven(w, e)) return walkLevel(w, e, dx, dz)
   moveCircle(w.nav, e.x, e.z, dx, dz, e.def.radius, _o)
   const got = Math.hypot(_o[0] - e.x, _o[1] - e.z)
   e.x = _o[0]
@@ -510,12 +519,12 @@ const blowDown = (w: World, e: Enemy): void => {
   if (e.bossId === 'rotorMaster') w.rotor?.down(e.x, e.z, e.y + 1.88 * bdef(e).scale)
 }
 
-const landDust = (w: World, x: number, z: number, r: number): void => {
+const landDust = (w: World, x: number, z: number, r: number, y = 0): void => {
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2 + 0.26
     const sp = 3.2 + (k % 3) * 0.9
     w.fx.emit({
-      x: x + Math.sin(a) * r, y: 0.15, z: z + Math.cos(a) * r, vx: Math.sin(a) * sp, vy: 0.9 + (k % 2) * 0.6, vz: Math.cos(a) * sp,
+      x: x + Math.sin(a) * r, y: y + 0.15, z: z + Math.cos(a) * r, vx: Math.sin(a) * sp, vy: 0.9 + (k % 2) * 0.6, vz: Math.cos(a) * sp,
       color: k % 2 ? '#b9a993' : '#8f8375', size: 0.75, sizeEnd: 1.5, life: 0.55, drag: 2.4
     })
   }
@@ -533,6 +542,48 @@ const ROOTED: ReadonlySet<string> = new Set(['burrow', 'decoyBurrow', 'boreFligh
 
 /** Down onto a spot picked as he winds up. */
 const LEAPS: ReadonlySet<string> = new Set(['stomp', 'leapSlam', 'dive'])
+/** How high each goes over the straight line from floor to floor, `k` of the way along (m). */
+const RISE: Readonly<Record<string, (k: number) => number>> = {
+  stomp: k => Math.sin(k * Math.PI) * 3.8,
+  leapSlam: k => Math.sin(k * Math.PI) * 3.4,
+  dive: k => 4 * (1 - k) + 0.6 * k
+}
+/** The leap of his that he knows, if any (what he goes round for: `roundabout`). */
+const riseOf = (e: Enemy): ((k: number) => number) | null => {
+  const id = bdef(e).patterns.find(a => LEAPS.has(a))
+  return id ? RISE[id]! : null
+}
+/** …and that he can start now: nothing stands in its arc (#256: he never jumps through a pillar or a dock). */
+const leapOpen = (w: World, e: Enemy, a: string): boolean => {
+  if (!LEAPS.has(a) || (!uneven(w, e) && !w.map.pillars.some(p => !p.gone))) return true
+  const to = landAt(w, e, w.player.x, w.player.z)
+  if (apart(w, e) && Math.abs(to.y - (w.player.y ?? 0)) > 0.9) return false
+  return clearArc(w, e.def.radius, e.x, e.floor ?? 0, e.z, to.x, to.y, to.z, RISE[a]!)
+}
+/** What runs along the floor: no use against one who stands on another level. */
+const FLOOR_BOUND: ReadonlySet<string> = new Set([
+  'charge', 'dashSlash', 'magnetPunch', 'burrow', 'decoyBurrow', 'polePull', 'whirlpool', 'flameRing', 'voltRing', 'fireWave', 'tidalWave',
+  'laserGrid', 'spinLunge', 'whirlwindDash', 'boreFlight', 'whirlwind', 'floodRise', 'afterimage', 'freezeFloor', 'chargedBlast'
+])
+/** Flux on another level: this often he comes up (or down) after him, when he can. */
+const AFTER_HIM = 0.6
+/** The floor his leap comes down on. */
+const landQ = new WeakMap<Enemy, number>()
+/** One step of a leap from floor to floor: `k` of its way (1: he is down). */
+const arcTo = (w: World, e: Enemy, k: number, rise: number): void => {
+  const y0 = e.floor ?? 0
+  const y1 = landQ.get(e) ?? y0
+  if (uneven(w, e)) {
+    // (Its arc was looked at before he set off: no wall or dock stops him now)
+    e.x = e.sx + (e.tx - e.sx) * k
+    e.z = e.sz + (e.tz - e.sz) * k
+    e.y = (y1 - y0) * k + rise
+    if (k >= 1) refloor(e, y1)
+    return
+  }
+  leapTo(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+  e.y = rise
+}
 
 /** Begin `pick`'s wind-up now (the picker below; the boss lab's buttons). */
 export const startBossAttack = (w: World, e: Enemy, pick: string): void => {
@@ -555,6 +606,16 @@ export const startBossAttack = (w: World, e: Enemy, pick: string): void => {
   const at = LEAPS.has(pick) ? aimAt(w, e, e.teleDur + (pick === 'dive' ? DIVE_T : 0.72)) : w.player
   e.tx = at.x
   e.tz = at.z
+  if (LEAPS.has(pick) && uneven(w, e)) {
+    // Down where he fits, on Flux's own floor; what stands in the way of where Flux is going does not count: he leaps at where he is
+    let to = landAt(w, e, at.x, at.z)
+    if (!clearArc(w, e.def.radius, e.x, e.floor ?? 0, e.z, to.x, to.y, to.z, RISE[pick]!)) to = landAt(w, e, w.player.x, w.player.z)
+    e.tx = to.x
+    e.tz = to.z
+    landQ.set(e, to.y)
+    // (No lane runs from one floor to the other: the ground he comes down on)
+    if (pick === 'dive' && Math.abs(to.y - (e.floor ?? 0)) > 0.3) w.markers.spawn(to.x, to.z, DIVE_REACH, e.teleDur + DIVE_T, e, TELE_ORANGE, { kind: 'block' })
+  }
   if (pick === 'stomp' || pick === 'leapSlam') w.markers.spawn(e.tx, e.tz, 2.8, e.teleDur + 0.75, e)
 }
 
@@ -578,6 +639,7 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
   const d = Math.hypot(w.player.x - e.x, w.player.z - e.z)
   const def = bdef(e)
   const fly = def.fly
+  if (e.state !== 'act' && e.state !== 'alert') keepFooting(w, e, dt)
 
   if (e.state === 'idle') return
   if (e.state === 'alert') {
@@ -659,23 +721,28 @@ const bossTick = (w: World, e: Enemy, dt: number, room: Room | null): void => {
       const far = Math.max(Math.min(def.range[1], near + 1), def.range[1] * share)
       const lo = blastDue ? 0 : near
       const hi = blastDue ? Math.min(far, blastCommitR(def) * 0.8) : far
-      if (e.def.speed > 0) bossWalk(w, e, d, lo, hi, e.cd <= 0, dt)
+      // (Round a pillar or a dock that hides Flux, or stands in the way of a leap up to him)
+      if (e.def.speed > 0 && !roundabout(w, e, room, riseOf(e), dt)) bossWalk(w, e, d, lo, hi, e.cd <= 0, dt)
       e.cd -= dt
       // Every few attacks a charged one (#188). A blast only when he is
       // inside its ring: out of it, it stays due (the count waits) and an
       // ordinary pattern comes meanwhile, which does not count either.
       // (So does whatever comes in its place, or the salvo's, until it reaches.)
-      const waits = !!next && !(blastDue ? blastReaches(def, d) : bossCanStart(w, e.x, e.z, next, d))
+      const other = apart(w, e)
+      const waits = !!next && !(blastDue ? blastReaches(def, d) && !other && !(uneven(w, e) && (e.floor ?? 0) > 0.5) : bossCanStart(w, e.x, e.z, next, d))
       const special = e.cd <= 0 && !waits ? next : null
       // Only a pattern that reaches him from here (#180): none does, and it
       // keeps closing in (the strafe above walks it into its band).
-      const pool = e.cd <= 0 && !special ? (e.phase2 ? [...def.patterns, ...def.patterns2] : def.patterns).filter(a => bossCanStart(w, e.x, e.z, a, d) && rested(w, e, a) && !(def.away && d < def.away.from && def.away.ids.includes(a))) : []
+      const pool = e.cd <= 0 && !special ? (e.phase2 ? [...def.patterns, ...def.patterns2] : def.patterns).filter(a => bossCanStart(w, e.x, e.z, a, d) && rested(w, e, a) && leapOpen(w, e, a) && !(other && FLOOR_BOUND.has(a)) && !(def.away && d < def.away.from && def.away.ids.includes(a))) : []
       // #211 The attack new to this stage: first after the roar, then often.
       const fresh = !special && e.cd <= 0 ? freshAttack(w, e, d) : null
       const wantFresh = !!fresh && (!e.newSeen || (Math.random() < FRESH_SHARE && e.attack !== fresh))
       if (special || wantFresh || pool.length) {
         let pick = special ?? (wantFresh ? fresh! : w.foresight ? w.foresight.pick(pool) : pool[Math.floor(Math.random() * pool.length)]!)
         if (!special && !wantFresh && pick === e.attack && pool.length > 1) pick = pool[(pool.indexOf(pick) + 1) % pool.length]!
+        // (Flux gone up, or down: after him)
+        const after = other && !special ? pool.filter(a => LEAPS.has(a)) : []
+        if (after.length && Math.random() < AFTER_HIM) pick = after[0]!
         if (pick === fresh) {
           e.newSeen = true
         }
@@ -803,6 +870,7 @@ const layLane = (w: World, e: Enemy, d: number, k = Math.min(1, e.st / e.teleDur
       return
     case 'dive': {
       // Down onto the spot he picked as he began: wide where he lands
+      if (uneven(w, e) && Math.abs((landQ.get(e) ?? 0) - (e.floor ?? 0)) > 0.3) return
       const far = Math.hypot(e.tx - e.x, e.tz - e.z)
       return aimRush(w, e, far > 0.5 ? Math.atan2(e.tx - e.x, e.tz - e.z) : e.yaw, far, 0.8, k, true, DIVE_REACH, 2.2)
     }
@@ -833,14 +901,12 @@ const volley = (w: World, e: Enemy, n: number, spread: number, speed: number, dm
 /** Leap to (tx, tz) over `dur`; returns true on landing (with ring + AoE). */
 const leap = (w: World, e: Enemy, dur: number, height: number, color: string): boolean => {
   const k = Math.min(1, e.st / dur)
-  const nx = e.sx + (e.tx - e.sx) * k
-  const nz = e.sz + (e.tz - e.sz) * k
-  step(w, e, nx - e.x, nz - e.z)
-  e.y = Math.sin(k * Math.PI) * height + bdef(e).fly
+  arcTo(w, e, k, Math.sin(k * Math.PI) * height + bdef(e).fly)
   if (k >= 1) {
-    w.shocks.spawn(e.x, 0.05, e.z, 3.2, color, 0.45)
-    w.fx.sparks(e.x, 0.3, e.z, color, 20, 8, 0.24)
-    landDust(w, e.x, e.z, 0.8 * bdef(e).scale)
+    const y = e.floor ?? 0
+    w.shocks.spawn(e.x, y + 0.05, e.z, 3.2, color, 0.45)
+    w.fx.sparks(e.x, y + 0.3, e.z, color, 20, 8, 0.24)
+    landDust(w, e.x, e.z, 0.8 * bdef(e).scale, y)
     if (e.bossId === 'scrapper') w.scrap?.burst(e.x, 0.6, e.z, 2.3)
     w.shake(0.5)
     w.sfx('stomp', e.x, e.z)
@@ -1728,7 +1794,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       // #211 The Gale Master spins up three blades, then flings them: they curve after Flux (a block takes them, a late slide breaks the lock).
       if (e.st < 1) {
         e.yaw += 12 * dt
-        w.wind?.orbit(e.x, 1.2 * s, e.z, 2.4, e.st * 9, e.st)
+        w.wind?.orbit(e.x, (e.floor ?? 0) + 1.2 * s, e.z, 2.4, e.st * 9, e.st)
         for (let k = 0; k < 3 && !w.wind; k++) {
           const a = e.st * 9 + k * 2.094
           w.fx.emit({ x: e.x + Math.sin(a) * 2.8, y: 1.2 * s, z: e.z + Math.cos(a) * 2.8, color: '#b8ff5a', size: 0.7, sizeEnd: 0.2, life: 0.16 })
@@ -1740,7 +1806,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         const base = Math.atan2(p.x - e.x, p.z - e.z)
         for (let k = 0; k < 3; k++) {
           const a = base + (k - 1) * 0.9
-          if (w.fireMissile) w.fireMissile(e, e.x + Math.sin(a) * s, 1.4 * s, e.z + Math.cos(a) * s, Math.sin(a), Math.cos(a), 10, 1.5, Math.round(e.dmg * 0.9), '#b8ff5a')
+          if (w.fireMissile) w.fireMissile(e, e.x + Math.sin(a) * s, (e.floor ?? 0) + 1.4 * s, e.z + Math.cos(a) * s, Math.sin(a), Math.cos(a), 10, 1.5, Math.round(e.dmg * 0.9), '#b8ff5a')
         }
         if (!w.fireMissile) volley(w, e, 3, 1.8, 11, 0.9)
         w.sfx('enemyShot', e.x, e.z)
@@ -1979,7 +2045,7 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
         // (Dr. Vex's rockets go off the claw on that side)
         const gun = vexGun(e, side > 0 ? 'muzzleR' : 'muzzleL')
         if (gun) w.fx.flash(gun.x, gun.y, gun.z, '#ff6a4a', 1.1, 0.12)
-        w.fireMissile?.(e, gun?.x ?? e.x + Math.sin(a) * s, gun?.y ?? 1.6 * s, gun?.z ?? e.z + Math.cos(a) * s, Math.sin(a), Math.cos(a), H.speed, H.turn, Math.round(e.dmg * SALVO_DMG), def.color)
+        w.fireMissile?.(e, gun?.x ?? e.x + Math.sin(a) * s, gun?.y ?? (e.floor ?? 0) + 1.6 * s, gun?.z ?? e.z + Math.cos(a) * s, Math.sin(a), Math.cos(a), H.speed, H.turn, Math.round(e.dmg * SALVO_DMG), def.color)
         w.sfx('enemyShot', e.x, e.z)
         e.step++
       }
@@ -1989,19 +2055,17 @@ const runOne = (w: World, e: Enemy, dt: number, d: number, room: Room | null): b
       if (e.step === 0) {
         const k = Math.min(1, e.st / DIVE_T)
         w.markers.keep(e)
-        const nx = e.sx + (e.tx - e.sx) * k
-        const nz = e.sz + (e.tz - e.sz) * k
-        step(w, e, nx - e.x, nz - e.z)
         // (Dr. Vex's pod hangs as far under its middle as over it: its nose stops short of the floor)
-        e.y = 4 * (1 - k) + (e.bossId === 'vexMk1' ? VEX_DIVE_Y : 0.6) * k
+        arcTo(w, e, k, 4 * (1 - k) + (e.bossId === 'vexMk1' ? VEX_DIVE_Y : 0.6) * k)
         if (k >= 1) {
           e.step = 1
+          const y = e.floor ?? 0
           melee(w, e, DIVE_REACH, 1.25)
           const wave = e.bossId === 'galeMaster' || e.bossId === 'rotorMaster' || e.bossId === 'vexMk1' ? elementWave(w, e) : null
-          if (wave) wave.cast(e.x, e.z, 2.6, 10)
-          else w.shocks.spawn(e.x, 0.05, e.z, 2.6, def.color, 0.35)
+          if (wave) wave.cast(e.x, e.z, 2.6, 10, y)
+          else w.shocks.spawn(e.x, y + 0.05, e.z, 2.6, def.color, 0.35)
           // (The Rotor Master's wash is dust already)
-          if (e.bossId !== 'rotorMaster' || !wave) landDust(w, e.x, e.z, 0.7 * s)
+          if (e.bossId !== 'rotorMaster' || !wave) landDust(w, e.x, e.z, 0.7 * s, y)
           w.shake(0.35)
         }
         return false

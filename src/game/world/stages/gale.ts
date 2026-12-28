@@ -1,4 +1,4 @@
-import { CELL, Ramp, cellCenter, type MapData, type Lift } from '../levelGen'
+import { CELL, Cell, Ramp, cellCenter, type MapData, type Lift } from '../levelGen'
 import { mulberry32 } from '../rng'
 import { Builder, finish, mirrorX, YAW_PX, YAW_NX, YAW_PZ, YAW_NZ } from './builder'
 import { placeClimbs } from '../climbFeature'
@@ -22,15 +22,18 @@ import { placeClimbs } from '../climbFeature'
  *                     back, never off anything.
  *   5 Bobbing docks   platforms bobbing on the clock (`Lift.loop`) lift him
  *                     a storey at a time, Rotor Drones about
- *   6 Turbine towers  a ladder up a turbine column; a side ladder to a
+ *   6 Gun gallery     past a gun that fires twenty rounds ahead of Flux, from
+ *                     cover to cover while it loads (`sim/stages/gatling.ts`)
+ *   7 Turbine towers  a ladder up a turbine column; a side ladder to a
  *                     reward ledge with a chest
- *   7 Last leaps      more leaps; a harder side chain (a one-cell island
+ *   8 Last leaps      more leaps; a harder side chain (a one-cell island
  *                     mid-way) to the far island with the borrowed weapon
- *   8 Cargo drops     terraces a storey apart, down to the lower docks; a
+ *   9 Cargo drops     terraces a storey apart, down to the lower docks; a
  *                     secret alcove behind a false wall
- *   9 Approach bridge a narrow bridge stepping down over the void to the
+ *  10 Approach bridge a narrow bridge stepping down over the void to the
  *                     boss shutter
- *  10 Arena           the Gale Master, floor at y = 0
+ *  11 Arena           the Gale Master, floor at y = 0; two docks at its sides
+ *                     the gusts blow Flux off
  *
  * Heights: the docks at 6 m, up to 15 m by the bobbing platforms and the
  * ladder, and back down by drops and the bridge's stairs to the arena at 0.
@@ -175,9 +178,35 @@ export const generateSkyDocks = (seed: number): MapData => {
   b.checkpoint(28, 21, YAW_NX, cells(27, 20, 29, 23))
   b.foe('flyer', 28, 20, YAW_PX, [22, 20, 34, 23], [L(0), L(2)])
   b.foe('flyer', 24, 23, YAW_PX, [22, 20, 34, 23], [L(1), L(2)])
-  b.corridor(21, 21, -1, 0, 2, L(2))
+  // Out of the back of its last island, round the corner, to the gallery
+  for (const [i, j] of [[25, 19], [25, 18], [26, 18], [27, 18], [28, 18], [29, 18]] as const) {
+    b.cell[b.k(i, j)] = Cell.Corridor
+    b.floor[b.k(i, j)] = L(2)
+  }
+  b.corridor(30, 18, 0, -1, 2, L(2))
 
-  // ── 6 Turbine towers ──────────────────────────────────────────────────────
+  // ── 6 Gun gallery (#256) ──────────────────────────────────────────────────
+  // A gun at the back wall fires twenty rounds at where Flux is going, then
+  // loads for two seconds (`sim/stages/gatling.ts`). Along the near side three
+  // pieces of cover, a run apart: a wind-break, a platform a storey high (a
+  // ladder up its lee side, bolts on top, in full view of the gun), another
+  // wind-break; the way out behind the last. For the bold, a platform near
+  // the gun with a chest, its ladder on the side away from it.
+  b.addRoom(19, 8, 12, 9, 'combat', 'hall', L(2))
+  b.guns.push({
+    x: cellCenter(24), y: L(2), z: cellCenter(8), yaw: 0, room: b.rooms.length - 1,
+    // (Beside the platform's ladder, in the middle of the wind-breaks)
+    signs: [[28.5, 1.4], [25.83, 0.95], [23, 1.4]].map(([i, s]) => ({ x: i! * CELL, y: L(2) + 2, z: 14 * CELL, s: s! }))
+  })
+  for (const [i0, i1] of [[28, 28], [22, 23]] as const) b.level(i0, 13, i1, 13, L(2) + PILLAR_H)
+  b.platform(25, 13, 25, 13, L(3), { i: 25, j: 14, di: 0, dj: -1 })
+  b.rewards.push({ x: cellCenter(25), z: cellCenter(13), y: L(3), room: b.rooms.length - 1, kind: 'bolts' })
+  b.platform(20, 10, 21, 10, L(3), { i: 19, j: 10, di: 1, dj: 0 })
+  b.chest(21, 10, YAW_PZ)
+  b.checkpoint(30, 16, YAW_NX, cells(29, 15, 30, 16))
+  b.corridor(19, 17, 0, 1, 2, L(2))
+
+  // ── 7 Turbine towers ──────────────────────────────────────────────────────
   // The landing, a ladder up the turbine column to its deck and the way on;
   // a second ladder up a lone column to a reward ledge with a chest.
   b.addRoom(13, 19, 7, 6, 'combat', 'ladder', L(2))
@@ -187,14 +216,14 @@ export const generateSkyDocks = (seed: number): MapData => {
   b.level(15, 23, 16, 24, L(3))
   b.ladders.push({ i: 17, j: 20, di: -1, dj: 0, y0: L(2), y1: L(3), side: false })
   b.ladders.push({ i: 17, j: 24, di: -1, dj: 0, y0: L(2), y1: L(3), side: true })
-  b.rewards.push({ x: cellCenter(15), z: cellCenter(24), y: L(3), room: 5, kind: 'hp' })
+  b.rewards.push({ x: cellCenter(15), z: cellCenter(24), y: L(3), room: 6, kind: 'hp' })
   b.chest(15, 23, YAW_NZ)
   b.checkpoint(18, 21, YAW_NX, cells(18, 19, 19, 24))
   b.foe('flyer', 18, 23, YAW_NX, [13, 19, 19, 24], [L(2), L(3)])
   b.foe('turret', 13, 19, YAW_PX, [13, 19, 13, 19])
   b.corridor(12, 20, -1, 0, 2, L(3))
 
-  // ── 7 Last leaps ──────────────────────────────────────────────────────────
+  // ── 8 Last leaps ──────────────────────────────────────────────────────────
   // Two leaps on the way (west, then south); the side chain west over a
   // one-cell island to the far pier against the wall holds the borrowed
   // Core Master weapon: the harder ledge, the better prize.
@@ -210,14 +239,14 @@ export const generateSkyDocks = (seed: number): MapData => {
   leaps(0, 21, 0, 1, [5, 6])
   leaps(5, 0, -1, 0, [19, 20], true)
   leaps(3, 0, -1, 0, [19, 20], true)
-  b.rewards.push({ x: cellCenter(1), z: cellCenter(19), y: L(3), room: 6, kind: 'weapon' })
+  b.rewards.push({ x: cellCenter(1), z: cellCenter(19), y: L(3), room: 7, kind: 'weapon' })
   b.checkpoint(9, 20, YAW_NX, cells(8, 19, 10, 21))
   b.checkpoint(5, 23, YAW_PZ, cells(4, 23, 6, 23))
   b.foe('flyer', 9, 21, YAW_NX, [1, 18, 10, 23], [L(3), L(3) + 2])
   b.foe('flyer', 6, 19, YAW_NX, [1, 18, 10, 23], [L(3), L(3) + 2])
   b.corridor(5, 24, 0, 1, 2, L(3))
 
-  // ── 8 Cargo drops ─────────────────────────────────────────────────────────
+  // ── 9 Cargo drops ─────────────────────────────────────────────────────────
   // Terraces a storey apart down to the lower docks: each edge a one-way
   // drop. A chest at a terrace's end; behind the bottom's back wall, a
   // secret alcove (shoot the green buttons).
@@ -226,17 +255,17 @@ export const generateSkyDocks = (seed: number): MapData => {
   b.level(1, 28, 8, 28, L(1))
   b.level(1, 29, 8, 30, L(0))
   b.pits(1, 27, 2, 28)
-  b.rewards.push({ x: cellCenter(1), z: cellCenter(26), y: L(3), room: 7, kind: 'we' })
+  b.rewards.push({ x: cellCenter(1), z: cellCenter(26), y: L(3), room: 8, kind: 'we' })
   b.chest(8, 27, YAW_PX)
   b.checkpoint(5, 26, YAW_PZ, cells(3, 26, 7, 26))
   b.checkpoint(4, 29, YAW_PX, cells(1, 29, 8, 30))
   b.foe('turret', 8, 28, YAW_NX, [8, 28, 8, 28])
   b.foe('turret', 7, 30, YAW_NZ, [7, 30, 7, 30])
-  b.secret(7, 'color', [1, 31, 2, 31], { i: 2, j: 31, axis: 'z' },
+  b.secret(8, 'color', [1, 31, 2, 31], { i: 2, j: 31, axis: 'z' },
     [[1, 29, 'w', 1], [4, 30, 's', 0], [6, 30, 's', 1], [8, 30, 'e', 2]], [], 'tank', 1)
   b.corridor(9, 29, 1, 0, 2, L(0))
 
-  // ── 9 Approach bridge ─────────────────────────────────────────────────────
+  // ── 10 Approach bridge ─────────────────────────────────────────────────────
   // A two-cell bridge over the void, stepping down four half-storeys to the
   // landing in front of the boss shutter. Drones on the way down.
   b.addRoom(11, 26, 11, 7, 'combat', 'hall', 0)
@@ -257,11 +286,20 @@ export const generateSkyDocks = (seed: number): MapData => {
   b.foe('flyer', 20, 31, YAW_NX, [11, 26, 21, 32], [0, STOREY])
   b.corridor(22, 29, 1, 0, 2, 0, true)
 
-  // ── 10 Arena ──────────────────────────────────────────────────────────────
+  // ── 11 Arena ──────────────────────────────────────────────────────────────
   b.addRoom(24, 26, 7, 7, 'boss', 'arena', 0)
   // The Gale Master's arena: now and then a gust sweeps across it — rarer
-  // than the level's own, and it pushes only Flux.
-  b.wind.push({ i0: 24, j0: 26, i1: 30, j1: 32, dx: 1, dz: 0, strength: 2.8, on: 2.2, off: 9, phase: 4, room: b.rooms.length - 1 })
+  // than the level's own, and it pushes only Flux. Two docks stand against its
+  // side walls (#256), a stair up from the wind's side, the other end open: up
+  // there is out of his tornado's lane and his blast, but the gust blows twice
+  // as hard and sweeps whoever stays off the end. The Master sees Flux up
+  // there and comes after him (`sim/bossGround.ts`).
+  for (const j of [26, 32]) {
+    b.level(26, j, 28, j, half)
+    b.stair(25, j, Ramp.PX, 0, half)
+    b.rewards.push({ x: cellCenter(28), z: cellCenter(j), y: half, room: b.rooms.length - 1, kind: j === 26 ? 'we' : 'hp' })
+  }
+  b.wind.push({ i0: 24, j0: 26, i1: 30, j1: 32, dx: 1, dz: 0, strength: 2.8, high: 2, on: 2.4, off: 7, phase: 4, room: b.rooms.length - 1 })
 
   // The beam-in room: below the dock, on solid ground (its pits are the
   // dock's west half), the door into the dock's east half.
@@ -273,7 +311,7 @@ export const generateSkyDocks = (seed: number): MapData => {
   // deck, a walled hangar at the deck's height reached along a walkway —
   // the door is in front of Flux as he comes up the ladder; the way on is
   // west.
-  b.challengeRoom(5, { mouth: { i: 15, j: 19, di: 0, dj: -1 } })
+  b.challengeRoom(6, { mouth: { i: 15, j: 19, di: 0, dj: -1 } })
   // The wall climbs (`world/climbFeature.ts`), last: nothing above moves.
   placeClimbs(b, 'gale', seed)
   const map = finish(b, { x: cellCenter(4) + CELL / 2, z: cellCenter(8), yaw: YAW_NZ }, seed)

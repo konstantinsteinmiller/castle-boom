@@ -93,6 +93,10 @@ export const hiddenTops = (floors: Iterable<number>, railY: number): boolean => 
   return true
 }
 
+/** The feeder a crane fetches its crates from: a housing on the wall, its
+ *  curtain at local u = `u` (looking to +u), the wall `depth` behind it. */
+export interface CraneFeeder { u: number; depth: number }
+
 type BoneId = 'rails' | 'bridge' | 'trolley' | 'cable' | 'hook'
 /** Pieces of one moving part. `ink`: drawn as they are and as the hull
  *  ('both'), without a line ('none'), or as a hull only ('hull': a simple box
@@ -102,7 +106,7 @@ interface Piece { bone: BoneId; geos: BufferGeometry[]; ink: 'both' | 'none' | '
 /** `lite` (a weak or medium device): without the girder's bracing. `below`:
  *  seen from below only (`hiddenTops`). */
 export const buildGantryCrane = (
-  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts, lite = false, below = false
+  len: number, span: number, carry: 'crate' | 'claw' | 'none' = 'none', posts?: CranePosts, lite = false, below = false, feeder?: CraneFeeder
 ): GantryCrane => {
   const root = new Group()
   const parts: Piece[] = []
@@ -120,6 +124,20 @@ export const buildGantryCrane = (
     for (const u of (s < 0 ? posts?.minus : posts?.plus) ?? []) {
       add('rails', 'both', xform(paint(openPost(0.24, RAIL_POST_H + 0.1, 0.2), DARK), [u, GIRDER_BOTTOM - RAIL_POST_H / 2 + 0.03, z]))
     }
+  }
+
+  if (feeder) {
+    // A housing high on the wall, a dark strip curtain in a yellow frame. (Its
+    // middle: where a crate hangs under the hook at rest)
+    const y = 0.9 - HOOK_DROP - 0.34 - 0.6
+    const { u: fu, depth } = feeder
+    add('rails', 'both', xform(paint(bbox(depth, 1.7, 1.84, 0.08), IRON), [fu - depth / 2 - 0.05, y, 0]))
+    add('rails', 'both',
+      ...[-1, 1].map(s => xform(paint(bbox(0.2, 1.9, 0.2, 0.05), YELLOW), [fu, y, s * 0.86])),
+      ...[-1, 1].map(s => xform(paint(bbox(0.18, 0.2, 1.6, 0.05), YELLOW), [fu, y + s * 0.83, 0])))
+    for (let q = 0; q < 5; q++) add('rails', 'none', xform(paint(stripUv(new BoxGeometry(0.06, 1.46, 0.3)), q % 2 ? '#171a22' : DARK), [fu - 0.02 + (q % 2) * 0.02, y, (q - 2) * 0.3]))
+    // Its bracket down to the wall
+    add('rails', 'both', xform(paint(bbox(0.2, 1.7, 0.3, 0.05), DARK), [fu - depth + 0.45, y - 1.25, 0], [0, 0, 0.75]))
   }
 
   // ── Bridge: the box girder across, bracing, end trucks ──

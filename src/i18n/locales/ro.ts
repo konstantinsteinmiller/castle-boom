@@ -43,6 +43,7 @@ export default {
     'parry': 'PARADĂ!',
     'guardBreak': 'GARDĂ SPARTĂ!',
     'guardCracked': 'Gardă fisurată!',
+    'flipped': 'Mișcare inversată!',
     'xp': '+{n} XP',
     'lastStand': 'Ultima Rezistență! Sisteme repornite.',
     'weak': 'SLAB!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Pânditorul Glitch',
     'sawGyro': 'Giro-Fierăstrău',
     'sentinelPrototype': 'Prototipul Santinelă',
+    'mirrorShade': 'Propria ta Umbră',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Scut de gheață! Trage în miezul înghețat de pe spatele lui sau sparge scutul cu o încărcare completă.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Pe jumătate construit. Tu ai făcut asta.',
+      'mirror': 'Umbra asta a învățat să lupte de la tine! Fă-o mai bine ca de obicei!',
     },
     'warn': {
       'boss': 'Maestru al Nucleului în față.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Alunecă într-o parte chiar înainte să te prindă inelul roșu!',
       'block': 'Ține apăsat pe blocare când trage. Perfect e exact la impact!',
       'blockMiss': 'Scutul sus! Blochează exact la impact și trimite-l înapoi!',
-      'chargeMiss': 'Încearcă o lovitură încărcată ținând apăsat butonul tunului!',
+      'chargeMiss': 'Ține apăsat butonul de atac pentru un atac mai puternic!',
       'charge': 'Ține apăsat pe foc până strălucește tunul, apoi eliberează!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Prea adânc! Ieși din apă!',
         'valve': 'Ecluză inundată! Trage în supapă ca s-o golești.',
         'rise': 'Vine fluxul. Sus pe trepte!',
+        'piranha': 'Piranha! Trage când ies la suprafață.',
+        'gun': 'Tunul nu trage sub apă. Scoate-l mai întâi!',
       },
       'gm': {
         'button': 'Vex apasă ceva... Pregătește-te!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Șină magnetică! Săgețile arată atracția. Treci prin ea sau las-o să te ducă.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Benzile merg împotriva ta? Trage în lampa mare și se întorc toate!',
+        'riders': 'Trage într-un comutator albastru! Ieșirea se deschide o clipă. Fugi în sensul benzii!',
         'bridge': 'Podul este blocat. Distruge ambele mașini!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Groapa e prea lată ca s-o treci pe jos. Alunecă de pe margine — avântul te duce.',
         'wind': 'Așteaptă să se oprească rafala, apoi mișcă-te. Sau ascunde-te după un stâlp.',
+        'gun': 'Douăzeci de focuri, apoi reîncarcă. Stai la adăpost și fugi când lămpile se fac verzi!',
       }
     },
     'secret': {

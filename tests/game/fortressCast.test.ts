@@ -8,6 +8,8 @@
 // new post stands on real floor inside its room, never in a doorway, on a
 // vent, under a rockfall or on a ladder's foot.
 
+import { scaleHp } from '@/game/data/enemies'
+import { MIRROR_SHADE } from '@/game/sim/miniBoss/mirrorShade'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/game/world/textures', async (orig) => {
@@ -63,7 +65,8 @@ describe('the Vex Fortress cast (#144)', () => {
     const cast = await spawnClimb(m, table, 35)
     let regular = 0
     for (const e of cast) {
-      const base = e.gate ? createEnemy('gatekeeper', 35, e.x, e.z, e.room).maxHp : createEnemy(e.kind, 35, e.x, e.z, e.room, { element: table.element, echo: e.echoOf ?? undefined }).maxHp
+      const mirror = e.challenge?.spec.id === 'mirrorShade'
+      const base = mirror ? scaleHp(MIRROR_SHADE.def.hp, 35) : e.gate ? createEnemy('gatekeeper', 35, e.x, e.z, e.room).maxHp : createEnemy(e.kind, 35, e.x, e.z, e.room, { element: table.element, echo: e.echoOf ?? undefined }).maxHp
       const mul = stageFoeHpMul('fortress', e, m.rooms[e.room]?.role === 'challenge')
       if (MINI.has(e.kind)) expect(mul).toBe(e.gate ? 1.5 : 2)
       else { expect(mul).toBe(3); regular++ }

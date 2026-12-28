@@ -89,7 +89,7 @@ const hostFor = (map: MapData, said: AtlasLine[] = [], sfx: string[] = [], hits:
     nav: createNav(map), map, theme: THEMES.tide,
     combat: { maxHp: 100 } as ClimbHost['combat'],
     fx: { sparks: noop, riseRing: noop, emit: noop } as unknown as ClimbHost['fx'],
-    markers: { spawn: noop, lane: noop, aim: noop, keep: noop } as unknown as ClimbHost['markers'],
+    markers: { spawn: noop, lane: noop, aim: noop, keep: noop, cancelIf: noop } as unknown as ClimbHost['markers'],
     shocks: { spawn: noop } as unknown as ClimbHost['shocks'],
     hitPlayer: (_e, dmg) => { hits.push(dmg); return 'hit' }, sfx: (n: string) => { sfx.push(n) }, shake: noop, onPickup: noop, propParent: () => scene,
     scene, time: 0, level: { root: new Group(), rooms: [], sky: null as never, bounds: [], owner: new Int16Array(0) },
@@ -218,6 +218,8 @@ describe('water', () => {
     const ci = Math.round((lock.i0 + lock.i1) / 2)
     const cj = Math.round((lock.j0 + lock.j1) / 2)
     const deep = body(cellCenter(ci), cellCenter(cj), t.floor[cj * map.w + ci]!)
+    // (Its piranhas shot: while they hunt him, they do the harm: piranhas.test.ts)
+    for (const z of f.zones) for (const q of z.fish?.fish ?? []) q.gone = true
     for (let n = 0; n < Math.ceil((DROWN_TICK * 2.5) * 60); n++) f.update(1 / 60, n / 60, deep, true)
     expect(hits.length).toBeGreaterThanOrEqual(2)
     expect(said).toContain('hint.tide.deep')

@@ -1,10 +1,11 @@
 import { behindCurve, ROUND_WALL } from '../roundRoom'
+import { WALL_BELT_OFF, runCells } from '../wallBelts'
 import {
   CELL, Cell, Ramp, cellCenter, type MapData, type Room, type RoomRole, type Door, type Terrain, type SectionKind,
   type Ladder, type Lift, type Crusher, type RollerLane, type Checkpoint, type RewardSpot, type FoePost,
-  type ChestSpot, type SecretSpec, type PitKind, type WindZone, type RailSpec, type WaveSpec, type VentSpec, type NavLink,
-  type IcePillar, type SlideBlock, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type FlySwitch, type NeonBridge, type NeonSwitch, type LeverSpec, type BlackoutSpec, type ChestLoot,
-  type Pillar, type ClimbSpot, type CameoSpec, challengeSpot
+  type ChestSpot, type SecretSpec, type PitKind, type WindZone, type GunSpec, type RailSpec, type WaveSpec, type VentSpec, type NavLink,
+  type IcePillar, type SlideBlock, type IcicleSpec, type CrumbleSpec, type DrawbridgeSpec, type MagnetRail, type WaterZone, type FlySwitch, type NeonBridge, type NeonSwitch, type LeverSpec, type BeltHall, type BlackoutSpec, type ChestLoot,
+  type Pillar, type ClimbSpot, type CameoSpec, type WallBelt, type ForgeSpec, challengeSpot, challengeCover, CHALLENGE_PILLAR_R
 } from '../levelGen'
 
 /**
@@ -68,6 +69,16 @@ export class Builder {
   slideBlocks: SlideBlock[] = []
   slideFoot: [number, number] | null = null
   slideGoal: [number, number] | null = null
+  /** Halls of conveyor belts and their cells (`beltHall`). */
+  belts: BeltHall[] = []
+  /** The hanging ore trail's rooms and the arena's forge (#254). */
+  trail: number[] = []
+  forge: ForgeSpec | null = null
+  /** Pits less deep than PIT_DEPTH, by room (m). */
+  shallow: Record<number, number> = {}
+  /** Conveyors along the walls (`wallBelt`). */
+  wallBelts: WallBelt[] = []
+  beltMask: Uint8Array | null = null
   /** Rooms of a way round (`Terrain.detours`). */
   detours: number[] = []
   rooms: Room[] = []
@@ -85,6 +96,7 @@ export class Builder {
   /** Per room; only rooms given a kind other than 'void' need an entry. */
   pitKinds: Array<PitKind | undefined> = []
   wind: WindZone[] = []
+  guns: GunSpec[] = []
   magnets: MagnetRail[] = []
   water: WaterZone[] = []
   neon: NeonBridge[] = []
@@ -318,11 +330,13 @@ export class Builder {
    * `beamRoom` / `exitRoom`): no room number on the route moves. Returns the
    * room's id, or -1 when nothing fits (the map simply has none). `shift`
    * slides the room along the wall it hangs off (cells; default centred on
-   * the corridor), where a neighbour crowds one side.
+   * the corridor), where a neighbour crowds one side. Every room gets one
+   * cover pillar (`challengeCover`, #253) unless `cover` is false: the
+   * caller stands its own.
    */
   challengeRoom(
     from: number,
-    opts: { mouth?: { i: number; j: number; di: number; dj: number }; n?: number; sizes?: ReadonlyArray<readonly [number, number]>; shift?: number } = {}
+    opts: { mouth?: { i: number; j: number; di: number; dj: number }; n?: number; sizes?: ReadonlyArray<readonly [number, number]>; shift?: number; cover?: boolean } = {}
   ): number {
     const host = this.rooms[from]
     if (!host || this.challenge) return -1
@@ -362,13 +376,13 @@ export class Builder {
           free = voidAt(i, j) && voidAt(i + m.dj, j + m.di) && voidAt(i - m.dj, j - m.di)
         }
         if (!free) continue
-        return this.carveChallenge(from, this.floor[mk]!, x0, z0, w, h, ci, cj, m.di, m.dj, N)
+        return this.carveChallenge(from, this.floor[mk]!, x0, z0, w, h, ci, cj, m.di, m.dj, N, opts.cover ?? true)
       }
     }
     return -1
   }
 
-  private carveChallenge(from: number, y: number, x0: number, z0: number, w: number, h: number, ci: number, cj: number, di: number, dj: number, n: number): number {
+  private carveChallenge(from: number, y: number, x0: number, z0: number, w: number, h: number, ci: number, cj: number, di: number, dj: number, n: number, cover: boolean): number {
     const id = this.rooms.length
     const r: Room = { id, x0, z0, w, h, depth: 0, parent: -1, children: [], role: 'challenge', door: -1, spots: [], wallSpots: [] }
     this.rooms.push(r)
@@ -391,7 +405,9 @@ export class Builder {
       id: door, i: ci + di * (n - 1), j: cj + dj * (n - 1), axis: di !== 0 ? 'x' : 'z',
       dir: (di !== 0 ? di : dj) as 1 | -1, from, to: id, boss: false, challenge: true
     })
-    this.challenge = { room: id, door, at: challengeSpot(x0, z0, w, h, di, dj) }
+    const at = challengeSpot(x0, z0, w, h, di, dj)
+    this.challenge = { room: id, door, at }
+    if (cover) this.coverPillar(...challengeCover(x0, z0, w, h, at, ci, cj, di, dj), CHALLENGE_PILLAR_R)
     return id
   }
 
@@ -505,6 +521,43 @@ export class Builder {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.slideMask[this.k(i, j)] = 1
   }
 
+  /** The last room's conveyor belts (`BeltHall`; `sim/stages/belts.ts`). */
+  beltHall(ring: BeltHall['ring'], lanes: BeltHall['lanes'], sign?: BeltHall['sign'], loop?: BeltHall['loop']): void {
+    const m = this.beltMask ??= new Uint8Array(this.W * this.H)
+    const put = (i0: number, j0: number, i1: number, j1: number): void => {
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m[this.k(i, j)] = 1
+    }
+    for (const l of lanes) put(l.i0, l.j0, l.i1, l.j1)
+    for (const r of loop ? [ring, loop] : [ring]) {
+      put(r.i0, r.j0, r.i1, r.j0)
+      put(r.i0, r.j1, r.i1, r.j1)
+      put(r.i0, r.j0, r.i0, r.j1)
+      put(r.i1, r.j0, r.i1, r.j1)
+    }
+    this.belts.push({ room: this.rooms.length - 1, ring, lanes, sign, loop })
+  }
+
+  /**
+   * A conveyor along the walls (#259): per room the cells it runs over, from
+   * where its loads come in to where they go out. `wall`: the way to the wall
+   * it runs along. `out`: the last run ends in its room, its loads leaving
+   * through that wall.
+   */
+  wallBelt(y: number, wall: [number, number], runs: ReadonlyArray<{ room: number; from: [number, number]; to: [number, number] }>, out = false): void {
+    const line = (c: number, w: number): number => (w < 0 ? c * CELL + WALL_BELT_OFF : (c + 1) * CELL - WALL_BELT_OFF)
+    this.wallBelts.push({
+      y, wall, ...(out ? { out } : {}),
+      runs: runs.map(({ room, from: [i0, j0], to: [i1, j1] }) => {
+        const [di, dj] = [Math.sign(i1 - i0), Math.sign(j1 - j0)]
+        return {
+          room,
+          x0: di ? (di > 0 ? i0 : i0 + 1) * CELL : line(i0, wall[0]), x1: di ? (di > 0 ? i1 + 1 : i1) * CELL : line(i1, wall[0]),
+          z0: dj ? (dj > 0 ? j0 : j0 + 1) * CELL : line(j0, wall[1]), z1: dj ? (dj > 0 ? j1 + 1 : j1) * CELL : line(j1, wall[1])
+        }
+      })
+    })
+  }
+
   stair(i: number, j: number, dir: Ramp, lo: number, rise: number): void {
     const k = this.k(i, j)
     this.ramp[k] = dir
@@ -602,7 +655,7 @@ export class Builder {
     const lonely: Array<[string, number]> = [
       ['ladders', o.ladders.length], ['wind', o.wind.length], ['magnets', o.magnets.length], ['water', o.water.length], ['neon', o.neon.length],
       ['neonSwitches', o.neonSwitches.length], ['flySwitches', o.flySwitches.length], ['levers', o.levers.length], ['rails', o.rails.length], ['waves', o.waves.length], ['icePillars', o.icePillars.length],
-      ['icicles', o.icicles.length], ['climbs', o.climbs.length], ['bossStages', o.bossStages.length], ['iceMask', o.iceMask ? 1 : 0], ['slideMask', o.slideMask ? 1 : 0],
+      ['icicles', o.icicles.length], ['climbs', o.climbs.length], ['bossStages', o.bossStages.length], ['iceMask', o.iceMask ? 1 : 0], ['slideMask', o.slideMask ? 1 : 0], ['belts', o.belts.length],
       ['beam', o.beam ? 1 : 0], ['exit', o.exit ? 1 : 0], ['challenge', o.challenge ? 1 : 0], ['blackout', o.blackout ? 1 : 0]
     ]
     for (const [name, n] of lonely) if (n) throw new Error(`[builder] absorb: ${name} is not carried over`)
@@ -822,7 +875,7 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
       }
     }
     wallTop.push(b.sections[id] === 'arena' ? ARENA_WALL : b.round.some(q => q.room === id) ? lo + ROUND_WALL : hi + WALL_OVER)
-    pitBottom.push(lo - PIT_DEPTH)
+    pitBottom.push(lo - (b.shallow[id] ?? PIT_DEPTH))
   })
 
   const terrain: Terrain = {
@@ -837,6 +890,10 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
   if (b.slideBlocks.length) terrain.slideBlocks = b.slideBlocks
   if (b.slideFoot) terrain.slideFoot = b.slideFoot
   if (b.slideGoal) terrain.slideGoal = b.slideGoal
+  if (b.beltMask) {
+    terrain.belt = b.beltMask
+    terrain.belts = b.belts
+  }
   if (b.detours.length) terrain.detours = b.detours
   // A room with no kind of its own keeps the rule (`pitKindOf`: spikes, or
   // the open sky's void). It used to be written out as 'void' here, so one
@@ -869,7 +926,20 @@ export const finish = (b: Builder, start: { x: number; z: number; yaw: number },
     for (const p of b.icePillars) navBlock[b.k(p.i, p.j)] = 1
   }
   for (const p of b.slideBlocks) navBlock[b.k(p.i, p.j)] = 1
+  if (b.trail.length) terrain.trail = b.trail
+  if (b.forge) {
+    terrain.forge = b.forge
+    navBlock[b.k(Math.floor(b.forge.x / CELL), Math.floor(b.forge.z / CELL))] = 1
+  }
+  if (b.wallBelts.length) {
+    terrain.wallBelts = b.wallBelts
+    for (const w of b.wallBelts) for (const r of w.runs) for (const [i, j] of runCells(r)) navBlock[b.k(i, j)] = 1
+  }
   for (const p of b.pillars) navBlock[b.k(Math.floor(p.x / CELL), Math.floor(p.z / CELL))] = 1
+  if (b.guns.length) {
+    terrain.guns = b.guns
+    for (const g of b.guns) navBlock[b.k(Math.floor(g.x / CELL), Math.floor(g.z / CELL))] = 1
+  }
   if (b.icicles.length) terrain.icicles = b.icicles
   if (b.crumbles.length) terrain.crumbles = b.crumbles
   if (b.drawbridges.length) terrain.drawbridges = b.drawbridges
@@ -944,8 +1014,28 @@ export const mirrorX = (m: MapData): MapData => {
   if (t.slideBlocks) terrain.slideBlocks = t.slideBlocks.map(p => ({ ...p, i: mi(p.i) }))
   if (t.slideFoot) terrain.slideFoot = [mi(t.slideFoot[0]), t.slideFoot[1]]
   if (t.slideGoal) terrain.slideGoal = [mi(t.slideGoal[0]), t.slideGoal[1]]
+  if (t.belt) terrain.belt = flip(t.belt)
+  if (t.belts) {
+    terrain.belts = t.belts.map(h => ({
+      ...h, ring: { ...h.ring, i0: mi(h.ring.i1), i1: mi(h.ring.i0) },
+      loop: h.loop && { ...h.loop, i0: mi(h.loop.i1), i1: mi(h.loop.i0) },
+      lanes: h.lanes.map(l => ({ ...l, i0: mi(l.i1), i1: mi(l.i0), dx: -l.dx })),
+      sign: h.sign && { ...h.sign, i: mi(h.sign.i), di: -h.sign.di }
+    }))
+  }
+  if (t.trail) terrain.trail = t.trail.slice()
+  if (t.forge) {
+    const f = t.forge
+    terrain.forge = { ...f, x: X - f.x, nx: -f.nx, falls: f.falls.map(q => ({ ...q, x: X - q.x, nx: -q.nx })) }
+  }
+  if (t.wallBelts) {
+    terrain.wallBelts = t.wallBelts.map(w => ({
+      ...w, wall: [-w.wall[0], w.wall[1]], runs: w.runs.map(r => ({ ...r, x0: X - r.x0, x1: X - r.x1 }))
+    }))
+  }
   if (t.pitKind) terrain.pitKind = t.pitKind.slice()
   if (t.wind) terrain.wind = t.wind.map(w => ({ ...w, i0: mi(w.i1), i1: mi(w.i0), dx: -w.dx }))
+  if (t.guns) terrain.guns = t.guns.map(g => ({ ...g, x: X - g.x, yaw: -g.yaw, signs: g.signs.map(q => ({ ...q, x: X - q.x })) }))
   if (t.magnets) {
     const side = { n: 'n', s: 's', e: 'w', w: 'e' } as const
     terrain.magnets = t.magnets.map(r => ({

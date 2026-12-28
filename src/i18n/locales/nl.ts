@@ -43,6 +43,7 @@ export default {
     'parry': 'GEPAREERD!',
     'guardBreak': 'DEKKING GEBROKEN!',
     'guardCracked': 'Dekking doorbroken!',
+    'flipped': 'Besturing omgedraaid!',
     'xp': '+{n} XP',
     'lastStand': 'Laatste adem! Systemen herstart.',
     'weak': 'ZWAKTE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-Sluiper',
     'sawGyro': 'Zaaggyro',
     'sentinelPrototype': 'Wachter-Prototype',
+    'mirrorShade': 'Je eigen Schim',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'IJsschild! Schiet op de vorstkern op zijn rug, of breek het schild met een volle lading.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Half af. Dat heb jij gedaan.',
+      'mirror': 'Die Schim heeft van jou leren vechten! Doe het beter dan anders!',
     },
     'warn': {
       'boss': 'Kernmeester in zicht.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Glij weg vlak voordat de rode ring je bereikt!',
       'block': 'Houd blokkeren ingedrukt als hij vuurt. Precies bij de inslag is perfect!',
       'blockMiss': 'Schild omhoog! Blokkeer precies bij de inslag en stuur hem terug!',
-      'chargeMiss': 'Probeer een geladen schot door de kanonknop ingedrukt te houden!',
+      'chargeMiss': 'Houd je aanvalsknop ingedrukt voor een sterkere aanval!',
       'charge': 'Houd vuren ingedrukt tot het kanon gloeit, laat dan los!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Te diep! Uit het water!',
         'valve': 'Ondergelopen sluis! Schiet op de klep om hem leeg te laten lopen.',
         'rise': 'Het tij komt op. De trap op!',
+        'piranha': 'Piranha\'s! Schiet als ze naar de oppervlakte komen.',
+        'gun': 'Het kanon schiet niet onder water. Eerst eruit ermee!',
       },
       'drill': {
         'drop': 'Vallende stenen! Stap uit de schaduwen.',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Magneetrail! De pijlen tonen de trekkracht. Duw erdoorheen, of laat je meevoeren.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Lopen de banden tegen je in? Schiet op de grote lamp, dan draaien ze allemaal om!',
+        'riders': 'Schiet op een blauwe schakelaar! De uitgang gaat even open. Ren snel met de band mee!',
         'bridge': 'De brug zit op slot. Schakel beide machines uit!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Te breed om te lopen. Glij over de rand – je vaart draagt je.',
         'wind': 'Wacht tot de windvlaag gaat liggen, dan lopen. Of schuil achter een pilaar.',
+        'gun': 'Twintig schoten, dan herlaadt hij. Blijf in dekking en ren als de lampen groen worden!',
       },
       'vex': {
         'roof': 'Bliksem! Beweeg als de ring oplicht!',

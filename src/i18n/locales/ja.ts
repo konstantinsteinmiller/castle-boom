@@ -43,6 +43,7 @@ export default {
     'parry': 'パリィ！',
     'guardBreak': 'ガードブレイク！',
     'guardCracked': 'ガードが崩れた！',
+    'flipped': '移動が反転！',
     'xp': '+{n} 経験値',
     'lastStand': '食いしばり！ システム再起動。',
     'weak': '弱点！',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'グリッチストーカー',
     'sawGyro': 'ソウジャイロ',
     'sentinelPrototype': 'センチネル・プロトタイプ',
+    'mirrorShade': '自分自身のシェイド',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': '氷の盾！背中のフロストコアを撃つか、フルチャージで盾を砕け。',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': '造りかけのまま。君がやったんだ。',
+      'mirror': 'あのシェイドはきみの戦い方を覚えてる！いつもよりうまく戦って！',
     },
     'warn': {
       'boss': 'この先、コアマスター。',
@@ -899,7 +902,7 @@ export default {
       'slide': '赤い輪が届く直前にスライディングでかわそう！',
       'block': '撃たれたらガードを長押し。当たる瞬間がパーフェクトだよ！',
       'blockMiss': 'シールドを構えて！当たる瞬間にガードで跳ね返せ！',
-      'chargeMiss': 'キャノンのボタンを長押しして、チャージショットを撃ってみて！',
+      'chargeMiss': '攻撃ボタンを長押しすると、もっと強い攻撃ができるよ！',
       'charge': 'キャノンが光るまで撃ち続けて、離そう！',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': '深すぎる！水から出て！',
         'valve': '水没した水門だ！バルブを撃って水を抜こう！',
         'rise': '潮が満ちてきた！階段を上がって！',
+        'piranha': 'ピラニアだ！水面に上がってきたら撃って！',
+        'gun': '水中ではキャノンを撃てない。まず水から出して！',
       },
       'drill': {
         'drop': '落石だ！影から出て！',
@@ -953,7 +958,9 @@ export default {
         'rail': '磁力レール！矢印が引く向きだよ。逆らって進むか、乗っちゃおう。',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'ベルトが逆向き？大きなランプを撃てば、全部向きが変わるよ！',
+        'riders': '青いスイッチを撃って！出口が少しの間だけ開くよ。ベルトの流れに乗って急いで！',
         'bridge': '橋はロックされている。マシンを2体とも倒せ！',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': '歩いては渡れない幅だ。縁からスライディング、勢いで越えられる。',
         'wind': '突風が止むまで待って、それから進め。柱の陰に隠れるのもアリだ。',
+        'gun': '20発撃つと装填だ。物陰に隠れて、ランプが緑になったら走れ！',
       },
       'vex': {
         'roof': '雷だ！リングが光ったら動いて！',

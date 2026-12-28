@@ -71,7 +71,7 @@ export const spawnClimb = async (
     // hidden run's swarm, not a named post).
     const repair = kind === 'heli' && !burst && !f.kind && !f.weak && !f.elite && !golem && repairs.next(f.room)
     const e = kind === 'miniboss'
-      ? createGateBoss(level, f.x, f.z, map.rooms[f.room]!)
+      ? createGateBoss(level, f.x, f.z, map.rooms[f.room]!, f.echo === 'mirrorShade' ? 'mirrorShade' : undefined)
       : golem
       ? createEnemy('golem', level, f.x, f.z, f.room, { theme: THEMES[table.theme!], elite: f.elite })
       : createEnemy(kind, level, f.x, f.z, f.room, { element: table.element, echo: f.echo as BossId | undefined, elite: f.elite, weak: f.weak, champion: f.champion, burst, repair, hpMul: f.hpMul, dmgMul: f.dmgMul })

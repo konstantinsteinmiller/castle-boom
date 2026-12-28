@@ -43,6 +43,7 @@ export default {
     'parry': 'PARIRANJE!',
     'guardBreak': 'GARD SLOMLJEN!',
     'guardCracked': 'Gard puca!',
+    'flipped': 'Kretanje je obrnuto!',
     'xp': '+{n} XP',
     'lastStand': 'Posljednji otpor! Sustavi ponovno pokrenuti.',
     'weak': 'SLABOST!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch vrebač',
     'sawGyro': 'Pilni žiro',
     'sentinelPrototype': 'Prototip čuvara',
+    'mirrorShade': 'Tvoja vlastita Sjena',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Ledeni štit! Pucaj u mraznu jezgru na njegovim leđima ili razbij štit punim punjenjem.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Napola izgrađeno. To je tvoje djelo.',
+      'mirror': 'Ta je Sjena naučila borbu od tebe! Budi bolji nego inače!',
     },
     'warn': {
       'boss': 'Majstor jezgre ispred.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Klizni tik prije nego te crveni prsten dosegne!',
       'block': 'Drži blok kad puca. Točno u trenutku pogotka je savršeno!',
       'blockMiss': 'Štit gore! Blokiraj točno pri pogotku i vrati ga!',
-      'chargeMiss': 'Probaj nabijeni hitac držeći tipku topa!',
+      'chargeMiss': 'Drži tipku za napad za jači napad!',
       'charge': 'Drži paljbu dok top ne zasja, pa pusti!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Preduboko! Izađi iz vode!',
         'valve': 'Poplavljena ustava! Pucaj u ventil da je isušiš.',
         'rise': 'Plima nadolazi. Uz stube!',
+        'piranha': 'Pirane! Pucaj kad izrone na površinu.',
+        'gun': 'Top ne puca pod vodom. Prvo ga izvuci!',
       },
       'gm': {
         'button': 'Vex nešto pritišće... Pripremi se!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnetna tračnica! Strelice pokazuju privlačenje. Probij se ili se vozi.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Trake idu protiv tebe? Pucaj u veliku lampu i sve će se okrenuti!',
+        'riders': 'Pucaj u plavi prekidač! Izlaz se nakratko otvara. Trči u smjeru trake!',
         'bridge': 'Most je zaključan. Uništi oba stroja!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Procjep je preširok za hodanje. Klizni s ruba — prenijet će te.',
         'wind': 'Čekaj da nalet vjetra utihne, pa kreni. Ili se sakrij iza stupa.',
+        'gun': 'Dvadeset hitaca, pa se puni. Ostani u zaklonu i trči kad lampe pozelene!',
       }
     },
     'secret': {

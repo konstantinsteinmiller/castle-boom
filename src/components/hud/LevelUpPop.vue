@@ -14,7 +14,7 @@
     svg(viewBox="6 -44 120 168" xmlns="http://www.w3.org/2000/svg")
       g.hop
         //- After models/enemies.ts buildHardhat in a three-quarter turn, the
-        //- same drawing as the loader mini-game's hard hat (public/js/mini-game.js):
+        //- same drawing as the first, drawn loader mini-game's hard hat:
         //- the slate body, the orange feet, two eyes, the orange muzzle ring.
         ellipse(cx="63.4" cy="93.7" rx="30.7" ry="27.3" fill="#2f3850")
         ellipse(cx="60.3" cy="90.4" rx="27.0" ry="23.5" fill="#4a5570")

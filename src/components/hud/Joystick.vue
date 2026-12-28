@@ -107,6 +107,8 @@ const moveAlarm = computed(() => hud.hints.some(h => h.id === 'move' && h.alarm)
 .joy-base.alarm
   opacity: 1 !important
   border-color: #ffd84a
+  // (The glow stands: only its size moves.)
+  box-shadow: 0 0 0 5px #ffd84a, 0 0 32px 8px rgba(255, 170, 40, 0.9), inset 0 0 18px rgba(255, 216, 74, 0.6)
   animation: joy-alarm 1.1s cubic-bezier(0.2, 1.5, 0.4, 1) infinite
   &::after
     content: ''
@@ -120,10 +122,8 @@ const moveAlarm = computed(() => hud.hints.some(h => h.id === 'move' && h.alarm)
 @keyframes joy-alarm
   0%, 45%, 100%
     scale: 1
-    box-shadow: 0 0 14px rgba(255, 216, 74, 0.6), inset 0 0 12px rgba(255, 216, 74, 0.4)
   16%
     scale: 1.32
-    box-shadow: 0 0 0 6px #ffd84a, 0 0 44px 14px rgba(255, 170, 40, 0.95), inset 0 0 22px rgba(255, 216, 74, 0.8)
 @keyframes joy-alarm-aura
   0%
     transform: scale(0.8)

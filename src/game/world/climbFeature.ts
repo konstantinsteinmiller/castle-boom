@@ -205,6 +205,7 @@ const mechanicRooms = (b: Builder): Map<string, number[]> => {
   for (const c of b.crushers) add('crusher', c.room)
   for (const l of b.lanes) add('lane', l.room)
   for (const w of b.wind) add('wind', w.room)
+  for (const g of b.guns) add('gun', g.room)
   for (const m of b.magnets) add('magnet', m.room)
   for (const w of b.water) add('water', w.room)
   for (const n of b.neon) add(n.pulse ? 'pulse' : n.fly !== undefined ? 'fly' : n.group !== undefined ? 'switch' : 'blink', n.room)
@@ -214,6 +215,7 @@ const mechanicRooms = (b: Builder): Map<string, number[]> => {
   for (const v of b.vents) add(`vent.${v.kind}`, v.room)
   for (const p of b.icePillars) add('icePillar', p.room)
   if (b.slideMask) for (let k = 0; k < b.slideMask.length; k++) if (b.slideMask[k]) add('slide', b.room[k]!)
+  for (const h of b.belts) add('belt', h.room)
   for (const c of b.icicles) add('icicle', c.room)
   for (const c of b.crumbles) add('crumble', at(c.i, c.j))
   for (const l of b.ladders) add(l.kick ? 'kick' : 'ladder', at(l.i, l.j))
@@ -275,7 +277,7 @@ const busyCells = (b: Builder): Set<number> => {
     for (const k of s.cells) ij(k % b.W, Math.floor(k / b.W), 1)
     for (const p of [...s.buttons, s.panel, ...(s.emitter ? [s.emitter] : []), ...(s.mirrors ?? []), ...(s.tiles ?? [])]) xz(p.x, p.z, 1)
   }
-  if (b.iceMask) for (let k = 0; k < b.iceMask.length; k++) if (b.iceMask[k]) ij(k % b.W, Math.floor(k / b.W), 1)
+  for (const mask of [b.iceMask, b.beltMask]) if (mask) for (let k = 0; k < mask.length; k++) if (mask[k]) ij(k % b.W, Math.floor(k / b.W), 1)
   return out
 }
 
@@ -542,7 +544,7 @@ export const placeClimbs = (b: Builder, sector: StageSector, seed: number, pins:
   const busy = busyCells(b)
   const mech = mechanicRooms(b)
   // Rooms that push or flood Flux, or carry him off: no tower in them.
-  const busyRooms = new Set<number>(['wind', 'water', 'rail', 'wave', 'slide'].flatMap(k => mech.get(k) ?? []))
+  const busyRooms = new Set<number>(['wind', 'water', 'rail', 'wave', 'slide', 'gun'].flatMap(k => mech.get(k) ?? []))
   for (const g of b.guards) busyRooms.add(g)
   for (const s of b.bossStages) busyRooms.add(s)
   const chain = chainRooms(b)

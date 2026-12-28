@@ -1282,6 +1282,8 @@ const GOLEM_HIP_IN = 0.115
 /** The inside of the box (seen once the lid opens): its trim's wood, in shadow.
  *  Near-black read as a hole in the model, not as a crate's inside. */
 const golemInside = (c: EnemyColors): string => `#${new Color(c.deep).multiplyScalar(0.7).getHexString()}`
+/** Half its shoulders' width: just outside the box's walls, or the arms hang in them. Asleep they are drawn in (`poseGolem`). */
+const GOLEM_SHOULDER = 0.64
 /** The visor band behind the jaw. */
 const GOLEM_VISOR = '#161a22'
 /** A scale that hides a part inside the box (0 would make a singular matrix). */
@@ -1300,9 +1302,9 @@ export const buildGolem = (c: EnemyColors = BASE_COLORS.golem): Rig => {
     .bone('hatch', 'body', [0, -s * 0.36, h])
     .bone('visor', 'body', [0, 0.1, h - 0.005])
     .bone('boulder', 'body', [0, 1.02, 0.18])
-    .bone('shoulderL', 'body', [-0.47, 0.18, 0])
+    .bone('shoulderL', 'body', [-GOLEM_SHOULDER, 0.18, 0])
     .bone('elbowL', 'shoulderL', [0, -0.3, 0])
-    .bone('shoulderR', 'body', [0.47, 0.18, 0])
+    .bone('shoulderR', 'body', [GOLEM_SHOULDER, 0.18, 0])
     .bone('elbowR', 'shoulderR', [0, -0.3, 0])
     // On top of the fist boulder (it hid inside it at the fist's centre)
     .bone('rockR', 'elbowR', [0, -0.54, 0.1])
@@ -1374,9 +1376,9 @@ const backOut = (x: number): number => {
 // Wound up BESIDE the lid, not behind it: seen from the front, a fist behind
 // the tipped-up lid hid the whole wind-up
 const GOLEM_WOUND = { x: -3.1, z: 0.7, elbow: -0.9 } as const
-const GOLEM_THROWN = { x: -1.3, z: -0.05, elbow: -0.1 } as const
+const GOLEM_THROWN = { x: -1.3, z: 0.26, elbow: -0.1 } as const
 /** Both arms under the boulder, overhead (the R arm mirrors z). */
-const GOLEM_HEAVE = { x: -2.8, z: 0.42, elbow: -0.45 } as const
+const GOLEM_HEAVE = { x: -2.8, z: 0.62, elbow: -0.45 } as const
 
 /**
  * unfold: 0 asleep (exactly the crate) … 1 unfolded. arm: the throw, one path
@@ -1448,13 +1450,13 @@ export const poseGolem = (rig: Rig, unfold: number, arm: number, lift: number, h
   const armS = kArm > 0 ? Math.max(HIDE, backOut(kArm)) : HIDE
   scaleBone(rig, 'shoulderL', armS)
   scaleBone(rig, 'shoulderR', armS)
-  nudge(rig, 'shoulderL', 0.3 * (1 - kArm), 0, 0)
-  nudge(rig, 'shoulderR', -0.3 * (1 - kArm), 0, 0)
+  nudge(rig, 'shoulderL', (GOLEM_SHOULDER - 0.17) * (1 - kArm), 0, 0)
+  nudge(rig, 'shoulderR', (0.17 - GOLEM_SHOULDER) * (1 - kArm), 0, 0)
   // Counter-swing: L with the R leg, R with the L leg
   const swL = m && wk > 0 ? (legR.th / g.A) * 0.35 * wk * gaitDir.f : 0
   const swR = m && wk > 0 ? (legL.th / g.A) * 0.35 * wk * gaitDir.f : 0
   const restX = -0.2 + 0.03 * br - 0.9 * clack - 0.7 * brace - 0.4 * ah
-  const restZ = 0.25 + 0.6 * (1 - kArm) - 0.28 * clack + 0.8 * ah
+  const restZ = 0.38 + 0.6 * (1 - kArm) - 0.28 * clack + 0.8 * ah
   const restE = -0.5 - 0.6 * clack - 0.9 * brace
   // The heave: up the front to overhead (angles interpolate through "forward")
   const H = GOLEM_HEAVE

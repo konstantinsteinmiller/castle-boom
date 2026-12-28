@@ -10,7 +10,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateMap, roomCenter, cellCenter, CELL, type MapData } from '@/game/world/levelGen'
 import { createNav, hasLineOfSight, isSolidAt } from '@/game/world/nav'
-import { tutorialQuest } from '@/game/data/quests'
+import { SECTOR_BY_ID } from '@/game/data/regions'
+import { TUTORIAL_MAP, questMap, storyQuest, tutorialQuest } from '@/game/data/quests'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { profile, writeSnapshot, type MissionSnapshot } from '@/game/state/profile'
 import { flushPersist } from '@/use/useGameState'
@@ -1269,6 +1270,30 @@ describe('the scripted cast', () => {
     expect(LESSON_OF.chest).toBeUndefined()
   })
 
+  it('the Charge room of the built tutorial holds nobody: its door opens as he walks in, the drones stay until he is in the next room', async () => {
+    const { generateWakeUpCall } = await import('@/game/world/stages/tutorial')
+    const r = makeWalk(generateWakeUpCall(1))
+    const down: number[] = []
+    r.host.lessons.standDown = room => { down.push(room) }
+    machine(r, r.gate(0).room, 'heli').state = 'dead'
+    run(r, 2)
+    expect(isOpen(r, 0)).toBe(true)
+    // Its first step on the pad side of the door: still shut, the way in is next
+    expect(isOpen(r, 1)).toBe(false)
+    enter(r, r.gate(1).room)
+    run(r, 1.2)
+    expect(r.s.droneUp).toBe(true)
+    expect(isOpen(r, 1)).toBe(true)
+    expect(r.walk.goal()!.kind).not.toBe('drone')
+    // A look back into the start pad folds no drone away; the round hall does.
+    enter(r, r.gate(0).room)
+    run(r, 0.5)
+    expect(down).toEqual([])
+    enter(r, r.gate(2).room)
+    run(r, 0.5)
+    expect(down).toEqual([r.gate(1).room])
+  })
+
   it('the built tutorial casts its fighting rooms itself: the pad ambush, a hall Trooper, a Shade, a wheel and a Trooper, a crate golem that calls for help, the cliff Hardhat and Guardroid', async () => {
     const { generateWakeUpCall } = await import('@/game/world/stages/tutorial')
     const map = generateWakeUpCall(1)
@@ -1292,9 +1317,9 @@ describe('the scripted cast', () => {
     ambush[0]!.state = 'idle'
     // The charge room casts nothing: its training drones are the lesson's.
     expect(kinds(1)).toEqual([])
-    // The drone room (2.1.3 follow-up): four champion Rotor Drones — red,
+    // Over the belts (the Drone room is gone, 2026-12-28): four champion Rotor Drones — red,
     // violet, blue armour and the green Repair Drone.
-    const drones = enemies.filter(e => e.room === plan.gates[7]!.room)
+    const drones = enemies.filter(e => e.room === plan.gates[5]!.room && !e.aloft)
     expect(drones.map(e => e.kind)).toEqual(['heli', 'heli', 'heli', 'heli'])
     expect(drones.every(e => e.champion)).toBe(true)
     expect(drones.filter(e => e.burst).length).toBe(1)
@@ -1311,6 +1336,11 @@ describe('the scripted cast', () => {
     const crossing = enemies.filter(e => e.room === plan.gates[4]!.room)
     expect(crossing.map(e => e.kind).sort()).toEqual(['shade', 'turret'])
     expect(kinds(11)).toEqual(['brute', 'hardhat'])
+    // (#255) The belt hall: three up on the deck, who hold no door and sleep until he is up there.
+    const deck = enemies.filter(e => e.aloft)
+    expect(deck.map(e => e.kind).sort()).toEqual(['roller', 'shade', 'trooper'])
+    expect(deck.every(e => e.room === plan.gates[5]!.room && e.optional && e.hold && e.floor === 3)).toBe(true)
+    expect(roomEmpty(deck, plan.gates[5]!.room)).toBe(true)
     expect(enemies.filter(e => e.opensBridge && !e.ambush).map(e => e.kind)).toEqual(['hardhat'])
     expect(enemies.filter(e => e.callsDrone).map(e => e.kind)).toEqual(['golem'])
     // The Perfect Block room's Trooper keeps its spot, three times as tough as
@@ -1405,7 +1435,7 @@ describe('flow', () => {
     expect(storyFor('scrapyard')).toBeNull()
   })
 
-  it('a tutorial snapshot from before the walkthrough starts the tutorial over; a new one resumes', async () => {
+  it('a tutorial snapshot from before the walkthrough, or of an older map, starts the tutorial over; a new one resumes', async () => {
     const { bootTarget } = await import('@/game/flow')
     const snap: MissionSnapshot = {
       quest: { ...tutorialQuest(), seed: 20260923 }, killed: [1], opened: [], doors: [0], collected: [], progress: 0,
@@ -1415,9 +1445,30 @@ describe('flow', () => {
     const old = bootTarget()
     expect(old.kind === 'mission' && old.snapshot).toBeNull()
     expect(old.kind === 'mission' && old.quest.seed).toBe(tutorialQuest().seed)
-    writeSnapshot({ ...snap, quest: tutorialQuest(), walk: { gate: 2, crate: true, block: false, slide: false } })
+    const walk = { gate: 2, crate: true, block: false, slide: false }
+    writeSnapshot({ ...snap, quest: tutorialQuest(), walk })
+    const moved = bootTarget()
+    expect(moved.kind === 'mission' && moved.snapshot).toBeNull()
+    writeSnapshot({ ...snap, quest: tutorialQuest(), walk, map: TUTORIAL_MAP })
     const cur = bootTarget()
     expect(cur.kind === 'mission' && cur.snapshot?.walk?.gate).toBe(2)
+  })
+
+  it('nor does a story stage whose map has moved since: the same mission, from its landing', async () => {
+    const { bootTarget } = await import('@/game/flow')
+    const quest = storyQuest(SECTOR_BY_ID.fortress, 34, 0)
+    const snap: MissionSnapshot = {
+      quest, killed: [1], opened: [], doors: [0], collected: [], progress: 0,
+      x: 10, z: 10, yaw: 0, hp: 50, we: 10, bolts: 5, xp: 12, kills: 1, t: 60, done: false
+    }
+    writeSnapshot(snap)
+    expect(bootTarget()).toEqual({ kind: 'mission', quest, snapshot: null })
+    writeSnapshot({ ...snap, map: questMap(quest) })
+    expect(bootTarget()).toMatchObject({ kind: 'mission', snapshot: { x: 10 } })
+    // One that never moved keeps its run
+    const blaze = storyQuest(SECTOR_BY_ID.blaze, 6, 0)
+    writeSnapshot({ ...snap, quest: blaze })
+    expect(bootTarget()).toMatchObject({ kind: 'mission', quest: { sector: 'blaze' }, snapshot: { x: 10 } })
   })
 })
 

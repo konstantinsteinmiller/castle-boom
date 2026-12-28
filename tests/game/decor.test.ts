@@ -104,7 +104,8 @@ describe('the set dressing plan', () => {
     for (const r of TUTORIAL_CRANE_ROOMS) {
       const c = plan.cranes.find(x => x.room === r)
       expect(c, `room ${r}`).toBeDefined()
-      expect(c!.y).toBeGreaterThan(m.terrain!.wallTop[r]!)
+      // (The round hall's hangs inside it, off its own walls: duelCrane.test.ts)
+      if (!c!.inside) expect(c!.y).toBeGreaterThan(m.terrain!.wallTop[r]!)
     }
   })
 
@@ -113,6 +114,7 @@ describe('the set dressing plan', () => {
     const plan = planDecor(m, 'scrapyard')
     expect(plan.cranes.length).toBeGreaterThan(0)
     for (const c of plan.cranes) {
+      if (c.inside) continue
       const top = m.terrain!.wallTop[c.room]!
       // The running rail's top is the posts' height (+ the girder under it) over the wall.
       expect(c.y - top, `room ${c.room}`).toBeCloseTo(0.86, 1)

@@ -3,7 +3,7 @@
 // magnet, a crystal…), for Flux's copy and for the Master's own attack, not a
 // round coloured orb. Fire and lightning keep their effects.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Vector3, type Mesh } from 'three'
 import { BOSS_SHOT_STYLES, SHOT_STYLES, buildShotProp, poseShotProp, shellHeading, shotPropParts, isShotStyle } from '@/game/fx/weaponShots'
 import { WEAPON_IDS } from '@/game/data/weapons'
@@ -27,6 +27,24 @@ describe('themed weapon shots', () => {
       expect(coplanarOverlaps([...toon, ...glow, ...ghost])).toBe(0)
     })
   }
+
+  // The weak tier's shapes have fewer segments: other faces, checked on their own.
+  it('no two flat faces share a plane on a weak device either', async () => {
+    vi.resetModules()
+    vi.doMock('@/use/deviceProfile', async orig => ({ ...(await orig<object>()), deviceClass: () => 'weak' }))
+    try {
+      const weak = await import('@/game/fx/weaponShots')
+      const quality = await import('@/game/engine/quality')
+      expect(quality.sceneQuality()).toBe('low')
+      for (const id of [...SHOT_STYLES, ...BOSS_SHOT_STYLES]) {
+        const { toon, glow, ghost } = weak.shotPropParts(id)
+        expect(coplanarOverlaps([...toon, ...glow, ...ghost]), id).toBe(0)
+      }
+    } finally {
+      vi.doUnmock('@/use/deviceProfile')
+      vi.resetModules()
+    }
+  })
 
   it('a straight flyer turns its nose onto its flight; a tumbling one stays put', () => {
     const drill = buildShotProp('drillBomb')

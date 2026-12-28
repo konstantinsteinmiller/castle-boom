@@ -43,6 +43,7 @@ export default {
     'parry': 'PARERET!',
     'guardBreak': 'GARDEN BRUDT!',
     'guardCracked': 'Garden revnet!',
+    'flipped': 'Styringen er omvendt!',
     'xp': '+{n} XP',
     'lastStand': 'Sidste kamp! Systemer genstartet.',
     'weak': 'SVAGT PUNKT!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-Lurer',
     'sawGyro': 'Savgyro',
     'sentinelPrototype': 'Vogter-Prototype',
+    'mirrorShade': 'Din egen Skygge',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Isskjold! Skyd på frostkernen på dens ryg, eller bryd skjoldet med en fuld ladning.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Halvt bygget. Det var dig.',
+      'mirror': 'Den Skygge har lært at kæmpe af dig! Gør det bedre end ellers!',
     },
     'warn': {
       'boss': 'Kernemester forude.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Glid væk lige før den røde ring når dig!',
       'block': 'Hold blokering, når den skyder. Lige når det rammer, er perfekt!',
       'blockMiss': 'Skjold op! Blokér lige når det rammer, så flyver det tilbage!',
-      'chargeMiss': 'Prøv et ladeskud ved at holde kanonknappen nede!',
+      'chargeMiss': 'Hold din angrebsknap nede for et stærkere angreb!',
       'charge': 'Hold skyd, til kanonen gløder, og slip så!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'For dybt! Ud af vandet!',
         'valve': 'Oversvømmet sluse! Skyd ventilen for at tømme den.',
         'rise': 'Tidevandet kommer. Op ad trappen!',
+        'piranha': 'Piratfisk! Skyd dem, når de kommer op til overfladen.',
+        'gun': 'Kanonen skyder ikke under vand. Få den op først!',
       },
       'gm': {
         'button': 'Vex trykker på noget... Gør dig klar!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnetskinne! Pilene viser trækket. Kæmp imod, eller kør med.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Kører båndene imod dig? Skyd på den store lampe, så vender de alle sammen!',
+        'riders': 'Skyd på en blå kontakt! Udgangen åbner et øjeblik. Løb rundt med båndet!',
         'bridge': 'Broen er låst. Nedlæg begge maskiner!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Hullet er for bredt at gå. Glid ud over kanten — du flyver over.',
         'wind': 'Vent, til vindstødet lægger sig, og gå så. Eller gem dig bag en søjle.',
+        'gun': 'Tyve skud, så lader den om. Bliv i dækning, og løb, når lamperne bliver grønne!',
       }
     },
     'secret': {

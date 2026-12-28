@@ -42,7 +42,7 @@ import type { EnemyColors } from '../models/enemies'
  *            rooms, perched high, darting away from the crosshair. Each shot
  *            down bursts into bolts; all five (over any number of runs) unlock
  *            a Vex-red visor paint. Five eyes ride the level track.
- *   POD      Vex's ship drops a burning cargo pod through the salvage bay's
+ *   POD      Vex's ship drops a burning cargo pod over the charge room's
  *            wall in the first seconds: a smoke column and a red beacon seen
  *            from the first rooms, and the flame capsule inside it.
  *   PUP      (#223) A scrap pup waits a few steps behind the start pad's door
@@ -1266,7 +1266,7 @@ export class TutorialLife {
       lx = b.x
       lz = b.z
     } else {
-      const sniff = moving ? null : this.sniff()
+      const sniff = moving ? null : this.sniff(dt)
       if (sniff) { lx = sniff[0]; lz = sniff[1] }
       this.tilt += ((sniff ? 1 : 0) - this.tilt) * Math.min(1, dt * 4)
     }
@@ -1319,8 +1319,8 @@ export class TutorialLife {
 
   /** Something worth a yip near the pup: an intact crate, a secret's panel, a
    *  spy cam. Each yipped at once; returns where to look while it sniffs. */
-  private sniff(): [number, number] | null {
-    this.yipT -= 1 / 60
+  private sniff(dt: number): [number, number] | null {
+    this.yipT -= dt
     let target: { key: unknown; x: number; y: number; z: number } | null = null
     for (const c of this.h.crates()) {
       if (c.broken || this.sniffed.has(c) || Math.hypot(c.x - this.pupX, c.z - this.pupZ) > PUP_SNIFF) continue

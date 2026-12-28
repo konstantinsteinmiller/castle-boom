@@ -1,7 +1,9 @@
 import {
-  Color, DataTexture, RedFormat, NearestFilter, MeshToonMaterial, MeshBasicMaterial,
-  ShaderMaterial, BackSide, UniformsLib, UniformsUtils, type Material, type Texture, type Object3D, type Mesh
+  Color, DataTexture, RedFormat, NearestFilter, MeshBasicMaterial,
+  ShaderMaterial, BackSide, UniformsLib, UniformsUtils, type Material, type Texture, type Object3D, type Mesh,
+  type MeshToonMaterial
 } from 'three'
+import { flatToonMaterial, toonMaterial } from './leanToon'
 
 /**
  * ─── The cel-shaded look ─────────────────────────────────────────────────────
@@ -40,7 +42,7 @@ export const toon = (hex: string, opts: { emissive?: string; emissiveIntensity?:
   const key = `${hex}|${opts.emissive ?? ''}|${opts.emissiveIntensity ?? 0}`
   const hit = toonCache.get(key)
   if (hit) return hit
-  const m = new MeshToonMaterial({ color: new Color(hex), gradientMap: toonRamp() })
+  const m = toonMaterial({ color: new Color(hex), gradientMap: toonRamp() })
   if (opts.emissive) {
     m.emissive = new Color(opts.emissive)
     m.emissiveIntensity = opts.emissiveIntensity ?? 1
@@ -53,7 +55,7 @@ let vcToon: MeshToonMaterial | null = null
 /** Shared vertex-coloured toon material (static level geometry). */
 export const toonVC = (): MeshToonMaterial => {
   if (vcToon) return vcToon
-  vcToon = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() })
+  vcToon = toonMaterial({ vertexColors: true, gradientMap: toonRamp() })
   sharedMats.add(vcToon)
   return vcToon
 }
@@ -93,7 +95,7 @@ const vcMapCache = new Map<Texture, MeshToonMaterial>()
 export const toonVCMap = (map: Texture): MeshToonMaterial => {
   const hit = vcMapCache.get(map)
   if (hit) return hit
-  const m = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), map })
+  const m = flatToonMaterial({ vertexColors: true, gradientMap: toonRamp(), map })
   sharedMats.add(m)
   vcMapCache.set(map, m)
   return m
@@ -104,7 +106,7 @@ export const toonVCMap = (map: Texture): MeshToonMaterial => {
  *  enemy of the same kind. Same defines → same GL program, so the cost is a
  *  uniform upload, not a shader compile. */
 export const rigToon = (): MeshToonMaterial =>
-  new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), emissive: new Color(0, 0, 0) })
+  toonMaterial({ vertexColors: true, gradientMap: toonRamp(), emissive: new Color(0, 0, 0) })
 
 /** Unlit vertex-coloured material for glowing parts (eyes, visors, cores). */
 export const rigGlow = (): MeshBasicMaterial =>

@@ -23,8 +23,9 @@ import {
  */
 
 export const RIVAL_COLORS = {
-  armor: '#d9222f',
-  deep: '#8a0f20',
+  // (Crimson leaning to violet: a plain red made him the double of another game's hero)
+  armor: '#b51f69',
+  deep: '#6c0e4b',
   trim: '#f6f4f8',
   gold: '#ffc233',
   hair: '#ffd558',

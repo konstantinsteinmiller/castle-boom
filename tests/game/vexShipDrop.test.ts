@@ -69,6 +69,25 @@ describe('the Blaze yard\'s Shade, dropped by Vex\'s ship', async () => {
     expect(shade.awaitDrop).toBe(false)
   })
 
+  it('comes too when the Guardroid falls as Flux stands in the shut doorway, in no room', () => {
+    const d = map.doors.find(q => q.from === 3 && q.to === 4)!
+    const e2 = { ...shade, offstage: true, awaitDrop: true, hold: true, y: 0, state: 'idle' } as Enemy
+    const b2 = { ...brute, state: 'idle' } as Enemy
+    const f = new VexDrop({ ...host, enemies: [e2, b2] } as never, t)
+    const go = (p: ClimbBody, s: number) => { for (let n = 0; n < s / DT; n++) f.update(DT, n * DT, p, true) }
+    // The passage's cell on the yard's side of the door
+    const spot = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0]].map(([di, dj]) => [d.i + di!, d.j + dj!] as const).find(([i, j]) => map.room[j * map.w + i] === -1 && map.cell[j * map.w + i] !== 0)!
+    expect(spot, 'a cell of no room').toBeTruthy()
+    const door = body((spot[0] + 0.5) * CELL, (spot[1] + 0.5) * CELL)
+    go(body(shade.x + 3, shade.z), 0.5)
+    go(door, 0.5)
+    b2.state = 'dead'
+    go(door, DROP_CROSS * DROP_AT + DROP_FALL + 0.2)
+    expect(e2.offstage).toBe(false)
+    expect(e2.awake).toBe(true)
+    f.dispose()
+  })
+
   it('a resume after the drop puts it straight on its post', () => {
     expect(drop.save()).toBe(1)
     const e2 = { ...shade, offstage: true, awaitDrop: true, hold: true, y: 0, state: 'idle' } as Enemy

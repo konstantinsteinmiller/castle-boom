@@ -20,6 +20,12 @@ export interface Slab {
   maxX: number
   maxZ: number
   active: boolean
+  /** Low (a conveyor, #259): it holds machines back but hides nothing, and
+   *  Flux meets the platform it is (`Nav.plats`) instead. */
+  low?: boolean
+  /** …and round, this wide round its middle (m): machines slide off an open
+   *  cell of the floor instead of standing before its edge (#254). */
+  round?: number
 }
 
 export interface Nav {
@@ -232,7 +238,7 @@ export const moveBody = (nav: Nav, x: number, z: number, feet: number, dx: numbe
 const resolveBody = (nav: Nav, x: number, z: number, r: number, feet: number): void => {
   resolveBodyWalls(nav, x, z, r, feet)
   for (let k = 0; k < SETTLE_PASSES; k++) {
-    resolveExtras(nav, _res[0], _res[1], r)
+    resolveExtras(nav, _res[0], _res[1], r, true)
     resolveBodyWalls(nav, _res[0], _res[1], r, feet)
   }
 }
@@ -560,7 +566,7 @@ const resolveCells = (nav: Nav, x: number, z: number, r: number): void => {
 
 /** The part of the push-out after the cells: pillars, props, closed door
  *  slabs. Shared by `resolveCircle` and `resolveBody`; writes `_res`. */
-const resolveExtras = (nav: Nav, x: number, z: number, r: number): void => {
+const resolveExtras = (nav: Nav, x: number, z: number, r: number, body = false): void => {
   let px = x
   let pz = z
   for (const p of nav.map.pillars) {
@@ -589,7 +595,17 @@ const resolveExtras = (nav: Nav, x: number, z: number, r: number): void => {
     }
   }
   for (const sl of nav.slabs) {
-    if (!sl.active) continue
+    if (!sl.active || (body && sl.low)) continue
+    if (sl.round) {
+      const ox = px - (sl.minX + sl.maxX) / 2
+      const oz = pz - (sl.minZ + sl.maxZ) / 2
+      const d = Math.hypot(ox, oz)
+      if (d >= r + sl.round) continue
+      if (d < 1e-4) { px += r + sl.round; continue }
+      px += (ox / d) * (r + sl.round - d)
+      pz += (oz / d) * (r + sl.round - d)
+      continue
+    }
     const cx = Math.max(sl.minX, Math.min(px, sl.maxX))
     const cz = Math.max(sl.minZ, Math.min(pz, sl.maxZ))
     const ddx = px - cx
@@ -650,12 +666,20 @@ const cornerPostHit = (nav: Nav, i: number, j: number, ax: number, az: number, d
   return false
 }
 
+/** A cover pillar stands this high over its floor (m). */
+export const PILLAR_TOP = 3.4
+
+/** …to a machine at (e.x, e.z), which may be up on a wall or a ceiling, over the pillars' tops. */
+export const seesFoe = (nav: Nav, x: number, z: number, e: { x: number; y: number; z: number }): boolean =>
+  hasLineOfSight(nav, x, z, e.x, e.z, e.y < PILLAR_TOP + 1)
+
 /**
  * Grid line of sight from (ax, az) to (bx, bz). Pillars block too (a
  * segment-vs-circle test), so an enemy behind a pillar cannot shoot through
  * it, and so do the posts on wall corners and doorways (`Nav.posts`).
+ * `pillars` false: it runs higher than they stand.
  */
-export const hasLineOfSight = (nav: Nav, ax: number, az: number, bx: number, bz: number): boolean => {
+export const hasLineOfSight = (nav: Nav, ax: number, az: number, bx: number, bz: number, pillars = true): boolean => {
   // (A round room bulges out all round: only an end behind its wall is out of sight)
   if (nav.map.round && (behindCurve(nav.map, bx, bz) || behindCurve(nav.map, ax, az))) return false
   let i = Math.floor(ax / CELL)
@@ -686,10 +710,10 @@ export const hasLineOfSight = (nav: Nav, ax: number, az: number, bx: number, bz:
     if (isSolidCell(nav, i, j) || cornerPostHit(nav, i, j, ax, az, dx, dz, len2)) return false
   }
   for (const sl of nav.slabs) {
-    if (sl.active && segHitsSlab(ax, az, bx, bz, sl)) return false
+    if (sl.active && !sl.low && segHitsSlab(ax, az, bx, bz, sl)) return false
   }
   // Pillars
-  if (len2 < 1e-6) return true
+  if (len2 < 1e-6 || !pillars) return true
   for (const p of nav.map.pillars) {
     if (p.gone) continue
     const t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / len2))

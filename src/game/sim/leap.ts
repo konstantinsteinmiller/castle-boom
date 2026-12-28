@@ -23,7 +23,7 @@ export interface Leap {
 export const feetY = (e: Enemy): number => (e.floor ?? 0) + e.y
 
 /** Its floor is now `y`; where it stands in the world does not change. */
-const refloor = (e: Enemy, y: number): void => {
+export const refloor = (e: Enemy, y: number): void => {
   const d = y - (e.floor ?? 0)
   e.floor = y
   e.y -= d
@@ -124,7 +124,7 @@ export const levelRun = (w: World, e: Enemy, ax: number, az: number, len: number
 }
 
 /** Something of the terrain stands in the straight line between two points (feet heights `ya`, `yb`, taken 0.9 m over them). */
-export const terrainBetween = (w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean => {
+export const terrainBetween = (w: Pick<World, 'map'>, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean => {
   if (!w.map.terrain) return false
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5))
   for (let k = 1; k < n; k++) {

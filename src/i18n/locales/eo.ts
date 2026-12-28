@@ -43,6 +43,7 @@ export default {
     'parry': 'PARITE!',
     'guardBreak': 'GARDO ROMPITA!',
     'guardCracked': 'Gardo fendita!',
+    'flipped': 'Movado inversigita!',
     'xp': '+{n} SP',
     'lastStand': 'Lasta Rezisto! Sistemoj restartigitaj.',
     'weak': 'MALFORTA!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitĉa Embuskanto',
     'sawGyro': 'Segila Giro',
     'sentinelPrototype': 'Gardista Prototipo',
+    'mirrorShade': 'Via propra Ombro',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Glacia ŝildo! Pafu al la frosta kerno sur ĝia dorso, aŭ rompu la ŝildon per plena ŝargo.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Duone konstruita. Vi faris tion.',
+      'mirror': 'Tiu Ombro lernis batali de vi! Faru pli bone ol kutime!',
     },
     'warn': {
       'boss': 'Kerna Majstro antaŭe.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Glitu for ĝuste antaŭ ol la ruĝa ringo atingas vin!',
       'block': 'Tenu blokon, kiam ĝi pafas. Ĝuste kiam ĝi trafas estas perfekte!',
       'blockMiss': 'Ŝildon supren! Bloku ĝuste ĉe la trafo por resendi ĝin!',
-      'chargeMiss': 'Provu ŝargitan pafon: tenu la kanonan butonon!',
+      'chargeMiss': 'Tenu vian atakbutonon por pli forta atako!',
       'charge': 'Tenu pafon, ĝis la kanono brilas, poste lasu!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Tro profunde! Eliru el la akvo!',
         'valve': 'Inundita kluzo! Pafu la valvon por malplenigi ĝin.',
         'rise': 'La tajdo venas. Supren laŭ la ŝtupoj!',
+        'piranha': 'Piranjoj! Pafu ilin, kiam ili venas al la surfaco.',
+        'gun': 'La kanono ne pafas sub akvo. Unue eligu ĝin!',
       },
       'gm': {
         'button': 'Vex premas ion... Pretiĝu!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magneta relo! La sagoj montras la tiron. Trapuŝu, aŭ veturu kun ĝi.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Ĉu la bendoj kuras kontraŭ vi? Pafu la grandan lampon, kaj ĉiuj turniĝos!',
+        'riders': 'Pafu bluan ŝaltilon! La elirejo malfermiĝas por momento. Kuru laŭ la bendo!',
         'bridge': 'La ponto estas ŝlosita. Detruu ambaŭ maŝinojn!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'La truo estas tro larĝa por iri. Glitu de la rando — vi flugos trans.',
         'wind': 'Atendu, ĝis la ventoblovo kvietiĝas, poste moviĝu. Aŭ kaŝu vin malantaŭ kolono.',
+        'gun': 'Dudek pafoj, poste ĝi reŝargas. Restu ŝirmita kaj kuru, kiam la lampoj iĝas verdaj!',
       }
     },
     'secret': {

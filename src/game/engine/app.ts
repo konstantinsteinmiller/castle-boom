@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderTarget, MeshBasicMaterial } from 'three'
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
 import { sampleOutlineFrame } from './outlineWatch'
+import { logicHz } from './paceWatch'
 import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
 import { setSlicePace, setSliceRoom } from './slicer'
 import { perfFlag } from '@/use/perfVariants'
@@ -14,8 +15,8 @@ const COVER_LEGACY = perfFlag('cover-legacy')
 /**
  * ─── The game loop ───────────────────────────────────────────────────────────
  *
- * ONE requestAnimationFrame for the whole game. Logic runs on a fixed 60 Hz
- * step (deterministic enough for replays and snapshot resumes, and immune to
+ * ONE requestAnimationFrame for the whole game. Logic runs on a fixed step of
+ * 60 Hz (30 on a phone too slow for it; deterministic enough for replays and snapshot resumes, and immune to
  * 120/144 Hz displays speeding the game up); rendering runs every frame and
  * interpolates between the last two logic states.
  *
@@ -34,6 +35,8 @@ export interface GameMode {
    *  frame time (camera look, UI-side animation). */
   render(alpha: number, dt: number): void
   resize?(w: number, h: number): void
+  /** Plays the same at 30 steps a second (`paceWatch.ts`). */
+  readonly slowSteps?: boolean
   /** The loop stops (true: a pause, a modal, an ad, a hidden tab) or runs
    *  again (false). Told before the last frame drawn while stopped. */
   held?(on: boolean): void
@@ -43,8 +46,13 @@ export interface GameMode {
   dispose(): void
 }
 
+/** The step of the logic: 60 a second, or 30 where a weak device was measured
+ *  under 30 fps (`paceWatch.ts`) and the mode can play at it. At most a tenth
+ *  of a second a frame either way (at 60: 5 steps, 83 ms). */
 const STEP = 1 / 60
 const MAX_STEPS = 5
+const SLOW_STEP = 1 / 30
+const SLOW_MAX_STEPS = 3
 
 let ladderReady = false
 
@@ -182,17 +190,20 @@ class GameApp {
     this.acc += dt
     let n = 0
     phaseStart('step')
-    while (this.acc >= STEP && n < MAX_STEPS) {
-      mode.update(STEP, n === 0)
-      this.acc -= STEP
+    const slow = mode.slowSteps === true && logicHz() === 30
+    const step = slow ? SLOW_STEP : STEP
+    const most = slow ? SLOW_MAX_STEPS : MAX_STEPS
+    while (this.acc >= step && n < most) {
+      mode.update(step, n === 0)
+      this.acc -= step
       n++
     }
     phaseEnd('step')
-    if (n === MAX_STEPS) this.acc = 0
+    if (n === most) this.acc = 0
     if (this.covered) { frameEnd(); return }
     phaseStart('draw')
     if (COUNT_DRAWS) getRenderer().info.reset()
-    mode.render(this.acc / STEP, dt)
+    mode.render(this.acc / step, dt)
     if (COUNT_DRAWS) {
       const i = getRenderer().info.render
       const w = window as unknown as Record<string, unknown>

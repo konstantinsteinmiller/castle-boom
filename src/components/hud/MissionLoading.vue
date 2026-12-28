@@ -71,6 +71,9 @@ const label = computed(() => flow.loadingSector ? t(`sector.${flow.loadingSector
   background: linear-gradient(90deg, transparent, rgba(127, 244, 255, 0.35) 35%, rgba(230, 255, 255, 0.75) 50%, rgba(127, 244, 255, 0.35) 65%, transparent)
   animation: beam-pulse 0.9s ease-in-out infinite alternate
   will-change: opacity, transform
+// (Only once a real graphics chip is known: index.html's .s-grid.)
+html:not(.lively) .beam
+  animation-play-state: paused
 .card
   position: relative
   width: min(78vw, 420px)

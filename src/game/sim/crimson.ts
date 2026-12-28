@@ -10,11 +10,12 @@ import { buildRival, easeRival, newRivalPose, poseRival, type RivalPose } from '
 import type { Rig } from '../models/kit'
 import { buildBarrier, type BarrierFx } from '../models/barrier'
 import { makeBlobShadow } from '../fx/markers'
-import { ChargePlasma, Plasma, PlasmaBursts, plasmaLook, type PlasmaKind } from '../fx/plasma'
+import { ChargePlasma, Plasma, PlasmaBursts, foeLook, plasmaLook, type PlasmaKind, type PlasmaLook } from '../fx/plasma'
 import { SHOT_LOOK } from '../fx/chargedShot'
 import { PlasmaLasso, LASSO_COLORS } from '../fx/plasmaLasso'
 import { BREATH_JET, PuffJet } from '../fx/houndFire'
 import { noteHit } from '../models/motion'
+import { pushHud } from '../state/hud'
 
 /**
  * ─── The Crimson, fighting (#236, #237, #238) ───────────────────────────────
@@ -37,6 +38,8 @@ import { noteHit } from '../models/motion'
  *    the machine now, and every hit pays a share of it.
  *  - Machines may turn on him (`prey`): then he reads as "the player" to their
  *    AI. He takes it on his shield or leaps clear; he cannot be hurt.
+ *  - A fireball of the hound's he meets as Flux should: he stands, waits, and
+ *    raises the shield as it is on him. A perfect block: it flies back.
  */
 
 export type CrimsonArm = 'burst' | 'charged' | 'flame' | 'lasso'
@@ -83,6 +86,14 @@ export const LASSO_REACH = 11
 /** How often he picks it. */
 export const LASSO_SHARE = 0.34
 const BOLTS = 8
+/** The shield goes up this long before a fireball is on him (s): a perfect block. */
+export const PARRY_RAISE = 0.24
+/** …and stays up this long after it. */
+const PARRY_HOLD = 0.6
+/** The fireball he sent back: its speed (m/s) and colour, and how long it reels from it (s). */
+const RETURN_SPEED = 21
+const RETURN_COLOR = '#ffd94a'
+const RETURN_REEL = 0.75
 const SPEED: Record<string, number> = { pellet: 27, charge2: 25, charge3: 23 }
 /** His entrance: from this high, in this long (s). */
 const DROP_H = 9
@@ -106,7 +117,7 @@ const smooth = (u: number): number => { const k = clamp01(u); return k * k * (3 
 const TAU = Math.PI * 2
 const wrap = (a: number): number => { let d = a % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d }
 
-interface Bolt { fx: Plasma; kind: PlasmaKind; on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; t: number; foe: Enemy | null; parts: number }
+interface Bolt { fx: Plasma; kind: PlasmaKind; on: boolean; x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; t: number; foe: Enemy | null; parts: number; /** His own shot's look; a fireball sent back has its own. */ look: PlasmaLook; back: boolean }
 interface Hop { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; t: number; dur: number; h: number; flip: boolean }
 
 const _v = new Vector3()
@@ -136,6 +147,10 @@ export class Crimson {
   spar = false
   /** The next one is his last: the lasso, then the biggest shot he has. */
   finish = false
+  /** He stands his ground and waits for a fireball (`crimsonRooms.ts`). */
+  brace = false
+  /** His perfect blocks so far. */
+  parries = 0
   arm: CrimsonArm | null = null
   /** Attacks begun, by kind (tests, and the mix). */
   readonly tally: Record<CrimsonArm, number> = { burst: 0, charged: 0, flame: 0, lasso: 0 }
@@ -186,7 +201,7 @@ export class Crimson {
       fx.dress(plasmaLook('pellet'), SHOT_LOOK.pellet!.r)
       fx.root.visible = false
       this.group.add(fx.root)
-      this.bolts.push({ fx, kind: 'pellet', on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, t: 0, foe: null, parts: 1 })
+      this.bolts.push({ fx, kind: 'pellet', on: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, t: 0, foe: null, parts: 1, look: plasmaLook('pellet'), back: false })
     }
     this.base = this.floorOf(room)
     this.perches = this.findPerches()
@@ -321,16 +336,52 @@ export class Crimson {
     return 'block'
   }
 
+  /** A fireball met at the last moment: gold, and back where it came from. */
+  private parry(s: Shot): void {
+    const e = s.source!
+    this.parries++
+    this.shield.impact('parry')
+    this.guardT = PARRY_HOLD
+    this.drop()
+    this.yaw = Math.atan2(e.x - this.x, e.z - this.z)
+    const x = this.x + Math.sin(this.yaw) * 0.7
+    const y = this.y + 1.2
+    const z = this.z + Math.cos(this.yaw) * 0.7
+    this.w.sfx('parry', this.x, this.z)
+    this.w.fx.flash(x, y, z, RETURN_COLOR, 2, 0.18)
+    this.w.fx.sparks(x, y, z, '#fff2a0', 16, 7, 0.18)
+    pushHud({ t: 'text', x: this.x, y: this.y + 2.5, z: this.z, key: 'combat.parry', color: RETURN_COLOR })
+    const b = this.launch('charge2', x, y, z, e, RETURN_SPEED, 1)
+    b.look = foeLook('reflect', RETURN_COLOR)
+    b.back = true
+    b.fx.dress(b.look, 0.24)
+    if (this.mode === 'stand') this.wait = 0.45
+  }
+
+  /** His shield is up. */
+  get guarding(): boolean {
+    return this.guardT > 0
+  }
+
+  /** A ball of fire is on its way to him. */
+  ballComing(): boolean {
+    return ((this.w.shots ?? []) as Shot[]).some(s => s.active && s.owner === 'enemy' && s.source?.prey === this && s.source.attack === 'fireball')
+  }
+
   /** Hostile shots of a machine that hunts him end on his shield. */
   private catchShots(): void {
     if (!this.here || !this.w.shots) return
     for (const s of this.w.shots as Shot[]) {
       if (!s.active || s.owner !== 'enemy' || s.source?.prey !== this || s.kind === 'shell') continue
-      if (Math.hypot(s.x - this.x, s.z - this.z) > 0.75 || Math.abs(s.y - this.y - 1.1) > 1.3) continue
+      const d = Math.hypot(s.x - this.x, s.z - this.z)
+      const ball = s.source?.challenge?.spec.id === 'steelHound' && !this.air
+      if (ball && d < 0.75 + Math.hypot(s.vx, s.vz) * PARRY_RAISE && !this.arm) this.guardT = Math.max(this.guardT, 0.2)
+      if (d > 0.75 || Math.abs(s.y - this.y - 1.1) > 1.3) continue
       s.active = false
       s.sprite.visible = false
       if (s.core) s.core.visible = false
-      this.struck(s.source, 'shot', s.x - s.vx, s.z - s.vz)
+      if (ball) this.parry(s)
+      else this.struck(s.source, 'shot', s.x - s.vx, s.z - s.vz)
     }
   }
 
@@ -389,6 +440,12 @@ export class Crimson {
     if (this.leaving) { this.mode = 'bow'; this.t = 0; return }
     if (this.arm) return
     this.wait -= dt
+    if (this.brace && foe) {
+      // In its sight, far enough off to see the fireball come; there he waits for it
+      const d = Math.hypot(foe.x - this.x, foe.z - this.z)
+      if (this.guardT <= 0 && this.wait <= 0 && (d < foe.def.radius + 2.4 || !this.canHit(this.x, this.y, this.z, foe))) this.go(foe, false)
+      return
+    }
     const danger = foe ? this.threatened(foe) : false
     if (!foe) return
     if (danger) { this.go(foe, true); return }
@@ -399,6 +456,8 @@ export class Crimson {
     }
     if (this.wait > 0) return
     const clear = this.canHit(this.x, this.y, this.z, foe)
+    // (His last shot missed: another go at it, from another spot)
+    if (this.finish && this.giga) { this.giga = this.lassoed = false; this.go(foe, false); return }
     if (clear && (this.owed >= 1 || this.finish || this.spar) && (this.finish || this.since !== this.at)) this.begin(foe)
     else this.go(foe, false)
   }
@@ -408,7 +467,7 @@ export class Crimson {
 
   /** The machine is about to strike where he stands. */
   private threatened(e: Enemy): boolean {
-    if (e.prey !== this || e.state !== 'tele' || e.teleDur - e.st > 0.34) return false
+    if (this.brace || e.prey !== this || e.state !== 'tele' || e.attack === 'fireball' || e.teleDur - e.st > 0.34) return false
     return e.teleRed || this.rng() < 0.03
   }
 
@@ -493,7 +552,7 @@ export class Crimson {
       h: this.rise(d, q.y - this.y), flip: d > 4 && this.rng() < 0.3
     }
     // Now and then he shoots on the way
-    this.airShots = !this.hop.flip && !dodge && !this.hold && (this.owed >= 1 || this.spar) && d > 4 && !this.cue && this.rng() < 0.4 ? 2 : 0
+    this.airShots = !this.hop.flip && !dodge && !this.brace && !this.hold && (this.owed >= 1 || this.spar) && d > 4 && !this.cue && this.rng() < 0.4 ? 2 : 0
     this.w.sfx('jump', this.x, this.z)
     this.dust(0.7)
   }
@@ -544,7 +603,7 @@ export class Crimson {
     this.dust(1)
     if (!h.h) {
       // Out of the sky: the floor rings
-      this.w.shocks.spawn(this.x, this.y + 0.06, this.z, 2.4, '#ff5a4a', 0.45)
+      this.w.shocks.spawn(this.x, this.y + 0.06, this.z, 2.4, '#e0488f', 0.45)
       this.w.shake(0.18)
       this.w.sfx('stomp', this.x, this.z)
     }
@@ -715,6 +774,18 @@ export class Crimson {
     }
   }
 
+  /** Its own fireball in its face: it reels a moment. */
+  private reel(e: Enemy): void {
+    noteHit(e.mo, e.anim, 1, e.x, e.z, e.yaw, this.x, this.z, false)
+    if (e.leap || e.state === 'dead' || e.state === 'alert' || e.state === 'stun') return
+    this.w.markers.cancelIf(o => o === e)
+    e.ring.visible = false
+    e.state = 'stun'
+    e.st = 0
+    e.stunT = RETURN_REEL
+    e.stunAge = 0
+  }
+
   /** A yank: the machine dragged a hand's width his way. */
   private pull(e: Enemy): void {
     if (e.rooted || e.leap || e.state === 'act') return
@@ -746,10 +817,20 @@ export class Crimson {
   }
 
   private shoot(kind: 'pellet' | 'charge2' | 'charge3', foe: Enemy, parts: number): void {
-    const b = this.bolts.find(q => !q.on) ?? this.bolts[0]!
     this.muzzle(_m)
+    const b = this.launch(kind, _m.x, _m.y, _m.z, foe, SPEED[kind]!, parts)
+    b.fx.dress(b.look, SHOT_LOOK[kind]!.r * (kind === 'pellet' ? 1.15 : 1))
+    this.recoil = kind === 'pellet' ? 0.55 : 1
+    this.bursts.spawn(plasmaLook(kind), _m.x, _m.y, _m.z, kind === 'pellet' ? 0.7 : 0.55, 0.1)
+    this.w.sfx(kind === 'pellet' ? 'shoot' : kind === 'charge2' ? 'chargeShot' : 'chargeShotBig', this.x, this.z)
+    if (kind !== 'pellet') this.w.fx.sparks(_m.x, _m.y, _m.z, kind === 'charge3' ? '#c98bff' : '#8df0ff', 10, 6, 0.16)
+  }
+
+  /** A bolt of his on its way from (x, y, z) to where the machine will be. */
+  private launch(kind: PlasmaKind, x: number, y: number, z: number, foe: Enemy, v: number, parts: number): Bolt {
+    const b = this.bolts.find(q => !q.on) ?? this.bolts[0]!
+    _m.set(x, y, z)
     this.aimAt(foe, _c)
-    const v = SPEED[kind]!
     // Where it will be when the shot is there
     const t = _m.distanceTo(_c) / v
     const lead = foe.state === 'dead' ? 0 : 60 * t
@@ -758,7 +839,8 @@ export class Crimson {
     _d.subVectors(_c, _m).normalize()
     b.on = true
     b.kind = kind
-    b.fx.dress(plasmaLook(kind), SHOT_LOOK[kind]!.r * (kind === 'pellet' ? 1.15 : 1))
+    b.look = plasmaLook(kind)
+    b.back = false
     b.x = b.px = _m.x
     b.y = b.py = _m.y
     b.z = b.pz = _m.z
@@ -768,10 +850,7 @@ export class Crimson {
     b.t = 0
     b.foe = foe
     b.parts = parts
-    this.recoil = kind === 'pellet' ? 0.55 : 1
-    this.bursts.spawn(plasmaLook(kind), _m.x, _m.y, _m.z, kind === 'pellet' ? 0.7 : 0.55, 0.1)
-    this.w.sfx(kind === 'pellet' ? 'shoot' : kind === 'charge2' ? 'chargeShot' : 'chargeShotBig', this.x, this.z)
-    if (kind !== 'pellet') this.w.fx.sparks(_m.x, _m.y, _m.z, kind === 'charge3' ? '#c98bff' : '#8df0ff', 10, 6, 0.16)
+    return b
   }
 
   private flyBolts(dt: number): void {
@@ -797,15 +876,16 @@ export class Crimson {
         const hz = b.pz + _d.z * u
         if ((hx - _c.x) ** 2 + (hy - _c.y) ** 2 + (hz - _c.z) ** 2 < r * r) {
           b.on = false
-          this.bursts.spawn(plasmaLook(b.kind), hx, hy, hz, b.kind === 'pellet' ? 1 : 1.1)
-          this.pay(e, b.parts, _c.x, _c.y, _c.z, b.kind === 'pellet' ? '#ffd94a' : b.kind === 'charge2' ? '#5fe0ff' : '#b46cff', b.kind !== 'pellet')
+          this.bursts.spawn(b.look, hx, hy, hz, b.kind === 'pellet' ? 1 : 1.1)
+          if (b.back) this.reel(e)
+          this.pay(e, b.parts, _c.x, _c.y, _c.z, b.kind === 'pellet' || b.back ? '#ffd94a' : b.kind === 'charge2' ? '#5fe0ff' : '#b46cff', b.kind !== 'pellet')
           if (b.kind !== 'pellet') this.w.shake(b.kind === 'charge3' ? 0.35 : 0.12)
           continue
         }
       }
       if (b.t > 1.4 || isSolidAt(this.w.nav, b.x, b.z) || b.y < groundAt(this.w.map, b.x, b.z)) {
         b.on = false
-        if (b.t <= 1.4) this.bursts.spawn(plasmaLook(b.kind), b.px, b.py, b.pz, 0.6, 0.5, true)
+        if (b.t <= 1.4) this.bursts.spawn(b.look, b.px, b.py, b.pz, 0.6, 0.5, true)
       }
     }
   }

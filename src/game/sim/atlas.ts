@@ -68,7 +68,7 @@ export type AtlasLine =
   /** The story's own warnings, hints, machine scans and sector beam-ins
    *  (`story-arc.md` §7–8): the first-time and the specific variants of the
    *  lines above. One line per event, never both. */
-  | `warn.${string}` | `scan.${string}` | `sector.${string}` | 'boss.signalFirst' | 'fortress.bays'
+  | `warn.${string}` | `scan.${string}` | `sector.${string}` | 'boss.signalFirst' | 'fortress.bays' | 'fortress.mirror'
 
 /** The relays to light before Vex's shield falls (the Core Masters, the
  *  Scrapper's included): one progress line each (`arc.1` … `arc.10`). */

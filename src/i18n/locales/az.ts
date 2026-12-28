@@ -43,6 +43,7 @@ export default {
     'parry': 'DƏF EDİLDİ!',
     'guardBreak': 'MÜDAFİƏ QIRILDI!',
     'guardCracked': 'Müdafiə çatladı!',
+    'flipped': 'Hərəkət tərsinə döndü!',
     'xp': '+{n} TƏ',
     'lastStand': 'Son Müqavimət! Sistemlər yenidən başladıldı.',
     'weak': 'ZƏİF!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Qliç Ovçusu',
     'sawGyro': 'Mişar Firfırası',
     'sentinelPrototype': 'Keşikçi Prototipi',
+    'mirrorShade': 'Öz Kölgən',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Buz qalxanı! Kürəyindəki şaxta nüvəsinə atəş aç və ya qalxanı tam yüklü atəşlə sındır.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Yarımçıq qalıb. Bu, sənin işindir.',
+      'mirror': 'Bu Kölgə döyüşməyi səndən öyrənib! Həmişəkindən yaxşı döyüş!',
     },
     'warn': {
       'boss': 'Qarşıda Nüvə Ustası.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Qırmızı halqa sənə çatmamış sürüşüb qaç!',
       'block': 'O atəş açanda bloku basılı saxla. Düz dəyən anda — mükəmməldir!',
       'blockMiss': 'Qalxanı qaldır! Dəyən anda blokla, geri qayıtsın!',
-      'chargeMiss': 'Top düyməsini basılı saxlayaraq yüklü atəş et!',
+      'chargeMiss': 'Daha güclü hücum üçün hücum düyməsini basılı saxla!',
       'charge': 'Top parlayana qədər atəşi basılı saxla, sonra burax!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Çox dərindir! Sudan çıx!',
         'valve': 'Su basmış şlüz! Boşaltmaq üçün ventili vur.',
         'rise': 'Su qalxır. Pilləkənlə yuxarı!',
+        'piranha': 'Piranyalar! Səthə çıxanda onları vur.',
+        'gun': 'Top su altında atmır. Əvvəlcə onu sudan çıxar!',
       },
       'gm': {
         'button': 'Vex nəyisə basır... Hazırlaş!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Maqnit relsi! Oxlar cazibəni göstərir. Ya irəli itələ, ya da axınla get.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Lentlər sənə qarşı gedir? Böyük lampaya atəş aç, hamısı geri dönsün!',
+        'riders': 'Mavi açara atəş aç! Çıxış bir anlığa açılır. Lentin istiqamətində qaç!',
         'bridge': 'Körpü bağlıdır. Hər iki maşını məhv et!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Boşluq yeriyib keçmək üçün çox genişdir. Kənardan sürüş — uçub keçəcəksən.',
         'wind': 'Külək sakitləşənə qədər gözlə, sonra tərpən. Ya da sütunun arxasında gizlən.',
+        'gun': 'İyirmi atəş, sonra yenidən doldurur. Sığınacaqda qal, lampalar yaşıl olanda qaç!',
       }
     },
     'secret': {

@@ -19,16 +19,19 @@ import { placeClimbs } from '../climbFeature'
  *                    three steps up out of the tide
  *   4 Buoys          two bobbing buoys lift him a storey at a time
  *   5 The lock       a flooded chamber; shoot the valve to drain it
- *   6 Channel        islands over one-cell gaps of open water
+ *   6 Channel        two ferries on the clock, over water too wide to leap
  *   7 Canal          wading against a current
  *   8 Puffer pool    a fight round a pool, mines drifting over it
- *   9 Weapon jetty   islands; a side leap to the borrowed weapon
+ *   9 Weapon jetty   a third ferry; a side leap to the borrowed weapon
  *  10 Spillway       terraces down, the water running with him
  *  11 Pump room      a secret alcove behind its south wall
  *  12 Approach       steps down to the boss shutter
  *  13 Arena          the Tide Master, floor at y = 0; once the shutter is
  *                    down a shallow tide rises and falls (it slows only
  *                    Flux), and drains when he is beaten
+ *
+ * Mechanical piranhas hunt in most of it (`sim/stages/piranhas.ts`), two in
+ * the Shallows to meet them; only at the surface can they be shot.
  *
  * Every leap gap is one cell between equal floors, each with its `link`.
  * Deterministic from the seed: the hand, the tide's rhythm and the buoys'
@@ -42,6 +45,8 @@ const QUAY_Y = 4
 const STOREY = 3
 /** The spillway's channels: one step deep (m), walked out of. */
 const CHANNEL_DEEP = 0.5
+/** Open water stands this far under the islands and the ferries' decks (m). */
+const RAFT_UP = 1.4
 
 export const generateTidewaterLocks = (seed: number): MapData => {
   const rng = mulberry32(seed ^ 0x71de5)
@@ -78,7 +83,7 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   // knee-deep through it, up the ledge at the far end to the dry exit.
   b.addRoom(9, 1, 12, 4, 'combat', 'water', QUAY_Y)
   const shallows = b.pool(11, 1, 19, 4, QUAY_Y, 'e')
-  water({ i0: 11, j0: 1, i1: 19, j1: 4, lo: shallows, hi: shallows })
+  water({ i0: 11, j0: 1, i1: 19, j1: 4, lo: shallows, hi: shallows, fish: 2 })
   b.rewards.push({ x: cellCenter(17), z: cellCenter(4), y: QUAY_Y - POOL_DEEP, room: 1, kind: 'bolts' })
   b.checkpoint(9, 2, YAW_PX, cells(9, 1, 10, 4))
   b.foe('flyer', 16, 2, YAW_NX, [9, 1, 20, 4], [QUAY_Y, QUAY_Y + 1], 'puffer')
@@ -96,7 +101,7 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   for (let j = 1; j <= 6; j++) b.stair(29, j, Ramp.PX, QUAY_Y + 2, 2)
   b.level(30, 1, 32, 6, QUAY_Y + 4)
   const tide = 9 + rng() * 2
-  water({ i0: 23, j0: 1, i1: 32, j1: 6, lo: QUAY_Y - 0.3, hi: QUAY_Y + 2.2, period: tide, phase: rng() * tide, flood: true })
+  water({ i0: 23, j0: 1, i1: 32, j1: 6, lo: QUAY_Y - 0.3, hi: QUAY_Y + 2.2, period: tide, phase: rng() * tide, flood: true, fish: 4 })
   b.checkpoint(23, 2, YAW_PX, cells(23, 1, 24, 2))
   b.checkpoint(31, 3, YAW_PZ, cells(30, 3, 32, 6))
   b.foe('flyer', 25, 4, YAW_NX, [23, 1, 32, 6], [QUAY_Y, QUAY_Y + 4], 'puffer')
@@ -138,11 +143,12 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   for (let j = 13; j <= 17; j++) b.stair(24, j, Ramp.PX, TOP - STOREY, STOREY)
   b.level(19, 13, 23, 17, TOP - STOREY)
   for (let j = 13; j <= 17; j++) b.stair(18, j, Ramp.NX, TOP - STOREY, STOREY)
-  water({ i0: 18, j0: 13, i1: 24, j1: 17, lo: TOP - STOREY - 0.2, hi: TOP - POOL_FREEBOARD, valve: { i: 25, j: 13, side: 'n' } })
+  water({ i0: 18, j0: 13, i1: 24, j1: 17, lo: TOP - STOREY - 0.2, hi: TOP - POOL_FREEBOARD, valve: { i: 25, j: 13, side: 'n' }, fish: 5 })
   b.rewards.push({ x: cellCenter(21), z: cellCenter(17), y: TOP - STOREY, room: 4, kind: 'we' })
   b.checkpoint(26, 15, YAW_NX, cells(25, 14, 26, 17))
   b.checkpoint(17, 15, YAW_NX, cells(17, 13, 17, 17))
-  b.foe('flyer', 21, 15, YAW_NX, [17, 13, 26, 17], [TOP - STOREY, TOP + 1], 'puffer')
+  // (Over the water, full or drained: under it no shot would reach it)
+  b.foe('flyer', 21, 15, YAW_NX, [17, 13, 26, 17], [TOP - 1, TOP + 1], 'puffer')
   // The ground post (the stage's crate golem, `climbSpawn`) waits on the
   // wide entry ledge: on the one-cell exit ledge it stood in the only way
   // out at the top of the stair.
@@ -150,20 +156,25 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   b.corridor(16, 15, -1, 0, 2, TOP)
 
   // ── 6 Channel ─────────────────────────────────────────────────────────────
+  // Three cells of water, a pier, three more: too wide to leap. Two ferries
+  // swim across on the clock, the second out of step with the first.
   b.addRoom(1, 12, 14, 6, 'combat', 'islands', TOP)
   b.pits(1, 12, 14, 17)
   island(13, 12, 14, 17, TOP)
-  island(10, 12, 11, 17, TOP)
-  island(6, 12, 8, 17, TOP)
+  island(8, 12, 9, 17, TOP)
   island(1, 12, 4, 17, TOP)
-  leaps(13, 0, -1, 0, [13, 14, 15, 16])
-  leaps(10, 0, -1, 0, [13, 14, 15, 16])
-  leaps(6, 0, -1, 0, [13, 14, 15, 16])
-  water({ i0: 1, j0: 12, i1: 14, j1: 17, lo: TOP - 1.4, hi: TOP - 1.4 })
+  const ferry = 2.6 + rng() * 0.5
+  const dwell = 1.5
+  const off = rng() * (ferry + dwell) * 2
+  const raft = RAFT_UP
+  lift({ kind: 'h', ax: cellCenter(12), ay: TOP, az: cellCenter(14), bx: cellCenter(10), by: TOP, bz: cellCenter(14), travel: ferry, wait: dwell, phase: off, room: 5, raft })
+  lift({ kind: 'h', ax: cellCenter(7), ay: TOP, az: cellCenter(15), bx: cellCenter(5), by: TOP, bz: cellCenter(15), travel: ferry, wait: dwell, phase: off + ferry + dwell * 0.5, room: 5, raft })
+  water({ i0: 1, j0: 12, i1: 14, j1: 17, lo: TOP - RAFT_UP, hi: TOP - RAFT_UP, fish: 5 })
+  b.checkpoint(9, 14, YAW_NX, cells(8, 13, 9, 16))
   b.checkpoint(13, 14, YAW_NX, cells(13, 13, 14, 16))
   b.checkpoint(3, 15, YAW_PZ, cells(1, 13, 4, 16))
   b.foe('flyer', 9, 14, YAW_NX, [1, 12, 14, 17], [TOP, TOP + 2], 'puffer')
-  b.foe('flyer', 7, 16, YAW_NX, [1, 12, 14, 17], [TOP, TOP + 2])
+  b.foe('flyer', 3, 13, YAW_PX, [1, 12, 14, 17], [TOP, TOP + 2])
   b.corridor(2, 18, 0, 1, 2, TOP)
 
   // ── 7 Canal ───────────────────────────────────────────────────────────────
@@ -171,7 +182,7 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   // west against him: off the landing, through, up the ledge at the far end.
   b.addRoom(1, 20, 10, 4, 'combat', 'conveyor', TOP)
   const canal = b.pool(4, 20, 9, 23, TOP, 'e')
-  water({ i0: 4, j0: 20, i1: 9, j1: 23, lo: canal, hi: canal, dx: -1, dz: 0, strength: 2.0 })
+  water({ i0: 4, j0: 20, i1: 9, j1: 23, lo: canal, hi: canal, dx: -1, dz: 0, strength: 2.0, fish: 3 })
   b.checkpoint(2, 21, YAW_PX, cells(1, 20, 3, 21))
   // A Bulwark Droid for the canal's wall cannon (owner, 2026-12-21).
   b.foe('ground', 9, 21, YAW_NX, [1, 20, 10, 23], undefined, 'bulwark')
@@ -182,7 +193,7 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   // The pool is let into the hall's floor, a ledge on its east side.
   b.addRoom(13, 20, 8, 6, 'combat', 'hall', TOP)
   const puffers = b.pool(15, 21, 18, 24, TOP, 'e')
-  water({ i0: 15, j0: 21, i1: 18, j1: 24, lo: puffers, hi: puffers })
+  water({ i0: 15, j0: 21, i1: 18, j1: 24, lo: puffers, hi: puffers, fish: 3 })
   b.chest(13, 25, YAW_PZ)
   b.checkpoint(14, 22, YAW_PX, cells(13, 21, 14, 23))
   b.foe('flyer', 16, 22, YAW_NX, [13, 20, 20, 25], [TOP, TOP + 1.5], 'puffer')
@@ -194,14 +205,14 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   // ── 9 Weapon jetty ────────────────────────────────────────────────────────
   b.addRoom(23, 19, 7, 6, 'combat', 'islands', TOP)
   b.pits(23, 19, 29, 24)
-  island(23, 20, 25, 24, TOP)
+  island(23, 20, 23, 24, TOP)
   island(27, 22, 29, 24, TOP)
   island(27, 19, 29, 20, TOP)
-  leaps(25, 0, 1, 0, [22, 23, 24])
+  lift({ kind: 'h', ax: cellCenter(24), ay: TOP, az: cellCenter(23), bx: cellCenter(26), by: TOP, bz: cellCenter(23), travel: ferry, wait: dwell, phase: rng() * (ferry + dwell) * 2, room: 8, raft })
   leaps(0, 22, 0, -1, [27, 28, 29], true)
-  water({ i0: 23, j0: 19, i1: 29, j1: 24, lo: TOP - 1.4, hi: TOP - 1.4 })
+  water({ i0: 23, j0: 19, i1: 29, j1: 24, lo: TOP - RAFT_UP, hi: TOP - RAFT_UP, fish: 4 })
   b.rewards.push({ x: cellCenter(29), z: cellCenter(19), y: TOP, room: 8, kind: 'weapon' })
-  b.checkpoint(24, 22, YAW_PX, cells(23, 21, 25, 23))
+  b.checkpoint(23, 22, YAW_PX, cells(23, 21, 23, 24))
   b.checkpoint(28, 23, YAW_PZ, cells(27, 23, 29, 24))
   b.foe('flyer', 28, 20, YAW_PZ, [23, 19, 29, 24], [TOP, TOP + 2], 'puffer')
   b.corridor(28, 25, 0, 1, 2, TOP)
@@ -256,7 +267,8 @@ export const generateTidewaterLocks = (seed: number): MapData => {
   const arena = b.addRoom(1, 37, 7, 7, 'boss', 'arena', 0)
   const at = 8 + rng() * 1.5
   const tide0 = { lo: -0.3, hi: 0.75, period: at, phase: rng() * at, flood: true }
-  water({ i0: 1, j0: 37, i1: 7, j1: 43, ...tide0 })
+  // A few piranhas come in with it, tame ones: his flood slows Flux enough.
+  water({ i0: 1, j0: 37, i1: 7, j1: 43, ...tide0, fish: 3, tame: true })
 
   // The beam-in room: south of the quay, its door into it.
   b.beamRoom(3, 7, 4, 3, 5, 6, 0, -1, 1)

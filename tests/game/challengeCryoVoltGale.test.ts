@@ -84,7 +84,7 @@ const fightUnseeded = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orb
     player: { x: cx + 3, z: cz, yaw: 0, pitch: 0 },
     combat: {}, enemies: [e],
     fx: { emit: stub, sparks: stub, orbBurst: stub, flash: stub, riseRing: stub },
-    markers: { spawn: () => floor.push(t), lane: () => floor.push(t), aim: () => floor.push(t), keep: () => {}, release: () => {} },
+    markers: { spawn: () => floor.push(t), lane: () => floor.push(t), aim: () => floor.push(t), keep: () => {}, release: () => {}, cancelIf: () => {} },
     shocks: { spawn: stub, spawnLinear: stub },
     hitPlayer: (_s: Enemy | null, _d: number, h: { blockable: boolean }) => {
       hits.push({ t, state: e.state, attack: e.attack, blockable: h.blockable })
@@ -110,6 +110,8 @@ const fightUnseeded = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orb
     w.player.z = cz + Math.sin(t * speed) * orbit
     const was = e.state
     updateMiniBoss(w, e, dt)
+    // (Up on its walls the Arc Spider only comes down once it is shot enough)
+    if ((e.challenge!.mem as Partial<SpiderMem>).hang?.at === 'rest') e.hp = Math.max(1, e.hp - e.maxHp * 0.002)
     o.each?.(e, w, t)
     if (e.state === 'engage' && (o.hurt ?? 1) < 1 && e.hp === e.maxHp) e.hp = Math.round(e.maxHp * o.hurt!)
     if (was === 'tele') teleFor += dt
@@ -119,8 +121,8 @@ const fightUnseeded = (spec: MiniBossSpec, secs: number, o: { hurt?: number; orb
     }
     if (e.state !== 'tele') teleFor = 0
     // A cone drawn on the floor counts as a floor telegraph from its first frame.
-    const cone = (e.challenge!.mem as { cone?: Mesh | null }).cone
-    const on = !!cone?.visible
+    const mem = e.challenge!.mem as { cone?: Mesh | null; frost?: { mark: { mesh: Mesh } | null } }
+    const on = !!mem.cone?.visible || !!mem.frost?.mark?.mesh.visible
     if (on && !coneOn) floor.push(t)
     coneOn = on
   }
@@ -349,7 +351,7 @@ describe('the Arc Spider', () => {
     // It falls: its webs go with it, its pylons sink, nothing is left hanging
     const m = r.e.challenge!.mem as SpiderMem
     r.e.state = 'dead'
-    const w = { player: { x: 99, z: 99 }, fx: { orbBurst: () => {}, emit: () => {}, sparks: () => {} }, shake: () => {}, sfx: () => {} } as unknown as World
+    const w = { player: { x: 99, z: 99 }, fx: { orbBurst: () => {}, emit: () => {}, sparks: () => {} }, shocks: { spawn: () => {} }, shake: () => {}, sfx: () => {} } as unknown as World
     ARC_SPIDER.behaviour.clear!(w, r.e, m)
     for (let k = 0; k < 150; k++) {
       r.e.deathT = k / 60

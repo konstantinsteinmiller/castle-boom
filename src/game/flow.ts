@@ -2,7 +2,7 @@ import * as playtest from './playtestLog'
 import { reactive, watch } from 'vue'
 import { app } from './engine/app'
 import type { Quest } from './data/quests'
-import { rollJob, storyQuest, tutorialQuest, tutorialReplayQuest, climbJob, climbSectors } from './data/quests'
+import { rollJob, storyQuest, questMap, tutorialQuest, tutorialReplayQuest, climbJob, climbSectors } from './data/quests'
 import { SECTORS, SECTOR_BY_ID } from './data/regions'
 import { rollItem, type Item } from './data/items'
 import { WEAPONS, type WeaponId } from './data/weapons'
@@ -278,9 +278,12 @@ export const bootTarget = (introOn: boolean = INTRO_ENABLED): BootTarget => {
   const snap = readSnapshot()
   // A tutorial left before the guided walkthrough existed has no walkthrough
   // progress to resume (and another map): it starts over. Its XP and bolts
-  // were banked live.
-  const stale = snap?.quest.template === 'tutorial' && !snap.walk
+  // were banked live. The same for one from before the map last moved.
+  const tutorial = snap?.quest.template === 'tutorial'
+  const stale = !!snap && ((tutorial && !snap.walk) || (snap.map ?? 0) !== questMap(snap.quest))
   if (snap && !snap.done && !stale) return { kind: 'mission', quest: snap.quest, snapshot: snap }
+  // A stage whose map moved since: the same mission, from its landing.
+  if (snap && !snap.done && !tutorial) return { kind: 'mission', quest: snap.quest, snapshot: null }
   if (!profile.world.tutorialDone) {
     // A first-timer sees the intro once; the tutorial builds behind it. The
     // save is hydrated before the scene boots (main.ts awaits it), so a

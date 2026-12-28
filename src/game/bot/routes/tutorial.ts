@@ -5,6 +5,7 @@ import { hud } from '../../state/hud'
 import { CELL, cellCenter } from '../../world/levelGen'
 import { floorAt } from '../../world/nav'
 import { roomAt } from '../../sim/lessons'
+import { RIDERS, type BeltFeature } from '../../sim/stages/belts'
 
 /**
  * ─── Wake-Up Call: the tutorial, then the Scrapper ───────────────────────────
@@ -47,6 +48,79 @@ function* crossCliff(c: Ctx): Task {
   c.stop()
 }
 
+/**
+ * The belt hall (#255): the lamp turned so the lane in carries it, onto the
+ * ring and round by the side it runs down, the lamp turned again, on to the
+ * loop, a blue switch shot, round with the belt and out by the lane out.
+ */
+function* crossBelts(c: Ctx): Task {
+  const m = c.m
+  const h = m.map.terrain?.belts?.[0]
+  if (!h || roomAt(m.map, c.p.x, c.p.z) !== h.room || c.p.z > h.lanes[2]!.j1 * CELL + CELL) return
+  const belts = (m.climb as unknown as { features: object[] }).features.find((x): x is BeltFeature => 'wayOf' in x)!
+  const lx = (h.ring.i0 + h.ring.i1 + 1) / 2 * CELL
+  const lz = (h.ring.j0 + h.ring.j1 + 1) / 2 * CELL
+  const lampY = belts.lampY()
+  const turned = function* (way: 1 | -1): Task {
+    for (let n = 0; n < 12 && belts.wayOf() !== way; n++) {
+      c.stop()
+      c.face(lx, lz, lampY)
+      yield* c.wait(0.25)
+      m.input.firePressed = true
+      yield* c.wait(0.5)
+    }
+  }
+  const walk = function* (x: number, z: number, done: () => boolean): Task {
+    for (let n = 0; n < 900 && !done(); n++) {
+      c.p.yaw = Math.atan2(-(x - c.p.x), -(z - c.p.z))
+      c.steer(x, z)
+      yield
+    }
+    c.stop()
+  }
+  const [a, b, o] = h.lanes as [typeof h.lanes[0], typeof h.lanes[0], typeof h.lanes[0]]
+  const loop = h.loop!
+  if (c.p.z < h.ring.j0 * CELL) {
+    c.log('belts: in')
+    yield* walk(lx, (a.j0 - 0.5) * CELL, () => Math.hypot(lx - c.p.x, (a.j0 - 0.5) * CELL - c.p.z) < 0.5)
+    yield* turned(a.start as 1 | -1)
+    yield* walk(lx, (h.ring.j0 + 0.6) * CELL, () => c.p.z > (h.ring.j0 + 0.4) * CELL)
+  }
+  if (c.p.z < b.j0 * CELL) {
+    c.log('belts: round')
+    // The side the ring runs down
+    const ex = cellCenter(belts.wayOf() > 0 ? h.ring.i1 : h.ring.i0)
+    yield* walk(ex, cellCenter(h.ring.j0), () => Math.abs(c.p.x - ex) < 0.8)
+    yield* walk(ex, cellCenter(h.ring.j1), () => c.p.z > cellCenter(h.ring.j1) - 0.8)
+    yield* walk(lx, cellCenter(h.ring.j1), () => Math.abs(c.p.x - lx) < 1.5)
+    yield* turned(b.start as 1 | -1)
+    yield* walk(lx, cellCenter(h.ring.j1), () => Math.abs(c.p.x - lx) < 0.6)
+  }
+  if (c.p.z < loop.j0 * CELL) yield* walk(lx, cellCenter(loop.j0), () => c.p.z > (loop.j0 + 0.4) * CELL)
+  for (let n = 0; n < 8 && c.p.z < o.j0 * CELL; n++) {
+    c.log('belts: the blue switch')
+    for (let k = 0; k < 12 && belts.openFor() < 4; k++) {
+      c.stop()
+      // The nearest of them, a little ahead of where it rides
+      const at = Array.from({ length: RIDERS }, (_, q) => belts.riderAt(q)).reduce((p, q) => (Math.hypot(q.x - c.p.x, q.z - c.p.z) < Math.hypot(p.x - c.p.x, p.z - c.p.z) ? q : p))
+      c.face(at.x, at.z, at.y)
+      yield* c.wait(0.12)
+      m.input.firePressed = true
+      yield* c.wait(0.35)
+    }
+    // Round by the side that runs his way (unless he is round already)
+    const ex = cellCenter(loop.i1)
+    if (c.p.z < cellCenter(loop.j1) - 0.8) {
+      yield* walk(ex, cellCenter(loop.j0), () => Math.abs(c.p.x - ex) < 0.8 || c.p.z > cellCenter(loop.j0) + 1)
+      yield* walk(ex, cellCenter(loop.j1), () => c.p.z > cellCenter(loop.j1) - 0.8)
+    }
+    yield* walk(lx, cellCenter(loop.j1), () => Math.abs(c.p.x - lx) < 1.5)
+    if (belts.openFor() > 0.8) yield* walk(lx, (o.j1 + 1.5) * CELL, () => c.p.z > o.j0 * CELL || belts.openFor() <= 0)
+  }
+  c.log('belts: out')
+  yield* walk(lx, (o.j1 + 1.5) * CELL, () => c.p.z > (o.j1 + 1.2) * CELL)
+}
+
 export function* tutorialRoute(c: Ctx): Task {
   const m = c.m
   let said = ''
@@ -56,6 +130,7 @@ export function* tutorialRoute(c: Ctx): Task {
     if (m.boss && m.boss.state === 'dead') { yield* afterBoss(c); return }
     if (m.boss && m.bossStarted) { yield* fightBoss(c); continue }
     yield* crossCliff(c)
+    yield* crossBelts(c)
     const walk = m.walk
     const g = walk?.goal() ?? null
     if (!g) {

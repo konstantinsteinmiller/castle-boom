@@ -1,5 +1,5 @@
 import { Color, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
-import { rbox, rcyl, torus, xform, paint, merge } from '../kit'
+import { rbox, rcone, rcyl, torus, xform, paint, merge } from '../kit'
 import { toonVC, outlineMat } from '../toon'
 
 /**
@@ -9,9 +9,10 @@ import { toonVC, outlineMat } from '../toon'
  * player, so they look like one: a bolted housing, a dark dish, and round it
  * the three arcs that mean "here" in every mark of the game
  * (`fx/floorTell.ts`), lit in the colour of what it does now. The sign in the
- * dish says which kind it is: `power` for a switch, `magnet` for a rail's pull.
+ * dish says which kind it is: `power` for a switch, `magnet` for a rail's pull,
+ * `turn` (two arrows chasing each other) for belts it turns round.
  */
-export type TargetSign = 'power' | 'magnet'
+export type TargetSign = 'power' | 'magnet' | 'turn'
 
 const HOUSING = '#6b7389'
 const DISH = '#191c2b'
@@ -40,6 +41,15 @@ const geoOf = (sign: TargetSign): { body: BufferGeometry; lit: BufferGeometry } 
     // A power sign: a ring open at the top, a bar through the gap
     lit.push(xform(arc(0.17, 0.034, Math.PI / 2 + 0.62, TAU - 1.24, 18), [0, -0.02, 0.165]))
     lit.push(xform(rbox(0.066, 0.21, 0.066, 0.4, 8, 6), [0, 0.13, 0.17]))
+  } else if (sign === 'turn') {
+    for (const k of [0, 1]) {
+      const from = k * Math.PI + 0.62
+      const len = Math.PI - 1.05
+      lit.push(xform(arc(0.19, 0.036, from, len, 12), [0, 0, 0.165]))
+      // The head at the arc's end, along its way round
+      const a = from + len + 0.16
+      lit.push(xform(rcone(0.1, 0.004, 0.17, 0.006, 8), [Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0.165], [0, 0, a]))
+    }
   } else {
     // A horseshoe: one leg red, one blue, pale tips
     const z = 0.18

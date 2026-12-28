@@ -84,14 +84,15 @@ describe('the first mission\'s XP', () => {
     m.dispose()
   }, 60000)
 
-  it('all shot on the way: level 2 in the round hall, 3 by the Drone room, a little short of 4 at the Scrapper, whose fall gives it', async () => {
+  it('all shot on the way: level 2 in the round hall, 3 by the Stomper yard, a little short of 4 at the Scrapper, whose fall gives it', async () => {
     const m = await start()
     const at: number[] = []
     let all = 0
     m.walk.plan.path.forEach((r, k) => {
-      for (const e of room(m, r)) kill(m, e)
+      // (Not the belt hall's deck, #255: off the way.)
+      for (const e of room(m, r)) if (!e.aloft) kill(m, e)
       if (k === 1) profileGain(EASY_XP)
-      if (k === 5) late(m, 'bulwark')
+      if (k === 6) late(m, 'bulwark')
       if (k === 9) late(m, 'heli', true)
       at.push(profile.level)
     })
@@ -102,7 +103,10 @@ describe('the first mission\'s XP', () => {
     expect(at[11]).toBe(3)
     expect(profile.hero.xp).toBeGreaterThan(xpToNext(3) * 0.75)
     expect(Math.abs(all - STAGE_XP.scrapyard)).toBeLessThan(35)
-    // The five spy cams and the Perfect Block room too: still level 3
+    // The five spy cams, the belt hall's deck and the Perfect Block room too: still level 3
+    const deck = m.enemies.filter(e => e.aloft)
+    expect(deck).toHaveLength(3)
+    for (const e of deck) expect(kill(m, e), e.kind).toBeGreaterThan(0)
     profileGain(EASY_XP * 5)
     for (const e of room(m, m.map.blockRoom.room)) kill(m, e)
     expect(profile.level).toBe(3)

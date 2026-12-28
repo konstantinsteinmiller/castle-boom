@@ -288,13 +288,13 @@ describe('buildCsp', () => {
   })
 
   describe('directive ordering and shape', () => {
-    it('emits all 8 standard directives separated by "; "', () => {
+    it('emits all 9 standard directives separated by "; "', () => {
       const csp = buildCsp(baseEnv())
       for (const dir of ['default-src', 'script-src', 'style-src', 'img-src', 'connect-src', 'frame-src', 'media-src', 'font-src']) {
         expect(csp).toContain(dir)
       }
       // Should be separated by "; " (semicolon + space) per CSP convention.
-      expect(csp.split('; ').length).toBe(8)
+      expect(csp.split('; ').length).toBe(9)
     })
 
     it('every directive starts with "self"', () => {

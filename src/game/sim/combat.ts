@@ -9,10 +9,10 @@ import { glowTexture } from '../world/textures'
 import { Ricochets } from '../fx/ricochets'
 import { SHOT_LOOK } from '../fx/chargedShot'
 import { Plasma, PlasmaBursts, foeLook, plasmaLook, type PlasmaLook } from '../fx/plasma'
-import { hasLineOfSight, floorAt, type Nav } from '../world/nav'
-import { WALL_H, CELL } from '../world/levelGen'
+import { hasLineOfSight, floorAt, groundAt, seesFoe, PILLAR_TOP, type Nav } from '../world/nav'
+import { WALL_H, CELL, roofAt, roofOfRoom } from '../world/levelGen'
 import { parryWindow, wake, golemShielded, wakeGolem, ROCK_G, tryStun, smashLamp, shove, CHAMPION_HP, scraplingHit, bulwarkParries, BULWARK_PARRY_ANIM, BULWARK_RETURN_SPEED, BULWARK_RETURN_CHARGED } from './enemies'
-import { FIRE_ON_ICE, iceGuarded } from './iceGolem'
+import { FIRE_ON_ICE, freezeProof, iceGuarded } from './iceGolem'
 import { Rubble } from '../fx/rubble'
 import { hitBossShield } from '../fx/bossShield'
 import { elementWave } from '../fx/groundWave'
@@ -112,6 +112,9 @@ export interface CombatHost extends World {
   lureSky?(s: Shot): void
 }
 
+/** As thick as a ceiling is drawn, and then some (m): what is over it has left the room. */
+const ROOF_SLAB = 1
+
 /** How far a player shot flies on once it has cleared the walls (m): far
  *  enough to reach the outer traffic lanes from the level's edge. */
 export const SKY_RUN = 260
@@ -196,13 +199,18 @@ export const overWalls = (nav: Nav, px: number, pz: number, x: number, z: number
  *  to strike but the sky. */
 export const roofOf = (nav: Nav): number => {
   let top = WALL_H
-  for (const y of nav.map.terrain?.wallTop ?? []) if (y > top && Number.isFinite(y)) top = y
+  // (A room with a ceiling is a tower to the rest: no shot leaves it upwards)
+  nav.map.terrain?.wallTop.forEach((y, r) => {
+    if (y > top && Number.isFinite(y) && !Number.isFinite(roofOfRoom(nav.map, r))) top = y
+  })
   return top
 }
 
 /** Height of the player's feet: the climb's floors (`nav.floorAt`, and an
  *  enemy's `floor`) lift everything aimed at him; 0 on a flat map. */
 const feetOf = (h: World): number => h.player.y ?? 0
+/** A tornado takes along whoever stands this high over its foot (m). */
+const TWISTER_UP = 2.2
 
 /**
  * Which machine shots the shield takes — the rule, by how the shot flies, so
@@ -365,8 +373,10 @@ const KIND_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
 }
 /** And for a challenge room's mini-boss, by the attack. */
 const MINI_SHOT: Partial<Record<string, Partial<Record<string, Throw>>>> = {
+  steelHound: { fireball: ['flame', 1.35] },
   burrowWyrm: { spit: ['moltenRock', 1.05] },
   sentinelPrototype: { seekers: ['seeker', 1], mortar: ['podShell', 1.15] },
+  mirrorShade: { charged: ['coreSlug', 1.15] },
   // (Its holograms fire whatever it is doing itself)
   glitchStalker: Object.fromEntries(['', 'blink', 'decoys', 'grid', 'circle', 'ram'].map(a => [a, ['lightPink', 0.9, 'lightViolet'] as Throw]))
 }
@@ -788,7 +798,8 @@ export class CombatSystem {
       w.travel += step
       // The Gale Master's is a tornado (`fx/wind.ts`), with a little dust at its foot
       const wind = w.as === 'galeMaster' ? h.wind : null
-      wind?.twister(w, w.x, w.z, w.hw)
+      const ground = h.map.terrain ? Math.max(-60, groundAt(h.map, w.x, w.z)) : 0
+      wind?.twister(w, w.x, w.z, w.hw, ground)
       // The Tide Master's is a breaker (`fx/tideWave.ts`), spray off its lip
       const tide = w.as === 'tideMaster' ? h.tide : null
       tide?.surge(w, w.x, w.z, w.dx, w.dz, w.hw)
@@ -826,7 +837,9 @@ export class CombatSystem {
       if (!w.hit && Math.abs(along) < 0.7 && lat < w.hw + PLAYER_R * 0.5) {
         w.hit = true
         w.aimed = false
-        h.hitPlayer(w.source, w.dmg, { blockable: false, fromX: w.x - w.dx, fromZ: w.z - w.dz, kind: 'aoe', proj: true })
+        // (A tornado stands taller than a dock: whoever is up there is in it too)
+        const up = wind && feetOf(h) - ground > -0.5 && feetOf(h) - ground < TWISTER_UP ? feetOf(h) : undefined
+        h.hitPlayer(w.source, w.dmg, { blockable: false, fromX: w.x - w.dx, fromZ: w.z - w.dz, kind: 'aoe', proj: true, ...(up === undefined ? {} : { floorY: up }) })
       }
       if (w.aimed && along < -0.7) {
         w.aimed = false
@@ -1080,8 +1093,12 @@ export class CombatSystem {
       // walls there (lower than the level's highest roof: a low room's
       // walls, the level's edge), is out over them too: no invisible wall
       // stops it. Its own visible walls still do, below their tops.
-      const over = s.owner === 'player' && (s.y > this.roof() ||
-        (s.y > floorAt(h.nav, s.x, s.z) + 0.02 && !hasLineOfSight(h.nav, s.px, s.pz, s.x, s.z) && overWalls(h.nav, s.px, s.pz, s.x, s.z, s.y, true)) ||
+      // (Over a cover pillar it flies on; under a ceiling it is never over the walls)
+      const high = s.y > floorAt(h.nav, s.x, s.z) + PILLAR_TOP
+      const stopped = !hasLineOfSight(h.nav, s.px, s.pz, s.x, s.z, !high)
+      const covered = h.map.terrain?.roofs ? Math.min(roofAt(h.map, s.px, s.pz), roofAt(h.map, s.x, s.z)) : Infinity
+      const over = s.owner === 'player' && !(s.y < covered + ROOF_SLAB && covered < Infinity) && (s.y > this.roof() ||
+        (s.y > floorAt(h.nav, s.x, s.z) + 0.02 && stopped && overWalls(h.nav, s.px, s.pz, s.x, s.z, s.y, true)) ||
         (!!s.sky && s.y > floorAt(h.nav, s.x, s.z) + 0.02 && overWalls(h.nav, s.px, s.pz, s.x, s.z, s.y)))
       if (over) {
         if (!s.sky) {
@@ -1093,7 +1110,7 @@ export class CombatSystem {
           this.kill(s)
           continue
         }
-      } else if (s.y < floorAt(h.nav, s.x, s.z) + 0.02 || !hasLineOfSight(h.nav, s.px, s.pz, s.x, s.z)) {
+      } else if (s.y < floorAt(h.nav, s.x, s.z) + 0.02 || stopped || (s.y > covered && s.py <= covered + ROOF_SLAB)) {
         this.wallHit(s)
         if (s.owner === 'enemy') h.onShotBlocked?.(s)
         this.kill(s)
@@ -1140,7 +1157,7 @@ export class CombatSystem {
           if (s.weakOf === e) {
             weakSpotAt(e, _weak, s.weakIdx)
             const d = Math.hypot(_weak.x - s.x, _weak.y - s.y, _weak.z - s.z)
-            if (d < _weak.r + s.radius + 0.12 && hasLineOfSight(h.nav, s.x, s.z, e.x, e.z)) {
+            if (d < _weak.r + s.radius + 0.12 && seesFoe(h.nav, s.x, s.z, e)) {
               s.hitIds.push(e.id)
               s.weakOf = null
               this.tinkAt = null
@@ -1163,7 +1180,7 @@ export class CombatSystem {
           if (ex * ex + ey * ey + ez * ez > rr * rr) continue
           // Close enough, but the wall it stopped short of stands between:
           // a (fat, charged) shot must not reach a machine behind it
-          if (!hasLineOfSight(h.nav, s.x, s.z, e.x, e.z)) continue
+          if (!seesFoe(h.nav, s.x, s.z, e)) continue
           // A Bulwark's shield parries it back at him (`bulwarkParries`).
           if (e.kind === 'bulwark' && bulwarkParries(e, chargeLevel(s), !!s.weapon, s.px, s.pz, h.player.x, h.player.z, Math.random())) {
             this.returnShot(s, e)
@@ -1534,14 +1551,15 @@ export class CombatSystem {
   /** A stun from the player's weapons, with diminishing returns: the chain's
    *  end shows as a cyan shield flash (the machine shrugged it off). */
   private stun(e: Enemy, dur: number): void {
-    const r = tryStun(e, dur)
-    if (r.resisted) {
-      const h = this.host
-      const cy = e.y + (e.floor ?? 0) + e.def.aimY
-      h.fx.flash(e.x, cy, e.z, '#7ff4ff', 2.2, 0.22)
-      h.fx.sparks(e.x, cy, e.z, '#bff6ff', 14, 6, 0.2)
-      h.sfx('tink', e.x, e.z)
-    }
+    if (tryStun(e, dur).resisted) this.shrugOff(e)
+  }
+
+  private shrugOff(e: Enemy): void {
+    const h = this.host
+    const cy = e.y + (e.floor ?? 0) + e.def.aimY
+    h.fx.flash(e.x, cy, e.z, '#7ff4ff', 2.2, 0.22)
+    h.fx.sparks(e.x, cy, e.z, '#bff6ff', 14, 6, 0.2)
+    h.sfx('tink', e.x, e.z)
   }
 
   /** The Ice Lance lands: a white flash, a ring of frost and shards flying out of the hit. */
@@ -1567,8 +1585,9 @@ export class CombatSystem {
       // A golem the hit only woke catches no burn and no freeze either
       if (e.state !== 'dead' && !golemShielded(e)) {
         if (s.burn > 0) { e.burnT = 3; e.burnDps = s.burn }
-        // Ice is an element, not a stun: it slows (see `frozenDt`).
-        if (s.freeze > 0) {
+        // Ice is an element, not a stun: it takes half their pace (see `chill`).
+        if (s.freeze > 0 && freezeProof(e)) this.shrugOff(e)
+        else if (s.freeze > 0) {
           // A fresh freeze bursts into ice at the hit (#203); a refresh only tops the clock up.
           if (e.frozenT <= 0) this.freezeBurst(e, s)
           e.frozenT = Math.max(e.frozenT, s.freeze)
@@ -1685,7 +1704,7 @@ export class CombatSystem {
     // An Armour Drone's plating: a quick shot TINKs on it and only PLATE_CHIP
     // of it gets through (any charge whole, the charge room's lesson). A phone
     // player tapping away at it heard TINK for minutes (Event-Analysis 2.3.1:
-    // the Drone room lost 9.9 % of its players, 2.1.3 1.6 %).
+    // the old Drone room lost 9.9 % of its players, 2.1.3 1.6 %).
     const plated = !!e.armored && o.charge === 0 && !o.special
     if (plated) {
       amount *= PLATE_CHIP

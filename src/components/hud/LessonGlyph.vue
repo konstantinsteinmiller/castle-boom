@@ -10,7 +10,7 @@
     :class="{ down: hud.holoDown }"
     aria-hidden="true"
   )
-    div.float
+    div.float(:class="{ keys: hud.device !== 'touch' }")
       InputGlyph(v-if="glyphOrMove" v-bind="glyphOrMove")
       span.holo-btn(v-else-if="button" :class="button.cls" :style="button.style")
         WeaponIcon.wi(v-if="button.weapon" :id="button.weapon")
@@ -99,6 +99,9 @@ onUnmounted(() => off?.())
 .float
   height: 100%
   animation: holo-float 1.6s ease-in-out infinite alternate
+  // A key or mouse button: grows and shrinks, up from the hologram's head
+  &.keys
+    +key-grow(50% 100%)
 @keyframes holo-float
   from
     translate: 0 0

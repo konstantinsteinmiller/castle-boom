@@ -468,7 +468,7 @@ const startMini = (mini: NonNullable<FigureSpec['mini']>, h: CombatHost, e: Enem
   e.root.rotation.z = 0
   e.root.visible = true
   e.ring.visible = false
-  e.def = { ...e.def, speed: what === 'walk' ? mini.spec.def.speed : 0 }
+  e.def = { ...mini.spec.def, speed: what === 'walk' ? mini.spec.def.speed : 0 }
   if (what === 'entrance') return
   e.state = 'engage'
   if (what === 'hit') {

@@ -87,6 +87,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_fortress_mirror": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "de/atlas_goOn": {
     "engine": "elevenlabs",
     "at": "2026-12-15"
@@ -109,7 +113,7 @@
   },
   "de/atlas_help_chargeMiss": {
     "engine": "elevenlabs",
-    "at": "2026-10-08"
+    "at": "2026-12-28"
   },
   "de/atlas_help_gap": {
     "engine": "elevenlabs",
@@ -243,6 +247,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_hint_gale_gun": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "de/atlas_hint_gale_leap": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -315,13 +323,29 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "de/atlas_hint_scrapyard_belts": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "de/atlas_hint_scrapyard_bridge": {
     "engine": "elevenlabs",
     "at": "2026-12-25"
   },
+  "de/atlas_hint_scrapyard_riders": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "de/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
+  },
+  "de/atlas_hint_tide_gun": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
+  "de/atlas_hint_tide_piranha": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
   },
   "de/atlas_hint_tide_rise": {
     "engine": "elevenlabs",
@@ -1379,6 +1403,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "en/atlas_fortress_mirror": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "en/atlas_goOn": {
     "engine": "elevenlabs",
     "at": "2026-12-15"
@@ -1401,7 +1429,7 @@
   },
   "en/atlas_help_chargeMiss": {
     "engine": "elevenlabs",
-    "at": "2026-10-08"
+    "at": "2026-12-28"
   },
   "en/atlas_help_gap": {
     "engine": "elevenlabs",
@@ -1535,6 +1563,10 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "en/atlas_hint_gale_gun": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "en/atlas_hint_gale_leap": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
@@ -1607,13 +1639,29 @@
     "engine": "elevenlabs",
     "at": "2026-10-03"
   },
+  "en/atlas_hint_scrapyard_belts": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "en/atlas_hint_scrapyard_bridge": {
     "engine": "elevenlabs",
     "at": "2026-12-25"
   },
+  "en/atlas_hint_scrapyard_riders": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
   "en/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
     "at": "2026-10-03"
+  },
+  "en/atlas_hint_tide_gun": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
+  },
+  "en/atlas_hint_tide_piranha": {
+    "engine": "elevenlabs",
+    "at": "2026-12-28"
   },
   "en/atlas_hint_tide_rise": {
     "engine": "elevenlabs",
@@ -2839,6 +2887,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_fortress_mirror": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "es/atlas_goOn": {
     "engine": "chatterbox",
     "at": "2026-12-15"
@@ -2861,7 +2913,7 @@
   },
   "es/atlas_help_chargeMiss": {
     "engine": "chatterbox",
-    "at": "2026-10-08"
+    "at": "2026-12-28"
   },
   "es/atlas_help_gap": {
     "engine": "chatterbox",
@@ -2995,6 +3047,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_hint_gale_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "es/atlas_hint_gale_leap": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -3067,13 +3123,29 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "es/atlas_hint_scrapyard_belts": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "es/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
     "at": "2026-12-25"
   },
+  "es/atlas_hint_scrapyard_riders": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "es/atlas_hint_tide_deep": {
     "engine": "chatterbox",
     "at": "2026-10-06"
+  },
+  "es/atlas_hint_tide_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
+  "es/atlas_hint_tide_piranha": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
   },
   "es/atlas_hint_tide_rise": {
     "engine": "chatterbox",
@@ -4131,6 +4203,10 @@
     "engine": "chatterbox",
     "at": "2026-10-08"
   },
+  "fr/atlas_fortress_mirror": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "fr/atlas_goOn": {
     "engine": "chatterbox",
     "at": "2026-12-15"
@@ -4153,7 +4229,7 @@
   },
   "fr/atlas_help_chargeMiss": {
     "engine": "chatterbox",
-    "at": "2026-10-08"
+    "at": "2026-12-28"
   },
   "fr/atlas_help_gap": {
     "engine": "chatterbox",
@@ -4287,6 +4363,10 @@
     "engine": "chatterbox",
     "at": "2026-10-08"
   },
+  "fr/atlas_hint_gale_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "fr/atlas_hint_gale_leap": {
     "engine": "chatterbox",
     "at": "2026-10-08"
@@ -4359,13 +4439,29 @@
     "engine": "chatterbox",
     "at": "2026-10-08"
   },
+  "fr/atlas_hint_scrapyard_belts": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "fr/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
     "at": "2026-12-25"
   },
+  "fr/atlas_hint_scrapyard_riders": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "fr/atlas_hint_tide_deep": {
     "engine": "chatterbox",
     "at": "2026-10-08"
+  },
+  "fr/atlas_hint_tide_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
+  "fr/atlas_hint_tide_piranha": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
   },
   "fr/atlas_hint_tide_rise": {
     "engine": "chatterbox",
@@ -5423,6 +5519,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "zh/atlas_fortress_mirror": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "zh/atlas_goOn": {
     "engine": "chatterbox",
     "at": "2026-12-15"
@@ -5445,7 +5545,7 @@
   },
   "zh/atlas_help_chargeMiss": {
     "engine": "chatterbox",
-    "at": "2026-10-08"
+    "at": "2026-12-28"
   },
   "zh/atlas_help_gap": {
     "engine": "chatterbox",
@@ -5579,6 +5679,10 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "zh/atlas_hint_gale_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "zh/atlas_hint_gale_leap": {
     "engine": "chatterbox",
     "at": "2026-10-06"
@@ -5651,13 +5755,29 @@
     "engine": "chatterbox",
     "at": "2026-10-06"
   },
+  "zh/atlas_hint_scrapyard_belts": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "zh/atlas_hint_scrapyard_bridge": {
     "engine": "chatterbox",
     "at": "2026-12-25"
   },
+  "zh/atlas_hint_scrapyard_riders": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
   "zh/atlas_hint_tide_deep": {
     "engine": "chatterbox",
     "at": "2026-10-06"
+  },
+  "zh/atlas_hint_tide_gun": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
+  },
+  "zh/atlas_hint_tide_piranha": {
+    "engine": "chatterbox",
+    "at": "2026-12-28"
   },
   "zh/atlas_hint_tide_rise": {
     "engine": "chatterbox",

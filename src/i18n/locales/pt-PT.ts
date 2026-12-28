@@ -43,6 +43,7 @@ export default {
     'parry': 'APARADO!',
     'guardBreak': 'GUARDA QUEBRADA!',
     'guardCracked': 'Guarda rachada!',
+    'flipped': 'Movimento invertido!',
     'xp': '+{n} XP',
     'lastStand': 'Última Resistência! Sistemas reiniciados.',
     'weak': 'FRACO!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Espreitador Glitch',
     'sawGyro': 'Giro Serra',
     'sentinelPrototype': 'Protótipo Sentinela',
+    'mirrorShade': 'A tua própria Sombra',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Escudo de gelo! Dispara no núcleo gelado nas costas dele, ou parte o escudo com uma carga completa.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Só meio construído. Foste tu.',
+      'mirror': 'Essa Sombra aprendeu a lutar contigo! Faz melhor do que o costume!',
     },
     'warn': {
       'boss': 'Mestre do Núcleo à frente.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Desliza para fugir mesmo antes de o anel vermelho te apanhar!',
       'block': 'Mantém o bloqueio quando ele disparar. Mesmo no impacto é perfeito!',
       'blockMiss': 'Escudo em cima! Bloqueia mesmo no impacto para o devolver!',
-      'chargeMiss': 'Experimenta um tiro carregado mantendo premido o botão do canhão!',
+      'chargeMiss': 'Mantém premido o teu botão de ataque para um ataque mais forte!',
       'charge': 'Mantém o disparo até o canhão brilhar e depois larga!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Fundo demais! Sai da água!',
         'valve': 'Eclusa inundada! Dispara contra a válvula para a esvaziar.',
         'rise': 'A maré está a subir. Sobe os degraus!',
+        'piranha': 'Piranhas! Dispara quando vierem à superfície.',
+        'gun': 'O canhão não dispara debaixo de água. Tira-o primeiro!',
       },
       'gm': {
         'button': 'O Vex está a carregar em alguma coisa... Prepara-te!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Carril magnético! As setas mostram a atração. Força contra ela, ou deixa-te levar.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Os tapetes correm contra ti? Dispara na lâmpada grande e todos invertem!',
+        'riders': 'Dispara contra um interruptor azul! A saída abre por um instante. Corre a favor do tapete!',
         'bridge': 'A ponte está bloqueada. Acaba com as duas máquinas!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Largo demais para ir a pé. Desliza pela borda — o embalo leva-te.',
         'wind': 'Espera que a rajada passe e avança. Ou esconde-te atrás de um pilar.',
+        'gun': 'Vinte tiros e depois recarrega. Mantém-te abrigado e corre quando as luzes ficarem verdes!',
       }
     },
     'secret': {

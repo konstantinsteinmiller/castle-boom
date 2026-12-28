@@ -91,9 +91,14 @@ export const rimSpot = (w: World, r: Room, x: number, y: number, z: number, cran
     // Its corner: a wall that runs along the way is no rim to land on
     if (own(at.x + nz * 0.5, at.z - nx * 0.5) || own(at.x - nz * 0.5, at.z + nx * 0.5)) continue
     if (map.doors.some(q => Math.hypot(cellCenter(q.i) - at.x, cellCenter(q.j) - at.z) < CELL * 1.2)) continue
-    if (cranes.some(c => c.spot.room === r.id && c.inWay(x, z, at.x, at.z, at.x + nx * OFF_REACH, at.z + nz * OFF_REACH))) continue
-    // Nothing stands higher under the arc
     const l = rimLeap(top - y, at.d)
+    const feet = (share: number): number => {
+      // (When he is that far along: `leapAt`'s u, turned round)
+      leapAt(l, Math.pow(share, 1 / l.pow) * l.dur, _a)
+      return y + _a.h
+    }
+    if (cranes.some(c => c.spot.room === r.id && c.inWay(x, z, at.x, at.z, at.x + nx * OFF_REACH, at.z + nz * OFF_REACH, feet))) continue
+    // Nothing stands higher under the arc
     let free = true
     for (let t = 0; t < l.dur && free; t += 0.05) {
       leapAt(l, t, _a)

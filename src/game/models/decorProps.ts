@@ -580,7 +580,7 @@ export type DecorKind =
 
 export const DECOR: Readonly<Record<DecorKind, DecorDef>> = {
   carStack: { mount: 'floor', r: 0.8, build: carStack },
-  scrapHeap: { mount: 'floor', r: 0.7, build: scrapHeap },
+  scrapHeap: { mount: 'floor', r: 0.85, build: scrapHeap },
   vexBillboard: { mount: 'wall', r: 0, build: () => vexScreen(3.1, 1.5, 0.95, HAZ_Y) },
   forge: { mount: 'floor', r: 0.95, build: forge },
   anvil: { mount: 'floor', r: 0.65, build: anvil },

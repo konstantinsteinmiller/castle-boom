@@ -40,7 +40,8 @@ describe('the sculpts a scene waits for', () => {
     expect(mastersIn('scrapyard')).toEqual(['scrapper'])
     expect(mastersIn('fortress').sort()).toEqual(['blazeMaster', 'frostMaster', 'vexMk1'])
     const echoes = [0, 7].flatMap(seed => generateStage('fortress', seed).terrain!.foes.flatMap(f => f.echo ?? []))
-    for (const id of echoes) expect(mastersIn('fortress')).toContain(id)
+    // (His own Shade is drawn by code: nothing to wait for)
+    for (const id of echoes.filter(x => x !== 'mirrorShade')) expect(mastersIn('fortress')).toContain(id)
   })
 
   it('every sculpt has a light version for weak devices', () => {

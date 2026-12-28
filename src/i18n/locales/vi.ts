@@ -43,6 +43,7 @@ export default {
     'parry': 'GẠT ĐÒN!',
     'guardBreak': 'PHÁ THỦ!',
     'guardCracked': 'Thế thủ đã nứt!',
+    'flipped': 'Di chuyển bị đảo ngược!',
     'xp': '+{n} XP',
     'lastStand': 'Tử Thủ! Hệ thống đã khởi động lại.',
     'weak': 'YẾU ĐIỂM!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Kẻ Rình Glitch',
     'sawGyro': 'Con Quay Cưa',
     'sentinelPrototype': 'Lính Gác Nguyên Mẫu',
+    'mirrorShade': 'Bóng Đen Của Bạn',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Khiên băng! Bắn vào lõi băng sau lưng nó, hoặc phá khiên bằng phát bắn sạc đầy.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Mới xây dở. Nhờ cậu đấy.',
+      'mirror': 'Bóng Đen đó học cách chiến đấu từ bạn! Hãy đánh hay hơn mọi khi!',
     },
     'warn': {
       'boss': 'Chúa Tể Lõi phía trước.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Trượt né ngay trước khi vòng đỏ chạm tới cậu!',
       'block': 'Giữ chặn khi nó bắn. Đúng lúc trúng đòn là hoàn hảo!',
       'blockMiss': 'Giơ khiên lên! Chặn đúng lúc trúng để đánh bật lại!',
-      'chargeMiss': 'Thử bắn tích lực bằng cách giữ nút pháo!',
+      'chargeMiss': 'Giữ nút tấn công để tung đòn mạnh hơn!',
       'charge': 'Giữ bắn cho tới khi pháo phát sáng, rồi thả ra!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Sâu quá! Ra khỏi nước mau!',
         'valve': 'Âu thuyền ngập nước! Bắn van để rút nước.',
         'rise': 'Thủy triều đang lên. Leo lên bậc thang!',
+        'piranha': 'Cá piranha! Bắn khi chúng ngoi lên mặt nước.',
+        'gun': 'Pháo không bắn được dưới nước. Đưa nó lên trước đã!',
       },
       'drill': {
         'drop': 'Đá rơi! Ra khỏi vùng bóng!',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Ray nam châm! Mũi tên chỉ hướng lực hút. Cố vượt qua, hoặc cứ lướt theo.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Băng chuyền chạy ngược chiều bạn? Bắn vào đèn lớn, tất cả sẽ đảo chiều!',
+        'riders': 'Bắn vào công tắc xanh! Lối ra mở trong chốc lát. Chạy nhanh theo chiều băng chuyền!',
         'bridge': 'Cây cầu đang khóa. Hãy hạ cả hai cỗ máy!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Quá rộng để đi bộ qua. Trượt khỏi mép, đà sẽ đưa cậu qua.',
         'wind': 'Đợi cơn gió lặng rồi hãy đi. Hoặc nấp sau cột.',
+        'gun': 'Hai mươi phát rồi nó nạp đạn. Nấp kỹ và chạy khi đèn chuyển xanh!',
       },
       'vex': {
         'roof': 'Sét! Vòng sáng lên thì né ngay!',

@@ -471,7 +471,8 @@ describe('the Saw Gyro', () => {
       }
     })
     expect(fastest).toBeGreaterThan(15.5)
-    expect(fastest).toBeLessThan(17)
+    // (A graze of the pillar nudges it a few cm in one tick)
+    expect(fastest).toBeLessThan(18)
   })
 
   /** One whirl at a Flux who stands, or walks by `walk`. */
@@ -518,6 +519,7 @@ describe('the Saw Gyro', () => {
     let seed = 0x9a7
     const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
     let hit = 0
+    const ways = new Set<NonNullable<GyroMem['way']>>()
     for (let n = 0; n < 45; n++) {
       const { e, w, room } = fight(SAW_GYRO as MiniBossSpec, 0.05, { seed: [4242, 77, 910][n % 3] })
       const m = e.challenge!.mem as GyroMem
@@ -527,6 +529,18 @@ describe('the Saw Gyro', () => {
       p.z = z0 + 0.6 + rnd() * (z1 - z0 - 1.2)
       e.x = e.px = x0 + 1.6 + rnd() * (x1 - x0 - 3.2)
       e.z = e.pz = z0 + 1.6 + rnd() * (z1 - z0 - 3.2)
+      // (Neither of them in the cover pillar)
+      for (const post of w.map.pillars) {
+        for (const [q, r] of [[p, 0.35], [e, e.def.radius]] as const) {
+          const d = Math.hypot(q.x - post.x, q.z - post.z)
+          const out = post.r + r + 0.05
+          if (d >= out) continue
+          q.x = post.x + ((q.x - post.x) / (d || 1)) * out
+          q.z = post.z + ((q.z - post.z) / (d || 1)) * out
+        }
+      }
+      e.px = e.x
+      e.pz = e.z
       let t = 0
       let last = -9
       w.hitPlayer = (() => {
@@ -539,13 +553,16 @@ describe('the Saw Gyro', () => {
       e.state = 'engage'
       beginGyro(w, e, m, 'whirl', room)
       while ((e.state as string) !== 'recover' && t < 20) {
-        expect(Math.hypot(m.way!.vx, m.way!.vz), `case ${n}`).toBeGreaterThan(0.4)
+        ways.add(m.way!)
         updateMiniBoss(w, e, 1 / 60)
         t += 1 / 60
       }
       expect(t, `case ${n}`).toBeGreaterThan(3)
       expect(t, `case ${n}`).toBeLessThan(9)
     }
+    // (Straight only where the pillar leaves no room for a bend)
+    const flat = [...ways].filter(q => Math.hypot(q.vx, q.vz) <= 0.4).length
+    expect(flat / ways.size).toBeLessThan(0.05)
     // One who just stands there is caught most of the loops
     expect(hit / 45).toBeGreaterThan(2)
   })

@@ -1,6 +1,8 @@
 import { Group, Mesh, type BufferGeometry, type Object3D } from 'three'
 import { CELL, cellCenter, type MapData, type Pillar, type Room } from '../world/levelGen'
-import { floorAt, hasLineOfSight, type Nav } from '../world/nav'
+import { floorAt, type Nav } from '../world/nav'
+import { seesFlux } from './bossGround'
+import type { FloorMarkers } from '../fx/markers'
 import { rcyl, torus, xform, paint, merge } from '../models/kit'
 import { toonVC, outlineMat } from '../models/toon'
 import type { Theme } from '../world/themes'
@@ -33,11 +35,13 @@ import type { Crate } from './objectives'
 export const ARENA_GEL_CHANCE = 0.05
 export const PILLAR_HP = 3
 export const BLOCKED_ENRAGE = 2
-export const BLIND_ENRAGE = 6
+export const BLIND_ENRAGE = 3.5
 export const BARRAGE_EVERY = 1.3
 export const CALM_AFTER = 2
 const BARRAGE_FLIGHT = 1.05
 const BARRAGE_DMG = 1.2
+/** What a shell of it strikes (m): its mark on the floor. */
+const BARRAGE_R = 1.9
 
 export interface ArenaHost {
   nav: Nav
@@ -47,6 +51,7 @@ export interface ArenaHost {
   player: { x: number; z: number; y?: number }
   addArenaCrate(x: number, z: number, yaw: number, kind: 'crate' | 'barrel', y: number): Crate | null
   propParent(x: number, z: number): Object3D
+  markers?: FloorMarkers
   lobShell(e: Enemy, tx: number, tz: number, dur: number, dmg: number): void
   sfx(name: string, x?: number, z?: number): void
   shake(amount: number): void
@@ -73,11 +78,19 @@ interface CoverPillar {
   y: number
 }
 
-/** The cells of a map's floor hazards: live panels and magnet rails. */
-const hazardCells = (map: MapData): Set<number> => {
+/** The cells of a map's floor hazards: live panels, magnet rails, open cells and the forge's bed. */
+const hazardCells = (map: MapData, room?: Room): Set<number> => {
   const out = new Set<number>()
   const t = map.terrain
   for (const v of t?.vents ?? []) if (!v.dx && !v.dz) out.add(v.j * map.w + v.i)
+  if (t) for (let k = 0; k < t.pit.length; k++) if (t.pit[k] || t.ramp[k]) out.add(k)
+  // (A dock, #256: nothing stands on it, or in front of its stair)
+  if (t && room) {
+    const at = (i: number, j: number): number => j * map.w + i
+    const low = t.floor[at(room.x0 + (room.w >> 1), room.z0 + (room.h >> 1))]!
+    for (let j = room.z0; j < room.z0 + room.h; j++) for (let i = room.x0; i < room.x0 + room.w; i++) if (t.floor[at(i, j)]! > low + 0.5) out.add(at(i, j))
+  }
+  if (t?.forge) out.add(Math.floor(t.forge.z / CELL) * map.w + Math.floor(t.forge.x / CELL))
   for (const m of t?.magnets ?? []) for (let j = m.j0; j <= m.j1; j++) for (let i = m.i0; i <= m.i1; i++) out.add(j * map.w + i)
   return out
 }
@@ -102,7 +115,7 @@ export class BossArena {
     const r = room
     // Never on the arena's own floor hazards (a live panel, a magnet rail):
     // a crate stood on a shock panel, a pillar across a rail.
-    const busy = hazardCells(host.map)
+    const busy = hazardCells(host.map, r)
     // Cover: one or two pillars on a diagonal, two cells in from the walls.
     const spots: Array<[number, number]> = [[r.x0 + 2, r.z0 + 2], [r.x0 + r.w - 3, r.z0 + r.h - 3], [r.x0 + r.w - 3, r.z0 + 2], [r.x0 + 2, r.z0 + r.h - 3]]
     const nPillars = rng() < 0.5 ? 1 : 2
@@ -214,7 +227,7 @@ export class BossArena {
   update(dt: number, boss: Enemy): boolean {
     const h = this.host
     const p = h.player
-    const sees = hasLineOfSight(h.nav, boss.x, boss.z, p.x, p.z)
+    const sees = seesFlux(h, boss.x, boss.floor ?? 0, boss.z)
     if (sees) {
       this.blind = 0
       this.seen += dt
@@ -241,6 +254,7 @@ export class BossArena {
     this.barrageT -= dt
     if (this.barrageT <= 0) {
       this.barrageT = BARRAGE_EVERY
+      h.markers?.spawn(p.x, p.z, BARRAGE_R, BARRAGE_FLIGHT)
       h.lobShell(boss, p.x, p.z, BARRAGE_FLIGHT, Math.round(boss.dmg * BARRAGE_DMG))
     }
     return true

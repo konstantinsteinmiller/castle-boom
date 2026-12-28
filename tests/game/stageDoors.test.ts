@@ -25,13 +25,18 @@ const audit = (m: MapData): string[] => {
     if (m.cell[K(d.i, d.j)] !== Cell.Corridor) out.push(`door ${d.id} (${d.i}, ${d.j}): inside room ${m.room[K(d.i, d.j)]}, not at its wall`)
     if (m.room[K(d.i + di, d.j + dj)] !== d.to) out.push(`door ${d.id} (${d.i}, ${d.j}): the cell past it is not room ${d.to}`)
   }
-  // Every walkable cell owned by a room, or by a corridor walked back from a door.
+  // Every walkable cell owned by a room, or by a corridor followed back from a door.
   const owned = new Uint8Array(m.w * m.h)
   for (let k = 0; k < owned.length; k++) if (m.room[k]! >= 0) owned[k] = 1
   for (const d of m.doors) {
-    const di = d.axis === 'x' ? -d.dir : 0
-    const dj = d.axis === 'z' ? -d.dir : 0
-    for (let i = d.i, j = d.j, n = 0; m.cell[K(i, j)] === Cell.Corridor && n < 40; i += di, j += dj, n++) owned[K(i, j)] = 1
+    // (Round its corners too: the way to the gun gallery has two)
+    const todo = [K(d.i, d.j)]
+    while (todo.length) {
+      const k = todo.pop()!
+      if (m.cell[k] !== Cell.Corridor || owned[k]) continue
+      owned[k] = 1
+      todo.push(k - 1, k + 1, k - m.w, k + m.w)
+    }
   }
   for (let k = 0; k < owned.length; k++) {
     if (m.cell[k] !== Cell.Void && !owned[k]) out.push(`cell (${k % m.w}, ${Math.floor(k / m.w)}): walkable, owned by no room`)

@@ -62,11 +62,17 @@ export interface PufferPose {
   time: number
   /** Her middle over the floor (m): what would go into it is pressed in. */
   up: number
+  /** How large she is: 1, or blown up for good (`blowUp`, #253). */
+  size: number
+  /** Every spine standing on end, shivering (the spines' tell). */
+  bristle: number
+  /** The spines just let go: 1 = none left on her, down to 0 as they grow back. */
+  shed: number
   escorts: EscortPose[]
 }
 
 export const newPufferPose = (): PufferPose => ({
-  fin: newPhase(), swell: 0, pucker: 0, jet: 0, cough: 0, roll: 0, heat: 1, dying: 0, time: 0, up: Infinity,
+  fin: newPhase(), swell: 0, pucker: 0, jet: 0, cough: 0, roll: 0, heat: 1, dying: 0, time: 0, up: Infinity, size: 1, bristle: 0, shed: 0,
   escorts: Array.from({ length: MATRIARCH_ESCORTS }, () => ({ x: 0, y: 0, z: 0, s: 1, yaw: 0 }))
 })
 
@@ -115,6 +121,10 @@ const CROWN_TALL = 0.75
 /** Her spines' tips from her middle at full swell, in the body's frame at
  *  build size (the body bone's own swell scale goes on top). */
 export const MATRIARCH_SPINE_TIP = MATRIARCH_R - SPINE_ROOT + SPINE_H * (1 + SPINE_GROW)
+/** …and at this much of the swell. */
+export const matriarchTip = (swell: number): number => MATRIARCH_R - SPINE_ROOT + SPINE_H * (1 + SPINE_GROW * swell)
+/** How much further they stand out on end. */
+const BRISTLE = 0.7
 
 const _up = new Vector3(0, 1, 0)
 const _dir = new Vector3()
@@ -221,7 +231,7 @@ export const posePufferMatriarch = (rig: Rig, p: PufferPose): void => {
     0.07 * Math.sin(T * 1.3) + Math.sin(T * 25) * 0.08 * p.dying)
   // What she lands or rolls on is pressed into her, never through the floor.
   const turn = rig.bones.body!.quaternion
-  const size = MATRIARCH_SCALE * (1 + 0.5 * swell)
+  const size = MATRIARCH_SCALE * p.size * (1 + 0.5 * swell)
   /** The share left of a thing `len` long and `wide` to every side, `root` out
    *  from her middle, pointing along `_dir`. */
   const pressed = (root: number, len: number, wide = 0): number => {
@@ -232,7 +242,8 @@ export const posePufferMatriarch = (rig: Rig, p: PufferPose): void => {
   for (let i = 0; i < MATRIARCH_SPINES; i++) {
     const [yaw, pitch] = SPINES[i]!
     _dir.set(...spineDir(yaw, pitch))
-    const grown = 1 + SPINE_GROW * swell
+    // (On end they shiver, each to its own beat)
+    const grown = Math.max(0.04, (1 + SPINE_GROW * swell + p.bristle * (BRISTLE + 0.12 * Math.sin(T * 47 + i * 2.3))) * (1 - p.shed))
     scaleBone(rig, `sp${i}`, grown * pressed(MATRIARCH_R - SPINE_ROOT, SPINE_H * grown))
   }
   _dir.set(0, 1, 0)
@@ -252,7 +263,8 @@ export const posePufferMatriarch = (rig: Rig, p: PufferPose): void => {
     const s = p.escorts[k]!
     rig.bones[`esc${k}`]?.position.set(s.x, s.y, s.z)
     pose(rig, `esc${k}`, 0, s.yaw, 0)
-    scaleBone(rig, `esc${k}`, Math.max(0.001, s.s))
+    // (Her little ones stay little)
+    scaleBone(rig, `esc${k}`, Math.max(0.001, s.s / p.size))
   }
   // The glow: the belly, the crown's gems.
   const k = Math.max(0.25, p.heat * (1 + 0.1 * Math.sin(T * 3)) * (1 - 0.7 * p.dying))

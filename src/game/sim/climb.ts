@@ -215,6 +215,8 @@ export interface ClimbHost {
   shutDoor?(id: number): void
   releaseDoor?(id: number): void
   roomClear?(room: number): boolean
+  /** The Tide Master's own flood stands in his arena. */
+  bossFlood?(): boolean
 }
 
 interface LadderRt {
@@ -412,7 +414,7 @@ export class ClimbRun {
     const wl = wc ? t.ladders[wc.ladders[0]!] : undefined
     if (wl) this.cues.push(new AtlasCue(host, 'hint.neon.kick', cellCenter(wl.i), cellCenter(wl.j), wl.y0, 4))
     for (const lf of t.lifts) {
-      const mesh = buildLift(th, lf.hw, lf.hd, lf.kind === 'v')
+      const mesh = buildLift(th, lf.hw, lf.hd, lf.kind === 'v', lf.raft)
       const plat: Plat = { x0: 0, z0: 0, x1: 0, z1: 0, top: lf.ay, dx: 0, dz: 0 }
       nav.plats!.push(plat)
       const bottom = t.pitBottom[lf.room] ?? lf.ay - 12
@@ -598,6 +600,30 @@ export class ClimbRun {
    *  feature caught it (a secret's wall button), and the shot ends. */
   shotStep(s: Shot): boolean {
     for (const f of this.features) if (f.shot?.(s)) return true
+    return false
+  }
+
+  /** What of a feature's the shot is meant for (`StageFeature.aimAt`). */
+  aimAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null {
+    for (const f of this.features) {
+      const t = f.aimAt?.(x, y, z, vx, vy, vz, cone)
+      if (t) return t
+    }
+    return null
+  }
+
+  /** What of a feature's comes before a machine (`StageFeature.aimFirst`). */
+  aimFirst(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null {
+    for (const f of this.features) {
+      const t = f.aimFirst?.(x, y, z, vx, vy, vz, cone)
+      if (t) return t
+    }
+    return null
+  }
+
+  /** Flux is up where a wall parts him from the rest of his room (`StageFeature.partedOff`). */
+  partedOff(): boolean {
+    for (const f of this.features) if (f.partedOff) return true
     return false
   }
 

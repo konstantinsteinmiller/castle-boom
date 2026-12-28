@@ -1,6 +1,6 @@
 <template lang="pug">
   div.scene-root(:class="{ 'small-pf': playfieldStyle, 'weak-fx': CALM_HUD }")
-    div.canvas-host(ref="canvasHost" :style="playfieldStyle")
+    div.canvas-host(ref="canvasHost" :class="{ framed: margins }" :style="playfieldStyle")
     //- The mission's gestures, and the walk through the lab (#173).
     div.input-surface(v-show="flow.screen === 'mission' || flow.screen === 'hub'" ref="surface")
     div.hud-layer(v-if="flow.screen === 'mission'" :class="{ cine: hud.phase === 'beamOut' || (hud.freezeKind && hud.freezeFrame !== 'fp'), prewarm: hud.introCine && hud.phase !== 'beamOut' }")
@@ -46,7 +46,8 @@ import KeyCap from '@/components/hud/KeyCap.vue'
 import { loadMissionHud, loadMissionOverlays, loadGameModals, loadEndingLayer, loadDebriefLayer } from '@/game/lazy'
 import { app } from '@/game/engine/app'
 import { deviceClass } from '@/use/deviceProfile'
-import { smallPlayfieldEnabled, measureInsets, playfieldOffset, type PlayfieldInsets } from '@/game/engine/smallPlayfield'
+import { pictureShare } from '@/game/engine/paceWatch'
+import { smallPlayfieldEnabled, measureInsets, pictureMargins, playfieldOffset, type PlayfieldInsets } from '@/game/engine/smallPlayfield'
 import {
   attachInput, isPointerLocked, releaseHeldInput, releasePointerLock, requestPointerLock, unlockedRecently
 } from '@/game/engine/input'
@@ -99,12 +100,23 @@ const CALM_HUD = ((): boolean => {
   return q === 'off' ? true : q === 'on' ? false : deviceClass() === 'weak'
 })()
 const pfInsets = ref<PlayfieldInsets>({ top: 0, bottom: 0 })
+/** A phone too slow for the whole screen (`paceWatch.ts`): the mission's
+ *  picture stands in the middle of it, in a frame. The HUD keeps the screen. */
+const screenSize = ref({ w: window.innerWidth, h: window.innerHeight })
+const readScreen = () => { screenSize.value = { w: window.innerWidth, h: window.innerHeight } }
+const margins = computed(() =>
+  flow.screen === 'mission' && pictureShare.value < 1 ? pictureMargins(screenSize.value.w, screenSize.value.h, pictureShare.value) : null)
 const playfieldStyle = computed(() => {
+  const m = margins.value
+  if (m) return { top: `${m.y}px`, bottom: `${m.y}px`, left: `${m.x}px`, right: `${m.x}px` }
   const i = pfInsets.value
   if (!SMALL_PF || flow.screen !== 'mission' || hud.phase !== 'play' || (!i.top && !i.bottom)) return null
   return { top: `${i.top}px`, bottom: `${i.bottom}px` }
 })
-watch(playfieldStyle, (st) => { playfieldOffset.top = st ? pfInsets.value.top : 0 }, { immediate: true })
+watch(playfieldStyle, (st) => {
+  playfieldOffset.top = margins.value?.y ?? (st ? pfInsets.value.top : 0)
+  playfieldOffset.left = margins.value?.x ?? 0
+}, { immediate: true })
 let pfTimer = 0
 const remeasurePlayfield = () => {
   if (flow.screen !== 'mission') return
@@ -214,6 +226,8 @@ const onKeyUp = (e: KeyboardEvent) => {
 const onWindowBlur = () => holdToSkip(false)
 
 onMounted(async () => {
+  window.addEventListener('resize', readScreen)
+  readScreen()
   if (!canvasHost.value || !surface.value) return
   app.attach(canvasHost.value)
   if (SMALL_PF) {
@@ -441,6 +455,7 @@ onUnmounted(() => {
   app.detach()
   window.clearInterval(pfTimer)
   window.removeEventListener('resize', remeasurePlayfield)
+  window.removeEventListener('resize', readScreen)
 })
 </script>
 
@@ -509,6 +524,18 @@ onUnmounted(() => {
     width: 100%
     height: 100%
     touch-action: none
+// The smaller picture's frame: a tech plate's edge with lit corners, just
+// outside it (nothing over the canvas, nothing that moves).
+.canvas-host.framed::before
+  content: ''
+  position: absolute
+  inset: -7px
+  border: 2px solid #2f4a8c
+  background: linear-gradient(#5fe9ff, #5fe9ff) 0 0 / 34px 4px, linear-gradient(#5fe9ff, #5fe9ff) 0 0 / 4px 34px, linear-gradient(#5fe9ff, #5fe9ff) 100% 0 / 34px 4px, linear-gradient(#5fe9ff, #5fe9ff) 100% 0 / 4px 34px, linear-gradient(#5fe9ff, #5fe9ff) 0 100% / 34px 4px, linear-gradient(#5fe9ff, #5fe9ff) 0 100% / 4px 34px, linear-gradient(#5fe9ff, #5fe9ff) 100% 100% / 34px 4px, linear-gradient(#5fe9ff, #5fe9ff) 100% 100% / 4px 34px, #0a1224
+  background-repeat: no-repeat
+  background-origin: border-box
+.canvas-host.framed :deep(canvas)
+  position: relative
 // The smaller playfield's strips: the loader's night blue and grid lines
 // behind the HUD, where the canvas no longer reaches.
 .small-pf
@@ -577,4 +604,13 @@ onUnmounted(() => {
   .ctx-btn,
   .exit-skip .game-icon
     animation: none !important
+  // The press glyphs move on twos, like a drawn film: about twelve pictures a
+  // second are painted, not every frame's.
+  .glyph
+    .press, .hold-press, .hot
+      animation-timing-function: steps(5)
+    .ripple, .hold-ring, .m-ripple, .m-fill, .m-fill-edge
+      animation-timing-function: steps(12)
+    .m-glow, .m-marks
+      animation-timing-function: steps(6)
 </style>

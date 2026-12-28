@@ -8,6 +8,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { playfieldOffset } from '@/game/engine/smallPlayfield'
 import { hud, hudLive, addHudTicker, hudView } from '@/game/state/hud'
 import { setAtlasTextLookup } from '@/game/sim/atlas'
 import { BUBBLE_AVOID, ZONE_GAP, placeBubble, zones } from './hudLayout'
@@ -45,6 +46,8 @@ onMounted(() => {
     if (!b) return
     const w = hudView.w
     const h = hudView.h
+    const x0 = playfieldOffset.left
+    const y0 = playfieldOffset.top
     const inView = hudLive.atlasIn
     // The dock: under the objective card, right of the vitals (#151: docked
     // at the left edge it covered the health and energy bars).
@@ -55,7 +58,8 @@ onMounted(() => {
     }
     // Beside Atlas (to its right), or at the dock.
     const want = inView
-      ? { x: hudLive.atlasX * w + Math.min(w, h) * 0.085, y: hudLive.atlasY * h - b.offsetHeight / 2 }
+      // (Shares of the 3D picture, which may stand inside the screen's edges)
+      ? { x: x0 + hudLive.atlasX * (w - 2 * x0) + Math.min(w, h) * 0.085, y: y0 + hudLive.atlasY * (h - 2 * y0) - b.offsetHeight / 2 }
       : dock
     // Never over a card, a toast, the bars or the boss bar: the nearest free
     // spot, or nowhere for now (the line waits under the cards).

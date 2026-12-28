@@ -125,7 +125,11 @@ export interface MapData {
   /** A built tutorial's guide dog (#223, `sim/pupGuide.ts`): it leads from
    *  the start pad's door along the walk up to `room` (the cliff hall), where
    *  it leaps the pit from `leap` [x0, z0] to [x1, z1] and waits. */
-  pupGuide?: { room: number; leap: [number, number, number, number] }
+  pupGuide?: {
+    room: number; leap: [number, number, number, number]
+    /** Its way through a room with something in the middle (x, z; by room id). */
+    via?: Record<number, Array<[number, number]>>
+  }
   /** A built tutorial's machines in rooms OFF the walkthrough's path (#220's hidden
    *  way), by room id: each at a cell of its own (`spawnTutorial`). */
   sideCast?: Record<number, Array<{
@@ -136,6 +140,9 @@ export interface MapData {
     rooted?: boolean
     /** Its fall works the room's drawbridges (`Enemy.opensBridge`). */
     opensBridge?: boolean
+    /** It stands on a platform nobody has to climb (#255): asleep until Flux
+     *  is up there or hits it, and no door waits for it. */
+    aloft?: boolean
   }>>
   /** A built tutorial's optional Perfect Block training room (Event-Analysis
    *  2.1.3): its room, its door in from the Shield hall, the wall screen beside
@@ -250,6 +257,8 @@ export interface Lift {
   room: number
   /** A `v` lift that loops on the clock instead of waiting to be ridden. */
   loop?: boolean
+  /** A ferry: it swims on two floats, the water this far (m) under its deck. */
+  raft?: number
 }
 
 /** A piston crusher over a walkway cell: it warns, slams, holds, rises. */
@@ -431,10 +440,23 @@ export interface WindZone {
   dx: number
   dz: number
   strength: number
+  /** On a dock standing over the zone's floor: this many times as strong (none: the same). */
+  high?: number
   on: number
   off: number
   phase: number
   room: number
+}
+
+/** A gun that sweeps its room (#256): its foot, and the way it looks at rest. */
+export interface GunSpec {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  room: number
+  /** Its lamps once more, on the sheltered (+Z) face of each cover: the board's middle, its size. */
+  signs: Array<{ x: number; y: number; z: number; s: number }>
 }
 
 /** A magnet rail (the Polarity Works, `world/stages/magnet.ts`): a strip of
@@ -486,6 +508,10 @@ export interface WaterZone {
   /** A sealed flood: idle (at `lo`, under every floor) until Flux is in its
    *  room and every low doorway of it is shut. */
   flood?: boolean
+  /** This many mechanical piranhas in it (`sim/stages/piranhas.ts`); `tame`:
+   *  they bite half as hard and less often (the Tide Master's arena). */
+  fish?: number
+  tame?: boolean
   room: number
 }
 
@@ -614,6 +640,28 @@ export interface IcePillar {
   j: number
   cracked: boolean
   room: number
+}
+
+/**
+ * A hall of conveyor belts (#255, `sim/stages/belts.ts`): walked on freely, a
+ * belt only carries him along. `ring` is a loop one cell wide (i0..i1, j0..j1,
+ * its outer cells) round the block with the lamp on it; the lanes lead onto it
+ * and off it. Each shot at the lamp turns the ring and its two lanes round.
+ *
+ * `loop`: a second ring behind the first (owner, 2026-12-28), which always runs
+ * the way `ringAt` says. Blue switches ride on it, and one shot at any of them
+ * turns the last lane, the way out (`rider`), for a few seconds only.
+ */
+export interface BeltHall {
+  room: number
+  ring: { i0: number; j0: number; i1: number; j1: number }
+  /** Its boxes of cells (inclusive), the way on along each, and whether it
+   *  runs that way as the lamp first stands (−1: against him). */
+  lanes: Array<{ i0: number; j0: number; i1: number; j1: number; dx: number; dz: number; start: 1 | -1; rider?: true }>
+  loop?: { i0: number; j0: number; i1: number; j1: number }
+  /** A painted sign for the ladder of the way round, on the wall on cell
+   *  (i, j)'s side (di, dj), its arrow along (0, to). */
+  sign?: { i: number; j: number; di: number; dj: number; to: 1 | -1 }
 }
 
 /** A block of the slide puzzle, filling cell (i, j) chest high. */
@@ -748,6 +796,41 @@ export interface CameoSpec {
   next: number
 }
 
+/** One stretch of a wall belt in one room: its middle line (m), from where the
+ *  loads come in to where they go out. */
+export interface WallBeltRun { room: number; x0: number; z0: number; x1: number; z1: number }
+
+/**
+ * A conveyor along a room's wall (#259, `sim/stages/wallBelts.ts`): crates and
+ * scrap ride in through a sealed hatch, along the wall, and out through
+ * another; the next run goes on behind it, in the next room. No wall is open
+ * for it: each room draws its own run and sees nothing of the other's.
+ */
+export interface WallBelt {
+  /** The floor it stands on (m), and the way to the wall it runs along. */
+  y: number
+  wall: [number, number]
+  runs: WallBeltRun[]
+  /** The last run ends in the room: its loads leave through the wall beside it. */
+  out?: boolean
+}
+
+/**
+ * The Blaze Master's forge in its arena (#254, `sim/stages/oreTrail.ts`): a bed
+ * of molten metal against the wall across from the way in, and lava running
+ * down the walls into open cells of the floor.
+ */
+export interface ForgeSpec {
+  room: number
+  /** The bed's middle (m), and the way out of its wall into the room. */
+  x: number
+  z: number
+  nx: number
+  nz: number
+  /** Where lava runs down: the foot of the wall over an open cell, the way into the room. */
+  falls: Array<{ x: number; z: number; nx: number; nz: number }>
+}
+
 export interface Terrain {
   /** Floor height per cell (m); a ramp's height at its low edge. */
   floor: Float32Array
@@ -759,6 +842,8 @@ export interface Terrain {
   /** Per room: the top of its walls and how deep its pits are drawn (m). */
   wallTop: number[]
   pitBottom: number[]
+  /** Rooms with a ceiling: its underside (m). No shot leaves them upwards. */
+  roofs?: Array<{ room: number; y: number }>
   /** Per room: which section of the climb it is. */
   sections: SectionKind[]
   ladders: Ladder[]
@@ -777,6 +862,15 @@ export interface Terrain {
   /** 1 = a slide plate (#245): no walking, a push glides to the next obstacle
    *  (`sim/stages/slideIce.ts`, which also draws them: no other floor lies there). */
   slide?: Uint8Array
+  /** 1 = a conveyor belt (#255): `sim/stages/belts.ts` draws it, no other floor lies there. */
+  belt?: Uint8Array
+  belts?: BeltHall[]
+  /** The hanging ore trail's rooms, in order (#254; `world/oreTrail.ts` lays it). */
+  trail?: number[]
+  /** The arena's forge: the bed the trail's wagons tip into and the lava falls. */
+  forge?: ForgeSpec
+  /** Conveyors along the walls (#259). */
+  wallBelts?: WallBelt[]
   /** The slide puzzle's blocks (their cells are in `navBlock`). */
   slideBlocks?: SlideBlock[]
   /** The first plate below the way in, and the stair cell the puzzle is solved at. */
@@ -791,6 +885,8 @@ export interface Terrain {
   /** Drawbridges over pits, lowered by shooting a drone (#215). */
   drawbridges?: DrawbridgeSpec[]
   wind?: WindZone[]
+  /** The gun gallery's gun (#256, `sim/stages/gatling.ts`). */
+  guns?: GunSpec[]
   /** Magnet rails (the Polarity Works). */
   magnets?: MagnetRail[]
   /** Water: tides, locks and currents (the Tidewater Locks). */
@@ -842,6 +938,20 @@ export interface MapSpec {
   boss: boolean
   /** Hang an optional challenge room off the route (`addChallengeRoom`). */
   challenge?: boolean
+}
+
+/** The underside of room `id`'s ceiling (m), Infinity where it has none. */
+export const roofOfRoom = (map: Pick<MapData, 'terrain'>, id: number): number => {
+  for (const r of map.terrain?.roofs ?? []) if (r.room === id) return r.y
+  return Infinity
+}
+
+/** …and of the room that (x, z) lies in. */
+export const roofAt = (map: MapData, x: number, z: number): number => {
+  if (!map.terrain?.roofs) return Infinity
+  const i = Math.floor(x / CELL)
+  const j = Math.floor(z / CELL)
+  return i < 0 || j < 0 || i >= map.w || j >= map.h ? Infinity : roofOfRoom(map, map.room[j * map.w + i]!)
 }
 
 export const cellCenter = (i: number): number => (i + 0.5) * CELL
@@ -1206,7 +1316,37 @@ const carveChallenge = (map: MapData, host: Room, x0: number, z0: number, w: num
   }
   map.rooms.push({ id, x0, z0, w, h, depth: host.depth + 1, parent: host.id, children: [], role: 'challenge', door: doorId, spots, wallSpots: [] })
   map.doors.push({ id: doorId, i: ex, j: ez, axis: di !== 0 ? 'x' : 'z', dir: (di !== 0 ? di : dj) as 1 | -1, from: host.id, to: id, boss: false, challenge: true })
-  map.challenge = { room: id, door: doorId, at: challengeSpot(x0, z0, w, h, di, dj) }
+  const at = challengeSpot(x0, z0, w, h, di, dj)
+  const [pi, pj] = challengeCover(x0, z0, w, h, at, ex, ez, di, dj)
+  map.pillars.push({ x: cellCenter(pi), z: cellCenter(pj), r: CHALLENGE_PILLAR_R })
+  map.navBlock[idx(pi, pj)] = 1
+  const own = map.rooms[id]!
+  own.spots = own.spots.filter(([i, j]) => i !== pi || j !== pj)
+  map.challenge = { room: id, door: doorId, at }
+}
+
+/** Radius (m) of the cover pillar every challenge room has. */
+export const CHALLENGE_PILLAR_R = 0.7
+
+/**
+ * The cell of a challenge room's cover pillar: a cell in from the walls all
+ * round, as far from the mini-boss's spot (`at`) as that leaves, never in line
+ * with the doorway (`ci`, `cj` on its way in along (di, dj)), on the door's
+ * side of the room where there is a choice: Flux has it at hand as he comes in.
+ */
+export const challengeCover = (x0: number, z0: number, w: number, h: number, at: readonly [number, number], ci: number, cj: number, di: number, dj: number): [number, number] => {
+  let best: [number, number] = [x0 + 1, z0 + 1]
+  let most = -Infinity
+  for (let j = z0 + 1; j < z0 + h - 1; j++) {
+    for (let i = x0 + 1; i < x0 + w - 1; i++) {
+      if (di ? j === cj : i === ci) continue
+      const off = Math.hypot(i - at[0], j - at[1])
+      // (No further than four cells: a den's far end shelters nobody)
+      const score = Math.min(off, 4) - 0.05 * Math.hypot(i - ci, j - cj)
+      if (off >= 1.4 && score > most) { most = score; best = [i, j] }
+    }
+  }
+  return best
 }
 
 /** Where a challenge room's mini-boss waits: the middle of the room, a cell

@@ -25,14 +25,14 @@ export const SHOTS: ReadonlySet<string> = new Set([
   // the machines
   'spread', 'burst', 'shot', 'volley', 'pulse', 'cannon', 'throw',
   // the mini-bosses
-  'seekers', 'spit', 'whirl', 'jet', 'jets',
+  'seekers', 'spit', 'whirl', 'jet', 'jets', 'spikeRelease', 'charged',
   // the Core Masters
   'flameBurst', 'iceVolley', 'iceVolleyBig', 'orbStorm', 'featherFan', 'featherStorm', 'magnetMissiles', 'polarStorm', 'bubbleVolley',
   'bladeBoomerang', 'neonVolley', 'droneSwarm', 'rotorStorm', 'homingSalvo', 'razorCyclone', 'scrapStorm', 'medley', 'afterimage'
 ])
 
 /** Moves that hit nobody: the pose and the sound are enough. */
-export const HARMLESS: ReadonlySet<string> = new Set(['brood', 'blink', 'shadowCopies', 'shield', 'summon', 'decoys'])
+export const HARMLESS: ReadonlySet<string> = new Set(['brood', 'hang', 'blink', 'shadowCopies', 'shield', 'summon', 'decoys'])
 
 /** How far a body can run from `e` along (dx, dz), up to `max`: to a wall, a prop
  *  or a floor's edge (which stops no flyer). */

@@ -381,6 +381,11 @@ const ATLAS_PLAN: VoiceLine[] = [
     draft: ['Half-built. You did that.', 'Halb gebaut. Das warst du.'],
     direction: ['Proud, understated.', 'Stolz, zurückhaltend.']
   }),
+  ship('atlas.fortress.mirror', 'atlas', 'act3', 3, {
+    when: ['Fortress, right behind the beach: the Shade that fights the way the player does steps up', 'Festung, gleich hinter dem Strand: der Schatten, der so kämpft wie der Spieler, tritt an'],
+    draft: ['That Shade learned to fight from you! Do it better than usual!', 'Dieser Schatten hat das Kämpfen von dir gelernt! Mach es besser als sonst!'],
+    direction: ['Surprised, then a cheeky push.', 'Überrascht, dann ein frecher Anschub.']
+  }),
   ship('atlas.mk1.intro', 'atlas', 'act3', 1.8, {
     when: ['Mk-I intro: Vex steps into his body', 'Mk-I-Auftritt: Vex steigt in seinen Körper'],
     draft: ['That\'s Vex. The real one.', 'Das ist Vex. Der echte.'],
@@ -577,6 +582,16 @@ const ATLAS_HINT_SCRAPYARD: VoiceLine[] = [
     when: ['Wake-Up Call: the cliff hall, at the foot of the first tower', 'Weckruf: die Klippenhalle, am Fuß des ersten Turms'],
     draft: ['Bridge locked. Take down both machines!', 'Die Brücke ist gesperrt. Schalte beide Maschinen aus!'],
     direction: ["A coach's tip, upbeat.", 'Ein Trainer-Tipp, gut gelaunt.']
+  }),
+  ship('atlas.hint.scrapyard.belts', 'atlas', 'act1', 3.5, {
+    when: ['Wake-Up Call: the belt hall, a while before a conveyor belt that runs against Flux', 'Weckruf: die Förderbandhalle, eine Weile vor einem Band, das gegen Flux läuft'],
+    draft: ['Belts running against you? Shoot the big lamp, they all turn round!', 'Die Bänder laufen gegen dich? Schieß auf die große Lampe, dann drehen alle um!'],
+    direction: ["A coach's tip, a little cheeky.", 'Ein Trainer-Tipp, ein bisschen frech.']
+  }),
+  ship('atlas.hint.scrapyard.riders', 'atlas', 'act1', 3.5, {
+    when: ['Wake-Up Call: the belt hall\'s second loop, before the way out that runs against Flux', 'Weckruf: die zweite Schleife der Förderbandhalle, vor dem Ausgang, der gegen Flux läuft'],
+    draft: ['Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!', 'Schieß auf einen blauen Schalter! Der Ausgang geht kurz auf. Lauf schnell mit dem Band herum!'],
+    direction: ["A coach's tip, the last words a push.", 'Ein Trainer-Tipp, am Ende ein Anschub.']
   })
 ]
 
@@ -641,6 +656,11 @@ const ATLAS_HINT_GALE: VoiceLine[] = [
     when: ['Sky Docks: the mouth of the wind tunnel', 'Himmelsdocks: der Eingang des Windkanals'],
     draft: ['Wait for the gust to die, then move. Or hide behind a pillar.', 'Warte, bis die Böe abflaut, dann los. Oder duck dich hinter eine Säule.'],
     direction: ['Calm over the roar of the wind.', 'Ruhig über das Heulen des Windes hinweg.']
+  }),
+  ship('atlas.hint.gale.gun', 'atlas', 'fieldWarn', 3, {
+    when: ['Sky Docks: the way into the gun gallery', 'Himmelsdocks: der Eingang der Geschützhalle'],
+    draft: ['Twenty shots, then it reloads. Stay in cover, run when the lamps turn green!', 'Zwanzig Schuss, dann lädt es nach. Bleib in Deckung und lauf, wenn die Lampen grün werden!'],
+    direction: ['Quick, sizing it up; the last words a push.', 'Schnell, er schätzt es ein; am Ende ein Anschub.']
   })
 ]
 
@@ -1350,7 +1370,7 @@ const ATLAS_LESSONS: VoiceLine[] = [
     max: 3.4
   }),
   live('atlas.help.chargeMiss', 'atlas', 'fieldWarn', {
-    when: ['The first room: a quick shot just bounced off the training drone (again after each one)', 'Der erste Raum: ein schneller Schuss ist gerade von der Trainingsdrohne abgeprallt (nach jedem wieder)'],
+    when: ['The player has not found the charged shot yet: a quick shot bounced off a training drone, or a few seconds went by without one', 'Der Spieler hat den Ladeschuss noch nicht entdeckt: ein schneller Schuss ist an einer Trainingsdrohne abgeprallt, oder er hat eine Weile keinen abgegeben'],
     direction: ['Encouraging, a coach calling it out mid-drill.', 'Ermutigend, ein Trainer, der mitten in der Übung ruft.'],
     max: 3.2
   }),
@@ -1408,6 +1428,16 @@ const ATLAS_LESSONS: VoiceLine[] = [
     when: ['Tidewater Locks: the tide starts to rise', 'Gezeitenschleusen: die Flut beginnt zu steigen'],
     direction: ['Urgent, pointing up.', 'Dringend, zeigt nach oben.'],
     max: 2.4
+  }),
+  live('atlas.hint.tide.piranha', 'atlas', 'fieldWarn', {
+    when: ['Tidewater Locks: the first pool with mechanical piranhas', 'Gezeitenschleusen: das erste Becken mit mechanischen Piranhas'],
+    direction: ['Startled, then a quick tip.', 'Erschrocken, dann ein schneller Tipp.'],
+    max: 3.2
+  }),
+  live('atlas.hint.tide.gun', 'atlas', 'fieldWarn', {
+    when: ['Tidewater Locks: Flux presses fire with his arm cannon under water', 'Gezeitenschleusen: Flux drückt ab, während die Armkanone unter Wasser ist'],
+    direction: ['Matter of fact, a quick tip.', 'Sachlich, ein schneller Tipp.'],
+    max: 3.2
   }),
   live('atlas.hint.drill.drop', 'atlas', 'fieldWarn', {
     when: ['Deep Mine: the first falling rocks', 'Tiefenmine: der erste Steinschlag'],

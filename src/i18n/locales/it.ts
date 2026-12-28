@@ -43,6 +43,7 @@ export default {
     'parry': 'PARATA!',
     'guardBreak': 'GUARDIA ROTTA!',
     'guardCracked': 'Guardia incrinata!',
+    'flipped': 'Movimento invertito!',
     'xp': '+{n} XP',
     'lastStand': 'Ultimo Baluardo! Sistemi riavviati.',
     'weak': 'DEBOLE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Predatore Glitch',
     'sawGyro': 'Giro Sega',
     'sentinelPrototype': 'Prototipo Sentinella',
+    'mirrorShade': 'La tua stessa Ombra',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Scudo di ghiaccio! Spara al nucleo gelido sulla sua schiena o rompi lo scudo con una carica piena.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Costruito a metà. Merito tuo.',
+      'mirror': 'Quell\'Ombra ha imparato a combattere da te! Fai meglio del solito!',
     },
     'warn': {
       'boss': 'Maestro del Nucleo in arrivo.',
@@ -899,7 +902,7 @@ export default {
       'slide': "Scivola via appena prima che l'anello rosso ti raggiunga!",
       'block': "Tieni premuto blocca quando spara. Il momento perfetto è proprio all'impatto!",
       'blockMiss': 'Scudo su! Para proprio all\'impatto per rimandarlo indietro!',
-      'chargeMiss': 'Prova un colpo caricato tenendo premuto il pulsante del cannone!',
+      'chargeMiss': 'Tieni premuto il tuo pulsante di attacco per un attacco più forte!',
       'charge': 'Tieni premuto il fuoco finché il cannone non brilla, poi rilascia!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Troppo profondo! Esci dall’acqua!',
         'valve': 'Chiusa allagata! Spara alla valvola per svuotarla.',
         'rise': 'Arriva la marea. Su per i gradini!',
+        'piranha': 'Piranha! Sparagli quando salgono in superficie.',
+        'gun': 'Il cannone non spara sott’acqua. Prima tiralo fuori!',
       },
       'drill': {
         'drop': 'Cadono massi! Esci dalle ombre.',
@@ -953,7 +958,9 @@ export default {
         'rail': "Binario magnetico! Le frecce mostrano l'attrazione. Resisti, o fatti portare.",
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': "I nastri ti vengono contro? Spara alla grande lampada e girano tutti dall'altra parte!",
+        'riders': 'Spara a un interruttore blu! L\'uscita si apre per un attimo. Corri nel verso del nastro!',
         'bridge': 'Il ponte è bloccato. Abbatti entrambe le macchine!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Troppo largo per camminare. Scivola oltre il bordo: lo slancio ti porta.',
         'wind': 'Aspetta che la raffica cali, poi muoviti. O riparati dietro un pilastro.',
+        'gun': 'Venti colpi, poi ricarica. Resta al riparo e corri quando le luci diventano verdi!',
       },
       'vex': {
         'roof': 'Fulmini! Spostati quando l’anello si accende!',

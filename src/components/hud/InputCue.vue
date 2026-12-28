@@ -34,6 +34,7 @@ const cue = computed(() => {
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/tech' as *
 .input-cue
   position: absolute
   left: 50%
@@ -48,11 +49,11 @@ const cue = computed(() => {
 // The Space bar is wide and flat: a lower glyph keeps it the mouse's width.
 .input-cue.key
   height: clamp(44px, 8vmin, 72px)
-// The same attention bounce as the touch button's (`ActionButtons` cue-bounce).
+// Grows and shrinks with its arrow, away from the crosshair.
 .bounce
   position: relative
   height: 100%
-  animation: block-cue-bounce 1s ease-in-out infinite
+  +key-grow(50% 0)
 // The gold hint arrow over it, tip down, as on the touch button.
 .arrow
   position: absolute
@@ -67,10 +68,4 @@ const cue = computed(() => {
   bottom: calc(100% + 8px)
   width: 48px
   transform: translateX(-50%)
-@keyframes block-cue-bounce
-  50%
-    transform: translateY(-5px)
-@media (prefers-reduced-motion: reduce)
-  .bounce
-    animation: none
 </style>

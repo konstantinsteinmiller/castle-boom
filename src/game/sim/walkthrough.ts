@@ -62,7 +62,7 @@ import { plateSpot, type TrapSpot } from './traps'
  */
 
 /** What a room teaches before its door out opens. */
-export type WalkStep = 'charge' | 'crate' | 'block' | 'slide' | 'chest' | 'clear' | 'gap' | 'rest'
+export type WalkStep = 'charge' | 'crate' | 'block' | 'slide' | 'chest' | 'clear' | 'gap' | 'rest' | 'belts'
 
 export interface WalkGate {
   /** The path room that teaches. */
@@ -130,7 +130,7 @@ export type WalkObjective = 'charge' | 'crate' | 'block' | 'gap' | 'chest' | 'sl
 
 /** What a held walkthrough door waits on: its room's step, or the gel
  *  corridor's gel (`Walkthrough.needAt`). */
-export type WalkNeed = WalkStep | 'gel' | 'weapon'
+export type WalkNeed = Exclude<WalkStep, 'belts'> | 'gel' | 'weapon'
 
 /** The lesson a held door waits for, as its `train.name.<id>`: "Finish
  *  first: Shield Tutorial". Steps that are not a lesson (clear the room, open
@@ -143,7 +143,7 @@ export const LESSON_OF: Readonly<Partial<Record<WalkNeed, string>>> = {
 const TEACH: readonly WalkStep[] = ['crate', 'block', 'slide', 'chest']
 /** The one machine that stands in a room for each step (the scripted cast). */
 export const TEACHER: Record<WalkStep, EnemyKind | null> = {
-  charge: null, crate: 'hardhat', block: 'trooper', slide: 'hopper', chest: null, clear: 'hardhat', gap: null, rest: null
+  charge: null, crate: 'hardhat', block: 'trooper', slide: 'hopper', chest: null, clear: 'hardhat', gap: null, rest: null, belts: null
 }
 /** A room must have been quiet this long before its lesson moves in — and
  *  the beat between one stand-in teacher falling and the next beaming in. */
@@ -355,7 +355,7 @@ export const ambushSpots = (
 /** Steps whose door also waits for the room's machines to be down. Not the
  *  shield and slide lessons: their door opens the moment the move is learned
  *  (a playtester learned the slide and the door stayed shut). */
-const quietStep = (s: WalkStep): boolean => s !== 'charge' && s !== 'chest' && s !== 'block' && s !== 'slide'
+const quietStep = (s: WalkStep): boolean => s !== 'charge' && s !== 'chest' && s !== 'block' && s !== 'slide' && s !== 'belts'
 
 /** None of the room's own machines is standing (a boss never counts, nor a
  *  fixture: a drone held in the air as a target).
@@ -562,7 +562,7 @@ export class Walkthrough {
       if (s === 'charge' || s === 'chest') return this.subjectRoom(s, g.room) === here ? s : away
       if (here !== g.room) return away
       if (!clear) return 'clear'
-      return s === 'rest' ? 'gel' : s
+      return s === 'rest' ? 'gel' : s === 'belts' ? 'go' : s
     }
     return 'go'
   }
@@ -646,7 +646,7 @@ export class Walkthrough {
   /** Per sim step. Allocation-free. */
   update(playing: boolean, fighting: boolean): void {
     // A waived gate's lesson goes once its room is behind him.
-    if (this.waivedRoom >= 0 && roomAt(this.h.map, this.h.player.x, this.h.player.z) !== this.waivedRoom) {
+    if (this.waivedRoom >= 0 && this.leftBehind(this.waivedRoom)) {
       this.h.lessons.standDown?.(this.waivedRoom)
       this.waivedRoom = this.skippedRoom = -1
     }
@@ -763,8 +763,16 @@ export class Walkthrough {
   private learned(s: WalkStep): boolean {
     const h = this.h
     switch (s) {
-      case 'charge':
-        return !h.lessons.droneUp
+      case 'charge': {
+        // (Playtest 2026-12-28: a player walked past the training drones to the
+        // door and could not tell why it stayed shut) A built tutorial's Charge
+        // room holds nobody: its door opens as he walks in. The drones, their
+        // wall screen and Atlas (`Mission.stepChargeHint`) show the charged shot
+        // to whoever wants it.
+        if (!h.lessons.droneUp) return true
+        const g = this.plan.gates[this.gate]
+        return !!h.map.walkSteps && !!g && this.inGateRoom(g)
+      }
       case 'crate':
         // Never a condition of its own (#223): the room quiet is enough.
         return true
@@ -782,6 +790,11 @@ export class Walkthrough {
         return !this.plan.gel || this.gel === 'done'
       case 'gap':
         return this.leapt
+      case 'belts': {
+        // (#255) The belts hold him themselves: the door out opens as he walks in.
+        const g = this.plan.gates[this.gate]
+        return !g || this.inGateRoom(g)
+      }
     }
   }
 
@@ -829,6 +842,15 @@ export class Walkthrough {
       if (e.room !== g.room || e.state === 'dead' || e.boss || e.dormant || e.fixture) continue
       h.recall(e, g.room)
     }
+  }
+
+  /** He has left `room`; the Charge room's drones wait until he is in the room
+   *  after it (a look back into the start pad does not fold them away). */
+  private leftBehind(room: number): boolean {
+    const here = roomAt(this.h.map, this.h.player.x, this.h.player.z)
+    if (here === room) return false
+    const k = this.plan.gates.findIndex(g => g.room === room)
+    return !this.plan.gates[k]?.steps.includes('charge') || !this.h.map.walkSteps || here === this.plan.gates[k + 1]?.room
   }
 
   private inGateRoom(g: WalkGate): boolean {
@@ -957,7 +979,7 @@ export class Walkthrough {
     h.releaseDoor(g.door)
     h.gatePassed?.(g.room, waived, this.enteredAt >= 0 ? h.time - this.enteredAt : 0)
     // A lit crate left unbroken stands down once he leaves, like a waived lesson.
-    if (waived || (this.crateLive && !h.lessons.crateBroken)) this.waivedRoom = g.room
+    if (waived || (this.crateLive && !h.lessons.crateBroken) || (g.steps.includes('charge') && h.lessons.droneUp)) this.waivedRoom = g.room
     this.skippedRoom = waived ? g.room : -1
     this.roomSince = this.enteredAt = -1
     // Out of the gel corridor's room: its plate is armed from now on.
@@ -1096,6 +1118,7 @@ export class Walkthrough {
     let quiet = false
     for (let k = 0; k < g.steps.length; k++) {
       const s = g.steps[k]!
+      if (s === 'belts') continue
       if (!this.learned(s)) return s === 'rest' ? 'gel' : s
       if (quietStep(s)) quiet = true
     }

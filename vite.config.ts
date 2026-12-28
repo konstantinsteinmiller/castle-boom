@@ -286,7 +286,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
-import { miniGamePlugin } from './vite.config.miniGame'
+import { loaderGamePlugin } from './vite.config.loaderGame'
 import { buildPlaygamaBridgeConfig, playgamaLeaderboardEnv } from './src/platforms/playgama/bridgeConfig'
 import { PLAYGAMA_BRIDGE_CHUNK, PLAYGAMA_OUT_DIR } from './src/platforms/playgama/release'
 import { devToolAliases, resolvePlatformPolicy } from './src/platforms/policy'
@@ -426,9 +426,9 @@ export default defineConfig(({ mode, command }) => {
   const isGameSnacksBuild = env.VITE_APP_GAMESNACKS === 'true'
   const skipCspMeta = isYandexBuild || isGamepixBuild || isPokiBuild || isPlaygamaBuild || isKongregateBuild || isGameSnacksBuild
   // Writes the CSP meta tag and inlines the loading mini-game, whose hash it
-  // adds to script-src (vite.config.miniGame.ts). Not inlined on
+  // adds to script-src (vite.config.loaderGame.ts). Not inlined on
   // Playgama: Playables applies YouTube's own CSP, which our hash cannot open.
-  plugins.push(miniGamePlugin(env, { inline: !isPlaygamaBuild, skipCspMeta }))
+  plugins.push(loaderGamePlugin(env, { inline: !isPlaygamaBuild, skipCspMeta }))
 
   // Strip the CrazyGames SDK <script> tag from index.html for non-CrazyGames builds
   // so it doesn't block or error on other platforms (e.g. Wavedash).
@@ -461,11 +461,7 @@ export default defineConfig(({ mode, command }) => {
         // The path is `/js/…` in dev and `./js/…` once `--base=./` rewrote it.
         const tag = /<script src="([^"]*js\/storage-shim\.js)"><\/script>/
         if (!tag.test(html)) throw new Error('[gamesnacks] storage-shim tag not found in index.html')
-        if (!/<html[\s>]/.test(html)) throw new Error('[gamesnacks] <html> tag not found in index.html')
-        // …and the classic loader mini-game drops the Page Visibility API.
-        return html
-          .replace(tag, '<script src="$1" data-memory-only></script>')
-          .replace(/<html([\s>])/, '<html data-no-visibility-api$1')
+        return html.replace(tag, '<script src="$1" data-memory-only></script>')
       }
     })
     plugins.push({

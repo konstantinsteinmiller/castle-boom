@@ -3,7 +3,7 @@ import { ConeGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMa
 /**
  * ─── Frozen solid (#203) ─────────────────────────────────────────────────────
  *
- * A machine the Ice Lance hits is slowed (`frozenDt`); until now all it showed
+ * A machine the Ice Lance hits moves at half its pace (`chill`); until now all it showed
  * for it was a faint blue tint. It now wears a shell of ice for as long as the
  * chill lasts: a pale translucent crystal round its body with a ring of white
  * spikes, popping in with a little overshoot and wobbling as it thaws. The

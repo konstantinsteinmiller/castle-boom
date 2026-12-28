@@ -50,6 +50,7 @@ export default {
     'parry': 'PARRY!',
     'guardBreak': 'GUARD BREAK!',
     'guardCracked': 'Guard cracked!',
+    'flipped': 'Movement flipped!',
     'xp': '+{n} XP',
     'lastStand': 'Last Stand! Systems rebooted.',
     'weak': 'WEAK!',
@@ -204,6 +205,7 @@ export default {
     'glitchStalker': 'Glitch Stalker',
     'sawGyro': 'Saw Gyro',
     'sentinelPrototype': 'Sentinel Prototype',
+    'mirrorShade': 'Your Own Shade',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Ice shield! Shoot the frost core on its back, or break the shield with a full charge.',
@@ -928,6 +930,7 @@ export default {
     },
     'fortress': {
       'bays': 'Half-built. You did that.',
+      'mirror': 'That Shade learned to fight from you! Do it better than usual!',
     },
     'warn': {
       'boss': 'Core Master ahead.',
@@ -1006,7 +1009,7 @@ export default {
       'slide': 'Slide away just before the red ring reaches you!',
       'block': 'Hold block when it fires. Just as it hits is perfect!',
       'blockMiss': 'Shield up! Block just as it hits to send it back!',
-      'chargeMiss': 'Try a charged shot by holding the cannon button!',
+      'chargeMiss': 'Hold your attack button to do a stronger attack!',
       'charge': 'Hold fire until the cannon glows, then let go!',
     },
     'train': {
@@ -1050,6 +1053,8 @@ export default {
         'deep': 'Too deep! Get out of the water!',
         'valve': 'Flooded lock! Shoot the valve to drain it.',
         'rise': "The tide's coming in. Up the steps!",
+        'piranha': 'Piranhas! Shoot them when they come up to the surface.',
+        'gun': 'The cannon won\'t fire underwater. Get it out first!',
       },
       // The Grand Master Bot (#101): Atlas through the fight, part by part.
       'gm': {
@@ -1077,7 +1082,9 @@ export default {
         'rail': 'Magnet rail! The arrows show the pull. Push through, or ride it.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Belts running against you? Shoot the big lamp, they all turn round!',
+        'riders': 'Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!',
         'bridge': 'Bridge locked. Take down both machines!',
       },
       'blaze': {
@@ -1110,6 +1117,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': "Gap's too wide to walk. Slide off the edge — you'll carry.",
         'wind': 'Wait for the gust to die, then move. Or hide behind a pillar.',
+        'gun': 'Twenty shots, then it reloads. Stay in cover, run when the lamps turn green!',
       }
     },
     'secret': {

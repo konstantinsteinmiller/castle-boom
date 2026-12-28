@@ -1,5 +1,6 @@
 import type { Mesh } from 'three'
 import { CELL, Cell, cellCenter, type MapData, type Terrain, type WaterZone } from '../../world/levelGen'
+import { groundAt } from '../../world/nav'
 import { BUTTON_Y } from '../../world/stages/builder'
 import {
   buildWater, buildValve, setValveColor, buildPoolRim, buildInlet, buildDrain, INLET_OUT,
@@ -8,6 +9,7 @@ import {
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { Shot } from '../world'
 import { segNear } from '../secrets'
+import { Piranhas } from './piranhas'
 import { AtlasCue, type MoveMod, type StageFeature } from '../stageFeatures'
 
 /**
@@ -25,6 +27,11 @@ import { AtlasCue, type MoveMod, type StageFeature } from '../stageFeatures'
  * rim; a tide is a sealed flood (`stepFlood`) — its low doors slam first,
  * inlets in its walls pour it in, a drain in its floor takes it away when
  * the room is done, and only then do the doors open again.
+ *
+ * Its surface swallows the buster's plasma (`shot`): nothing under it can be
+ * hit from above. A zone with `fish` has a school of piranhas in it
+ * (`sim/stages/piranhas.ts`); while they hunt him the deep water's own harm
+ * rests: their bites are the same share of his health.
  */
 
 /** The tide's shape over one period: rising, holding high, falling, low. */
@@ -45,6 +52,11 @@ export const DROWN_COST = 0.05
 const VALVE_R = 0.5
 /** A drained lock's surface falls this fast (m/s). */
 const DRAIN_RATE = 1.2
+
+/** A fish is aimed at this share of the usual cone. */
+const FISH_AIM = 0.6
+const _fish = { x: 0, y: 0, z: 0 }
+const _aim = { x: 0, y: 0, z: 0 }
 
 const ease = (k: number) => k * k * (3 - 2 * k)
 
@@ -156,6 +168,7 @@ interface ZoneRt {
   valve: ValveMesh | null
   rim: Mesh | null
   flood: FloodRt | null
+  fish: Piranhas | null
   vx: number
   vy: number
   vz: number
@@ -201,10 +214,12 @@ export class WaterFeature implements StageFeature {
         valve.root.rotation.y = Math.atan2(nx, nz)
         host.propParent(vx, vz).add(valve.root)
       }
-      return { def, level, drained: false, mesh, valve, rim, flood, vx, vy, vz, nx, nz, spin: 0 }
+      return { def, level, drained: false, mesh, valve, rim, flood, fish: def.fish ? new Piranhas(host, def) : null, vx, vy, vz, nx, nz, spin: 0 }
     })
-    // Atlas: the first tide, the first valve.
+    // Atlas: the first fish, the first tide, the first valve.
     const y0 = (z: WaterZone) => t.floor[z.j0 * map.w + z.i0]!
+    const pond = this.zones.find(z => z.fish)
+    if (pond) this.cues.push(new AtlasCue(host, 'hint.tide.piranha', cellCenter(pond.def.i0), cellCenter(pond.def.j0), y0(pond.def), 7, 3))
     const tide = this.zones.find(z => z.def.period)
     if (tide) this.cues.push(new AtlasCue(host, 'hint.tide.rise', cellCenter(tide.def.i0), cellCenter(tide.def.j0), y0(tide.def), 5))
     const lock = this.zones.find(z => z.valve)
@@ -316,6 +331,7 @@ export class WaterFeature implements StageFeature {
       z.mesh.mesh.position.y = z.level
       z.mesh.mat.uniforms.uTime!.value = time
       z.mesh.mat.uniforms.uChurn!.value = churn
+      z.fish?.update(dt, time, z.level, p, playing)
       if (z.valve) {
         z.spin = Math.max(0, z.spin - dt * 2)
         z.valve.wheel.rotation.z -= z.spin * dt * 8
@@ -326,14 +342,15 @@ export class WaterFeature implements StageFeature {
     const t = this.host.map.terrain!
     const k = Math.floor(p.z / CELL) * this.host.map.w + Math.floor(p.x / CELL)
     const onFloor = !t.pit[k]
-    const { depth } = this.depthAt(p.x, p.y, p.z)
+    const { zone, depth } = this.depthAt(p.x, p.y, p.z)
     if (playing && onFloor && depth > DEEP) {
       if (!this.deepCue) {
         this.deepCue = new AtlasCue(this.host, 'hint.tide.deep', p.x, p.z, p.y, 99, 99)
       }
       this.deepCue.update(p, playing)
       this.drownT -= dt
-      if (this.drownT <= 0) {
+      // (A school in it does that)
+      if (this.drownT <= 0 && !zone?.fish?.hunting) {
         this.drownT = DROWN_TICK
         this.host.hitPlayer(null, Math.max(1, Math.round(this.host.combat.maxHp * DROWN_COST)), { blockable: false, fromX: p.x, fromZ: p.z + 0.01, kind: 'aoe' })
         this.host.fx.emit({ x: p.x, y: p.y + 1.2, z: p.z, vy: 1.5, color: '#bff0ff', size: 0.2, sizeEnd: 0.05, life: 0.6 })
@@ -492,11 +509,58 @@ export class WaterFeature implements StageFeature {
       this.host.sfx('door', z.vx, z.vz)
       return true
     }
+    for (const z of this.zones) if (z.fish?.shot(s, z.level)) return true
+    return this.swallows(s)
+  }
+
+  /** The buster's plasma going down through a surface: it is gone there, in
+   *  a hiss and a ring of its own light running out over the water. */
+  private swallows(s: Shot): boolean {
+    if (s.kind === 'special') return false
+    for (const z of this.zones) {
+      if (!z.mesh.mesh.visible || s.y >= z.level || s.py < z.level) continue
+      const k = (s.py - z.level) / (s.py - s.y || 1)
+      const x = s.px + (s.x - s.px) * k
+      const zz = s.pz + (s.z - s.pz) * k
+      const d = z.def
+      const i = Math.floor(x / CELL)
+      const j = Math.floor(zz / CELL)
+      if (i < d.i0 || i > d.i1 || j < d.j0 || j > d.j1 || groundAt(this.host.map, x, zz) >= z.level) continue
+      s.x = x
+      s.y = z.level
+      s.z = zz
+      const { fx } = this.host
+      const big = s.kind === 'pellet' ? 0 : 1
+      fx.riseRing(x, z.level + 0.05, zz, s.color, 0.45 + 0.35 * big, 12 + 6 * big)
+      for (let n = 0; n < 5 + 5 * big; n++) {
+        const a = Math.random() * Math.PI * 2
+        fx.emit({ x, y: z.level + 0.05, z: zz, vx: Math.cos(a) * 2, vy: 1.4 + Math.random() * 1.6, vz: Math.sin(a) * 2, color: n % 2 ? s.color : '#e6fbff', size: 0.2 + 0.1 * big, sizeEnd: 0.04, life: 0.45, gravity: 8 })
+      }
+      this.host.sfx('trapHiss', x, zz)
+      return true
+    }
     return false
+  }
+
+  /** A fish up at the surface, near dead on (`StageFeature.aimAt`). */
+  aimAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null {
+    let best = Math.cos(cone * FISH_AIM)
+    let hit = false
+    for (const zr of this.zones) {
+      const c = zr.fish?.aim(x, y, z, vx, vy, vz, best, zr.level, _fish) ?? -1
+      if (c < best) continue
+      best = c
+      hit = true
+      _aim.x = _fish.x
+      _aim.y = _fish.y
+      _aim.z = _fish.z
+    }
+    return hit ? _aim : null
   }
 
   save(): unknown {
     return {
+      fish: this.zones.map(z => z.fish?.save() ?? 0),
       drained: this.zones.map(z => (z.drained ? 1 : 0)),
       cues: this.cues.map(c => (c.said ? 1 : 0)),
       won: [...this.won]
@@ -504,8 +568,9 @@ export class WaterFeature implements StageFeature {
   }
 
   restore(s: unknown): void {
-    const o = s as { drained?: unknown; cues?: unknown; won?: unknown } | null
+    const o = s as { fish?: unknown; drained?: unknown; cues?: unknown; won?: unknown } | null
     if (!o || typeof o !== 'object') return
+    if (Array.isArray(o.fish)) this.zones.forEach((z, i) => z.fish?.restore((o.fish as unknown[])[i]))
     if (Array.isArray(o.drained)) {
       this.zones.forEach((z, i) => {
         if ((o.drained as unknown[])[i] !== 1) return

@@ -43,6 +43,7 @@ export default {
     'parry': 'PARADA!',
     'guardBreak': 'GARDA ROTA!',
     'guardCracked': 'Garda fendida!',
+    'flipped': 'Movemento invertido!',
     'xp': '+{n} XP',
     'lastStand': 'Último alento! Sistemas reiniciados.',
     'weak': 'PUNTO FEBLE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Axexador Glitch',
     'sawGyro': 'Xiro Serra',
     'sentinelPrototype': 'Prototipo Sentinela',
+    'mirrorShade': 'A túa propia Sombra',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Escudo de xeo! Dispara ao núcleo xeado das súas costas ou rompe o escudo cunha carga completa.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'A medio construír. Iso é cousa túa.',
+      'mirror': 'Esa Sombra aprendeu a loitar de ti! Faino mellor ca nunca!',
     },
     'warn': {
       'boss': 'Mestre do Núcleo diante.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Esvara xusto antes de que o anel vermello te alcance!',
       'block': 'Mantén o bloqueo cando dispare. Xusto ao impactar é perfecto!',
       'blockMiss': 'Escudo arriba! Bloquea xusto ao impactar e devólveo!',
-      'chargeMiss': 'Proba un disparo cargado mantendo premido o botón do canón!',
+      'chargeMiss': 'Mantén premido o teu botón de ataque para un ataque máis forte!',
       'charge': 'Mantén o disparo ata que o canón brille, e solta!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Demasiado fondo! Sae da auga!',
         'valve': 'Comporta asolagada! Dispara á válvula para baleirala.',
         'rise': 'Sobe a marea. Arriba polos chanzos!',
+        'piranha': 'Pirañas! Dispáralles cando suban á superficie.',
+        'gun': 'O canón non dispara baixo a auga. Sácao primeiro!',
       },
       'gm': {
         'button': 'Vex está a premer algo... Prepárate!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Raíl magnético! As frechas marcan a atracción. Resiste ou déixate levar.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'As cintas van na túa contra? Dispara á lámpada grande e todas dan a volta!',
+        'riders': 'Dispara a un interruptor azul! A saída ábrese un momento. Corre a favor da cinta!',
         'bridge': 'A ponte está bloqueada. Acaba coas dúas máquinas!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Demasiado ancho para cruzar camiñando. Esvara polo bordo: o impulso lévate.',
         'wind': 'Agarda a que pase a refachada e avanza. Ou agóchate tras un piar.',
+        'gun': 'Vinte disparos e despois recarga. Queda a cuberto e corre cando as luces se poñan verdes!',
       }
     },
     'secret': {

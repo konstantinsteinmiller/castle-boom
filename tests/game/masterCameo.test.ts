@@ -211,9 +211,60 @@ describe('the Master cameos: the show', () => {
   }
 })
 
+describe('the loader and the crane feed the machine (#258)', () => {
+  for (const st of STAGES) {
+    it(`${st.name}: no crate moves by itself; the ram shoves it, the hook lets it fall; mirrored too`, () => {
+      for (const m of maps(st.gen)) {
+        const c = m.terrain!.cameo!
+        const scene = new Group()
+        const f = new MasterCameo(hostFor(m, scene, []).host, c, m.terrain!)
+        type In = { crates: Array<{ p: { root: Group }; gone: boolean }>; mach: { ram: Group; hook: Group; head: Group; root: Group }; y0: number; t: number }
+        const s = f as unknown as In
+        const r = m.rooms[c.room]!
+        const inside = body((r.x0 + 1.5) * CELL, (r.z0 + r.h - 1.5) * CELL)
+        const at = (k: number) => s.crates[k]!.p.root.position
+        const along = (k: number) => (at(k).x - c.bed.x) * c.queue.dx + (at(k).z - c.bed.z) * c.queue.dz
+        // One on the bed, one on the loader, one on the hook over it
+        expect([along(0), along(1), along(2)].map(v => +v.toFixed(2))).toEqual([0, 1.6, 1.6])
+        expect([0, 1, 2].map(k => at(k).y - s.y0 > 1)).toEqual([false, false, true])
+        // The machine's own x runs the way the crates come from, mirrored or not
+        const ramWay = Math.sign(-(c.queue.dx * Math.cos(c.bed.yaw) - c.queue.dz * Math.sin(c.bed.yaw)))
+        const was = [along(0), along(1), along(2)]
+        const tops = [at(0).y, at(1).y, at(2).y]
+        for (let n = 0; n < 60 * NOTICE_AT + 30; n++) {
+          f.update(1 / 60, 0, inside, true)
+          const out = s.mach.ram.position.x * ramWay
+          expect(out).toBeGreaterThanOrEqual(0)
+          for (let k = 0; k < 3; k++) {
+            const q = s.crates[k]!
+            if (q.gone) continue
+            const moved = was[k]! - along(k)
+            expect(moved, 'only ever toward the bed').toBeGreaterThanOrEqual(-1e-6)
+            if (moved > 1e-6) {
+              // …with the ram behind it, and it lies on the rollers
+              expect(1.6 - along(k)).toBeCloseTo(out, 1)
+              expect(at(k).y - s.y0).toBeCloseTo(0.25, 5)
+            }
+            expect(at(k).y).toBeLessThanOrEqual(tops[k]! + 1e-6)
+            // Never two crates in one another
+            for (let o = k + 1; o < 3; o++) if (!s.crates[o]!.gone) expect(Math.abs(along(k) - along(o)) > 1.1 || Math.abs(at(k).y - at(o).y) > 1.1, `crates ${k}/${o} at ${s.t.toFixed(2)}`).toBe(true)
+            // …nor one under the press while its head is down
+            if (c.machine === 'press' && moved > 1e-6) expect(along(k) > 1.25 || s.mach.head.position.y > 1.45, `head up at ${s.t.toFixed(2)}`).toBe(true)
+            was[k] = along(k)
+            tops[k] = at(k).y
+          }
+        }
+        expect(s.crates.every(q => q.gone)).toBe(true)
+        expect(s.mach.ram.position.x).toBeCloseTo(0, 5)
+        f.dispose()
+      }
+    })
+  }
+})
+
 describe('the Master cameos: models', () => {
   it('no two faces of a machine, its lever or an ice block fight in one plane', () => {
-    for (const m of [buildPress(), buildFreezer(), buildLever()]) expect(coplanarPairs(m.parts)).toEqual([])
+    for (const m of [buildPress(), buildPress(-1), buildFreezer(), buildFreezer(-1), buildLever()]) expect(coplanarPairs(m.parts)).toEqual([])
     const ice = buildIceBlock()
     expect(coplanarPairs([ice.geo])).toEqual([])
   })

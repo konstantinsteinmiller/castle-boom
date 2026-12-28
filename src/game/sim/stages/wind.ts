@@ -102,8 +102,10 @@ export const windPush = (map: MapData, z: WindZone, shelter: Uint8Array, share: 
   const t = map.terrain!
   if (t.pit[k] || Math.abs(p.y - t.floor[k]!) > ZONE_DY) return
   if (shelter[(j - z.j0) * (z.i1 - z.i0 + 1) + (i - z.i0)]) return
-  out.pushX += z.dx * z.strength * share
-  out.pushZ += z.dz * z.strength * share
+  // (On a dock standing over the zone's floor it blows harder)
+  const s = z.strength * share * (z.high && t.floor[k]! > t.floor[z.j0 * map.w + z.i0]! + STEP_UP ? z.high : 1)
+  out.pushX += z.dx * s
+  out.pushZ += z.dz * s
 }
 
 // ─── The streak pool ─────────────────────────────────────────────────────────

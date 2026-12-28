@@ -264,7 +264,7 @@ describe('nothing of a culled room shows', () => {
     expect(shells.map(r => r.visible)).toEqual([true, false, false])
   })
 
-  it('#perf-Analysis: the room two doors on draws its shell; the tutorial start pad draws only the next room', () => {
+  it('#perf-Analysis: the room two doors on draws its shell, from the start pad of the tutorial too', () => {
     // Four rooms in a row along x, 4 cells each: 0 | 1 | 2 | 3, every door open.
     const W = 16
     const owner = new Int16Array(W)
@@ -303,12 +303,13 @@ describe('nothing of a culled room shows', () => {
     fake.map = { w: W, terrain: { clouds: true } }
     cull.call(fake)
     expect(rooms.map(r => r.visible)).toEqual([true, true, true, true])
-    // The tutorial's start pad (room 0): room 1 and nothing more.
+    // The tutorial's start pad (room 0) as anywhere: past the Charge room's door,
+    // open from the start, stood the open sky (owner, 2026-12-28).
     fake.map = { w: W }
     fake.setup = { tutorial: true }
     cull.call(fake)
     expect(rooms.map(r => r.visible)).toEqual([true, true, false, false])
-    expect(shells.map(r => r.visible)).toEqual([true, true, false, false])
+    expect(shells.map(r => r.visible)).toEqual([true, true, true, true])
   })
 
   const hostFor = (m: MapData, sector: SectorId): ClimbHost & { nav: Nav } => {

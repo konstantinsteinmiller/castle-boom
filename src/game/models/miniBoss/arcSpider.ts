@@ -53,6 +53,8 @@ export interface SpiderPose {
   /** The legs drumming before a dash (0..1), and the dash itself. */
   drum: number
   dash: number
+  /** Hanging on its thread: nose down, its legs drawn in, slowly turning. */
+  hang: number
   /** The coil's glow: 1 at rest, up to ~2.4 at a tell's peak. */
   heat: number
   dying: number
@@ -64,9 +66,12 @@ export interface SpiderPose {
   vx: number
   vz: number
   turn: number
+  /** Its whole body turned about its middle, `mid` m up, as its frame sees it: on a wall, under a ceiling. */
+  tilt: Quaternion
+  mid: number
 }
 
-export const newSpiderPose = (): SpiderPose => ({ run: 0, phase: 0, rear: 0, crouch: 0, spit: 0, drum: 0, dash: 0, heat: 1, dying: 0, time: 0, step: 0, vx: 0, vz: 0, turn: 0 })
+export const newSpiderPose = (): SpiderPose => ({ run: 0, phase: 0, rear: 0, crouch: 0, spit: 0, drum: 0, dash: 0, hang: 0, heat: 1, dying: 0, time: 0, step: 0, vx: 0, vz: 0, turn: 0, tilt: new Quaternion(), mid: 0 })
 
 /** How fast its feet go (m/s): its way, and what a turn takes them. */
 export const spiderPace = (p: Pick<SpiderPose, 'vx' | 'vz' | 'turn'>): number => Math.hypot(p.vx, p.vz) + 1.75 * Math.abs(p.turn)
@@ -252,6 +257,13 @@ const plantLegs = (rig: Rig, p: SpiderPose, low: number): void => {
         SOLE + 0.26 * lift * step + 0.2 * tap,
         z * c - x * n + p.vz * go / SPIDER_SCALE
       )
+      // Off the floor: drawn in under it, each feeling about for itself
+      if (p.hang > 0.001) {
+        const g = 1 - 0.36 * p.hang
+        _to.x *= g
+        _to.z *= g
+        _to.y += (0.22 + 0.09 * Math.sin(T * 2.3 + i * 2.1 + s)) * p.hang
+      }
       // Its last twitches
       if (p.dying > 0) _to.y += Math.max(0, Math.sin(T * 31 + i * 2.1 + s)) * 0.1 * p.dying * (1 - p.dying) * 4
       _to.sub(body.position).applyQuaternion(_was)
@@ -282,10 +294,18 @@ export const poseArcSpider = (rig: Rig, p: SpiderPose): void => {
   const T = p.time
   const run = Math.max(p.run, p.dash)
   const low = Math.max(p.crouch, p.drum * 0.6, p.dash * 0.5) * (1 - p.rear)
+  // On a wall or a ceiling: all of it turned about its middle, its feet with it
+  const root = rig.bones.root
+  if (root) {
+    root.quaternion.copy(p.tilt)
+    const c = p.mid / SPIDER_SCALE
+    root.position.set(0, -c, 0).applyQuaternion(p.tilt)
+    root.position.y += c
+  }
   // The body: a hum at rest, a bob at the run, sunk low or reared up.
   const bob = Math.sin(T * 3.1) * 0.02 * (1 - run) + Math.abs(Math.sin(p.phase)) * 0.04 * run
   nudge(rig, 'body', 0, bob - 0.3 * low + 0.32 * p.rear - (rig.bones.shin0L ? 0.34 : 0.45) * p.dying, -0.15 * p.rear)
-  pose(rig, 'body', -0.7 * p.rear + 0.1 * p.spit + 0.15 * p.dying, Math.sin(T * 0.7) * 0.05 * (1 - run), Math.sin(T * 26) * 0.06 * p.dying)
+  pose(rig, 'body', -0.7 * p.rear + 0.1 * p.spit + 0.15 * p.dying + 0.5 * p.hang, Math.sin(T * 0.7) * 0.05 * (1 - run), Math.sin(T * 26) * 0.06 * p.dying + 0.07 * Math.sin(T * 1.6) * p.hang)
   pose(rig, 'head', -0.25 * p.crouch + 0.35 * p.spit + 0.2 * p.rear, Math.sin(T * 1.3) * 0.1 * (1 - run - p.crouch), 0)
   // The coil: curled under the body to rear, cocked up to spit, pumping.
   const pump = 1 + 0.08 * Math.sin(T * 14) * Math.max(p.crouch, p.rear)
@@ -310,7 +330,7 @@ export const poseArcSpider = (rig: Rig, p: SpiderPose): void => {
       // Sinking low: the femurs flatten out, the knees fold in.
       const sink = 0.35 * low
       const idle = Math.sin(T * 1.7 + i * 1.9 + (s > 0 ? 0.8 : 0)) * 0.04 * (1 - run)
-      const curl = 0.9 * p.dying
+      const curl = 0.9 * p.dying + 0.55 * p.hang
       pose(rig, `hip${i}${t}`, 0, -s * swing, s * (lift + tap + rearLift - sink + idle + curl))
       pose(rig, `knee${i}${t}`, 0, 0, s * (-0.25 * lift + 0.45 * sink - 0.35 * rearLift * (i === 0 ? 1 : 0) - 0.6 * curl))
       pose(rig, `foot${i}${t}`, 0, 0, s * (0.15 * lift - 0.4 * curl))

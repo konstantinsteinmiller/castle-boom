@@ -73,6 +73,8 @@ export interface WorldSave {
   bossTempo?: number
   /** How good the player is, in four parts (`SkillMeter.save`, `sim/skill.ts`). */
   skill?: number[]
+  /** In which way he fights (`PlayStyle.save`, `sim/playStyle.ts`). */
+  style?: number[]
   selected: SectorId
   /** Story beats already shown (`story.md` § What this changes: `intro`, and
    *  later `relay:<sector>`, `vex:<boss>`, `blueprint`, `breach`, `ending`). */
@@ -647,6 +649,8 @@ export interface MissionSnapshot {
   kills: number
   t: number
   done: boolean
+  /** Which map it was taken in (`questMap`; none: 0). */
+  map?: number
   /** Tutorial only; a tutorial snapshot without it predates the walkthrough. */
   walk?: WalkthroughSave
   /** Climb and platform stages only: the last checkpoint reached (−1 = the

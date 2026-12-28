@@ -59,6 +59,10 @@ import { Vector3 } from 'three'
 import { OPENING_LEAD, AMBUSH_AT, AWAY_LEN, DROP_HOLD, OVER_H, SHIP_AT, SHIP_ARRIVE, SHIP_SCALE } from '@/game/sim/tutorialOpening'
 import { BEAM_IN_LAND } from '@/game/sim/beamIn'
 import { CELL } from '@/game/world/levelGen'
+import { setDeviceTier } from '@/game/engine/sceneTier'
+
+// The ship does not fly on a weak device, and a test job capped to one core reads as one
+setDeviceTier('strong')
 
 describe("Vex's ship drops the ambush, then flies off over the way on", () => {
   it('in view as it drops; the drones take over where the dropped ones land; 2 s later it swings right, over the Charge room, and is gone', async () => {

@@ -43,6 +43,7 @@ export default {
     'parry': 'VYKRYTÍ!',
     'guardBreak': 'KRYT PROLOMEN!',
     'guardCracked': 'Kryt praská!',
+    'flipped': 'Pohyb je naopak!',
     'xp': '+{n} XP',
     'lastStand': 'Poslední vzdor! Systémy restartovány.',
     'weak': 'SLABINA!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch slídil',
     'sawGyro': 'Pilový gyro',
     'sentinelPrototype': 'Prototyp strážce',
+    'mirrorShade': 'Tvůj vlastní Stín',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Ledový štít! Střílej na mrazivé jádro na jeho zádech, nebo štít rozbij plně nabitou ranou.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Napůl postavené. To je tvoje práce.',
+      'mirror': 'Tenhle Stín se naučil bojovat od tebe! Zvládni to líp než obvykle!',
     },
     'warn': {
       'boss': 'Mistr jádra před námi.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Uklouzni těsně předtím, než tě červený kruh zasáhne!',
       'block': 'Drž blok, když pálí. Přesně v momentě zásahu je to perfektní!',
       'blockMiss': 'Štít nahoru! Blokuj přesně při zásahu a pošli to zpět!',
-      'chargeMiss': 'Zkus nabitou ránu: podrž tlačítko děla!',
+      'chargeMiss': 'Podrž tlačítko útoku a zaútočíš silněji!',
       'charge': 'Drž palbu, dokud dělo nezáří, pak pusť!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Moc hluboko! Ven z vody!',
         'valve': 'Zatopené zdymadlo! Střel do ventilu a vypusť ho.',
         'rise': 'Přichází příliv. Nahoru po schodech!',
+        'piranha': 'Piraně! Střílej na ně, když vyplavou k hladině.',
+        'gun': 'Dělo pod vodou nestřílí. Nejdřív ho vytáhni!',
       },
       'gm': {
         'button': 'Vex něco mačká... Připrav se!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnetická kolejnice! Šipky ukazují tah. Probij se proti němu, nebo se svez.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Pásy jedou proti tobě? Střel do velké lampy a všechny se otočí!',
+        'riders': 'Střel do modrého spínače! Východ se na chvíli otevře. Běž po směru pásu!',
         'bridge': 'Most je zamčený. Znič oba stroje!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Mezera je moc široká na chůzi. Sklouzni z okraje — přeneseš se.',
         'wind': 'Počkej, až poryv utichne, pak jdi. Nebo se schovej za sloup.',
+        'gun': 'Dvacet výstřelů a pak přebíjí. Zůstaň v krytu a běž, až se světla změní na zelená!',
       }
     },
     'secret': {

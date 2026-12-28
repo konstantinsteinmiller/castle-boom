@@ -1,12 +1,12 @@
 import { Group } from 'three'
 import type { Enemy, World } from '../world'
-import { CELL, type Room } from '../../world/levelGen'
-import { moveCircle } from '../../world/nav'
+import { CELL, type MapData, type Room } from '../../world/levelGen'
+import { groundAt, moveCircle } from '../../world/nav'
 import { walkLevel } from '../leap'
 import { setTeleRing } from '../../fx/markers'
 import { PARRY_WINDOW, keepOffPlayer } from '../enemies'
 import { HARMLESS, SHOTS } from '../rush'
-import { PLAYER_R, EYE_H } from '../constants'
+import { PLAYER_R, EYE_H, chill } from '../constants'
 import { springTo, type Spring } from '../../models/spring'
 
 /**
@@ -36,8 +36,13 @@ export const distToPlayer = (w: World, e: Enemy): number => Math.hypot(w.player.
 
 const _o: [number, number] = [0, 0]
 /** Move by (dx, dz) against the walls, and the sides and edges of what stands
- *  higher or lower in its room; the share of the move it made. */
+ *  higher or lower in its room, frozen at half the pace (`chill`); the share of the move it made. */
 export const moveBody = (w: World, e: Enemy, dx: number, dz: number): number => {
+  const k = chill(e)
+  return carryBody(w, e, dx * k, dz * k)
+}
+/** The same, as far as it says: for a way that counts its own (chilled) metres. */
+export const carryBody = (w: World, e: Enemy, dx: number, dz: number): number => {
   const want = Math.hypot(dx, dz)
   if (want < 1e-6) return 1
   if (w.map.terrain && e.def.fly === 0 && !e.buried) return walkLevel(w, e, dx, dz)
@@ -130,6 +135,47 @@ export const sprung = (v: number, vel: PoseVel, key: string, to: number, rate: n
 /** Keep Flux out of its body (a ground mini-boss is solid to him): to the
  *  rim even from dead centre, through the wall test (`keepOffPlayer`). */
 export const shoulderPlayer = (w: World, e: Enemy): void => keepOffPlayer(w, e)
+
+/** How far from (x, z) along the unit way (dx, dz) until a circle of `pad` m
+ *  touches a cover pillar (0: it touches and runs in), and its way back out. */
+const _hit = { t: Infinity, nx: 0, nz: 0 }
+export const toPillar = (map: Pick<MapData, 'pillars'>, x: number, z: number, dx: number, dz: number, pad: number): typeof _hit => {
+  _hit.t = Infinity
+  for (const p of map.pillars) {
+    if (p.gone) continue
+    const [ox, oz] = [x - p.x, z - p.z]
+    const r = p.r + pad
+    const b = ox * dx + oz * dz
+    const c = ox * ox + oz * oz - r * r
+    // Past it, or away from it
+    if (b >= 0 || b * b < c) continue
+    const t = c <= 0 ? 0 : -b - Math.sqrt(b * b - c)
+    if (t >= _hit.t) continue
+    const [hx, hz] = [ox + dx * t, oz + dz * t]
+    const l = Math.hypot(hx, hz) || 1
+    Object.assign(_hit, { t, nx: hx / l, nz: hz / l })
+  }
+  return _hit
+}
+
+/** Flux before a charging body that has already hit him: it shoves him out of
+ *  its lane (ax, az; unit) to the side he is on, instead of stopping at him. */
+export const sweepAside = (w: World, e: Enemy, ax: number, az: number): void => {
+  const p = w.player
+  const [ox, oz] = [p.x - e.x, p.z - e.z]
+  const along = ox * ax + oz * az
+  const across = ox * az - oz * ax
+  const r = e.def.radius + PLAYER_R + 0.05
+  if (along < -0.3 || Math.abs(along) >= r) return
+  const go = Math.min(0.45, Math.sqrt(r * r - along * along) - Math.abs(across))
+  if (go <= 0) return
+  const s = across < 0 ? -1 : 1
+  moveCircle(w.nav, p.x, p.z, az * s * go, -ax * s * go, PLAYER_R, _o)
+  // (Not off his own floor)
+  if (w.map.terrain && Math.abs(groundAt(w.map, _o[0], _o[1]) - groundAt(w.map, p.x, p.z)) > 0.3) return
+  p.x = _o[0]
+  p.z = _o[1]
+}
 
 /**
  * A group in world space for what a mini-boss puts on the floor apart from

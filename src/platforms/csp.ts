@@ -183,7 +183,7 @@ const leaderboardOrigin = (raw: string | undefined): string | null => {
 
 const CSP_DIRECTIVES = [
   'default-src', 'script-src', 'style-src', 'img-src',
-  'connect-src', 'frame-src', 'media-src', 'font-src'
+  'connect-src', 'frame-src', 'media-src', 'font-src', 'worker-src'
 ] as const
 
 /**
@@ -231,10 +231,13 @@ export const buildCsp = (env: Record<string, string>, scriptHashes: readonly str
     ]
 
   // Per-directive extras — mode-driven openings beyond `'self'` + hosts.
-  // The inline scripts' own hashes (the loading mini-game, vite.config.miniGame.ts).
-  const scriptSrcExtra: string[] = [...scriptHashes]
+  // The inline scripts' own hashes (the loading mini-game, vite.config.loaderGame.ts).
+  const scriptSrcExtra: string[] = []
   if (isGlitch) scriptSrcExtra.push('\'unsafe-inline\'')
   if (adWaterfallBuild) scriptSrcExtra.push('https:', '\'unsafe-inline\'', '\'unsafe-eval\'')
+  // One hash switches 'unsafe-inline' off for every other inline script (the
+  // ad stacks' own): only where that word is not there.
+  if (!scriptSrcExtra.includes('\'unsafe-inline\'')) scriptSrcExtra.push(...scriptHashes)
 
   const extras: Record<string, string[]> = {
     'script-src': scriptSrcExtra,
@@ -269,7 +272,9 @@ export const buildCsp = (env: Record<string, string>, scriptHashes: readonly str
     // CG / Playgama video ads (IMA / partner stitchers) render via blob URLs.
     'media-src': adWaterfallBuild || isCrazyWeb ? ['https:', 'blob:'] : [],
     // The consent wall + many partner CDNs serve webfonts.
-    'font-src': adWaterfallBuild ? ['https:', 'data:'] : ['data:']
+    'font-src': adWaterfallBuild ? ['https:', 'data:'] : ['data:'],
+    // The loading mini-game plays on a worker made of its own text.
+    'worker-src': adWaterfallBuild ? ['https:', 'blob:'] : ['blob:']
   }
 
   return CSP_DIRECTIVES.map(dir => {

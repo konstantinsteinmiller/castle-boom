@@ -379,11 +379,11 @@ describe('the tutorial life: spy cams', () => {
 })
 
 describe('the burning cargo pod', () => {
-  it('lies in the salvage bay, the flame capsule in its mouth', () => {
+  it('lies in the charge room, the flame capsule in its mouth', () => {
     const pod = map.cargoPod!
     expect(pod).toBeTruthy()
     expect(roomOf(pod.x, pod.z)).toBe(pod.room)
-    expect(pod.room).toBe(plan.path[2])
+    expect(pod.room).toBe(plan.path[1])
     const tc = map.teaseCapsule!
     expect(tc.room).toBe(pod.room)
     expect(Math.hypot(tc.x - pod.x, tc.z - pod.z)).toBeLessThan(2.5)
@@ -399,9 +399,11 @@ describe('the burning cargo pod', () => {
     expect(mine.every(p => p.active)).toBe(true)
     const tc = map.teaseCapsule!
     // From a few metres into the room, straight at the capsule, then on into the hull.
-    let [x, z] = [tc.x, tc.z + 4]
-    for (let k = 0; k < 200; k++) [x, z] = resolveCircle(nav, x, z - 0.05, PLAYER_R)
-    expect(Math.hypot(x - map.cargoPod!.x, z - map.cargoPod!.z - POD_SOLID[0]![1])).toBeGreaterThanOrEqual(POD_SOLID[0]![2] + PLAYER_R - 1e-6)
+    const pod = map.cargoPod!
+    const [ox, oz] = [Math.sin(pod.yaw), Math.cos(pod.yaw)]
+    let [x, z] = [tc.x + ox * 4, tc.z + oz * 4]
+    for (let k = 0; k < 200; k++) [x, z] = resolveCircle(nav, x - ox * 0.05, z - oz * 0.05, PLAYER_R)
+    expect(Math.hypot(x - pod.x - ox * POD_SOLID[0]![1], z - pod.z - oz * POD_SOLID[0]![1])).toBeGreaterThanOrEqual(POD_SOLID[0]![2] + PLAYER_R - 1e-6)
     expect(Math.hypot(x - tc.x, z - tc.z)).toBeLessThan(PICK_R)
     L.dispose()
     expect(nav.props).toHaveLength(before)
@@ -418,12 +420,12 @@ describe('the burning cargo pod', () => {
 
 describe('the Store room\'s free Repair Gel (owner, 2026-12-16)', () => {
   it('lies on open floor in the Store room, on the way to its exit', () => {
-    const gel = map.terrain!.rewards.filter(r => r.kind === 'tank' && r.room === 5)
+    const gel = map.terrain!.rewards.filter(r => r.kind === 'tank' && r.room === 6)
     expect(gel).toHaveLength(1)
     const g = gel[0]!
     expect(g.x).toBe(STORE_GEL[0])
     expect(g.z).toBe(STORE_GEL[1])
-    expect(roomOf(g.x, g.z)).toBe(5)
+    expect(roomOf(g.x, g.z)).toBe(6)
   })
 })
 

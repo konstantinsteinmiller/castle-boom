@@ -418,7 +418,8 @@ const swarmDroneParts = (): Spec => {
   const r = low ? 10 : 14
   const toon: BufferGeometry[] = [
     xform(paint(ell(0.17, 0.125, 0.21, r, 8), DARK), [0, -0.015, 0]),
-    xform(paint(ell(0.178, 0.115, 0.2, r, 8), LIME), [0, 0.04, -0.045]),
+    // (Tipped a little with few segments: two of its flat sides lay in the body's own)
+    xform(paint(ell(0.178, 0.115, 0.2, r, 8), LIME), [0, 0.04, -0.045], [low ? 0.1 : 0, 0, 0]),
     // The rim round the eye, the mast, the boom and its fin
     xform(paint(torus(0.078, 0.022, 6, r), STEEL), [0, -0.005, 0.185]),
     xform(paint(rcyl(0.028, 0.12, 0.006, 8), STEEL), [0, 0.19, 0]),

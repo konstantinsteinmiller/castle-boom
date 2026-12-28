@@ -261,6 +261,8 @@ const onBackdropGone = (): void => {
   background-size: 64px 64px
   animation: grid-pan 6s linear infinite
   will-change: transform
+html:not(.lively) .backdrop-grid
+  animation-play-state: paused
 
 @keyframes grid-pan
   to

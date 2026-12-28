@@ -52,6 +52,9 @@ export interface BrutePose {
   /** The Ice Golem's breath: drawing the cold in, its head thrown back; then blowing it out, jaws wide. */
   inhale: number
   breath: number
+  /** Gliding over the ice, shoulder first; and reeling from the wall it met. */
+  skate: number
+  daze: number
   /** Frost glow: 1 at rest, up to ~2.4 at a tell's peak. */
   heat: number
   dying: number
@@ -61,7 +64,7 @@ export interface BrutePose {
   noShield: boolean
 }
 
-export const newBrutePose = (): BrutePose => ({ walk: 0, phase: 0, raise: 0, slam: 0, lift: 0, hurl: 0, shield: 0, inhale: 0, breath: 0, heat: 1, dying: 0, time: 0, noRock: false, noShield: false })
+export const newBrutePose = (): BrutePose => ({ walk: 0, phase: 0, raise: 0, slam: 0, lift: 0, hurl: 0, shield: 0, inhale: 0, breath: 0, skate: 0, daze: 0, heat: 1, dying: 0, time: 0, noRock: false, noShield: false })
 
 export const buildIcebreakerBrute = (c = ICEBREAKER_COLORS): Rig => {
   const rig = icebreakerBruteParts(c).build({ outline: 0.022, height: 2.45 * ICEBREAKER_SCALE })
@@ -205,26 +208,29 @@ export const poseIcebreakerBrute = (rig: Rig, p: BrutePose): void => {
   const lift = p.lift
   const hurl = p.hurl
   const sh = p.shield
-  const [inhale, breath] = [p.inhale, p.breath]
+  const [inhale, breath, skate, daze] = [p.inhale, p.breath, p.skate, p.daze]
+  // A slow push from one leg to the other as it glides; its head goes round as it reels
+  const glide = Math.sin(T * 6.5) * skate
+  const reel = T * 5.2
   // Legs: a heavy stride; knees bent under a plant (slam, shield).
-  const plant = Math.max(slam, sh * 0.6, raise * 0.3, breath * 0.5)
-  pose(rig, 'hipL', w * 0.45 - 0.5 * plant, 0, -0.12 * plant)
-  pose(rig, 'hipR', -w * 0.45 - 0.5 * plant, 0, 0.12 * plant)
+  const plant = Math.max(slam, sh * 0.6, raise * 0.3, breath * 0.5, skate * 0.75, daze * 0.35)
+  pose(rig, 'hipL', w * 0.45 - 0.5 * plant + 0.45 * glide, 0, -0.12 * plant - 0.1 * skate)
+  pose(rig, 'hipR', -w * 0.45 - 0.5 * plant - 0.45 * glide, 0, 0.12 * plant + 0.1 * skate)
   pose(rig, 'kneeL', Math.max(0, -w) * 0.55 + 0.8 * plant, 0, 0)
   pose(rig, 'kneeR', Math.max(0, w) * 0.55 + 0.8 * plant, 0, 0)
   const own = !!rig.bones.ankleL
   if (own) plantBoots(rig, p, 0.035 - 0.012 * br + 0.24 * plant - 0.03 * raise + 0.3 * p.dying, plant)
   else nudge(rig, 'hips', 0, Math.abs(w) * 0.05 + 0.012 * br - 0.28 * plant + 0.06 * raise - 0.3 * p.dying, 0)
   // The chest: leans back to raise, hunches into the slam and behind the shield.
-  pose(rig, 'chest', 0.12 * still - 0.3 * raise - 0.22 * lift + 0.5 * slam + 0.35 * hurl + 0.18 * sh + 0.3 * p.dying - 0.34 * inhale + 0.3 * breath,
-    0, Math.sin(T * 30) * 0.05 * p.dying)
-  pose(rig, 'head', -0.12 * still + 0.2 * raise + 0.15 * lift - 0.15 * slam - 0.4 * inhale - 0.1 * breath, 0, Math.sin(T * 34) * 0.03 * breath)
+  pose(rig, 'chest', 0.12 * still - 0.3 * raise - 0.22 * lift + 0.5 * slam + 0.35 * hurl + 0.18 * sh + 0.3 * p.dying - 0.34 * inhale + 0.3 * breath + 0.52 * skate + (0.22 + 0.1 * Math.cos(reel)) * daze,
+    0.42 * skate, Math.sin(T * 30) * 0.05 * p.dying + 0.1 * glide + 0.13 * Math.sin(reel) * daze)
+  pose(rig, 'head', -0.12 * still + 0.2 * raise + 0.15 * lift - 0.15 * slam - 0.4 * inhale - 0.1 * breath - 0.42 * skate + 0.24 * Math.cos(reel) * daze, -0.36 * skate, Math.sin(T * 34) * 0.03 * breath + 0.3 * Math.sin(reel) * daze)
   if (rig.bones.jaw) pose(rig, 'jaw', 0.2 * raise + 0.25 * inhale + 0.6 * breath + 0.3 * p.dying, 0, 0)
   // Arms: the hunched rest, overhead to raise and lift, into the floor to slam,
   // flung forward to hurl, braced forward behind the shield.
   const restX = -0.38 + 0.04 * br - w * 0.25
-  const armX = restX * (1 - Math.max(raise, slam, lift, hurl, sh)) - 2.9 * raise - 1.05 * slam - 2.95 * lift * (1 - hurl) - 1.3 * hurl - 1.25 * sh + 0.75 * inhale + 0.95 * breath
-  const armZ = 0.2 * raise + 0.08 * lift + 0.15 * slam - 0.25 * sh + 0.35 * inhale + 0.3 * breath
+  const armX = restX * (1 - Math.max(raise, slam, lift, hurl, sh)) - 2.9 * raise - 1.05 * slam - 2.95 * lift * (1 - hurl) - 1.3 * hurl - 1.25 * sh + 0.75 * inhale + 0.95 * breath + 1.05 * skate + 0.3 * daze
+  const armZ = 0.2 * raise + 0.08 * lift + 0.15 * slam - 0.25 * sh + 0.35 * inhale + 0.3 * breath + 0.22 * skate + 0.12 * daze
   const elbow = -0.7 * (1 - Math.max(raise, slam, lift, sh)) - 0.4 * raise - 0.3 * slam - 1.0 * lift * (1 - hurl) - 1.1 * sh
   // (The sculpted one's helm and shoulder plates want room: elbows out, fists up)
   const wide = own ? raise * (1 - slam) : 0

@@ -68,32 +68,38 @@ const [restX, restY] = INF_POINTS[0]!
 const polyline = (dx: number, dy: number): string =>
   `M${INF_POINTS.map(([x, y]) => `${r2(x - dx)} ${r2(y - dy)}`).join('L')}Z`
 
+/** One round of the ∞ (ms). */
+export const INF_MS = 2400
+/** The streak is painted every so many samples; its head then jumps by less
+ *  than the finger's own width, which covers it. */
+export const INF_STREAK_STEP = 2
+
 /**
- * Everything the ∞ glyph binds. The finger rides the loop by SMIL
- * (`animateMotion`) and the streak by an `animate` of its dash offset, on the
- * same key times: both are linear in distance between two keys, so the
- * streak's head stays under the fingertip for the whole loop, eased or not.
- * Dash lengths are real lengths, not `pathLength` units, so no browser's
- * scaling of the dash offset can put the two out of step.
+ * Everything the ∞ glyph binds, and what `glyphMotion.ts` moves it by: the
+ * finger rides from sample to sample at even times, and the streak's dash is
+ * measured to the same samples, so its head stays under the fingertip for the
+ * whole loop, eased or not. Dash lengths are real lengths, not `pathLength`
+ * units, so no browser's scaling of the dash offset can put the two out of
+ * step. Unanimated (reduced motion, a still panel), the finger rests at
+ * sample 0 with the streak behind it.
  */
 export const INFINITY = {
   viewBox: '0 0 265 184',
   /** The ∞: the guide, its halo, and the streak's track. */
   d: polyline(0, 0),
-  /** The same loop measured from the resting fingertip. The hand's own
-   *  transform holds it at rest, so without the animation (reduced motion)
-   *  it simply stays there. */
-  motion: polyline(restX, restY),
-  /** Sample i is reached at time i/N ... */
-  keyTimes: dist.map((_, i) => r4(i / INF_SAMPLES)).join(';'),
-  /** ... having covered this share of the loop. */
-  keyPoints: dist.map(d => r4(d / loop)).join(';'),
-  /** The streak: one dash ending at the fingertip. */
+  w: 265,
+  h: 184,
+  /** The finger's way round, from its resting point (sample 0) and back. */
+  ride: Array.from({ length: INF_SAMPLES + 1 }, (_, i): readonly [number, number] => {
+    const [x, y] = INF_POINTS[i % INF_SAMPLES]!
+    return [r2(x - restX), r2(y - restY)]
+  }),
+  /** The streak's dash offset with its head at sample i. */
+  dashOffsets: dist.map(d => r2(streak - d)),
+  /** At rest: one dash ending at the fingertip. */
   dashArray: `${r2(streak)} ${r2(loop - streak)}`,
-  dashOffsets: dist.map(d => r2(streak - d)).join(';'),
   dashRest: r2(streak),
-  hand: `translate(${restX} ${restY}) scale(${INF_HAND_SCALE}) translate(${-FINGERTIP.x} ${-FINGERTIP.y})`,
-  dur: '2.4s'
+  hand: `translate(${restX} ${restY}) scale(${INF_HAND_SCALE}) translate(${-FINGERTIP.x} ${-FINGERTIP.y})`
 } as const
 
 // ── Hold: a timer ring, three quarters full ──────────────────────────────────
@@ -306,7 +312,8 @@ export const DEMO_SHOT = {
 export type DemoDevice = 'touch' | 'mouse'
 export type DemoAim = 'up' | 'down'
 
-/** SMIL attributes for one animated value: keyed (time s, value) pairs. */
+/** The track of one animated value: keyed (time s, value) pairs, in SMIL's
+ *  notation (`FilmPlayer` in glyphMotion.ts plays it). */
 export interface DemoAnim {
   values: string
   keyTimes: string
@@ -347,7 +354,7 @@ export const demoTargetY = (device: DemoDevice, aim: DemoAim): number =>
 
 /**
  * Everything the demo binds for one device and aim: its box, the input's
- * placement, and the SMIL tracks of the loop and of the quick-tap clip.
+ * placement, and the tracks of the loop and of the quick-tap clip.
  */
 export const chargeDemo = (device: DemoDevice, aim: DemoAim) => {
   const T = DEMO_T
@@ -397,6 +404,8 @@ export const chargeDemo = (device: DemoDevice, aim: DemoAim) => {
     loop: {
       /** The finger: hovering, down at the press, up at the release. */
       finger: anim([[T.hover, hover], [T.press, '0 0'], [T.release, '0 0'], [T.release + 0.1, hover]], L),
+      /** The whole mouse grows and shrinks once, between a shot and the next press. */
+      mouse: anim([[0, '1'], [off, '1'], [(off + L) / 2, '1.5'], [L - 0.02, '1']], L),
       /** The mouse button: sinks at the press, rises at the release. */
       button: anim([[T.press - 0.06, '0 0'], [T.press, `0 ${MOUSE_PRESS}`], [T.release, `0 ${MOUSE_PRESS}`], [T.release + 0.06, '0 0']], L),
       buttonFill: anim([[0, '#ffd84a'], [T.press - 0.03, '#f0ae22'], [T.release + 0.03, '#ffd84a']], L, 'discrete'),

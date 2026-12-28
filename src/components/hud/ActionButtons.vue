@@ -42,7 +42,7 @@
       @pointerleave="blockUp"
     )
       GameIcon(name="shield")
-      KeyCap.kc(v-if="desk" code="MouseRight")
+      KeyCap.kc(v-if="desk" code="MouseRight" :class="{ teach: taught('block') }")
       span.demo-finger(v-if="demoOn('block')" aria-hidden="true")
         InputGlyph(kind="finger" :mode="hud.holoDown ? 'hold' : 'tap'")
       CoachRing(:hint="touchHint('parry') ?? touchHint('block') ?? urgentBlock" side="rim")
@@ -65,7 +65,7 @@
       span.cd-num(ref="slideNum" aria-hidden="true")
       span.low-bolt(v-if="hud.slidePowerLow" aria-hidden="true")
         GameIcon(name="bolt")
-      KeyCap.kc(v-if="desk" code="Space")
+      KeyCap.kc(v-if="desk" code="Space" :class="{ teach: taught('slide') }")
       CoachRing(:hint="touchHint('slide')")
       span.demo-finger(v-if="demoOn('slide')" aria-hidden="true")
         InputGlyph(kind="finger" mode="tap")
@@ -90,7 +90,7 @@
         GameIcon(name="flask")
         span.gel-pips(v-show="!touchHint('tank')" aria-hidden="true")
           span.gel-pip(v-for="i in gelCap" :key="i" :class="{ on: i <= hud.tanks }")
-        KeyCap.kc(v-if="desk" code="KeyH")
+        KeyCap.kc(v-if="desk" code="KeyH" :class="{ teach: taught('tank') }")
         CoachRing(:hint="touchHint('tank')")
     //- A gel found flies from the middle of the view into its button.
     span.gel-fly(ref="gelFly" aria-hidden="true")
@@ -108,7 +108,7 @@
         span.w-orb
           WeaponIcon(:id="w.id")
         span.w-cost {{ w.cost }}
-        KeyCap.kc(v-if="desk" :code="`Digit${i + 1}`")
+        KeyCap.kc(v-if="desk" :code="`Digit${i + 1}`" :class="{ teach: taught('weapon', i + 1) }")
         CoachRing(v-if="i === 0" :hint="touchHint('weapon')")
         //- The weapon hologram presses this one (#109): a finger on it, in step.
         span.demo-finger(v-if="i === 0 && demoOn('weapon')" aria-hidden="true")
@@ -211,6 +211,14 @@ const touchHint = (id: HintId) => hud.hints.find(h => h.id === id && h.family ==
 const urgentBlock = computed(() => hud.hints.find(h => h.id === 'block' && h.urgent))
 /** Mouse + keys: every button wears its key (the captured mouse has no cursor). */
 const desk = computed(() => hud.device === 'mouse')
+/** The key on this button is being taught right now (the coach's card, the
+ *  hologram's loop, a lesson's or the lightbox's key): its cap grows and shrinks. */
+const taught = (id: HintId, slot = 1): boolean => {
+  if (id === 'slide' && hud.slideCue || id === 'block' && hud.blockCue) return true
+  if (slot === 1 && (hud.holoAct === id || hud.hints.some(h => h.id === id && !h.done))) return true
+  const l = hud.lesson
+  return !!l && !l.done && (id === 'weapon' && l.id === 'weapon' && l.slot === slot || id === 'tank' && l.id === 'gel')
+}
 
 const blockDown = (e: PointerEvent) => {
   input.touched = true
@@ -764,9 +772,13 @@ watch(() => hud.borrowed.teach, (on, was) => {
   position: absolute
   left: 50%
   bottom: -0.55em
-  transform: translateX(-50%)
+  // (Not `transform`: the taught key's `scale` would move it too)
+  translate: -50% 0
   font-size: clamp(11px, 2.3vmin, 14px)
   pointer-events: none
+  &.teach
+    z-index: 2
+    +key-grow(50% 15%)
 // The weapon lesson: the button to press breathes (on a child, so no
 // class churn on the button can clobber the animation).
 .weapon.lesson .w-orb

@@ -43,6 +43,8 @@ export class VexDrop implements StageFeature {
   /** -1 waiting; 0.. the crossing's clock (s). */
   private t = -1
   private dropped = false
+  /** The room Flux was last in: a doorway or passage off it still counts. */
+  private at = -1
   private beamT = -1
   private landed = false
   /** The post's spot and its floor. */
@@ -93,7 +95,11 @@ export class VexDrop implements StageFeature {
       if (!playing || this.dropped) return
       const map = this.host.map
       const k = Math.floor(p.z / 3) * map.w + Math.floor(p.x / 3)
-      if (map.room[k] !== e.room) return
+      // (Standing at its shut way out he is in no room: the ship never came,
+      // and the door waited for it for good. 2026-12-28)
+      const r = map.room[k] ?? -1
+      if (r >= 0) this.at = r
+      if (this.at !== e.room) return
       // Everything else of its room is down.
       if (this.host.enemies?.some(o => o !== e && o.room === e.room && o.state !== 'dead' && !o.offstage)) return
       this.t = 0

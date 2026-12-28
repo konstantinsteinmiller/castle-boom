@@ -1,6 +1,7 @@
 import { behindCurve } from './roundRoom'
 import { CELL, Cell, cellCenter, type MapData, type Terrain } from './levelGen'
-import { crateSpots, leverSpot } from './cameoSpots'
+import { crateSpots, loaderEnd, leverSpot } from './cameoSpots'
+import { wallBeltFaces } from './wallBelts'
 import { mulberry32 } from './rng'
 import { DECOR, SECTOR_DECOR, type DecorKind } from '../models/decorProps'
 import type { SectorId } from './themes'
@@ -82,6 +83,11 @@ export interface CraneSpot {
   /** No floor of the level is high enough to look down on it: its upper faces
    *  are left out. */
   below?: boolean
+  /** Hung inside a round hall, under its walls' tops (#257): its rails are two
+   *  chords from wall to wall, and at their −u end a feeder on the wall slides
+   *  new crates out to it (`RoomCrane.feed`). The number: from its middle to
+   *  that wall (m). */
+  inside?: number
 }
 
 export interface DecorPlan {
@@ -112,7 +118,13 @@ export const TUTORIAL_CRANE_ROOMS: readonly number[] = [1, 2, 8, 9]
 export const TUTORIAL_GOLEM_ROOM = 9
 /** The tutorial's fighting rooms after its lessons (not the golem's): their
  *  lesson spots are only where its machines stand, never in a corner. */
-export const TUTORIAL_FREE_ROOMS: readonly number[] = [7, 8, 10]
+export const TUTORIAL_FREE_ROOMS: readonly number[] = [8, 10]
+
+/** The round hall's crane (#257): its rails this high over the floor, this far
+ *  off the middle line, this far into the wall at their ends (m). */
+const DRUM_RAIL_Y = 8.6
+const DRUM_RAIL_X = 7
+const DRUM_RAIL_IN = 0.15
 
 const DIRS: ReadonlyArray<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const SIDE: Record<string, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }
@@ -186,7 +198,7 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
   if (t.cameo) {
     const c = t.cameo
     cellAt(c.bed.x, c.bed.z)
-    for (const [x, z] of crateSpots(c)) cellAt(x, z)
+    for (const [x, z] of [...crateSpots(c), loaderEnd(c)]) cellAt(x, z)
     const lv = leverSpot(c)
     cellAt(lv.x, lv.z)
     seg(c.x, c.z, c.away.x, c.away.z)
@@ -204,8 +216,8 @@ export const reservedCells = (map: MapData, spotsFree: readonly number[] = []): 
   for (const c of t.icicles ?? []) box(c.i, c.j, c.i, c.j, 1)
   for (const l of t.links ?? []) { ij(l.from[0], l.from[1]); ij(l.to[0], l.to[1]) }
   if (t.ice) for (let k = 0; k < t.ice.length; k++) if (t.ice[k]) out.add(k)
-  // The slide puzzle is read as a whole, its ledges too: nothing in that room.
-  map.rooms.forEach((r, id) => { if (t.sections[id] === 'slide') box(r.x0, r.z0, r.x0 + r.w - 1, r.z0 + r.h - 1) })
+  // The slide puzzle is read as a whole, its ledges too: nothing in that room. The same for the hall of belts.
+  map.rooms.forEach((r, id) => { if (t.sections[id] === 'slide' || t.belts?.some(h => h.room === id)) box(r.x0, r.z0, r.x0 + r.w - 1, r.z0 + r.h - 1) })
   // Doors and the cells either side of them.
   for (const d of map.doors) box(d.i, d.j, d.i, d.j, 1)
   // The start, and a tutorial room's lesson spots.
@@ -264,6 +276,9 @@ export const wallThingFaces = (t: Terrain, W: number): Set<string> => {
     }
   }
   for (const m of t.magnets ?? []) if (m.panel) side(m.panel.i, m.panel.j, m.panel.side)
+  // The walls a conveyor runs along and goes through (#259)
+  for (const f of wallBeltFaces(t.wallBelts ?? [], W)) out.add(f)
+  for (const h of t.belts ?? []) if (h.sign) out.add(`${h.sign.j * W + h.sign.i}:${h.sign.di},${h.sign.dj}`)
   // A wall climb's tower (`world/climbFeature.ts`): every wall of its cells
   // (its back wall over the top ledge too) and of each shaft's foot — no
   // pipe, strip or prop over a hold, its prize or where it is kicked from.
@@ -314,9 +329,11 @@ const reservedFaces = (map: MapData): Set<string> => {
   for (const p of t.icePillars ?? []) for (const [di, dj] of DIRS) out.add(`${p.j * W + p.i}:${di},${dj}`)
   // The wall a Master's machine backs onto (#225/#226): no prop hung over it.
   if (t.cameo) {
-    const b = t.cameo.bed
-    const k = Math.floor(b.z / CELL) * W + Math.floor(b.x / CELL)
-    for (const [di, dj] of DIRS) out.add(`${k}:${di},${dj}`)
+    // (…and the loader and the crane beside it, #258)
+    for (const [x, z] of [[t.cameo.bed.x, t.cameo.bed.z] as const, ...crateSpots(t.cameo), loaderEnd(t.cameo)]) {
+      const k = Math.floor(z / CELL) * W + Math.floor(x / CELL)
+      for (const [di, dj] of DIRS) out.add(`${k}:${di},${dj}`)
+    }
   }
   return out
 }
@@ -507,12 +524,25 @@ const planDecorFull = (map: MapData, sector: SectorId, t: Terrain): DecorPlan =>
     }
   }
 
+  /** The crane inside a round hall: along its length, no hole in its wall. */
+  const drumCrane = (r: number): CraneSpot | null => {
+    const q = map.round?.find(o => o.room === r)
+    if (!q) return null
+    const floor = t.floor[K(Math.floor(q.x / CELL), Math.floor(q.z0 / CELL))]!
+    const y = floor + DRUM_RAIL_Y
+    const half = Math.sqrt(q.r ** 2 - (DRUM_RAIL_X - 0.2) ** 2) + DRUM_RAIL_IN - 0.2
+    return {
+      room: r, inside: (q.z1 - q.z0) / 2 + q.r, alongX: false, x0: q.x - DRUM_RAIL_X, x1: q.x + DRUM_RAIL_X, z0: q.z0 - half, z1: q.z1 + half,
+      y, floor, carry: 'crate', below: hiddenTops(floors, y)
+    }
+  }
+
   // The tutorial's walkthrough cranes first (always), then the levels'. Each
   // holds a supply crate (the tutorial's cranes refill and drop health to a
   // hurt Flux, `Mission.stepCraneSupply`), but the golem room's holds its golem.
   if (tutorial) {
     for (const r of TUTORIAL_CRANE_ROOMS) {
-      const c = r < map.rooms.length ? craneFor(r) : null
+      const c = r < map.rooms.length ? drumCrane(r) ?? craneFor(r) : null
       if (c) cranes.push({ ...c, carry: r === TUTORIAL_GOLEM_ROOM ? 'none' : 'crate' })
     }
   }

@@ -20,7 +20,7 @@ import { hud } from '@/game/state/hud'
 const setup = async () => {
   const map = generateVexFortress(1)
   const cast = await spawnClimb(map, SECTOR_BY_ID.fortress.encounters, 30)
-  const foe = cast.find(e => e.gate)!
+  const foe = cast.find(e => e.gate && e.challenge?.spec.id === 'sentinelPrototype')!
   const music: boolean[] = []
   const player = { x: 0, z: 0 }
   const run = new GateBoss({ map, player, sfx: () => {}, music: f => { music.push(f) } }, foe)
@@ -31,11 +31,12 @@ const setup = async () => {
 describe('the Gate hall\'s Sentinel Prototype', () => {
   afterEach(() => { hud.bossName = ''; hud.bossStyle = '' })
 
-  it('one of them, alone in the first guard hall, with the Prototype\'s own fight and the Gatekeeper\'s health', async () => {
+  it('one of them, alone in the second guard hall, with the Prototype\'s own fight and the Gatekeeper\'s health', async () => {
     const { map, cast, foe } = await setup()
-    expect(cast.filter(e => e.gate).length).toBe(1)
+    // (The other gate's is Flux's own Shade: `mirrorShade.test.ts`)
+    expect(cast.filter(e => e.gate).map(e => e.challenge!.spec.id)).toEqual(['mirrorShade', 'sentinelPrototype'])
     expect(cast.some(e => e.kind === 'gatekeeper')).toBe(false)
-    expect(foe.room).toBe(map.terrain!.guards![0])
+    expect(foe.room).toBe(map.terrain!.guards![1])
     expect(foe.challenge!.spec.behaviour).toBe(SENTINEL_PROTOTYPE.behaviour)
     expect(foe.def.speed).toBe(SENTINEL_PROTOTYPE.def.speed)
     expect(foe.dmg).toBe(scaleDmg(SENTINEL_PROTOTYPE.def.dmg, 30))

@@ -43,6 +43,7 @@ export default {
     'parry': 'SAVUŞTURMA!',
     'guardBreak': 'GARD KIRILDI!',
     'guardCracked': 'Gard çatladı!',
+    'flipped': 'Hareket tersine döndü!',
     'xp': '+{n} XP',
     'lastStand': 'Son Direniş! Sistemler yeniden başlatıldı.',
     'weak': 'ZAYIF!',
@@ -188,6 +189,7 @@ export default {
     'glitchStalker': 'Glitch Avcısı',
     'sawGyro': 'Testere Topacı',
     'sentinelPrototype': 'Nöbetçi Prototipi',
+    'mirrorShade': 'Kendi Gölgen',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Buz kalkanı! Sırtındaki don çekirdeğine ateş et ya da kalkanı tam şarjla kır.',
@@ -823,6 +825,7 @@ export default {
     },
     'fortress': {
       'bays': 'Yarım kalmış. Senin eserin.',
+      'mirror': 'Bu Gölge dövüşmeyi senden öğrendi! Her zamankinden iyi dövüş!',
     },
     'warn': {
       'boss': 'İleride Çekirdek Ustası.',
@@ -901,7 +904,7 @@ export default {
       'slide': 'Kırmızı halka sana ulaşmadan hemen önce kay!',
       'block': 'O ateş ederken blokla tuşunu basılı tut. Tam vurduğu an mükemmeldir!',
       'blockMiss': 'Kalkan yukarı! Tam vurduğu an blokla, geri gitsin!',
-      'chargeMiss': 'Top tuşunu basılı tutarak şarjlı atış dene!',
+      'chargeMiss': 'Daha güçlü bir saldırı için saldırı tuşunu basılı tut!',
       'charge': 'Kol topu parlayana kadar ateşi basılı tut, sonra bırak!',
     },
     'train': {
@@ -944,6 +947,8 @@ export default {
         'deep': 'Çok derin! Sudan çık!',
         'valve': 'Su basmış savak! Boşaltmak için vanayı vur.',
         'rise': 'Sular yükseliyor. Basamaklara çık!',
+        'piranha': 'Piranalar! Yüzeye çıktıklarında vur.',
+        'gun': 'Top su altında ateş etmez. Önce onu çıkar!',
       },
       'drill': {
         'drop': 'Kaya düşüyor! Gölgelerden çık.',
@@ -955,7 +960,9 @@ export default {
         'rail': 'Mıknatıslı ray! Oklar çekimi gösteriyor. Zorla geç ya da akışa kapıl.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Bantlar sana karşı mı akıyor? Büyük lambaya ateş et, hepsi geri döner!',
+        'riders': 'Mavi bir düğmeyi vur! Çıkış kısa süre açılır. Bandın yönünde koş!',
         'bridge': 'Köprü kilitli. İki makineyi de yok et!',
       },
       'blaze': {
@@ -988,6 +995,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Yürümek için çok geniş. Kenardan kay, hızın seni taşır.',
         'wind': 'Rüzgâr dinene kadar bekle, sonra ilerle. Ya da bir sütunun arkasına saklan.',
+        'gun': 'Yirmi atış, sonra şarjör değiştirir. Siperde kal, lambalar yeşile dönünce koş!',
       },
       'vex': {
         'roof': 'Yıldırım! Halka yanınca kaç!',

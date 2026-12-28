@@ -141,6 +141,13 @@ itself on weak devices. Big crowds and huge vistas are expensive; a face on a
 screen, a hologram and a voice are nearly free. That is why the story uses so
 many of those.
 
+A weak device that cannot hold 30 fps gives things up in this order, each step
+measured before the next: the wall trim and ink, half the logic steps (30 a
+second, drawn as smoothly), then on a phone the picture shrinks to 90 % and at
+most 80 % of the screen, in a tech frame; the HUD keeps the whole screen. With clear room above 30 fps it grows back. Its
+last step is the cartoon outlines, under 15 fps. **The picture is never drawn
+soft**: every pixel stays one pixel of the display.
+
 **Languages.** Text in 39 languages, including Arabic (right to left), Hindi, Thai,
 Japanese, Korean and both Chinese scripts. Voices in English, German,
 Spanish, Mandarin and French. Everyone else is offered the English voices with
@@ -359,8 +366,8 @@ shift**.
 - **The scrap pup.** A small robot dog on treads. It waits behind the first door of
   the game, leads the new player from room to room, barks at crates and secrets, and
   lives in the lab afterwards. "Yip!" It has no name. [Open]
-- **The Crimson (he).** A grown-up version of Flux: tall, crimson armour, teal
-  eyes, a long golden mane, an arm cannon, the Masters' weapons copied just as Flux
+- **The Crimson (he).** A grown-up version of Flux: tall, armour of deep crimson that leans
+  towards violet with bright edges, teal eyes, a long golden mane, an arm cannon, the Masters' weapons copied just as Flux
   copies them. He turns up three times, always out of the sky, and leaves the same way
   with his cannon raised: in the tutorial's round hall he beats a Steel Hound before
   Flux's eyes, in the Blaze Refinery's challenge room he fights the next one at Flux's
@@ -462,7 +469,7 @@ shift**.
 | **Intro film** | 73.5 s | Watch, any press skips | Premise, cast, every move of the game |
 | **Shortened intro** | 10 s | Same | Portals that lose players to the long one. It ends after the Red Signal |
 | **Sky and wall cameos** | 5–10 s | Full control | Vex's ship, the Shade, a Master caught at work |
-| **Duel** | 16 to 22 s, 12 to 16 with Flux's help | Full control, Flux may join in | The Crimson against the Steel Hound |
+| **Duel** | 20 to 25 s, shorter with Flux's help | Full control, Flux may join in | The Crimson against the Steel Hound |
 | **Landing line** | 2–3 s | Full control | What this place is to the story |
 | **Landing scene** | 8–15 s | Full control | The hack in the Volt Tower, Vex's welcome to the Fortress |
 | **Field hints** | 2–4 s | Full control | Dangers, how a gimmick works, dry asides |
@@ -470,6 +477,7 @@ shift**.
 | **Freed lines** | 3–5 s | Full control | What changed, which weapon was copied |
 | **Weapon lesson** | about 20 s | Playable | The new weapon in a safe room behind the arena |
 | **Flight out** | 5 s | Skippable | A drone fetches Flux, third person |
+| **Every loading screen** | As long as it loads | A tap shoots, a hold charges. Left alone, Flux plays by himself | A tiny fight under the bar: Flux, in 3D, shoots Rotor Drone, Hard Hat, Hornet, Mole, Guardroid and Crate Golem in turn, each round tougher. A dead machine pops into bolts. No words, no counters, no losing. Weak devices see only the logo and the bar |
 | **Loading scene** | 4–6 s | None needed | Atlas loops through the dark, chatting, while the debrief loads |
 | **Debrief film** | about 25 s | A tap moves on a line, Skip ends it | The main storytelling between missions |
 | **Hologram scene** | 6–12 s | Inside the debrief | Blueprint, reserve, Breach |
@@ -507,14 +515,23 @@ throughout.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
   for a second and jumps away over the door. The door opens and the scrap pup runs in,
   sits, then leads.
+- **The burning cargo pod.** It crashes into the room after the pad in the first seconds, a flame capsule in its
+  mouth, against the wall right beside the round hall's door. Whoever goes for the flame stands at that door, and
+  the duel behind it begins as he comes near. The way on leads past the show, not away from it.
 - **Second room, the round hall.** The Crimson is in the middle of a duel with a Steel
   Hound. He leaps from platform to platform, never out of sight of the door, and ends it
-  about 20 seconds after Flux walks in: the lasso, then the biggest shot he has. Flux can
+  20 to 25 seconds after Flux walks in: the lasso, then the biggest shot he has. Three times on the way
+  the hound spits a fireball at him and he takes it with a perfect block, with the same shield as Flux's:
+  the show teaches that a shield stops shots too, without a word. Flux can
   help at full damage: his hits come on top of the Crimson's and end it sooner (a good third of the work is his with a charged shot every two seconds, and it is over in 12 to 16 s). This hound has 30 % more health than its kind. The Crimson fights until it is down; his last shot comes once a fifth of it is left and takes no more than that. Whoever camps on a platform is still hunted. Then he salutes,
   jets up onto the wall's rim, looks back at Flux and drops off its far side, the crane drops its crate and the lesson goes on. A health capsule, an energy capsule and
-  a chest wait on three platforms (a ladder, two wall-kicks); a burning cargo pod lies at the foot of the wall, clear of it.
+  a chest wait on three platforms (a ladder, two wall-kicks).
   The hall is a plain drum of 32 flat sides (its two doorways are sides like the others): bare panels, a line of
   ink along the top and the foot, no rails and no posts, on every device.
+  A crane hangs inside it, under the walls' tops, its rails from wall to wall. While the duel is on it sets a supply
+  crate down near Flux every 15 seconds (health, energy, bolts; one shot opens it), the first about 8 seconds after he
+  comes in, three unopened at most. Turning cyan arcs show where it will land. Then it rolls back to a feeder on the wall, and the
+  next crate slides out to it.
   The hall's walls are 12 m high, higher than any room round it, and close over both doorways: from its floor there is
   only sky. No tower, no traffic, no screen shows, so none of it is drawn, nor are the walls' outsides. The city
   fades out in half a second as Flux steps in, and back as he steps out.
@@ -526,7 +543,29 @@ throughout.
   arena, and the way to the weapon test and the beam-out open.
 - **From then on.** Distant thuds, dust, its shadow crossing a hall with a roar.
   Five tiny spy cameras watch from the walls. Shooting all five unlocks a Vex-red visor.
-  Once the Charge room's drones are down, its camera flies ahead through the open door and waits in the next room.
+  When Flux leaves the Charge room, its camera flies ahead through the open door and waits in the next room.
+- **The Charge room teaches nothing by force.** Its way out opens as Flux walks in (a playtester walked past the two
+  blue drones and stood before a shut door). The drones, which only a charged shot pops, are there to try it on, and a
+  wall screen shows the move. Who has not fired a charged shot after five seconds among them hears **Atlas**: "Hold your
+  attack button to do a stronger attack!"; again when a quick shot bounces off, and later in a fight, three times at
+  most. Never again once he has fired one. The drones stay until he is in the next room.
+- **The belt hall, before the treasure room.** 24 m wide, 48 m long. Conveyor belts cover the floor and Flux walks on them as he likes;
+  they only carry him along. Two loops, two puzzles. **The first, the big lamp:** the lane in runs at him faster than he can walk or slide, a slow ring turns round a big
+  lamp in the middle, and a lane leads on. One shot at the lamp turns these belts round: shoot, ride in, shoot
+  again, ride on. **The second, the blue switches:** the lamp has no say here. This loop always runs the same way,
+  three blue switches ride round on it, and the lane out on its far side runs against him. A shot at any switch turns that lane
+  for 7 seconds: long enough to run round with the belt, too short against it. Or he goes round first and waits for
+  a switch to come by. The last three seconds tick and the switches blink; nobody already on the lane is carried back. Amber arrows run against him, green ones carry him on, the loops are pale blue; the lamp glows amber
+  and beats while the lane ahead runs the wrong way, green while it is open. On touch a shot near the lamp finds it, even with a drone locked on.
+  Four Rotor Drones circle over the belts and get in his way: red (a champion), violet (bursts), blue (armoured: a charged
+  shot) and green (heals the others). None of them has to fall: the way out never waits for them, and they stay over the belts.
+  Parcels with bolts in them ride the ring: shoot or bump into them. Nothing hurts and there is nothing to fall into.
+  After six seconds before a lane that runs against him **Atlas** says: "Belts running against you? Shoot the big
+  lamp, they all turn round!", at the second loop: "Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!"
+  After 24 seconds the lamp turns by itself, and the lane out opens for good.
+  A yellow sign points to the other way: a ladder onto a deck along the wall, where a Shield Trooper, a Gear Roller and
+  a Shade wait together, with an energy capsule, bolts and two health capsules behind them and a jump down to the way out. The three sleep until he is up there, and the
+  door never waits for them.
 - **The crate golem's hall.** The crane drops the golem straight across from the entrance, so nobody
   runs past the first enemy that has to be shot open.
 - **The puzzle room.** The first time Flux enters, the button he needs blinks once, with a soft chime.
@@ -634,10 +673,12 @@ mistake is harmless, then tested, then combined with older ones.
 worker-bots. Under the signal it smashes everything, and its crushers press out
 Hardhats for Vex.
 
-**Level.** A guided walk, one lesson per room: move and look, the charged shot, the
-Hardhat, the shield, a fight of its own, a chest, the slide, four special drones, a wheel
+**Level.** A guided walk, one lesson per room: move and look, the charged shot (to try, not to pass), the
+Hardhat, the shield, a fight of its own, conveyor belts under four special drones, a chest, the slide, a wheel
 and a trooper, a crate that turns out to be alive, the Repair Gel, a wall puzzle, a
-cliff with drawbridges. No lesson can hold a player for good. A **hidden way**, reached by
+cliff with drawbridges. The yard is at work around him: belts carry crates and scrap in through a hatch,
+along a wall and out through the next one, in the first two rooms, before and in the live crate's room and in
+the Scrapper's arena. A load shot down pays one bolt, the first 14 of a belt. No lesson can hold a player for good. A **hidden way**, reached by
 kicking up a wall nobody mentions, skips most of it.
 
 The cliff asks for its two guards and nothing else: with the Hardhat on the near side and
@@ -669,19 +710,26 @@ you!"
 **Level.** A platforming level that goes *down*: a ride on an old slag lorry over
 two hills under drone fire, then from the roof of a burning stack, 21 metres up, to
 the arena at its foot. Catwalks over lava, fire vents on a rhythm, rolling barrels,
-forge hammers, a lift through slag. Eight blue drones circle the roof for a timed
+forge hammers, a lift through slag. Overhead a rail runs from the first room to the arena, and wagons of
+scrap crawl along it, always the way Flux has to go. It ends over the Blaze Master's forge bed, where they tip
+their load into the melt. Eight blue drones circle the roof for a timed
 shooting bonus. A hidden run full of small fire sprites.
 
-**Cameo:** Blaze is caught working a crate press. He turns, waves in a panic, backs off
+**Cameo:** Blaze is caught working a crate press. A loader's ram shoves each crate under it, and a crane
+drops the next one onto the loader. He turns, waves in a panic, backs off
 toward the door with his eyes on Flux, and leaps over the wall.
 
 **Boss: Blaze Master.** Fire waves, flame bursts, leaping slams, rings of flame; at half
-health a fire tornado. Weak to Gale Guard, which Flux won't have on a first run.
+health a fire tornado. Weak to Gale Guard, which Flux won't have on a first run. Lava runs down his
+arena's walls, and open tiles in the floor drop into it, as the spike pits do elsewhere.
 
 **Mini-boss: the Steel Hound**, a furnace dog that circles, lunges, breathes fire and
 howls embers down. Its room has two platforms with crates, and nobody is safe up there: within two
 seconds the hound leaps after Flux and bites. A slide or a perfect block beats the bite, a shield
-takes the usual 75 %. **The Crimson fights along**: he gives back what Flux deals, in kind (a quick shot for a quick
+takes the usual 75 %. It also spits a fireball that a shield stops. Under two thirds of its
+health comes **the hunt**: it howls, a wall of flames closes in a circle round Flux, and the hound
+charges through it three or four times from another side each time, its lane on the floor. Lure it
+into the pillar and it knocks itself out, and the fire dies. **The Crimson fights along**: he gives back what Flux deals, in kind (a quick shot for a quick
 shot, a charged one for a charged one, his flame arm for a special weapon, the lasso
 every third time), and stands easy when Flux does nothing.
 
@@ -732,16 +780,21 @@ room after Frost's cameo, a champion at the end of the icicle hall, and an elite
 boss door, which stays shut until it falls. Fire does three times its damage to them.
 Atlas says so each time Flux walks in on one: "Ice golem! Fire is strong against ice. Burn it!"
 
-**Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice.
+**Cameo:** Frost is caught at a freezer, blasting crates into blocks of ice. The same loader and crane feed it.
 
 **Boss: Frost Master.** Ice volleys, freezing floors, dash slashes; at half health
 "absolute zero". Weak to Flame Wave. Whoever it catches is frozen solid: ice shards and
 frost close over the edge of the screen until Flux thaws or a hit breaks him out.
 
 **Mini-boss: the Icebreaker Brute**, a huge iced-over Guardroid with a shield of ice and its
-core on its back.
+core on its back. Besides its fists, charge and boulder it breathes a jet of frost. Under two thirds
+of its health it slams both fists down and **the whole floor turns to ice**: Flux slides, and the
+Brute skates at him three or four times. Every miss leaves it dizzy for a moment; a run into the
+pillar splits its guard and stuns it for long.
 
-**Weapon won:** Ice Lance, which pierces, chills and slows.
+**Weapon won:** Ice Lance, which pierces and freezes: for 3 s a machine
+walks and dashes at half its pace, a boss too. Jumps, teleports and wind-ups keep theirs. The Frost
+Master, the Icebreaker Brute and the Ice Golem cannot be frozen.
 
 | Moment | Line |
 | --- | --- |
@@ -777,8 +830,10 @@ with violet Burst Drones in between.
 short circuit. Weak to Ice Lance. As his fight begins he calls three little
 clones of himself, and three more below 60 % of his health.
 
-**Mini-boss: the Arc Spider**, which keeps to the walls and strings lightning
-between pylons.
+**Mini-boss: the Arc Spider**, which strings lightning between pylons. Her hall has walls three times as high as any
+other and a ceiling: she runs up them and across it, rests up there and only shoots, and calls her brood from there. After
+about a fifth of her health in damage she loses her hold, falls and lies stunned for 3 seconds. It also shoots a thread and **hauls Flux in for a bite**: the shield cuts the
+thread, the pillar stops it. In a flat labyrinth, whose rooms have no ceiling, she **climbs her own thread out of reach** instead.
 
 **Weapon won:** Thunder Arc, lightning that jumps from machine to machine.
 
@@ -799,9 +854,14 @@ through on an airship.
 **Level.** Gaps to leap, moving and bobbing platforms, a wind tunnel with pillars to
 hide behind, turbine towers, a long narrow bridge to the gate. In the last hall a champion Bulwark and a
 champion Guardroid flank the way in.
+**The gun gallery:** a rapid gun at the end of a hall fires 20 rounds in a row, aimed where Flux will be, then loads for
+2 seconds. A line on the floor shows where it aims; lamps on the gun and on every piece of cover count the rounds, red while it
+fires, green while it loads. Three pieces of cover, each gap shorter than the load. **Atlas:** "Twenty shots, then it reloads.
+Stay in cover, run when the lamps turn green!"
 
 **Boss: Gale Master.** Feather fans, tornadoes, dives; at half health a razor cyclone.
-Weak to Thunder Arc.
+Weak to Thunder Arc. Two docks stand at the sides of his arena, a stair up each: his gusts blow Flux off their open ends.
+He sees Flux up there, leaps up beside him and down again after him.
 
 **Mini-boss: the Storm Hornet Queen**, a flyer that summons drones and gets its stinger
 stuck in the floor.
@@ -832,6 +892,10 @@ rail; at half health a storm of scrap. Weak to Drone Swarm, the weapon of the *l
 Master.
 
 **Mini-boss: the Lodestone Golem**, which hauls Flux in and throws its own orbiting scrap.
+Its **mortar** rains scrap on a big circle for a second and a half: run out of it at once and only little
+hits. Under two thirds of its health it **turns Flux's poles round**: a wave, blockable, that for 3 seconds
+makes every step go the other way (a red and a blue pole close round the screen), and the mortar follows
+at once.
 
 **Weapon won:** Magnet Pull, a homing horseshoe that cracks shields and yanks flyers down.
 
@@ -876,11 +940,26 @@ with decoy mounds. Weak to Magnet Pull.
 **Level.** Water. Wading slows, deep water hurts, a tide rises on a clock and chases Flux
 up a flight of steps, a flooded lock drains when he shoots its valve.
 
+- **The arm cannon does not fire under water.** With the muzzle below the surface a press only
+  bubbles, and a charge is lost. The surface swallows the buster's plasma as well: nothing under
+  it can be hit from above. Copied weapons do go through.
+- **Piranhas**, small mechanical ones, in most of the water (two in the first pool, up to five
+  further on). They circle Flux as a swarm; one at a time glows for 0.65 s, darts at the spot he
+  is at, and swims round again. Where he wades, the way of the bite is marked on the water in
+  orange: it can be blocked, and a perfect block breaks the fish. They can be shot only at the
+  surface, one shot each, and stay gone. While a school hunts him in deep water, its bites (5 %
+  of his health) take the place of the drowning, about as much a second.
+- **Ferries** cross the wide gaps on a clock: two over the channel, the second out of step with
+  the first, one on the way to the borrowed weapon. The piranhas leap at whoever rides them.
+
 **Boss: Tide Master.** Lance thrusts, tidal waves, slow bubbles; at half health a
-whirlpool and a rising flood. Weak to Drill Bomb.
+whirlpool and a rising flood. Weak to Drill Bomb. Three piranhas come and go with the tide in his
+arena. They bite for half as much and about a third as often, and half as often as that while his own flood is up.
 
 **Mini-boss: the Puffer Matriarch**, a crowned queen of the puffer mines who bounces
-round the room.
+round the room. Under two thirds of her health she **blows up to more than twice her size** (120 % larger),
+and from then on lets her **spines go in all directions** for 2 seconds: a scratch each, a lot for
+whoever takes them all. A shield or the pillar keeps them off.
 
 **Weapon won:** Bubble Lance, a big bubble that rolls through everything in its way.
 
@@ -968,7 +1047,13 @@ Almost!" … "Shield's down. Vex is next!"
 The longest level, in three acts. It throws everything the ten Masters taught back at
 Flux.
 
-1. **The Outer Wall.** A beach landing, snipers, a moat, a climb under fire. At the gate
+1. **The Outer Wall.** A beach landing. Right behind it the **mirror hall**: Flux's **own Shade**, with his cannon on its arm and a red
+   outline, fights the way the player does. It keeps his distance, charges as often, runs to his favourite side, slides or
+   blocks as he does, goes to the side he goes to a moment later, and dodges and aims as well as he has so far in the whole
+   game. Whoever fights better than that record sees it answer fewer shots and pause longer: an easy win. **Atlas:** "That Shade
+   learned to fight from you! Do it better than usual!" Then snipers, a moat, a climb under fire. The ledges
+   the Wall Cannons shell him from all have holds for a wall-kick, so nobody has to stand under fire
+   he cannot answer. At the gate
    waits a **Sentinel Prototype** as tough as the tank it replaced (the Gatekeeper): it
    crashes in when Flux enters, with its own health bar and the boss music, and holds the way on.
 2. **The Works.** Every Master's trick once more: conveyor rails, light bridges, a flood
@@ -1188,6 +1273,8 @@ Nobody loses XP, bolts or gear.
   player has really done it a few times, and come back if somebody seems stuck.
 - **By example.** In every lesson room a hologram of Flux performs the move on a loop. It fades out when the player
   comes within about 3 m, and ends for good once the lesson is done.
+- **The key grows.** While a lesson asks for a button (dodge, weapon switch, charged shot), its key swells to
+  one and a half times its size and back, over and over, so it is seen in the thick of a fight.
 - **Every press is answered.** Gel at full health, an empty weapon slot, too little energy: the button shakes, a sound
   plays, and a line under the target's health says why.
 - **By scenes.** A drone that only a charged shot can pop. A crate that only a charged shot can
@@ -1214,6 +1301,7 @@ Nobody loses XP, bolts or gear.
 | **Polar Pup** (Polarity Works) | A floating ball that opens only to shoot | Shoot when it opens red |
 | **Mole Driller** (Deep Mine) | Bursts out of the floor | Step off the mark |
 | **Puffer Mine** (Tidewater Locks) | Drifts closer, swells, bursts | Pop it early |
+| **Piranha** (Tidewater Locks) | Circles in a swarm, glows, darts | "Shoot them when they come up to the surface." |
 | **Glow Stalker** (Blackout Boulevard) | Two eyes in the dark, then a lunge | Perfect block |
 | **Searchlight Drone** (Blackout Boulevard) | Finds Flux with a beam and calls a strike | "Leave its light. Shoot the lamp." |
 | **Hornet Rotor** (Rotor Run) | Dives dead straight | Sidestep |
@@ -1235,15 +1323,20 @@ From the Blaze Refinery on, every story level, every Tower Run and every Supply 
 optional door with a mini-boss behind it. The door slams shut until one of them is down.
 **Atlas:** "A challenge door! Good loot inside."
 
+Every one of these rooms has **one pillar** to hide behind (the Fortress's too). It stops shots, charges and
+lanes, and no machine passes through it. Nobody sits a fight out behind it: 2.4 s out of a mini-boss's sight, and it lobs three
+marked shells over the cover, again and again until it sees him. Mini-bosses and Core Masters walk round what hides
+him, and never leap through a pillar or a platform.
+
 | Sector | Mini-boss | Its idea |
 | --- | --- | --- |
-| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, howl, and a leaping bite for whoever climbs. The Crimson helps |
-| Cryo Plant | **Icebreaker Brute** | A walking wall. Get behind it |
-| Volt Tower | **Arc Spider** | Turns the floor into a web of lightning |
+| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, fireball, howl, a leaping bite for whoever climbs. Under 67 %: the hunt in a ring of fire. The Crimson helps |
+| Cryo Plant | **Icebreaker Brute** | A walking wall. Get behind it. Under 67 %: the floor turns to ice and it skates |
+| Volt Tower | **Arc Spider** | Turns the floor into a web of lightning, reels Flux in, runs up the walls of her tall hall to shoot from the ceiling; shoot her down |
 | Sky Docks | **Storm Hornet Queen** | Summons, blows, dives and gets stuck |
-| Polarity Works | **Lodestone Golem** | Pulls you in, throws its own body parts |
+| Polarity Works | **Lodestone Golem** | Pulls you in, throws its own body parts, rains scrap. Under 67 %: left is right for 3 s |
 | Deep Mine | **Burrow Wyrm** | It *is* the tunnel |
-| Tidewater Locks | **Puffer Matriarch** | She is the hazard, bouncing round the room |
+| Tidewater Locks | **Puffer Matriarch** | She is the hazard, bouncing round the room. Under 67 %: 120 % larger, spines all round |
 | Blackout Boulevard | **Glitch Stalker** | Isn't where it seems to be. Dash out of its ring, or dodge a cut |
 | Rotor Run | **Saw Gyro** | A battle top. Wait until it is dizzy; its whirl can't be stunned |
 | Vex Fortress | **Sentinel Prototype** | Three shield drones to break first. Slide through its seekers or block them |
@@ -1620,7 +1713,7 @@ document is out of date.
 | --- | --- |
 | Enemy health, damage, XP | +30 %, +14 %, +22 % of the base value per level |
 | XP to the next level | `round(60 × level^1.55)`, cap at level 40 |
-| Levels in the first mission | Every machine pays its own XP (15 % over its kind's; spy cams and training drones 5). All shot on the way: level 2 in the round hall, 3 by the Drone room, a little short of 4 at the Scrapper, whose fall gives it. Finding the hidden way pays 220 XP once: level 4 before the Scrapper |
+| Levels in the first mission | Every machine pays its own XP (15 % over its kind's; spy cams, training drones and the three on the belt hall's deck 5). All shot on the way: level 2 in the round hall, 3 by the Wheel hall, a little short of 4 at the Scrapper, whose fall gives it. Finding the hidden way pays 220 XP once: level 4 before the Scrapper |
 | A Core Master's health | About fourteen perfect full charges on the body at the level Flux first reaches him with every machine on the way shot (Scrapper 3, Blaze 7, Frost 9, Volt 11, Gale 12, Magnet 14, Drill 15, Tide 17, Neon 18, Rotor 20). Levels and gear won on the way count at his door. Not Vex or the Grand Master Bot |
 | Pause between a boss's attacks | About 1 s for every Core Master and Vex, the Twin Masters 0.8 s, the Gatekeeper 1.2 s. Each ±20 %, ×0.7 in phase 2 (Masters and Vex). The challenge mini-bosses 1.1 to 1.3 s, ×0.75 in phase 2. The Grand Master Bot attacks every 1.5 to 3.2 s, by stage |
 | Level-up pick | +10 health, +4 weapon energy or +10 power |

@@ -1,7 +1,9 @@
+import { chill } from './constants'
 import type { Enemy, World } from './world'
 import { hasLineOfSight, findPath } from '../world/nav'
 import { STEP_PAST, aimAt, aimYaw, closer, rest, stepIn, warned } from './foresight'
-import { landBefore, startLeap, stepLeap, terrainBetween, walkLevel } from './leap'
+import { clearArc, roundabout } from './bossGround'
+import { landBefore, leapRise, startLeap, stepLeap, terrainBetween, walkLevel } from './leap'
 
 /**
  * ─── The Twin Masters (Fortress, Twin hall; #238) ───────────────────────────
@@ -69,17 +71,29 @@ const go = (w: World, e: Enemy, m: TwinMem, tx: number, tz: number, speed: numbe
   const dz = gz - e.z
   const d = Math.hypot(dx, dz)
   if (d < 0.05) return 1
-  const s = Math.min(speed, d / dt) * dt
+  const s = Math.min(speed * chill(e), d / dt) * dt
   const got = walkLevel(w, e, (dx / d) * s, (dz / d) * s)
   m.stuck = got < 0.3 ? m.stuck + dt : Math.max(0, m.stuck - dt * 0.5)
   return got
 }
 
+/** Its leap to `to` goes through nothing: no pillar, no platform, no wall. */
+const clear = (w: World, e: Enemy, to: { x: number; z: number; y: number }): boolean => {
+  const y = e.floor ?? 0
+  const h = leapRise(y, to.y, Math.hypot(to.x - e.x, to.z - e.z))
+  return clearArc(w, e.def.radius, e.x, y, e.z, to.x, to.y, to.z, k => 4 * h * k * (1 - k))
+}
+/** …to where Flux stands now. */
+const open = (w: World, e: Enemy): boolean => clear(w, e, landBefore(w, e, w.player.x, w.player.z, LEAP_GAP))
+/** About the arc of a leap up to a platform (it walks round until that is open). */
+const ARC = (k: number): number => 4 * 2.9 * k * (1 - k)
+
 const leapAt = (w: World, e: Enemy, m: TwinMem): void => {
   const p = w.player
   const tele = warned(w, e, LEAP_TELE)
   const at = aimAt(w, e, tele + LEAP_FLY[1])
-  const to = landBefore(w, e, at.x, at.z, LEAP_GAP)
+  let to = landBefore(w, e, at.x, at.z, LEAP_GAP)
+  if (!clear(w, e, to)) to = landBefore(w, e, p.x, p.z, LEAP_GAP)
   e.tx = to.x
   e.tz = to.z
   e.attack = 'leap'
@@ -152,19 +166,21 @@ export const fightTwin = (w: World, e: Enemy, dt: number, sees: boolean): void =
     (e.state === 'engage' || e.state === 'recover' || (e.state === 'tele' && e.attack !== 'leap' && !m.strong))) {
     const there = !!other && !other.prey && py > y && Math.abs((other.floor ?? 0) - py) < 0.9
     const nearer = !other || !!other.prey || other.state === 'stun' || d <= Math.hypot(p.x - other.x, p.z - other.z) + 0.5 || m.apart > 0.7
-    if (!there && nearer) return leapAt(w, e, m)
+    if (!there && nearer && open(w, e)) return leapAt(w, e, m)
   }
 
   if (e.state === 'engage') {
     const blind = !sees || terrainBetween(w, e.x, y + 0.6, e.z, p.x, py + 0.2, p.z)
     m.lost = blind || d > TWIN_FAR ? m.lost + dt : Math.max(0, m.lost - dt * 2)
-    if (!e.prey && !going && d < 24 && !apart && m.lost > LOST_WAIT && m.cd <= 0) return leapAt(w, e, m)
+    if (!e.prey && !going && d < 24 && !apart && m.lost > LOST_WAIT && m.cd <= 0 && open(w, e)) return leapAt(w, e, m)
     face(e, p.x, p.z, 5, dt)
     // Round him at its range, faster the further off he is
     e.a += dt * 0.55 * (e.id % 2 ? 1 : -1)
     const r = (def.range[0] + def.range[1]) / 2 * closer(e)
     const pace = def.speed * (d > def.range[1] * closer(e) + 1 ? 1.7 : 1)
-    if (go(w, e, m, p.x + Math.cos(e.a) * r, p.z + Math.sin(e.a) * r, pace, dt) < 0.2) e.a += dt * 1.6 * (e.id % 2 ? 1 : -1)
+    // (Something in the way of its eyes or its leap: round that first)
+    if (!e.prey && !going && roundabout(w, e, w.map.rooms[e.room] ?? null, ARC, dt)) e.a = Math.atan2(e.z - p.z, e.x - p.x)
+    else if (go(w, e, m, p.x + Math.cos(e.a) * r, p.z + Math.sin(e.a) * r, pace, dt) < 0.2) e.a += dt * 1.6 * (e.id % 2 ? 1 : -1)
     const busy = !!other && ((other.state === 'tele' && other.st < STAGGER) || !!other.leap)
     if (e.cd <= 0 && sees && !busy) {
       const red = !e.prey && e.step % 2 === 1

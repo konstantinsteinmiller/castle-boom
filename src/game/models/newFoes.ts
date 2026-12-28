@@ -43,6 +43,14 @@ export const buildShade = (c: EnemyColors, lite = lightModels() && !SHADE_LEGACY
   return fluxSculpt('shade')?.(colors, o) ?? (lite ? buildHeroLite(colors, o) : buildHero(colors, o))
 }
 
+/** The one that fights as Flux does (`miniBoss/mirrorShade.ts`): the same dark body with Flux's
+ *  cannon on its arm, in a red that stands out on the black Fortress. */
+export const buildShadeGunner = (lite = lightModels()): Rig => {
+  const colors = { main: '#3b3b50', accent: '#a3152a', buster: '#d02038', core: '#ff5a4a' }
+  const o: HeroBuildOpts = { head: { main: colors.main, visor: VEX_VISOR, lens: SHADE_LENS, halo: SHADE_HALO, glass: FLUX_HEAD.glass }, gloss: false }
+  return fluxSculpt('shade')?.(colors, o) ?? (lite ? buildHeroLite(colors, o) : buildHero(colors, o))
+}
+
 /** What the Shade is doing, for its pose. */
 /** (`air` is a plain jump; `strike` the leap that comes down on Flux with
  *  the saber.) */

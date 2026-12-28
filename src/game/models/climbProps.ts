@@ -45,9 +45,10 @@ export interface LiftMesh {
 /**
  * A lift platform, its top at the group's origin: a steel deck with a
  * hazard-striped skirt, a lamp stud at each corner and its way in arrows on top. A vertical lift stands on a
- * piston; a shuttle has glowing thrusters underneath.
+ * piston; a shuttle has glowing thrusters underneath; a ferry (`raft`: the
+ * water this far under its deck) stands on struts on two striped floats.
  */
-export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolean): LiftMesh => {
+export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolean, raft = 0): LiftMesh => {
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
   toon.push(xform(paint(rbox(hw * 2, 0.34, hd * 2, 0.22, 12, 6), theme.pilaster), [0, -0.17, 0]))
@@ -55,7 +56,14 @@ export const buildLift = (theme: Theme, hw: number, hd: number, vertical: boolea
   toon.push(skirt(hw + 0.012, hd + 0.012, -0.3, -0.12))
   toon.push(xform(paint(rbox(hw * 1.4, 0.05, hd * 1.4, 0.2, 8, 6), theme.crateTrim), [0, 0.005, 0]))
   for (const [sx, sz] of CORNERS) toon.push(xform(paint(rcyl(0.14, 0.05, 0.015, 12, 1), DANGER_BLACK), [sx * (hw - 0.19), 0.012, sz * (hd - 0.19)]))
-  if (!vertical) {
+  if (raft) {
+    // Half of each float in the water, its struts up into the deck's keel
+    for (const s of [-1, 1]) {
+      toon.push(xform(paint(rcyl(0.29, hd * 2, 0.02, 8, 1), theme.pipe), [s * hw * 0.62, -raft, 0], [Math.PI / 2, 0, 0]))
+      for (const z of [-1, 1]) toon.push(xform(paint(rcyl(0.33, 0.42, 0.12, 8, 1), '#ffb02a'), [s * hw * 0.62, -raft, z * hd], [Math.PI / 2, 0, 0]))
+      for (const z of [-0.6, 0.6]) toon.push(xform(paint(rbox(0.16, raft - 0.45, 0.16, 0.2, 2, 2), DANGER_BLACK), [s * hw * 0.62, -(raft + 0.45) / 2, z * hd]))
+    }
+  } else if (!vertical) {
     for (const [sx, sz] of CORNERS) {
       toon.push(xform(paint(rcone(0.32, 0.22, 0.4, 0.04, 10), theme.pipe), [sx * hw * 0.55, -0.7, sz * hd * 0.55]))
       glowG.push(xform(paint(sph(0.2, 10, 6), theme.accent), [sx * hw * 0.55, -0.95, sz * hd * 0.55]))

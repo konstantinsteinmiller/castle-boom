@@ -1,3 +1,4 @@
+import { isPerfProbeEnabled } from '@/use/usePerfProbe'
 import { shallowReactive } from 'vue'
 import type { Item } from '../data/items'
 import type { HintView } from '../sim/coach'
@@ -155,6 +156,8 @@ export const hud = shallowReactive({
   boardShow: false,
   /** Somebody here can freeze Flux: the ice for the screen's edge is made ready (`FrostVignette`). */
   frosty: false,
+  /** …and somebody can turn his walk round (`FlipVignette`). */
+  flippy: false,
   /** Atlas's current line is a lesson intro: the gold bubble. */
   atlasGold: false,
   /** The tutorial checklist (mission 1): each lesson, done or not. */
@@ -189,6 +192,8 @@ export type HudTicker = (dt: number) => void
  * objective locator's two reads were 2.2 s of an 88 s weak-phone profile).
  */
 export const hudView = { w: 1, h: 1 }
+/** Probe runs only (`?perfprobe=1`): stage a hint or a lesson to measure it. */
+if (isPerfProbeEnabled()) (window as unknown as Record<string, unknown>).__hud = hud
 if (typeof window !== 'undefined') {
   const readView = (): void => { hudView.w = window.innerWidth || 1; hudView.h = window.innerHeight || 1 }
   readView()
@@ -219,7 +224,9 @@ export const hudLive = {
    *  (`sim/enemies.ts` `spotWarning`); ScreenFx glows the screen's edge. */
   spotLit: 0,
   /** Flux is frozen solid (`sim/mission.ts` `freezePlayer`). */
-  frozen: false
+  frozen: false,
+  /** His walk is turned round (`sim/mission.ts` `invertPlayer`): what is left of it, 1 → 0. */
+  flipped: 0
 }
 
 /** Tickers that MEASURE the DOM run first, while the styles the last frame

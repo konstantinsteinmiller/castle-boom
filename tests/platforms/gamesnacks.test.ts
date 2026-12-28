@@ -225,10 +225,7 @@ describe('the build', () => {
       if (!/visibilitychange|visibilityState|document\.hidden|pagehide/.test(src)) continue
       expect(src, f).toMatch(/GAMESNACKS|mayUseVisibilityApi|isPageHidden|VISIBILITY_API/)
     }
-    const mini = read('public/js/mini-game.js')
-    expect(mini).toMatch(/data-no-visibility-api/)
-    expect(mini).toMatch(/if \(!NOVIS\) L\.push\(\[document, 'visibilitychange', vis\]\)/)
-    expect(read('vite.config.ts')).toMatch(/<html data-no-visibility-api/)
+    // (The loading mini-game never uses it at all: loaderInline.test.ts.)
   })
 
   it('the storage shim swaps Web Storage for memory on this build, before any game script', () => {

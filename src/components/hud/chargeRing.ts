@@ -42,7 +42,8 @@ export const paintChargeRing = (xh: HTMLElement, l1: SVGCircleElement, l2: SVGCi
   l2.style.strokeDashoffset = `${RING_C2 * (1 - (showing ? info.toL2 : 0))}`
   // Past full charge with the Overload: the inner ring refills in violet.
   if (info.toL3 > 0) l1.style.strokeDashoffset = `${RING_C1 * (1 - info.toL3)}`
-  xh.dataset.state = ringState(info, t)
+  const state = ringState(info, t)
+  if (xh.dataset.state !== state) xh.dataset.state = state
   const on = showing ? '1' : ''
   if (xh.dataset.on !== on) xh.dataset.on = on
 }

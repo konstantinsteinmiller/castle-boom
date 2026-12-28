@@ -174,6 +174,7 @@ watch(() => hud.hints, (hints) => {
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/tech' as *
 // The slide's lightbox shows the one input that matters: nothing else there.
 .cued .capture, .cued .row
   visibility: hidden
@@ -354,6 +355,12 @@ watch(() => hud.hints, (hints) => {
       width: 30%
   .floor
     top: 92%
+  // On a keyboard the whole card grows and shrinks while it teaches, down and
+  // to the sides, with the room for it left free. (The parry's card holds its
+  // size: its ring is the timing.)
+  &.mouse:not(.parry):not(.done)
+    margin-inline: clamp(12px, 3vmin, 24px)
+    +key-grow(50% 0)
 // A lesson waits on it (the shield lesson): bigger, with a gold halo
 // breathing behind it, so it reads before the drone's dive is over.
 .card.urgent
@@ -383,6 +390,9 @@ watch(() => hud.hints, (hints) => {
 .hint.alarm
   z-index: 2
   .glyph-box
+    // The glow stands and grows with it: an animated shadow is painted anew
+    // in every frame, a scale is not.
+    filter: drop-shadow(0 0 14px #ffd84a)
     animation: alarm-grow 1.1s cubic-bezier(0.2, 1.5, 0.4, 1) infinite
 .alarm-aura
   position: absolute
@@ -400,10 +410,8 @@ watch(() => hud.hints, (hints) => {
 @keyframes alarm-grow
   0%, 45%, 100%
     scale: 1
-    filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.7))
   16%
     scale: 1.34
-    filter: drop-shadow(0 0 16px #ffd84a) drop-shadow(0 0 34px rgba(255, 170, 40, 0.95))
 @keyframes alarm-aura
   0%
     transform: scale(0.6)

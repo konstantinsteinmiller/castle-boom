@@ -173,13 +173,18 @@ const onBone = (g: BufferGeometry, bone: number, p: Vector3): BufferGeometry => 
   return g
 }
 
-/** The Shade's body out of his: these colours, that head, a saber in the right fist. */
+/** The Shade's body out of his: these colours, that head, a saber in the right fist
+ *  (without one: his own arm cannon, `buildShadeGunner`). */
 export const shadeFrom = (d: SculptData, c: HeroColors, o: HeroBuildOpts): SculptData => {
   const painted = paintSlots(d, c, o.head)
+  if (!o.saber) {
+    const { gloss: _shine, ...plain } = d.extra
+    return { ...d, body: painted, extra: o.gloss === false ? plain : d.extra }
+  }
   const [lit, glow] = painted.groups as [BufferGeometry['groups'][0], BufferGeometry['groups'][0]]
   const elbow = d.bones.findIndex(b => b[0] === 'elbowR')
   const at = new Vector3(d.bones[elbow]![1], d.bones[elbow]![2], d.bones[elbow]![3]).add(new Vector3(...SABER_GRIP))
-  const { blade, hilt } = o.saber ?? { blade: c.core, hilt: c.accent }
+  const { blade, hilt } = o.saber
   // (as drawn in hero.ts, with a light model's segments)
   const grip = (): BufferGeometry => xform(rcyl(0.026, 0.2, 0.008, 10, 1), [0, 0, 0], [Math.PI / 2, 0, 0])
   const toon = merge([mirrorArm(painted, lit.start, lit.count, d.bones), onBone(paint(grip(), hilt), elbow, at)])

@@ -136,7 +136,13 @@ export interface WeakBody {
   boss: boolean
   kind: EnemyKind
   /** Its motion state: the lean a pitching spot follows. */
-  mo?: { tilt: number; boss?: { flip: number; sink: number; mid: number } | null }
+  mo?: {
+    tilt: number
+    /** Where its spot is, from its feet (m, the world's axes): a body that
+     *  walks on walls and ceilings (the Arc Spider). */
+    spot?: { x: number; y: number; z: number } | null
+    boss?: { flip: number; sink: number; mid: number } | null
+  }
   /** `weak`: a challenge mini-boss's own spot (its registry entry's). */
   def: { aimY: number; id?: string; weak?: WeakSpot }
 }
@@ -157,6 +163,14 @@ export const weakSpotN = (e: WeakBody, i: number): WeakSpot =>
 export const weakSpotAt = (e: WeakBody, out: { x: number; y: number; z: number; r: number }, i = 0): typeof out => {
   const w = weakSpotN(e, i)
   const s = e.elite ? 1.18 : 1
+  const at = e.mo?.spot
+  if (at) {
+    out.x = e.x + at.x
+    out.y = e.y + (e.floor ?? 0) + at.y
+    out.z = e.z + at.z
+    out.r = w.r * s
+    return out
+  }
   const sy = Math.sin(e.yaw)
   const cy = Math.cos(e.yaw)
   let fwd = w.fwd
@@ -206,7 +220,7 @@ export const raySphere = (
  */
 export const weakSpotFacing = (e: WeakBody, ex: number, ez: number, i = 0): boolean => {
   const w = weakSpotN(e, i)
-  if (w.part === 'head' || w.part === 'dome') return true
+  if (w.part === 'head' || w.part === 'dome' || e.mo?.spot) return true
   const sy = Math.sin(e.yaw)
   const cy = Math.cos(e.yaw)
   // The spot's direction from the middle, and the eye's, in plan view.

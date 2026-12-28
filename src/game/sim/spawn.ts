@@ -150,6 +150,18 @@ export const TUTORIAL_HP_MUL = 1.33
 export const FIRST_BULWARK_HP = 0.75
 
 /**
+ * A cast name: '*' in front marks a champion (silver frame, 50 % more health);
+ * 'burst' (the violet Burst Drone), 'armored' (the blue Armour Drone) and
+ * 'repair' (the green Repair Drone) are Rotor Drone variants.
+ */
+const castOf = (named: string): { kind: EnemyKind; is: { burst: boolean; armored: boolean; repair: boolean; champion: boolean } } => {
+  const champion = named.startsWith('*')
+  const name = champion ? named.slice(1) : named
+  const [burst, armored, repair] = [name === 'burst', name === 'armored', name === 'repair']
+  return { kind: burst || armored || repair ? 'heli' : name as EnemyKind, is: { burst, armored, repair, champion } }
+}
+
+/**
  * The tutorial's cast, scripted rather than rolled (see `walkthrough.ts`):
  * each walkthrough room gets exactly the machine its lesson needs, a side
  * room a Hardhat or two — none where a chest waits — and nothing that could
@@ -195,11 +207,12 @@ export const spawnTutorial = async (
       for (const s of side) {
         const x = cellCenter(s.i)
         const z = cellCenter(s.j)
-        const burst = s.kind === 'burst'
-        const e = createEnemy(burst ? 'heli' : s.kind as EnemyKind, level, x, z, room.id, { burst })
+        const c = castOf(s.kind)
+        const e = createEnemy(c.kind, level, x, z, room.id, c.is)
         e.hp = e.maxHp = Math.round(e.maxHp * TUTORIAL_HP_MUL * (s.hpMul ?? 1))
         if (s.rooted) e.rooted = true
         if (s.opensBridge) e.opensBridge = true
+        if (s.aloft) e.optional = e.aloft = e.hold = true
         e.yaw = Math.atan2(dx - x, dz - z)
         e.floor = floorAt(nav, x, z)
         // A corridor's machine is held to its own cells (`leash`: cell bounds), not the room's.
@@ -215,10 +228,7 @@ export const spawnTutorial = async (
       }
     }
     for (const named of kinds) {
-      // A cast name: '*' in front marks a champion (silver frame, 50 % more
-      // health); 'burst', 'armored' and 'repair' are Rotor Drone variants.
-      const champion = (named as string).startsWith('*')
-      const kind = (champion ? (named as string).slice(1) : named) as EnemyKind
+      const { kind, is } = castOf(named)
       // The block lesson's Trooper stands beside the hologram's own, 2 m to
       // its left as seen from the way in (`besideHoloTrooper`): next to the
       // entrance (#128) players turned to it first and the hologram was off
@@ -234,14 +244,9 @@ export const spawnTutorial = async (
         ?? (slideTeacher ? pounceSpot(nav, map, room, dx, dz) : null) ?? teachSpot(nav, room, dx, dz, taken)
       if (!at) break
       taken.push(at)
-      // 'burst' in a cast: the Burst Drone, a violet Rotor Drone (`BURST_DEF`);
-      // 'armored' the blue Armour Drone, 'repair' the green Repair Drone.
-      const burst = (kind as string) === 'burst'
-      const armored = (kind as string) === 'armored'
-      const repair = (kind as string) === 'repair'
       const e = ambush
         ? createEnemy(kind, level, at[0], at[1], room.id, { weak: true, colors: AMBUSH_COLORS })
-        : createEnemy(burst || armored || repair ? 'heli' : kind, level, at[0], at[1], room.id, { burst, armored, repair, champion })
+        : createEnemy(kind, level, at[0], at[1], room.id, is)
       e.hp = e.maxHp = ambush ? 1 : Math.round(e.maxHp * TUTORIAL_HP_MUL)
       // (Owner, 2026-12-20) Each is a KEY machine (`roomEmpty`): one shot
       // down opens the pad's door; the other may follow him or be finished.

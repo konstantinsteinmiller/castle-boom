@@ -43,6 +43,7 @@ export default {
     'parry': '彈反！',
     'guardBreak': '破防！',
     'guardCracked': '防禦被擊破！',
+    'flipped': '移動反轉！',
     'xp': '+{n} 經驗',
     'lastStand': '不屈！系統已重新啟動。',
     'weak': '弱點！',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': '故障潛行者',
     'sawGyro': '鋸刃陀螺',
     'sentinelPrototype': '哨兵原型機',
+    'mirrorShade': '你自己的暗影',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': '冰盾！射擊它背後的寒霜核心，或用滿蓄力射擊擊碎護盾。',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': '才蓋到一半。是你的功勞。',
+      'mirror': '那個暗影的戰鬥方式是跟你學的！打得比平時更好！',
     },
     'warn': {
       'boss': '前方核心大師。',
@@ -923,7 +926,7 @@ export default {
       'slide': '在紅色光圈碰到你之前滑鏟躲開！',
       'block': '它開火時按住格擋。命中瞬間就是完美時機！',
       'blockMiss': '舉起護盾！命中瞬間格擋，把它彈回去！',
-      'chargeMiss': '按住臂砲按鈕，試試蓄力射擊！',
+      'chargeMiss': '按住攻擊鍵，就能打出更強的攻擊！',
       'charge': '按住射擊直到臂砲發光，然後放開！',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': '太深了！快離開水裡！',
         'valve': '水閘淹水了！射擊閥門把水排掉。',
         'rise': '潮水漲上來了，快上台階！',
+        'piranha': '食人魚！等牠們浮上水面再射擊。',
+        'gun': '臂砲在水下無法發射。先把它舉出水面！',
       },
       'gm': {
         'button': 'Vex在按什麼東西……做好準備！',
@@ -990,7 +995,9 @@ export default {
         'rail': '磁力軌道！箭頭指向吸力方向。頂著衝過去，或者順勢滑行。',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': '輸送帶逆著你走？射那盞大燈，它們就會全部掉頭！',
+        'riders': '射擊藍色開關！出口會打開一小會兒。順著輸送帶快跑過去！',
         'bridge': '橋被鎖住了。打倒那兩台機器！',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': '太寬了，走不過去。從邊緣滑鏟出去——慣性會帶你過去。',
         'wind': '等陣風停了再走。或者躲到柱子後面。',
+        'gun': '打完二十發它就要裝彈。躲在掩體後，燈變綠就跑！',
       }
     },
     'secret': {

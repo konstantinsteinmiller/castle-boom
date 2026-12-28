@@ -63,7 +63,7 @@ describe('every row reads "do this → to do that"', () => {
       // In that order, left to right.
       const parts = row.element.children
       expect([...parts].map(e => e.classList[0]), key).toEqual(['input', 'to', 'action'])
-      expect(row.find('.input svg.glyph').exists(), key).toBe(true)
+      expect(row.find('.input .glyph').exists(), key).toBe(true)
       expect(row.find('.action .icon svg.game-icon').exists(), key).toBe(true)
       // The verb is written out, and it is the English string of its key.
       const label = row.get('.action .label')
@@ -228,7 +228,7 @@ describe('motion', () => {
     const touch = legend('touch')
     expect(touch.find('[data-row="fire"] .press').exists()).toBe(true)
     expect(touch.find('[data-row="charge"] .hold-press').exists()).toBe(true)
-    expect(touch.find('[data-row="move"] animateMotion').exists()).toBe(true)
+    expect(touch.find('[data-row="move"] .inf-ride').exists()).toBe(true)
     const keys = legend('mouse')
     expect(keys.get('[data-row="fire"] svg.glyph').classes()).toContain('m-click')
     expect(keys.get('[data-row="charge"] svg.glyph').classes()).toContain('m-hold')

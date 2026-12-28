@@ -139,13 +139,13 @@ describe('generateSkyDocks', () => {
     }
   })
 
-  it('nine sections and the arena; the seed varies the hand and the timing, never the route', () => {
+  it('ten sections and the arena; the seed varies the hand and the timing, never the route', () => {
     const mirrored = new Set<boolean>()
     const gusts = new Set<number>()
     for (const seed of SEEDS) {
       const m = generateSkyDocks(seed)
       const t = m.terrain!
-      expect(t.sections.slice(0, (m.beam ? -1 : 0) + (m.exit ? -1 : 0) + (m.challenge ? -1 : 0) || undefined)).toEqual(['dock', 'islands', 'shuttle', 'wind', 'lift', 'ladder', 'islands', 'descent', 'hall', 'arena'])
+      expect(t.sections.slice(0, (m.beam ? -1 : 0) + (m.exit ? -1 : 0) + (m.challenge ? -1 : 0) || undefined)).toEqual(['dock', 'islands', 'shuttle', 'wind', 'lift', 'hall', 'ladder', 'islands', 'descent', 'hall', 'arena'])
       expect(t.sections.length - 1 - ((m.beam ? 1 : 0) + (m.exit ? 1 : 0) + (m.challenge ? 1 : 0))).toBe(STAGE_LENGTH.gale)
       expect(m.w).toBeLessThanOrEqual(48)
       expect(m.h).toBeLessThanOrEqual(40)
@@ -167,10 +167,13 @@ describe('generateSkyDocks', () => {
       expect(t.sections[arena.id]).toBe('arena')
       expect([arena.w, arena.h]).toEqual([7, 7])
       for (let j = arena.z0; j < arena.z0 + arena.h; j++) {
+        // (Its two docks (#256) stand against the side walls)
+        const side = j === arena.z0 || j === arena.z0 + arena.h - 1
         for (let i = arena.x0; i < arena.x0 + arena.w; i++) {
           const k = j * m.w + i
+          if (side && t.floor[k] === 1.5) continue
           expect(t.floor[k]).toBe(0)
-          expect(t.ramp[k]).toBe(0)
+          if (!side) expect(t.ramp[k]).toBe(0)
           expect(t.pit[k]).toBe(0)
         }
       }
@@ -569,6 +572,8 @@ describe('Atlas on the Sky Docks', () => {
     visit(body((z.i0 + z.i1 + 1) / 2 * CELL, z.dz < 0 ? z.j0 * CELL + 0.5 : (z.j1 + 1) * CELL - 0.5, t.floor[z.j0 * m.w + z.i0]!))
     // (The climb also cues the story's first-ever pit warning at the shuttle; the mission drops it
     // on the Sky Docks, where the shuttles are plain to see.)
-    expect(said.filter(l => l.startsWith('hint.')).sort()).toEqual(['hint.gale.leap', 'hint.gale.wind'])
+    const gun = t.checkpoints.find(c => c.room === t.guns![0]!.room)!
+    visit(body(gun.x, gun.z, gun.y))
+    expect(said.filter(l => l.startsWith('hint.')).sort()).toEqual(['hint.gale.gun', 'hint.gale.leap', 'hint.gale.wind'])
   })
 })

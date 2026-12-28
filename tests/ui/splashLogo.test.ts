@@ -170,7 +170,7 @@ describe('the two layouts are the same, rule for rule', () => {
     const body = mini.split('\n.mini-game\n')[1]!.split('\n\n')[0]!
     const rule = Object.fromEntries(body.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]))
     expect(rule).toEqual(cssRule('.s-mini'))
-    expect(html).toMatch(/<canvas class="s-mini" aria-hidden="true"><\/canvas>\n {2}<\/div>\n<\/div>\n[\s\S]*?<script src="\/js\/mini-game\.js"><\/script>/)
+    expect(html).toMatch(/<div class="s-mini" aria-hidden="true"><\/div>\n {2}<\/div>\n<\/div>\n[\s\S]*?<!--loader-game-->/)
     expect(vue).toMatch(/\n {8}LoaderMiniGame\n/)
   })
 

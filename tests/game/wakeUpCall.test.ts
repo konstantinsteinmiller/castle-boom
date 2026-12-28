@@ -7,18 +7,18 @@ import { climbProblems } from './climbCheck'
 import { CELL, Cell, cellCenter, corridorMouth } from '@/game/world/levelGen'
 
 // Mission 1 is a built stage: its lessons in a fixed order (charge, crate,
-// block, the gap, the chest, the slide), three fighting rooms (two rotor
-// drones; a running wheel and a Shield Trooper; a crate golem), the Repair
+// block, the gap, the chest, the slide), two fighting rooms (
+// a running wheel and a Shield Trooper; a crate golem), the Repair
 // Gel corridor into the breather (a whole room between its trap and the boss
 // door), and a spiked one-cell gap that only an edge-leap crosses.
 describe('Wake-Up Call (the built tutorial)', () => {
   const map = generateWakeUpCall(1)
 
-  it('teaches its rooms in order, then three fighting rooms, the breather right before the boss', () => {
+  it('teaches its rooms in order, then two fighting rooms, the breather right before the boss', () => {
     const plan = planWalkthrough(map)
     expect(plan.gates.map(g => g.steps)).toEqual(TUTORIAL_STEPS)
     expect(map.doors[plan.gates[plan.gates.length - 1]!.door]!.boss).toBe(true)
-    expect(map.walkCast!.slice(7, 10)).toEqual([['*heli', '*burst', '*armored', '*repair'], ['roller', 'trooper'], ['golem']])
+    expect(map.walkCast!.slice(8, 10)).toEqual([['roller', 'trooper'], ['golem']])
   })
 
   it('puts the Repair Gel corridor into the breather, a whole room before the boss door', () => {
@@ -80,7 +80,7 @@ describe('Wake-Up Call (the built tutorial)', () => {
 
   // #Event-Analysis 2026-12-05: the pad is no longer walled in (the Fit
   // test's top quit point); the charge lesson has a room of its own.
-  it('opens the start pad onto the charge room, the flame capsule waits in the pod in the round hall', () => {
+  it('opens the start pad onto the charge room, the flame capsule waits in the pod by the round hall\'s door', () => {
     const plan = planWalkthrough(map)
     const pad = map.rooms[plan.gates[0]!.room]!
     expect(pad.role).toBe('start')
@@ -92,12 +92,15 @@ describe('Wake-Up Call (the built tutorial)', () => {
     const at = map.chargeAt!
     expect(map.room[Math.floor(at.z / CELL) * map.w + Math.floor(at.x / CELL)]).toBe(charge)
     // The weapon tease: off the pad since 2026-12-08 (too much at once there),
-    // and since Event-Analysis 2.1.3 out of the charge room too, in the mouth
-    // of the burning cargo pod in the round hall's north wall.
+    // in the mouth of the burning cargo pod; and that (#255) stands in the
+    // charge room by the round hall's door: whoever fetches the flame is at
+    // the door as the duel begins, not off in a corner of the hall.
     const tc = map.teaseCapsule!
-    const bay = plan.path[2]!
-    expect(map.room[Math.floor(tc.z / CELL) * map.w + Math.floor(tc.x / CELL)]).toBe(bay)
-    expect(map.cargoPod!.room).toBe(bay)
+    expect(map.room[Math.floor(tc.z / CELL) * map.w + Math.floor(tc.x / CELL)]).toBe(charge)
+    expect(map.cargoPod!.room).toBe(charge)
+    const way = map.doors[plan.gates[1]!.door]!
+    expect(way.to).toBe(plan.path[2])
+    expect(Math.hypot(tc.x - cellCenter(way.i), tc.z - cellCenter(way.j))).toBeLessThan(8)
   })
 
   it("finds a corridor's mouth for every door, whichever way it runs", () => {
@@ -128,8 +131,8 @@ describe('Wake-Up Call: the hidden way (#220)', () => {
   const t = map.terrain!
   const plan = planWalkthrough(map)
   const idx = (i: number, j: number) => j * map.w + i
-  const den = map.rooms.findIndex((r, id) => id > 12 && r.w === 12 && r.h === 7)
-  const supply = map.rooms.findIndex((r, id) => id > 12 && r.w === 26 && r.h === 3)
+  const den = map.rooms.findIndex((r, id) => id > 11 && r.w === 12 && r.h === 7)
+  const supply = map.rooms.findIndex((r, id) => id > 11 && r.w === 26 && r.h === 3)
 
   /** Cells reached from the start: walk (a step up, any drop down), the kicks when `kicks`. */
   const reach = (kicks: boolean): Set<number> => {

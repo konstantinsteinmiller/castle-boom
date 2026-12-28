@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n'
 import { addHudTicker, hud, hudLive } from '@/game/state/hud'
 import { darkFlash, lowHealthLive, screenFx, toasts } from '@/game/state/screenFx'
 import { resolveParams } from '@/game/state/i18nParams'
+import { fader, once } from './quiet'
 
 /** Red hurt vignette, the low-health edge pulse, colour flashes (parry,
  *  perfect, pickups), the beam-in white-out, and the toast stack.
@@ -30,6 +31,11 @@ const flash = ref<HTMLElement | null>(null)
 const beam = ref<HTMLElement | null>(null)
 const spot = ref<HTMLElement | null>(null)
 const spotLock = ref<HTMLElement | null>(null)
+const fadeHurt = fader()
+const fadeFlash = fader()
+const fadeSpot = fader()
+const fadeLock = fader()
+const setBeam = once<string>(v => { beam.value!.style.opacity = v })
 /** The searchlight's edge glow, eased toward `hudLive.spotLit`. */
 let spotK = 0
 let off: (() => void) | null = null
@@ -38,9 +44,8 @@ onMounted(() => {
   off = addHudTicker((dt) => {
     screenFx.hurt = Math.max(0, screenFx.hurt - dt * 1.6)
     screenFx.flash = Math.max(0, screenFx.flash - dt * 3.5)
-    if (hurt.value) hurt.value.style.opacity = String(Math.min(1, screenFx.hurt * 0.85))
-    if (flash.value) {
-      flash.value.style.opacity = String(screenFx.flash)
+    fadeHurt(hurt.value, screenFx.hurt * 0.85)
+    if (fadeFlash(flash.value, screenFx.flash) && flash.value) {
       flash.value.style.background = screenFx.flashColor
       // A dark flash (a fall's black-out, a pit's gloom) covers; screen
       // blending would add nothing and the cut showed bare (playtest #155).
@@ -48,12 +53,12 @@ onMounted(() => {
     }
     // The white-out rides the camera's dive into Flux's head, not the shot of
     // him arriving (`sim/beamIn.ts`): it is his view materialising.
-    if (beam.value) beam.value.style.opacity = hud.phase === 'beamIn' && !hud.introCine ? '0.35' : '0'
+    if (beam.value) setBeam(hud.phase === 'beamIn' && !hud.introCine ? '0.35' : '0')
     // In a Searchlight Drone's light: a warm rim, red while it locks on (the
     // beam's own cone fades out round the eye, `fx/searchBeam.ts`).
     spotK += (hudLive.spotLit - spotK) * Math.min(1, dt * 8)
-    if (spot.value) spot.value.style.opacity = String(Math.min(1, spotK * 2))
-    if (spotLock.value) spotLock.value.style.opacity = String(Math.max(0, spotK * 2 - 1))
+    fadeSpot(spot.value, spotK * 2)
+    fadeLock(spotLock.value, spotK * 2 - 1)
   })
 })
 onUnmounted(() => off?.())

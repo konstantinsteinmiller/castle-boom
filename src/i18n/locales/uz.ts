@@ -43,6 +43,7 @@ export default {
     'parry': 'QAYTARILDI!',
     'guardBreak': 'HIMOYA SINDI!',
     'guardCracked': 'Blok sindi!',
+    'flipped': 'Harakat teskari!',
     'xp': '+{n} tajriba',
     'lastStand': 'Soʻnggi marra! Tizimlar qayta ishga tushdi.',
     'weak': 'ZAIF!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch ovchisi',
     'sawGyro': 'Arra girosi',
     'sentinelPrototype': 'Qo‘riqchi prototipi',
+    'mirrorShade': 'O‘z Soyang',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Muz qalqoni! Orqasidagi ayoz yadrosiga oʻq uz yoki qalqonni toʻliq zaryad bilan sindir.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Chala qolgan. Bu sening ishing.',
+      'mirror': 'Bu Soya jang qilishni sendan o‘rgangan! Odatdagidan yaxshiroq jang qil!',
     },
     'warn': {
       'boss': 'Oldinda Yadro ustasi.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Qizil halqa sizga yetmasdan oldin sirpanib keting!',
       'block': 'U otayotganda blokni bosib turing. Aynan tegayotgan payt mukammal!',
       'blockMiss': 'Qalqonni ko\'tar! Tegayotgan payt blokla, u qaytadi!',
-      'chargeMiss': 'Toʻp tugmasini bosib turib, zaryadlangan oʻq otib koʻr!',
+      'chargeMiss': 'Kuchliroq hujum uchun hujum tugmasini bosib tur!',
       'charge': 'Qoʻl topi yorqinlashguncha otishni bosib turing, soʻng qoʻyib yuboring!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Juda chuqur! Suvdan chiq!',
         'valve': 'Suv bosgan shlyuz! Suvni chiqarish uchun klapanni ot.',
         'rise': 'Suv koʻtarilyapti. Zinapoyaga chiq!',
+        'piranha': 'Piranyalar! Suv yuzasiga chiqqanda ot.',
+        'gun': 'Toʻp suv ostida otmaydi. Avval uni chiqar!',
       },
       'drill': {
         'drop': 'Toshlar tushyapti! Soyalardan chiq.',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Magnit relsi! Oʻqlar tortish yoʻnalishini koʻrsatadi. Kuch bilan oʻt yoki unda sirpan.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Lentalar senga qarshi yuryaptimi? Katta chiroqqa ot, hammasi orqaga buriladi!',
+        'riders': 'Ko‘k tugmani ot! Chiqish bir lahzaga ochiladi. Lenta yo‘nalishida yugur!',
         'bridge': "Ko'prik qulflangan. Ikkala mashinani ham yo'q qil!",
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Yurib oʻtish uchun juda keng. Chetidan sirpan — tezliging olib oʻtadi.',
         'wind': 'Shamol tinguncha kut, keyin yur. Yoki ustun ortiga yashirin.',
+        'gun': 'Yigirmata oʻq, keyin qayta oʻqlaydi. Panada tur, chiroqlar yashil boʻlganda yugur!',
       },
       'vex': {
         'roof': 'Chaqmoq! Halqa yonganda qoch!',

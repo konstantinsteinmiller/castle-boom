@@ -100,6 +100,7 @@ export const buildGuideRoute = (map: MapData, path: readonly number[]): GuideRou
       startK = pts.length - 1
     }
     if (b === g.room) break
+    for (const [x, z] of g.via?.[b] ?? []) pts.push({ x, z, door: -1, leap: false })
   }
   const [x0, z0, x1, z1] = g.leap
   pts.push({ x: x0, z: z0, door: -1, leap: true }, { x: x1, z: z1, door: -1, leap: false })

@@ -152,7 +152,7 @@ else pass('index.html: one explicit <head>, one <body>')
 if (/http-equiv=["']?content-security-policy/i.test(html)) bad('index.html carries a CSP meta tag')
 if (!/<script[^>]+storage-shim\.js[^>]*data-memory-only/i.test(html)) bad('the storage shim is not in memory-only mode', 'vite.config.ts → gamesnacks-memory-storage')
 else pass('storage shim: memory-only mode')
-if (!/<html[^>]*\bdata-no-visibility-api\b/i.test(html)) bad('<html> lacks data-no-visibility-api', 'the loader mini-game would use the Page Visibility API')
+if (/visibilitychange|document\.hidden|visibilityState/.test(html)) bad('index.html uses the Page Visibility API', 'the loader mini-game (src/utils/loaderGame) must not')
 else pass('loader mini-game: no Page Visibility API')
 
 const allText = runtime.filter((p) => TEXT.test(p))

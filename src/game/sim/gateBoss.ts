@@ -2,12 +2,13 @@ import { CELL, type MapData } from '../world/levelGen'
 import { hud } from '../state/hud'
 import { createMiniBoss, startMiniBoss } from './miniBosses'
 import { SENTINEL_PROTOTYPE } from './miniBoss/sentinelPrototype'
+import { MIRROR_SHADE } from './miniBoss/mirrorShade'
 import type { MiniBossSpec } from './miniBoss/types'
 import { ENEMIES, scaleHp } from '../data/enemies'
 import type { Enemy } from './world'
 
 /**
- * ─── A gate's mini-boss (#239) ───────────────────────────────────────────────
+ * ─── A gate's mini-boss (#239, #251) ───────────────────────────────────────────────
  *
  * The Fortress's Gate hall is held by a Sentinel Prototype, with all its
  * attacks, its shield drones and its treads, but as hard to bring down as the
@@ -16,6 +17,9 @@ import type { Enemy } from './world'
  * offstage, crashes in once Flux stands in the hall, and its health bar shows
  * at the top. The hall's way out waits on it like on any guard
  * (`Mission.setupGuards`); nothing shuts behind him, and there is no prize.
+ *
+ * The room right behind the Beach is held the same way by Flux's own Shade
+ * (`miniBoss/mirrorShade.ts`), with the health on its own sheet.
  */
 
 /** The old Gatekeeper's health on its sheet. */
@@ -25,10 +29,10 @@ const IN = 1.6
 const BAR_FILL = 1.6
 const BAR_LINGER = 1.6
 
-export const createGateBoss = (level: number, x: number, z: number, room: MapData['rooms'][number]): Enemy => {
-  const e = createMiniBoss(SENTINEL_PROTOTYPE as MiniBossSpec, level, x, z, room)
+export const createGateBoss = (level: number, x: number, z: number, room: MapData['rooms'][number], who?: 'mirrorShade'): Enemy => {
+  const e = createMiniBoss((who ? MIRROR_SHADE : SENTINEL_PROTOTYPE) as MiniBossSpec, level, x, z, room)
   e.gate = true
-  e.hp = e.maxHp = scaleHp(GATE_BASE_HP, level)
+  if (!who) e.hp = e.maxHp = scaleHp(GATE_BASE_HP, level)
   return e
 }
 
@@ -42,6 +46,8 @@ export class GateBoss {
       readonly player: { x: number; z: number }
       sfx(name: 'challenge', x: number, z: number): void
       music(fight: boolean): void
+      /** It steps up. */
+      begun?(e: Enemy): void
     },
     readonly foe: Enemy
   ) {}
@@ -72,6 +78,7 @@ export class GateBoss {
       hud.titleShownAt = performance.now()
       this.h.sfx('challenge', e.x, e.z)
       this.h.music(true)
+      this.h.begun?.(e)
     } else if (this.state === 'fight') {
       hud.bossHp01 = e.state === 'dead' ? 0 : Math.min(this.t / BAR_FILL, e.hp / e.maxHp)
       if (e.state !== 'dead') return

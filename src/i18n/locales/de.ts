@@ -43,6 +43,7 @@ export default {
     'parry': 'PARIERT!',
     'guardBreak': 'DECKUNG GEBROCHEN!',
     'guardCracked': 'Deckung durchbrochen!',
+    'flipped': 'Steuerung verdreht!',
     'xp': '+{n} EP',
     'lastStand': 'Letztes Gefecht! Systeme neu gestartet.',
     'weak': 'SCHWÄCHE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-Pirscher',
     'sawGyro': 'Sägekreisel',
     'sentinelPrototype': 'Wächter-Prototyp',
+    'mirrorShade': 'Dein eigener Schatten',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Eisschild! Schieß auf den Frostkern auf seinem Rücken oder brich den Schild mit voller Ladung.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Halb gebaut. Das warst du.',
+      'mirror': 'Dieser Schatten hat das Kämpfen von dir gelernt! Mach es besser als sonst!',
     },
     'warn': {
       'boss': 'Kernmeister voraus.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Rutsch weg, kurz bevor der rote Ring dich erreicht!',
       'block': 'Halte Blocken gedrückt, wenn er feuert. Genau beim Einschlag ist perfekt!',
       'blockMiss': 'Schild hoch! Blocke genau beim Treffer, dann fliegt er zurück!',
-      'chargeMiss': 'Versuch einen Ladeschuss: Halte die Kanonen-Taste gedrückt!',
+      'chargeMiss': 'Halte deine Angriffstaste gedrückt für einen stärkeren Angriff!',
       'charge': 'Halte Feuer gedrückt, bis die Kanone glüht, dann lass los!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Zu tief! Raus aus dem Wasser!',
         'valve': 'Geflutete Schleuse! Schieß aufs Ventil, um sie zu leeren.',
         'rise': 'Die Flut kommt. Rauf auf die Stufen!',
+        'piranha': 'Piranhas! Schieß, wenn sie an die Oberfläche kommen.',
+        'gun': 'Unter Wasser schießt die Kanone nicht. Erst raus damit!',
       },
       'drill': {
         'drop': 'Steinschlag! Raus aus den Schatten.',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Magnetschiene! Die Pfeile zeigen den Sog. Kämpf dagegen an oder lass dich tragen.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Die Bänder laufen gegen dich? Schieß auf die große Lampe, dann drehen alle um!',
+        'riders': 'Schieß auf einen blauen Schalter! Der Ausgang geht kurz auf. Lauf schnell mit dem Band herum!',
         'bridge': 'Die Brücke ist gesperrt. Schalte beide Maschinen aus!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Zu breit zum Gehen. Rutsch über die Kante – du fliegst mit.',
         'wind': 'Warte, bis die Böe abflaut, dann los. Oder duck dich hinter eine Säule.',
+        'gun': 'Zwanzig Schuss, dann lädt es nach. Bleib in Deckung und lauf, wenn die Lampen grün werden!',
       },
       'vex': {
         'roof': 'Blitze! Weg, wenn der Ring aufleuchtet!',

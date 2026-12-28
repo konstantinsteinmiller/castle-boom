@@ -9,8 +9,9 @@ import InputGlyph from '@/components/hud/InputGlyph.vue'
 import ControlHints from '@/components/hud/ControlHints.vue'
 import ControlsPanel from '@/components/hud/ControlsPanel.vue'
 import {
-  FINGERTIP, FINGER_HOLD, HAND, INFINITY, INF_HAND_SCALE, INF_POINTS, INF_SAMPLES, MOUSE_BUTTONS, MOUSE_HOLD, onMouseButton
+  FINGERTIP, FINGER_HOLD, HAND, INFINITY, INF_HAND_SCALE, INF_MS, INF_POINTS, INF_SAMPLES, MOUSE_BUTTONS, MOUSE_HOLD, onMouseButton
 } from '@/components/hud/glyphGeometry'
+import { infinityAt, rideInfinity, streakAt } from '@/components/hud/glyphMotion'
 import { hud } from '@/game/state/hud'
 
 // The legend asks the game which hand is on the controls; the game itself
@@ -33,34 +34,39 @@ vi.mock('@/game/boot', () => ({ input: { get device() { return device.value } } 
  * animation stopped.
  */
 
-const nums = (list: string): number[] => list.split(';').map(Number)
 const points = (d: string): Array<[number, number]> =>
   d.replace(/^M/, '').replace(/Z$/, '').split('L').map(p => p.split(' ').map(Number) as [number, number])
 
 describe('the ∞ the move finger traces', () => {
-  const times = nums(INFINITY.keyTimes)
-  const shares = nums(INFINITY.keyPoints)
-  const offsets = nums(INFINITY.dashOffsets)
   const [dash, gap] = INFINITY.dashArray.split(' ').map(Number) as [number, number]
   const loop = dash + gap
 
-  it('is one closed loop, keyed from start to finish', () => {
+  it('is one closed loop, from its resting point and back', () => {
     expect(points(INFINITY.d)).toHaveLength(INF_SAMPLES)
     expect(INFINITY.d.endsWith('Z')).toBe(true)
-    for (const list of [times, shares, offsets]) expect(list).toHaveLength(INF_SAMPLES + 1)
-    expect([times[0], times.at(-1)]).toEqual([0, 1])
-    expect([shares[0], shares.at(-1)]).toEqual([0, 1])
-    for (let i = 1; i <= INF_SAMPLES; i++) {
-      expect(times[i]!).toBeGreaterThan(times[i - 1]!)
-      expect(shares[i]!).toBeGreaterThan(shares[i - 1]!)
-    }
+    for (const list of [INFINITY.ride, INFINITY.dashOffsets]) expect(list).toHaveLength(INF_SAMPLES + 1)
+    expect(INFINITY.ride[0]).toEqual([0, 0])
+    expect(INFINITY.ride.at(-1)).toEqual([0, 0])
+    expect(infinityAt(INF_MS)).toEqual([0, 0])
   })
 
   it('keeps the streak\'s head under the fingertip the whole way round', () => {
-    // The dash covers [s − streak, s] when its offset is streak − s, and the
-    // finger is at s = share × loop at the same key time.
-    for (let i = 0; i <= INF_SAMPLES; i++) {
-      expect(Math.abs(offsets[i]! - (INFINITY.dashRest - shares[i]! * loop))).toBeLessThan(0.05)
+    // The dash covers [s − streak, s] when its offset is streak − s.
+    let s = 0
+    const at = INFINITY.ride.map(([x, y], i) => {
+      if (i) s += Math.hypot(x - INFINITY.ride[i - 1]![0], y - INFINITY.ride[i - 1]![1])
+      return s
+    })
+    at.forEach((d, i) => { expect(Math.abs(INFINITY.dashOffsets[i]! - (INFINITY.dashRest - d))).toBeLessThan(0.3) })
+    // Painted in steps, it is never further from the finger's middle than the
+    // finger is wide (the drawn hand, outline included), give or take two
+    // units of the drawing: half a pixel on a phone.
+    const finger = (HAND[0]!.width / 2 + 4.5) * INF_HAND_SCALE
+    for (let t = 0; t < INF_MS; t += 7) {
+      const f = (t / INF_MS) * INF_SAMPLES
+      const i = Math.floor(f)
+      const real = at[i]! + (at[i + 1]! - at[i]!) * (f - i)
+      expect(Math.abs((INFINITY.dashRest - streakAt(t)) - real), `at ${t} ms`).toBeLessThan(finger + 2)
     }
     // A streak, not the whole loop lit.
     expect(dash / loop).toBeGreaterThan(0.15)
@@ -69,15 +75,14 @@ describe('the ∞ the move finger traces', () => {
 
   it('moves the finger along the ∞ itself, measured from where it rests', () => {
     const loopPts = points(INFINITY.d)
-    const motion = points(INFINITY.motion)
     const [rx, ry] = INF_POINTS[0]!
-    expect(motion[0]).toEqual([0, 0])
-    motion.forEach(([x, y], i) => {
+    INFINITY.ride.slice(0, INF_SAMPLES).forEach(([x, y], i) => {
       expect(x + rx).toBeCloseTo(loopPts[i]![0], 1)
       expect(y + ry).toBeCloseTo(loopPts[i]![1], 1)
     })
     // The hand's own transform holds the fingertip at rest; the motion adds the rest.
     expect(INFINITY.hand).toBe(`translate(${rx} ${ry}) scale(${INF_HAND_SCALE}) translate(${-FINGERTIP.x} ${-FINGERTIP.y})`)
+    expect(INFINITY.viewBox).toBe(`0 0 ${INFINITY.w} ${INFINITY.h}`)
   })
 
   it('rests at the bottom of the right loop, where the hand hangs below the ∞', () => {
@@ -190,31 +195,43 @@ describe('InputGlyph in a frozen frame', () => {
 
   const classes = (w: ReturnType<typeof mount>) => w.findAll('[class]').flatMap(e => e.classes())
 
-  it('draws touch "move" as a finger on an ∞, moving on one clock and resting for reduced motion', () => {
+  it('draws touch "move" as a finger on an ∞, one drawing that moves and rests', () => {
     const w = mount(InputGlyph, { props: { kind: 'infinity' } })
-    expect(w.find('svg').attributes('viewBox')).toBe(INFINITY.viewBox)
-    // SMIL only runs on SVG-namespaced elements with their camelCase attributes.
-    expect(w.find('animateMotion').element.namespaceURI).toBe('http://www.w3.org/2000/svg')
+    for (const svg of w.findAll('svg')) expect(svg.attributes('viewBox')).toBe(INFINITY.viewBox)
     expect(w.find('path.inf-guide').attributes('d')).toBe(INFINITY.d)
-    // In motion: the finger and the streak share key times and duration.
-    const live = w.find('g.inf-live')
-    const motion = live.find('animateMotion')
-    const dash = live.find('animate')
-    expect(motion.attributes('path')).toBe(INFINITY.motion)
-    expect(motion.attributes('keyPoints')).toBe(INFINITY.keyPoints)
-    expect(motion.attributes('calcMode')).toBe('linear')
-    expect(dash.attributes('attributeName')).toBe('stroke-dashoffset')
-    for (const k of ['keyTimes', 'dur', 'calcMode', 'repeatCount'] as const) {
-      expect(dash.attributes(k)).toBe(motion.attributes(k))
-    }
-    // At rest: the same finger, not animated.
-    const rest = w.find('g.inf-rest')
-    expect(rest.find('animateMotion').exists()).toBe(false)
-    expect(rest.find('animate').exists()).toBe(false)
-    expect(rest.find('g[transform]').attributes('transform')).toBe(INFINITY.hand)
-    expect(rest.findAll('.hand-fill rect')).toHaveLength(HAND.length)
+    // At rest: the finger on the ∞, the streak behind it.
+    const hand = w.find('.inf-ride')
+    expect(hand.find('g[transform]').attributes('transform')).toBe(INFINITY.hand)
+    expect(hand.findAll('.hand-fill rect')).toHaveLength(HAND.length)
+    expect(w.findAll('path.inf-streak')).toHaveLength(1)
+    // No SMIL: its clock repainted the whole HUD every frame, even hidden.
+    expect(w.findAll('animate, animateMotion, animateTransform')).toHaveLength(0)
     // Not the dashed circle the playtest could not read.
     expect(w.find('.stick-rim').exists()).toBe(false)
+  })
+
+  it('rides by transform alone, repaints the streak only in steps, and stops where it rested', () => {
+    let frame: FrameRequestCallback = () => {}
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => { frame = f; return 1 })
+    vi.stubGlobal('cancelAnimationFrame', () => { frame = () => {} })
+    const hand = document.createElement('div')
+    const streak = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    const paints = vi.spyOn(streak, 'setAttribute')
+    const t0 = performance.now()
+    const stop = rideInfinity(hand, streak)
+    const seen = new Set<string>()
+    for (let t = 0; t < INF_MS; t += 1000 / 60) { frame(t0 + t); seen.add(hand.style.transform) }
+    expect(seen.size).toBeGreaterThan(120)
+    expect(paints.mock.calls.length).toBeLessThanOrEqual(INF_SAMPLES / 2 + 1)
+    stop()
+    expect(hand.style.transform).toBe('')
+    expect(Number(streak.getAttribute('stroke-dashoffset'))).toBe(INFINITY.dashRest)
+    // Reduced motion: never started.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    frame = () => { throw new Error('moved') }
+    rideInfinity(hand, streak)
+    expect(hand.style.transform).toBe('')
+    vi.unstubAllGlobals()
   })
 
   it('shows a hold as a standing timer ring, and a tap never does', () => {
@@ -257,12 +274,9 @@ describe('InputGlyph in a frozen frame', () => {
     expect(mount(InputGlyph, { props: { kind: 'joystick' } }).find('.stick-knob').exists()).toBe(true)
   })
 
-  it('switches the ∞ to its resting pose under reduced motion, and never animates the standing ring', () => {
+  it('never animates the standing ring', () => {
     // No CSS engine in jsdom: the contract is read off the stylesheet itself.
     const src = readFileSync(resolve(__dirname, '../../src/components/hud/InputGlyph.vue'), 'utf8').replace(/\r\n/g, '\n')
-    const reduced = src.slice(src.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reduced).toMatch(/\.inf-live\s+display: none/)
-    expect(reduced).toMatch(/\.inf-rest\s+display: inline/)
     const rule = (sel: string) => src.match(new RegExp(`\\n${sel.replace('.', '\\.')}\\n((?:  .*\\n)+)`))?.[1] ?? ''
     for (const sel of ['.hold-arc', '.hold-edge', '.hold-tick', '.hold-track']) {
       expect(rule(sel), sel).not.toMatch(/animation/)

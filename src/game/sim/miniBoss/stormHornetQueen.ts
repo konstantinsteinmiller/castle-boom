@@ -7,7 +7,7 @@ import { PLAYER_R } from '../constants'
 import { firstInReach, ANYWHERE } from '../attackReach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import { buildStormHornetQueen, poseStormHornetQueen, newQueenPose, QUEEN_COLORS, QUEEN_SCALE, type QueenPose } from '../../models/miniBoss/stormHornetQueen'
-import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, floorLayer, sprung, type PoseVel } from './kit'
+import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, teleRing, inCone, near, ease, floorLayer, sprung, toPillar, type PoseVel } from './kit'
 import { aimAt, closer, hurry, warned } from '../foresight'
 import { createEnemy, wake } from '../enemies'
 import { pushHud } from '../../state/hud'
@@ -157,7 +157,14 @@ const begin = (w: World, e: Enemy, m: QueenMem, a: Attack, room: Room): void => 
     e.teleDur = warned(w, e, DIVE_TELE * tempo)
     const to = aimAt(w, e, e.teleDur + 0.4)
     // The ring on him, now: it does not follow him.
-    const [x, z] = inRoom(room, to.x, to.z, 0.8)
+    let [x, z] = inRoom(room, to.x, to.z, 0.8)
+    // The pillar between them stops it: it comes down on this side of it.
+    const far = Math.hypot(x - e.x, z - e.z)
+    const post = far > 0.1 ? toPillar(w.map, e.x, e.z, (x - e.x) / far, (z - e.z) / far, e.def.radius).t : Infinity
+    if (post < far) {
+      x = e.x + ((x - e.x) / far) * post
+      z = e.z + ((z - e.z) / far) * post
+    }
     m.tx = x
     m.tz = z
     const flight = Math.hypot(x - e.x, z - e.z, DIVE_TOP - STUCK_Y) / DIVE_SPEED

@@ -2,6 +2,7 @@ import type { Enemy, World } from './world'
 import { hasLineOfSight, isSolidAt } from '../world/nav'
 import { HARMLESS } from './rush'
 import { PLAYER_R } from './constants'
+import { PlayStyle } from './playStyle'
 import { BAND_EXPERT, LEAD_ABOVE, LEARN_ABOVE, SKILL_START, SkillMeter, WARN_LEAST, bandMul, bossWarnMul, leadShare, learns, mobPauseMul, pauseMul, speedMul, warnMul, type Answer } from './skill'
 
 /**
@@ -89,6 +90,8 @@ const _spot: Spot = { x: 0, z: 0 }
 
 export class Foresight {
   readonly meter: SkillMeter
+  /** In which way he fights (his Shade in the Fortress takes after him). */
+  readonly style: PlayStyle
   /** The mission with the lessons: a lesson's machine must aim at him, so nobody
    *  leads, learns or closes in there. Pauses and speeds follow him all the same. */
   private readonly lessons: boolean
@@ -103,6 +106,7 @@ export class Foresight {
   private hotAt = -9
   private wasDead = false
   private slid = false
+  private slidAt = -9
   private now = 0
   private contactAt = -9
   private tuned = NaN
@@ -113,8 +117,9 @@ export class Foresight {
   /** A boss's attacks: how he fared (0 dodged … 1 hit) and how often it came. */
   private readonly fared = new Map<string, { n: number; bad: number }>()
 
-  constructor(saved?: unknown, opts: { lessons?: boolean; first?: boolean } = {}) {
+  constructor(saved?: unknown, opts: { lessons?: boolean; first?: boolean; style?: unknown } = {}) {
     this.meter = new SkillMeter(saved)
+    this.style = new PlayStyle(opts.style)
     this.lessons = !!opts.lessons
     this.first = !!opts.first
     const none = (): Habit => ({ w: 0, side: 0, back: 0 })
@@ -190,6 +195,7 @@ export class Foresight {
     this.wasDead = c.dead
     const slides = c.slideT > 0 && !this.slid
     this.slid = c.slideT > 0
+    if (this.slid) this.slidAt = this.now
     if (!playing || c.dead) return
 
     const score = Math.round(this.skill)
@@ -204,6 +210,8 @@ export class Foresight {
     const sin = Math.sin(p.yaw ?? 0)
     const cos = Math.cos(p.yaw ?? 0)
     let faced = false
+    let near: Enemy | null = null
+    let nd = NEAR
     for (const e of w.enemies) {
       if (e.state === 'dead') continue
       // (A Twin Master is an 'echo' before it has its memory)
@@ -211,6 +219,7 @@ export class Foresight {
       if (fresh || !!e.pace !== (score !== SKILL_START) || (e.pace && e.pace.pause !== own)) this.tune(e, own, speed, band)
       if (!e.awake || e.offstage || e.dormant || e.harmless || e.prey) continue
       const d = Math.hypot(p.x - e.x, p.z - e.z)
+      if (d < nd) { nd = d; near = e }
       if (d < NEAR && (e.state === 'tele' || e.state === 'act')) {
         fought = true
         if (d < TURN_NEAR) this.hotAt = this.now
@@ -219,6 +228,8 @@ export class Foresight {
       this.watch(e, p, d, slides)
     }
     if (fought || lost > 0) this.meter.fought(dt, lost)
+    // (To his right as he faces it)
+    if (near && this.now - this.hotAt < AFTER_HIM) this.style.fought(dt, nd, (this.vz * (near.x - p.x) - this.vx * (near.z - p.z)) / Math.max(0.1, nd))
     if (p.yaw !== undefined && this.now - this.hotAt < AFTER_HIM) this.meter.facing(dt, faced)
   }
 
@@ -348,6 +359,8 @@ export class Foresight {
     if (this.now - s.answered < ONCE) return
     s.answered = this.now
     this.meter.attack(a)
+    if (a === 'block' || a === 'parry') this.style.defended(false)
+    else if (a === 'dodge' && this.now - this.slidAt < 1) this.style.defended(true)
   }
 
   // ─── Where to aim ──────────────────────────────────────────────────────────

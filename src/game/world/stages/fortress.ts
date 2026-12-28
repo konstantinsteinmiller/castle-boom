@@ -1,4 +1,4 @@
-import { CELL, Ramp, cellCenter, type MapData, type Lift, type MagnetRail, type WaterZone } from '../levelGen'
+import { CELL, Cell, Ramp, cellCenter, type MapData, type Lift, type MagnetRail, type WaterZone } from '../levelGen'
 import { mulberry32 } from '../rng'
 import { Builder, finish, mirrorX, POOL_FREEBOARD, YAW_PX, YAW_NX, YAW_PZ, YAW_NZ } from './builder'
 import { placeClimbs } from '../climbFeature'
@@ -6,35 +6,36 @@ import { placeClimbs } from '../climbFeature'
 /**
  * ─── Vex Fortress (the last story stage) ─────────────────────────────────────
  *
- * Dr. Vex's stronghold, the longest stage: three acts, two mini-bosses,
+ * Dr. Vex's stronghold, the longest stage: three acts, three mini-bosses,
  * a checkpoint before each of them and before Vex. It throws everything
  * the ten Masters taught back at Flux, and two new machines: the Warden
  * (armoured; its core is bare only after it fires) and, guarding the
- * gates, the Gatekeeper tank and the Twin Masters (echoes of Blaze and
+ * gates, his own Shade, a Sentinel Prototype and the Twin Masters (echoes of Blaze and
  * Frost). A guard hall's way out stays shut until its guards are down
  * (`Terrain.guards`).
  *
  *   Act A — the Outer Wall
  *    1 Beach           the landing; a Warden on the sand
- *    2 Gate court      snipers on the wall ledges, two Wardens
- *    3 Moat            islands over one-cell gaps, a crumbling slab
- *    4 Wall climb      ladders up two storeys under fire
- *    5 Battlements     a magnet rail dragging back (its panel by the door)
- *    6 Gate hall       a tanky Sentinel Prototype (mini-boss; a checkpoint at the door)
+ *    2 Mirror hall     his own Shade, fighting the way he does (#251; a checkpoint at the door)
+ *    3 Gate court      snipers on the wall ledges, two Wardens
+ *    4 Moat            islands over one-cell gaps, a crumbling slab
+ *    5 Wall climb      ladders up two storeys under fire
+ *    6 Battlements     a magnet rail dragging back (its panel by the door)
+ *    7 Gate hall       a tanky Sentinel Prototype (mini-boss; a checkpoint at the door)
  *   Act B — the Works (every Master's trick, once more)
- *    7 Conveyor hall   two clock rails, out of step
- *    8 Light bridges   two bridges of light and their switch
- *    9 Flood vault     a flooded chamber; shoot its valve
- *   10 Rockfall        stalactites, boulders, a cache behind cracked rock
- *   11 Wind tunnel     gusts back up it, pillars to shelter behind
- *   12 Core shaft      shuttles over the shaft
- *   13 Puzzle vault    a secret alcove behind its south wall
- *   14 Twin hall       the Twin Masters (mini-boss; a checkpoint at the door)
+ *    8 Conveyor hall   two clock rails, out of step
+ *    9 Light bridges   two bridges of light and their switch
+ *   10 Flood vault     a flooded chamber; shoot its valve
+ *   11 Rockfall        stalactites, boulders, a cache behind cracked rock
+ *   12 Wind tunnel     gusts back up it, pillars to shelter behind
+ *   13 Core shaft      shuttles over the shaft
+ *   14 Puzzle vault    a secret alcove behind its south wall
+ *   15 Twin hall       the Twin Masters (mini-boss; a checkpoint at the door)
  *   Act C — the Spire
- *   15 Spire lift      cages down two storeys
- *   16 Reactor run     fire vents and shock panels in turn
- *   17 Antechamber     a last checkpoint, steps down to the shutter
- *   18 Arena           Dr. Vex in three stages, the Core Descent (#109):
+ *   16 Spire lift      cages down two storeys
+ *   17 Reactor run     fire vents and shock panels in turn
+ *   18 Antechamber     a last checkpoint, steps down to the shutter
+ *   19 Arena           Dr. Vex in three stages, the Core Descent (#109):
  *                      the Spire's roof under a lightning storm; at 65 %
  *                      the roof gives way and the fight falls into the
  *                      reactor hall, its hazards (fire, shock, gusts)
@@ -54,6 +55,8 @@ import { placeClimbs } from '../climbFeature'
 const GRID_W = 56
 /** The Twin hall's platforms over its floor (m): two wall-kicks. */
 const TWIN_PLATFORM = 3
+/** The Gate court's ledges (m): three wall-kicks. */
+const COURT_LEDGE = 4.5
 const GRID_H = 54
 const BASE = 4
 const STOREY = 3
@@ -100,26 +103,48 @@ export const generateVexFortress = (seed: number): MapData => {
   b.checkpoint(2, 3, YAW_PX, cells(1, 2, 2, 4))
   b.foe('ground', 5, 4, YAW_NX, [4, 3, 6, 5], undefined, 'warden')
   b.foe('ground', 4, 2, YAW_NX, [3, 1, 6, 3], undefined, 'stalker')
-  b.corridor(7, 2, 1, 0, 2, BASE)
+  // Out of its corner and down between the walls to the Shade
+  for (const [i, j] of [[7, 5], [7, 6], [7, 7]] as const) {
+    b.cell[b.k(i, j)] = Cell.Corridor
+    b.floor[b.k(i, j)] = BASE
+  }
+  b.corridor(7, 8, 0, 1, 2, BASE)
 
-  // ── 2 Gate court ──────────────────────────────────────────────────────────
+  // ── 2 Mirror hall (mini-boss: Flux's own Shade, #251) ─────────────────────
+  // It fights as the player does (`sim/miniBoss/mirrorShade.ts`): an open
+  // floor, two blocks and a pillar to run round, the way out held until it falls.
+  b.addRoom(5, 10, 9, 7, 'combat', 'hall', BASE)
+  b.level(7, 14, 7, 14, BASE + COVER_H)
+  b.level(11, 12, 11, 12, BASE + COVER_H)
+  b.coverPillar(11, 15)
+  b.checkpoint(7, 10, YAW_PZ, cells(6, 10, 8, 11))
+  b.foe('ground', 9, 14, YAW_NZ, [6, 11, 12, 16], undefined, 'miniboss', 'mirrorShade')
+  b.guards.push(room())
+  b.corridor(12, 9, 0, -1, 2, BASE)
+
+  // ── 3 Gate court ──────────────────────────────────────────────────────────
   // Ledges on the wall corners with snipers on them; two Wardens on the
-  // court; vents of cover.
+  // court; vents of cover. Each ledge is up by wall-kicks from both its open
+  // sides (owner, 2026-12-28): what stands on them lobs down at him, and its
+  // edge shields it from every shot off the floor.
   b.addRoom(9, 1, 10, 7, 'combat', 'hall', BASE)
-  b.level(9, 6, 10, 7, BASE + 6)
-  b.level(17, 1, 18, 2, BASE + 6)
+  b.platform(9, 6, 10, 7, BASE + COURT_LEDGE, { i: 10, j: 5, di: 0, dj: 1, kick: true })
+  b.ladders.push({ i: 11, j: 7, di: -1, dj: 0, y0: BASE, y1: BASE + COURT_LEDGE, side: true, branch: true, kick: true })
+  b.platform(17, 1, 18, 2, BASE + COURT_LEDGE, { i: 17, j: 3, di: 0, dj: -1, kick: true })
+  b.ladders.push({ i: 16, j: 1, di: 1, dj: 0, y0: BASE, y1: BASE + COURT_LEDGE, side: true, branch: true, kick: true })
   b.level(13, 3, 13, 3, BASE + COVER_H)
   b.level(15, 5, 15, 5, BASE + COVER_H)
-  b.checkpoint(10, 3, YAW_PX, cells(9, 2, 11, 4))
+  b.checkpoint(12, 6, YAW_NZ, cells(11, 6, 13, 7))
   b.foe('turret', 9, 7, YAW_PZ, [9, 7, 9, 7])
-  // An elite Shade for the court's second wall cannon (owner, 2026-12-21).
-  b.foe('ground', 17, 2, YAW_NX, [11, 1, 18, 7], undefined, 'shade', undefined, true)
+  // An elite Shade for the court's second wall cannon (owner, 2026-12-21),
+  // off the two cells where its ledge's kicks come up.
+  b.foe('ground', 18, 2, YAW_NX, [11, 1, 18, 7], undefined, 'shade', undefined, true)
   b.foe('ground', 14, 4, YAW_NX, [12, 3, 16, 5], undefined, 'warden')
   b.foe('ground', 16, 6, YAW_NX, [14, 5, 18, 7], undefined, 'warden')
   b.foe('flyer', 15, 2, YAW_NX, [11, 1, 18, 7], [BASE + 1, BASE + 4], 'hornet')
   b.corridor(19, 3, 1, 0, 2, BASE)
 
-  // ── 3 Moat ────────────────────────────────────────────────────────────────
+  // ── 4 Moat ────────────────────────────────────────────────────────────────
   b.addRoom(21, 1, 10, 6, 'combat', 'islands', BASE)
   b.pits(21, 1, 30, 6)
   island(21, 1, 23, 6, BASE)
@@ -134,7 +159,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 28, 5, YAW_NX, [24, 1, 30, 6], [BASE + 1, BASE + 3], 'polar')
   b.corridor(29, 7, 0, 1, 2, BASE)
 
-  // ── 4 Wall climb ──────────────────────────────────────────────────────────
+  // ── 5 Wall climb ──────────────────────────────────────────────────────────
   b.addRoom(26, 9, 6, 7, 'combat', 'ladder', BASE)
   b.level(26, 11, 31, 12, BASE + STOREY)
   b.level(26, 13, 31, 15, TOP)
@@ -148,7 +173,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('turret', 26, 15, YAW_NZ, [26, 15, 26, 15])
   b.corridor(32, 14, 1, 0, 2, TOP)
 
-  // ── 5 Battlements ─────────────────────────────────────────────────────────
+  // ── 6 Battlements ─────────────────────────────────────────────────────────
   b.addRoom(34, 9, 10, 7, 'combat', 'magnet', TOP)
   rail({ i0: 36, j0: 12, i1: 43, j1: 13, dx: -1, dz: 0, strength: DRAG, panel: { i: 35, j: 9, side: 'n' } })
   b.level(38, 10, 38, 10, TOP + COVER_H)
@@ -160,10 +185,12 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 40, 12, YAW_NX, [36, 9, 43, 15], [TOP + 1, TOP + 3], 'hornet')
   b.corridor(44, 12, 1, 0, 2, TOP)
 
-  // ── 6 Gate hall (mini-boss: a tanky Sentinel Prototype, #239) ───────────────────────────────
+  // ── 7 Gate hall (mini-boss: a tanky Sentinel Prototype, #239) ───────────────────────────────
   b.addRoom(46, 8, 9, 9, 'combat', 'hall', TOP)
   b.level(48, 10, 48, 10, TOP + COVER_H)
   b.level(52, 14, 52, 14, TOP + COVER_H)
+  // (#253: full height, unlike the two blocks: its beam stops here)
+  b.coverPillar(48, 14)
   b.checkpoint(47, 12, YAW_PX, cells(46, 11, 47, 13))
   b.foe('ground', 51, 12, YAW_NX, [48, 9, 54, 16], undefined, 'miniboss')
   b.guards.push(room())
@@ -171,7 +198,7 @@ export const generateVexFortress = (seed: number): MapData => {
 
   // ══ Act B — the Works ═════════════════════════════════════════════════════
 
-  // ── 7 Conveyor hall ───────────────────────────────────────────────────────
+  // ── 8 Conveyor hall ───────────────────────────────────────────────────────
   b.addRoom(44, 19, 11, 5, 'combat', 'conveyor', TOP)
   const every = 3.6 + rng() * 1.2
   const ph = rng() * every * 2
@@ -183,7 +210,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 52, 22, YAW_NZ, [44, 19, 54, 23], [TOP + 1, TOP + 3], 'hornet')
   b.corridor(43, 21, -1, 0, 2, TOP)
 
-  // ── 8 Light bridges ───────────────────────────────────────────────────────
+  // ── 9 Light bridges ───────────────────────────────────────────────────────
   b.addRoom(30, 18, 12, 6, 'combat', 'islands', TOP)
   b.pits(30, 18, 41, 23)
   island(40, 18, 41, 23, TOP)
@@ -200,7 +227,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 32, 22, YAW_PX, [30, 18, 37, 23], [TOP, TOP + 2], 'polar')
   b.corridor(29, 21, -1, 0, 2, TOP)
 
-  // ── 9 Flood vault ─────────────────────────────────────────────────────────
+  // ── 10 Flood vault ─────────────────────────────────────────────────────────
   b.addRoom(18, 18, 10, 7, 'combat', 'water', TOP)
   for (let j = 18; j <= 24; j++) b.stair(25, j, Ramp.PX, TOP - STOREY, STOREY)
   b.level(20, 18, 24, 24, TOP - STOREY)
@@ -213,7 +240,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 23, 19, YAW_PX, [18, 18, 27, 24], [TOP - STOREY + 1, TOP + 1], 'hornet')
   b.corridor(17, 21, -1, 0, 2, TOP)
 
-  // ── 10 Rockfall ───────────────────────────────────────────────────────────
+  // ── 11 Rockfall ───────────────────────────────────────────────────────────
   b.addRoom(8, 18, 8, 6, 'combat', 'icicles', TOP)
   boulder(12, 19, false)
   boulder(10, 22, false)
@@ -231,7 +258,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('ground', 9, 18, YAW_PX, [8, 18, 11, 19], undefined, 'stalker')
   b.corridor(10, 24, 0, 1, 2, TOP)
 
-  // ── 11 Wind tunnel ────────────────────────────────────────────────────────
+  // ── 12 Wind tunnel ────────────────────────────────────────────────────────
   b.addRoom(8, 26, 5, 9, 'combat', 'wind', TOP)
   for (const [i, j] of [[9, 28], [11, 30], [9, 32]] as const) b.level(i, j, i, j, TOP + 4)
   b.wind.push({ i0: 8, j0: 27, i1: 12, j1: 34, dx: 0, dz: -1, strength: 3.5 + rng() * 0.5, on: 2.5 + rng() * 0.6, off: 2.4 + rng() * 0.4, phase: rng() * 6, room: room() })
@@ -241,7 +268,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 10, 31, YAW_NZ, [8, 27, 12, 34], [TOP + 1, TOP + 3], 'hornet')
   b.corridor(13, 33, 1, 0, 2, TOP)
 
-  // ── 12 Core shaft ─────────────────────────────────────────────────────────
+  // ── 13 Core shaft ─────────────────────────────────────────────────────────
   b.addRoom(15, 30, 12, 5, 'combat', 'shuttle', TOP)
   b.pits(15, 30, 26, 34)
   island(15, 30, 16, 34, TOP)
@@ -259,7 +286,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('flyer', 16, 34, YAW_PX, [15, 30, 26, 34], [TOP, TOP + 2], 'polar')
   b.corridor(27, 32, 1, 0, 2, TOP)
 
-  // ── 13 Puzzle vault ───────────────────────────────────────────────────────
+  // ── 14 Puzzle vault ───────────────────────────────────────────────────────
   b.addRoom(29, 29, 9, 7, 'combat', 'hall', TOP)
   b.chest(37, 29, YAW_PX)
   b.checkpoint(30, 31, YAW_PX, cells(29, 30, 30, 33))
@@ -271,7 +298,7 @@ export const generateVexFortress = (seed: number): MapData => {
     [[29, 34, 'w', 0], [33, 29, 'n', 1], [37, 34, 'e', 2], [35, 35, 's', 3]], [1, 3, 0, 2, 1], 'tank')
   b.corridor(38, 32, 1, 0, 2, TOP)
 
-  // ── 14 Twin hall (mini-boss: the Twin Masters) ────────────────────────────
+  // ── 15 Twin hall (mini-boss: the Twin Masters) ────────────────────────────
   b.addRoom(40, 28, 9, 9, 'combat', 'hall', TOP)
   // Three platforms (#238), each up by wall-kicks: the Masters leap after him.
   b.platform(42, 30, 43, 30, TOP + TWIN_PLATFORM, { i: 42, j: 31, di: 0, dj: -1, kick: true })
@@ -279,6 +306,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.platform(42, 34, 43, 34, TOP + TWIN_PLATFORM, { i: 43, j: 33, di: 0, dj: 1, kick: true })
   b.ladders.push({ i: 42, j: 35, di: 0, dj: -1, y0: TOP, y1: TOP + TWIN_PLATFORM, side: true, branch: true, kick: true })
   b.platform(47, 32, 48, 32, TOP + TWIN_PLATFORM, { i: 46, j: 32, di: 1, dj: 0, kick: true })
+  b.coverPillar(47, 35) // (#253)
   b.checkpoint(41, 32, YAW_PX, cells(40, 31, 41, 33))
   b.foe('ground', 45, 30, YAW_NX, [42, 28, 48, 36], undefined, 'echo', 'blazeMaster')
   b.foe('ground', 45, 35, YAW_NX, [42, 28, 48, 36], undefined, 'echo', 'frostMaster')
@@ -287,7 +315,7 @@ export const generateVexFortress = (seed: number): MapData => {
 
   // ══ Act C — the Spire ═════════════════════════════════════════════════════
 
-  // ── 15 Spire lift ─────────────────────────────────────────────────────────
+  // ── 16 Spire lift ─────────────────────────────────────────────────────────
   b.addRoom(40, 39, 9, 5, 'combat', 'lift', TOP)
   b.pits(40, 41, 48, 41)
   b.level(40, 42, 48, 43, BASE)
@@ -302,7 +330,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('turret', 40, 43, YAW_PX, [40, 43, 40, 43])
   b.corridor(44, 44, 0, 1, 2, BASE)
 
-  // ── 16 Reactor run ────────────────────────────────────────────────────────
+  // ── 17 Reactor run ────────────────────────────────────────────────────────
   // Fire from the side walls and live panels on the floor, in turn: the
   // way through is a beat between them.
   b.addRoom(40, 46, 9, 6, 'combat', 'vents', BASE)
@@ -321,7 +349,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('ground', 47, 49, YAW_NX, [45, 49, 48, 49], undefined, 'stalker')
   b.corridor(39, 49, -1, 0, 2, BASE)
 
-  // ── 17 Antechamber ────────────────────────────────────────────────────────
+  // ── 18 Antechamber ────────────────────────────────────────────────────────
   b.addRoom(30, 46, 8, 6, 'combat', 'hall', 0)
   b.level(34, 46, 37, 51, BASE)
   for (let j = 46; j <= 51; j++) b.stair(33, j, Ramp.PX, 0, BASE)
@@ -331,7 +359,7 @@ export const generateVexFortress = (seed: number): MapData => {
   b.foe('ground', 31, 51, YAW_PX, [30, 49, 32, 51], undefined, 'warden')
   b.corridor(29, 49, -1, 0, 2, 0, true)
 
-  // ── 18 Arena: the Core Descent (#109) ─────────────────────────────────────
+  // ── 19 Arena: the Core Descent (#109) ─────────────────────────────────────
   // Stage 1, the Spire's roof: Dr. Vex under a lightning storm (the strikes
   // and the sky are the mission's, `sim/coreDescent.ts`).
   b.addRoom(21, 46, 7, 7, 'boss', 'arena', 0)
@@ -358,19 +386,19 @@ export const generateVexFortress = (seed: number): MapData => {
   b.bossStages = [roof, ar, ring]
 
   // The beam-in room: south of the beach, its door into it.
-  b.beamRoom(3, 7, 4, 3, 5, 6, 0, -1, 1)
+  b.beamRoom(2, 7, 4, 3, 4, 6, 0, -1, 1)
   // The challenge room (`sim/challenge.ts`): south off the core shaft's far
   // pier, where the shuttles set Flux down — the door in the pier's end
   // wall; the way on is east. The Sentinel Prototype's beam sweep stops at
   // cover (`hasLineOfSight`): two pillars on a diagonal, a cell in from the
   // side walls, either side of where it waits.
-  if (b.challengeRoom(11, { mouth: { i: 25, j: 34, di: 0, dj: 1 }, sizes: [[6, 7], [6, 6]] }) >= 0) {
+  if (b.challengeRoom(12, { mouth: { i: 25, j: 34, di: 0, dj: 1 }, sizes: [[6, 7], [6, 6]], cover: false }) >= 0) {
     const cr = b.rooms[b.challenge!.room]!
     b.coverPillar(cr.x0 + 1, cr.z0 + 2)
     b.coverPillar(cr.x0 + cr.w - 2, cr.z0 + cr.h - 2)
   }
   // The wall climbs (`world/climbFeature.ts`), last: nothing above moves.
   placeClimbs(b, 'fortress', seed)
-  const map = finish(b, { x: cellCenter(4) + CELL / 2, z: cellCenter(8), yaw: YAW_NZ }, seed)
+  const map = finish(b, { x: cellCenter(3) + CELL / 2, z: cellCenter(8), yaw: YAW_NZ }, seed)
   return rng() < 0.5 ? mirrorX(map) : map
 }

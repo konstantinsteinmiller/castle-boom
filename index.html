@@ -151,31 +151,35 @@
           to { transform: scaleX(0.1); }
       }
 
-      /* The loading mini-game (public/js/mini-game.js, #Mini1): hung BELOW
+      /* The loading mini-game (src/utils/loaderGame, #Mini1): hung BELOW
          the column, out of its flow, so the logo and the bar stay exactly
          where they were. On a short screen (a landscape phone) it joins the
          column instead, smaller, under a smaller logo, so the whole stack
-         still fits; hidden only where there is truly no room.
-         LoaderMiniGame.vue's .mini-game draws the same box. Its height is
-         rounded: at 183.6 px the picture was resampled and soft at 1x. */
+         still fits; hidden only where there is truly no room, and on a weak
+         device, which gets no game (`no-play`). Twice as wide as high (`WIDE`
+         in its stage.ts). LoaderMiniGame.vue's .mini-game is the same box. */
       .s-mini {
+          --mini: clamp(65px, min(42vw, 25.5vh), 204px);
           position: absolute;
           top: 100%;
-          left: 0;
-          right: 0;
-          display: block;
-          width: 100%;
-          height: clamp(65px, min(34.8vmin, 25.5vh), 204px);
-          height: round(clamp(65px, min(34.8vmin, 25.5vh), 204px), 1px);
-          margin: clamp(2px, 0.6vmin, 6px) auto 0;
+          left: calc(50% - var(--mini));
+          width: calc(2 * var(--mini));
+          height: var(--mini);
+          margin-top: clamp(2px, 0.6vmin, 6px);
           touch-action: none;
           cursor: crosshair;
       }
       @media (max-height: 600px) {
           .s-logo { width: min(100%, 256px, 42vh); }
-          .s-mini { position: static; margin: 0; }
+          .s-mini { position: relative; left: auto; margin: 0; }
       }
       @media (max-height: 240px) { .s-mini { display: none; } }
+      .no-play .s-mini { display: none; }
+
+      /* Without a graphics chip every moving grid is redrawn by the processor
+         that is loading the game: the loaders' endless animations stand still
+         until the mini-game has seen a real one (`lively` on <html>). */
+      html:not(.lively) .s-grid { animation-play-state: paused; }
 
       @media (prefers-reduced-motion: reduce) {
           .s-grid { animation: none; }
@@ -189,15 +193,14 @@
   <div class="s-card">
     <img class="s-logo" src="/images/logo/mega-droid-logo-square-256.webp" srcset="/images/logo/mega-droid-logo-square-256.webp 1x, /images/logo/mega-droid-logo-square-512.png 2x, /images/logo/mega-droid-logo-square-768.webp 3x" alt="Mega Droid" width="256" height="256" decoding="async" fetchpriority="high">
     <div class="hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="hp-cells" aria-hidden="true"></div><div class="hp-lit" aria-hidden="true"><div class="hp-fill"></div></div></div>
-    <canvas class="s-mini" aria-hidden="true"></canvas>
+    <div class="s-mini" aria-hidden="true"></div>
   </div>
 </div>
-<!-- The loading mini-game (public/js/mini-game.js). The build minifies it
-     and INLINES it here, with its sha256 in the CSP (vite.config.miniGame.ts);
-     only the Playgama / Playables build keeps it as a file. Before the portal
-     SDK tags, so it is playing while they download; it starts itself on the
-     canvas above. -->
-<script src="/js/mini-game.js"></script>
+<!-- The loading mini-game goes in here, bundled and inline, with its sha256 in
+     the CSP (vite.config.loaderGame.ts); only the Playgama / Playables build
+     has it as a file. Before the portal SDK tags, so it is playing while they
+     download; it starts itself in the place above. -->
+<!--loader-game-->
 <!-- Load the SDK before your game code -->
 <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <!-- No Playgama Bridge tag: v2 is bundled from the @playgama/bridge npm package

@@ -51,7 +51,7 @@ const HOVER: Record<string, Hover> = {
   'climb reward': { reason: 'a pickup spins over its glowing pad (the pad stands on the floor)', over: 1.0 },
   'secret prize': { reason: 'a pickup over the alcove floor, shown once the wall is open', over: 1.2 },
   'data core': { reason: 'a data core is a hovering hologram cube over its blob shadow', over: 1.3 },
-  'MasterCameo.crates.p.root': { reason: 'a Master cameo\'s first crate (#225/#226) waits on its machine\'s bed plate, 0.25 m up; the others on the floor', over: 0.3 }
+  'MasterCameo.crates.p.root': { reason: 'a Master cameo\'s first two crates (#225/#226) wait on its machine\'s bed and loader, 0.25 m up; the third hangs from the crane over the loader (#258)', over: 2.1 }
 }
 
 /** Left out entirely: one mesh along a whole line or basin, with no single
@@ -60,7 +60,10 @@ const EXEMPT: Record<string, string> = {
   'flying switch': 'it hangs under its own rotor over the gap its bridge crosses (#244; `lightBridge.test.ts` holds its way)',
   'lift': 'a moving platform: rides its shaft or its guide rails (and the tide), its path pinned by the stage tests',
   'rail track': 'one mesh along the whole ride, standing on its own pylons down to the floor or the pit bottom (`buildRail`)',
+  'belt hall': 'one mesh over many cells each: the belts (the floor itself, no other lies there), the parcels riding the ring (`legs`: one instanced mesh, set down on the ring every frame) and the stacks of parcels on the blocks beside them (#255; `belts.test.ts` holds both to their cells)',
+  'piranha school': 'fish: they swim (`piranhas.test.ts` keeps them in their water)',
   'pool rim': 'one mesh: the coping laid along a whole pool edge, on the floor round it',
+  'lava falls': 'lava running down the walls into the open cells under it, one mesh for all of them (#254; `oreTrail.test.ts` holds each over its cell)',
   'rail cart': 'waits in its boarding slot, its deck flush with the platform and its underbody below the floor, out of sight; then rides the rail (the Rotor Run quadcopter stands on its skids, its rotors over the floor: `tests/game/rotorRun.test.ts`; then flies its course)',
   'secret beam': 'a mirror puzzle\'s beam of light, through the air from its lamp to a mirror, a wall or the target (its legs pinned by the puzzle audit)'
 }
@@ -120,6 +123,8 @@ const KIND: Array<[RegExp, string]> = [
   [/^SecretsFeature\.list\.mirrors/, 'beam mirror'],
   [/^SecretsFeature\.list\.plates/, 'floor plate'],
   [/^SlideIce.*plates/, 'slide plates'],
+  [/^Belt.*(floor|stacks|legs)/, 'belt hall'],
+  [/^OreTrail.*falls/, 'lava falls'],
   [/^NeonFeature\.switches/, 'neon switch'],
   [/^NeonFeature\.flyers/, 'flying switch'],
   [/^NeonFeature\.bridges/, 'light bridge'],
@@ -222,7 +227,7 @@ const levelObjects = (map: MapData, sector: SectorId, template: QuestTemplate): 
     let path = names.get(o)
     o.traverse(c => { path ??= names.get(c) })
     path ??= posNames.get(`${posKey(o.position.x, o.position.z)},${o.position.y.toFixed(2)}`) ?? posNames.get(posKey(o.position.x, o.position.z))
-    const kind = path ? kindOf(path) : 'unnamed'
+    const kind = path ? kindOf(path) : o.name || 'unnamed'
     if (!o.visible && kind !== 'secret prize') continue
     // (An ice pillar is the level's own obstacle, blocked for paths: `navBlock`.)
     // (A beam mirror's post is a body: `nav.props`.)
@@ -351,7 +356,7 @@ describe('placement audit: every object stands, hangs or is carried', () => {
   })
 
   it('the whitelist stays short, every entry with its reason', () => {
-    expect(Object.keys(HOVER).length + Object.keys(EXEMPT).length + TOUCHING.size).toBeLessThanOrEqual(14) // (the window set piece, #221, is the eleventh; the boss window, #Event-Analysis, the twelfth; a Master cameo's crate on its machine's bed, #225/#226, the last two)
+    expect(Object.keys(HOVER).length + Object.keys(EXEMPT).length + TOUCHING.size).toBeLessThanOrEqual(16) // (the window set piece, #221, is the eleventh; the boss window, #Event-Analysis, the twelfth; a Master cameo's crate on its machine's bed, #225/#226, the next two; the piranhas, which swim, the fifteenth; the forge's lava falls, #254, the last)
     for (const h of Object.values(HOVER)) expect(h.reason.length).toBeGreaterThan(10)
     for (const r of Object.values(EXEMPT)) expect(r.length).toBeGreaterThan(10)
   })

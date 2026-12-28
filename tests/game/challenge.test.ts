@@ -271,11 +271,39 @@ describe('the challenge room in the story stages', () => {
         expect(hasLineOfSight(nav, ex, ez, hx, hz)).toBe(false)
       }
     }
-    // No other stage stands a pillar in its challenge room.
-    for (const s of SECTORS.filter(x => x !== 'fortress')) {
-      const m = generateStage(s, 1)
-      const inside = cellsOf(m, m.challenge!.room)
-      expect(m.pillars.some(p => inside.has(cellKey(m, p.x, p.z))), s).toBe(false)
+    // Its two other mini-bosses' halls (the Gate hall, the Twin hall): one each.
+    const m = generateStage('fortress', 1)
+    for (const id of [6, 14]) {
+      const inside = cellsOf(m, id)
+      expect(m.pillars.filter(p => inside.has(cellKey(m, p.x, p.z))).length, `room ${id}`).toBe(1)
+    }
+  })
+
+  it('every other challenge room: one cover pillar, a shelter from where the mini-boss waits, room to walk round it', () => {
+    const check = (m: ReturnType<typeof generateStage>, tag: string) => {
+      const ch = m.challenge!
+      const inside = cellsOf(m, ch.room)
+      const posts = m.pillars.filter(p => inside.has(cellKey(m, p.x, p.z)))
+      expect(posts.length, tag).toBe(1)
+      const p = posts[0]!
+      const [ex, ez] = [cellCenter(ch.at[0]), cellCenter(ch.at[1])]
+      const nav = createNav(m)
+      expect(m.navBlock[cellKey(m, p.x, p.z)], tag).toBe(1)
+      const d = Math.hypot(p.x - ex, p.z - ez)
+      expect(d, tag).toBeGreaterThan(3.9)
+      const [hx, hz] = [p.x + (p.x - ex) / d * 1.6, p.z + (p.z - ez) / d * 1.6]
+      expect(inside.has(cellKey(m, hx, hz)), tag).toBe(true)
+      expect(hasLineOfSight(nav, ex, ez, hx, hz), tag).toBe(false)
+      const r = m.rooms[ch.room]!
+      for (const gap of [p.x - r.x0 * CELL, (r.x0 + r.w) * CELL - p.x, p.z - r.z0 * CELL, (r.z0 + r.h) * CELL - p.z]) expect(gap - p.r, tag).toBeGreaterThan(3.5)
+      // Not in the doorway's line.
+      const door = m.doors[ch.door]!
+      expect(door.axis === 'x' ? Math.abs(p.z - cellCenter(door.j)) : Math.abs(p.x - cellCenter(door.i)), tag).toBeGreaterThan(2)
+    }
+    for (const s of SECTORS.filter(x => x !== 'fortress')) for (const seed of [0, 1, 2]) check(generateStage(s, seed), `${s} ${seed}`)
+    for (let seed = 1; seed < 30; seed++) {
+      const m = generateMap({ seed, rooms: 9, boss: false, challenge: true })
+      if (m.challenge) check(m, `run ${seed}`)
     }
   })
 

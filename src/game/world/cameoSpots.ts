@@ -8,12 +8,18 @@ import type { CameoSpec } from './levelGen'
 
 /** The crates in their queue, this far apart (m); a crate is 1.15 m. */
 export const CAMEO_QUEUE_GAP = 1.6
-/** The crates: one on the bed, two waiting. */
+/** The crates: one on the bed, one on the loader beside it, one on the crane's hook over that. */
 export const CAMEO_CRATES = 3
 
-/** The crates' places: the bed's, then the queue's. */
+/** Which way of the bed the crates come from, along the machine's own x (±1). */
+export const queueSide = (c: CameoSpec): number => Math.sign(c.queue.dx * Math.cos(c.bed.yaw) - c.queue.dz * Math.sin(c.bed.yaw))
+
+/** The crates' places: the bed's, then the loader's, for the one over it too. */
 export const crateSpots = (c: CameoSpec): Array<[number, number]> =>
-  Array.from({ length: CAMEO_CRATES }, (_, n) => [c.bed.x + c.queue.dx * CAMEO_QUEUE_GAP * n, c.bed.z + c.queue.dz * CAMEO_QUEUE_GAP * n])
+  Array.from({ length: CAMEO_CRATES }, (_, n) => [c.bed.x + c.queue.dx * CAMEO_QUEUE_GAP * Math.min(1, n), c.bed.z + c.queue.dz * CAMEO_QUEUE_GAP * Math.min(1, n)])
+
+/** The far end of the loader (its ram's cylinder). */
+export const loaderEnd = (c: CameoSpec): [number, number] => [c.bed.x + c.queue.dx * CAMEO_QUEUE_GAP * 2.45, c.bed.z + c.queue.dz * CAMEO_QUEUE_GAP * 2.45]
 
 /** The lever, from where the Master stands as it faces the bed (m): so far to
  *  the side of its working hand and ahead of it; its pivot's height, its

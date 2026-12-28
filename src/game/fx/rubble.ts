@@ -1,4 +1,5 @@
-import { Color, Group, Mesh, MeshToonMaterial, type BufferGeometry, type Object3D } from 'three'
+import { Color, Group, Mesh, type BufferGeometry, type MeshToonMaterial, type Object3D } from 'three'
+import { toonMaterial } from '../models/leanToon'
 import { stone, rbox, paint, paintBy } from '../models/kit'
 import { toonRamp, toonVC, outlineMat } from '../models/toon'
 import { isSolidAt, floorAt, type Nav } from '../world/nav'
@@ -93,7 +94,7 @@ export class Rubble {
     for (let i = 0; i < STONES_SMALL; i++) this.makeStone(false)
     for (let i = 0; i < STONES_BIG; i++) this.makeStone(true)
     for (let i = 0; i < PLANKS; i++) {
-      const mat = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() })
+      const mat = toonMaterial({ vertexColors: true, gradientMap: toonRamp() })
       this.planks.push(this.makeBit(new Mesh(this.plankGeo, mat), mat, 0.035))
     }
     for (let i = 0; i < CHIPS; i++) this.chips.push(this.makeBit(new Mesh(this.chipGeo, toonVC()), null, 0.07))

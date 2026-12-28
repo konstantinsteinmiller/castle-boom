@@ -90,6 +90,9 @@ export interface EnemyMotion {
   // ── Eased attack channels ──
   /** Heli pitch / roller lean (rad). */
   tilt: number
+  /** Its weak spot from its feet (m), the world's axes: a body on a wall or a
+   *  ceiling (`data/weakspots.ts`). */
+  spot?: { x: number; y: number; z: number } | null
   /** Brute punch per arm: −1 wound back … 0 rest … 1 thrown. */
   armL: number
   armR: number

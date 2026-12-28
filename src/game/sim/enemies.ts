@@ -21,7 +21,7 @@ import { TELE_ORANGE } from '../fx/teleRing'
 import { makeSearchBeam, aimSearchBeam, type SearchBeam } from '../fx/searchBeam'
 import { hasLineOfSight, findPath, moveCircle, resolveCircle, smoothPath, floorAt, groundAt, isSolidAt, STEP_UP } from '../world/nav'
 import { CELL, type MapData } from '../world/levelGen'
-import { PLAYER_R, EYE_H, FREEZE_SLOW, FREEZE_SLOW_BOSS } from './constants'
+import { PLAYER_R, EYE_H, chill } from './constants'
 import { CHARGE_L2 } from './stats'
 import { TEASE_SPEED, TEASE_BACK, TEASE_PUSH } from './roomPayoff'
 import { pushHud } from '../state/hud'
@@ -745,8 +745,13 @@ export const inReach = (w: World, e: Enemy, d: number, range: number): boolean =
 
 const _out: [number, number] = [0, 0]
 
-/** Move with collision; returns the fraction of the intended move achieved. */
+/** Move with collision, frozen at half the pace (`chill`); returns the fraction of the intended move achieved. */
 const step = (w: World, e: Enemy, dx: number, dz: number): number => {
+  const k = chill(e)
+  return leapTo(w, e, dx * k, dz * k)
+}
+/** The same for a jump's arc, which no ice slows. */
+const leapTo = (w: World, e: Enemy, dx: number, dz: number): number => {
   const want = Math.hypot(dx, dz)
   if (want < 1e-5) return 1
   if (e.rooted) return 0
@@ -878,6 +883,8 @@ const _pOut: [number, number] = [0, 0]
  */
 export const keepOffPlayer = (w: World, e: Enemy): void => {
   if ((e.def.fly !== 0 && !e.boss) || e.state === 'dead' || e.offstage || e.hang !== undefined) return
+  // (Up on a wall or a ceiling it is in nobody's way)
+  if (e.challenge && e.y >= 1.6) return
   const p = w.player
   const rr = e.def.radius + PLAYER_R
   let dx = e.x - p.x
@@ -1669,7 +1676,7 @@ const golemTryDodge = (w: World, e: Enemy, d: number): boolean => {
 const golemHop = (w: World, e: Enemy, dt: number): void => {
   const k = Math.min(1, e.st / GOLEM_DODGE_T)
   const ease = 1 - (1 - k) * (1 - k)
-  step(w, e, e.sx + (e.tx - e.sx) * ease - e.x, e.sz + (e.tz - e.sz) * ease - e.z)
+  leapTo(w, e, e.sx + (e.tx - e.sx) * ease - e.x, e.sz + (e.tz - e.sz) * ease - e.z)
   e.y = Math.sin(k * Math.PI) * GOLEM_HOP_H
   faceTo(e, w.player.x, w.player.z, 6, dt)
   if (k >= 1) {
@@ -1814,18 +1821,6 @@ const fallStunned = (w: World, e: Enemy, dt: number): boolean => {
 }
 
 // ─── Main update ─────────────────────────────────────────────────────────────
-
-/**
- * The step a chilled machine lives: slower in everything it does (walk,
- * turn, telegraph, recover), except a leap already in the air, whose arc
- * keeps its speed and length.
- */
-export const frozenDt = (e: Enemy, dt: number): number => {
-  if (e.frozenT <= 0 || e.state === 'dead') return dt
-  // (`e.y` counts from its own floor, however high that lies)
-  if ((e.boss || e.def.fly === 0) && e.y > 0.2) return dt
-  return dt * (1 - (e.boss ? FREEZE_SLOW_BOSS : FREEZE_SLOW))
-}
 
 /**
  * ─── Stun diminishing returns ───────────────────────────────────────────────
@@ -1978,7 +1973,7 @@ export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
     const dx = e.backTo.x - e.x
     const dz = e.backTo.z - e.z
     const dist = Math.hypot(dx, dz)
-    const go = Math.min(dist, TEASE_SPEED * dt)
+    const go = Math.min(dist, TEASE_SPEED * dt * chill(e))
     if (dist < 0.1) e.backTo = undefined
     else { e.x += (dx / dist) * go; e.z += (dz / dist) * go }
   }
@@ -2542,7 +2537,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
     case 'scrapling': {
       if (e.state === 'act' && e.attack === 'hop') {
         const k = Math.min(1, e.st / SCRAPLING_HOP_T)
-        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        leapTo(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
         // From the Scrapper's chest (its start height) down in an arc.
         e.y = (1 - k) * (e.hopY ?? 0) + Math.sin(k * Math.PI) * SCRAPLING_HOP_H
         faceTo(e, px, pz, 6, dt)
@@ -2632,8 +2627,10 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         }
       } else if (e.state === 'act' && e.attack === 'dash') {
         // Down the lane, blade first: whoever stands in it is run through.
+        // (Its way goes by its clock, through him if need be: frozen, that runs slower.)
+        e.st -= dt * (1 - chill(e))
         const ran = Math.min(s.run ?? 0, e.st * SHADE_DASH_SPEED)
-        const got = step(w, e, e.sx + e.tx * ran - e.x, e.sz + e.tz * ran - e.z)
+        const got = leapTo(w, e, e.sx + e.tx * ran - e.x, e.sz + e.tz * ran - e.z)
         w.fx.sparks(e.x - e.tx * 0.4, 0.5, e.z - e.tz * 0.4, '#ff5a66', 2, 2, 0.12)
         if (!e.hitPlayer) {
           const rx = px - e.x
@@ -2683,7 +2680,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           }
         }
         const dist = Math.hypot(e.tx - e.sx, e.tz - e.sz)
-        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        leapTo(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
         e.y = Math.sin(k * Math.PI) * Math.min(SHADE_LEAP_TOP, SHADE_LEAP_H + dist * 0.05)
         faceTo(e, px, pz, 6, dt)
         if (k >= 1) {
@@ -2841,7 +2838,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
         const k = Math.min(1, e.st / dur)
         const nx = e.sx + (e.tx - e.sx) * k
         const nz = e.sz + (e.tz - e.sz) * k
-        step(w, e, nx - e.x, nz - e.z)
+        leapTo(w, e, nx - e.x, nz - e.z)
         e.y = Math.sin(k * Math.PI) * (e.leapApex ?? hopperLeapApex(dist))
         if (k >= 1) {
           e.y = 0
@@ -2998,7 +2995,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
       } else if (e.state === 'act' && e.attack === 'stomp') {
         // The Scrapper's stomp: up and onto the marked spot, a shock ring on landing.
         const k = Math.min(1, e.st / BRUTE_STOMP_T)
-        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        leapTo(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
         e.y = Math.sin(k * Math.PI) * BRUTE_STOMP_H
         if (k >= 1) {
           e.y = 0
@@ -3264,12 +3261,13 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
     //    a perfect one leaves it on its back ──
     case 'mite': {
       if (e.state === 'act' && e.attack === 'hop') {
-        const k = Math.min(1, e.st / HATCH_AIR)
-        step(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
-        e.y = (1 - k) * (e.hopY ?? 0) + Math.sin(k * Math.PI) * HATCH_UP
+        const k = Math.min(1, e.st / (e.hopT ?? HATCH_AIR))
+        leapTo(w, e, e.sx + (e.tx - e.sx) * k - e.x, e.sz + (e.tz - e.sz) * k - e.z)
+        e.y = (1 - k) * (e.hopY ?? 0) + (e.hopT ? 0 : Math.sin(k * Math.PI) * HATCH_UP)
         if (k >= 1) {
           e.y = 0
-          w.fx.sparks(e.x, 0.1, e.z, '#ff5a4a', 4, 2.5, 0.1)
+          e.hopT = undefined
+          w.fx.sparks(e.x, (e.floor ?? 0) + 0.1, e.z, '#ff5a4a', 4, 2.5, 0.1)
           e.cd = 0.3
           enterState(e, 'engage')
         }
@@ -3298,7 +3296,7 @@ const runArchetype = (w: World, e: Enemy, dt: number, d: number): void => {
           enterState(e, 'act')
         }
       } else if (e.state === 'act') {
-        step(w, e, e.sx * dt, e.sz * dt)
+        leapTo(w, e, e.sx * dt, e.sz * dt)
         w.markers.keep(e)
         e.y = Math.sin(Math.min(1, e.st / MITE_AIR) * Math.PI) * MITE_UP
         if (!e.hitPlayer && Math.hypot(px - e.x, pz - e.z) < MITE_HIT + PLAYER_R) {

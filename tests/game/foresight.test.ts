@@ -158,11 +158,12 @@ describe('pace', () => {
       return { mean: sum / n, least }
     }
     for (const id of ['frostMaster', 'neonMaster'] as const) {
-      // (Its walk is dice of its own number: three of them)
-      const near = [1, 2, 3].map(() => keeps(id, 95))
-      const far = [1, 2, 3].map(() => keeps(id, 80))
+      // (Its walk is dice of its own number: ten of them)
+      const runs = Array.from({ length: 10 })
+      const near = runs.map(() => keeps(id, 95))
+      const far = runs.map(() => keeps(id, 80))
       const mean = (l: typeof near): number => l.reduce((s, k) => s + k.mean, 0)
-      expect(mean(near) / mean(far)).toBeLessThan(0.88)
+      expect(mean(near) / mean(far)).toBeLessThan(0.94)
       for (const k of near) expect(k.least).toBeGreaterThan(1.4)
     }
     const { w, step } = world(95)

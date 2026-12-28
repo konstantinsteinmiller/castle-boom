@@ -43,6 +43,7 @@ export default {
     'parry': 'HÁRÍTÁS!',
     'guardBreak': 'VÉDELEM ÁTTÖRVE!',
     'guardCracked': 'Megrepedt a védelem!',
+    'flipped': 'Fordított mozgás!',
     'xp': '+{n} TP',
     'lastStand': 'Utolsó Kiállás! Rendszerek újraindítva.',
     'weak': 'GYENGE!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-lesvadász',
     'sawGyro': 'Fűrészpörgettyű',
     'sentinelPrototype': 'Őrszem Prototípus',
+    'mirrorShade': 'A saját Árnyad',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Jégpajzs! Lőj a hátán lévő fagymagra, vagy törd át a pajzsot teljes töltéssel.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Félkész. Ez a te műved.',
+      'mirror': 'Ez az Árny tőled tanult harcolni! Csináld jobban, mint szoktad!',
     },
     'warn': {
       'boss': 'Magmester előttünk.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Csússz el, mielőtt a piros gyűrű elér!',
       'block': 'Tartsd lenyomva a védést, amikor tüzel. Épp a becsapódáskor a tökéletes!',
       'blockMiss': 'Pajzsot fel! Védj épp a becsapódáskor, és visszarepül!',
-      'chargeMiss': 'Próbálj töltött lövést: tartsd lenyomva az ágyú gombját!',
+      'chargeMiss': 'Tartsd lenyomva a támadás gombot egy erősebb támadáshoz!',
       'charge': 'Tartsd lenyomva a tüzet, amíg az ágyú izzik, aztán engedd el!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Túl mély! Ki a vízből!',
         'valve': 'Elárasztott zsilip! Lőj a szelepre, hogy leengedd.',
         'rise': 'Jön a dagály. Fel a lépcsőn!',
+        'piranha': 'Piráják! Lődd őket, amikor feljönnek a felszínre.',
+        'gun': 'Az ágyú víz alatt nem lő. Előbb emeld ki!',
       },
       'gm': {
         'button': 'Vex megnyomott valamit... Készülj!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Mágnessín! A nyilak mutatják a vonzást. Törj át rajta, vagy utazz vele.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Szembe futnak veled a szalagok? Lődd meg a nagy lámpát, és mind megfordul!',
+        'riders': 'Lőj egy kék kapcsolóra! A kijárat egy pillanatra kinyílik. Fuss a szalaggal körbe!',
         'bridge': 'A híd zárva van. Intézd el mindkét gépet!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Gyalog túl széles a rés. Csússz le a peremről — átvisz a lendület.',
         'wind': 'Várd meg, míg eláll a szél, aztán indulj. Vagy bújj egy oszlop mögé.',
+        'gun': 'Húsz lövés, aztán újratölt. Maradj fedezékben, és fuss, amikor a lámpák zöldre váltanak!',
       }
     },
     'secret': {

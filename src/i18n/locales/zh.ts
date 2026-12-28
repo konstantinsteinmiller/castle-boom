@@ -43,6 +43,7 @@ export default {
     'parry': '弹反！',
     'guardBreak': '破防！',
     'guardCracked': '防御被击破！',
+    'flipped': '移动反转！',
     'xp': '+{n} 经验',
     'lastStand': '不屈！系统已重启。',
     'weak': '弱点！',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': '故障潜行者',
     'sawGyro': '锯刃陀螺',
     'sentinelPrototype': '哨兵原型机',
+    'mirrorShade': '你自己的暗影',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': '冰盾！射击它背后的寒霜核心，或用满蓄力射击击碎护盾。',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': '才造到一半。是你的功劳。',
+      'mirror': '那个暗影的战斗方式是跟你学的！打得比平时更好！',
     },
     'warn': {
       'boss': '前方核心大师。',
@@ -899,7 +902,7 @@ export default {
       'slide': '在红色光圈到达前滑铲躲开！',
       'block': '它开火时按住格挡。命中瞬间就是完美时机！',
       'blockMiss': '举起护盾！命中瞬间格挡，把它弹回去！',
-      'chargeMiss': '按住臂炮按钮，试试蓄力射击！',
+      'chargeMiss': '按住攻击键，就能打出更强的攻击！',
       'charge': '按住射击直到臂炮发光，然后松开！',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': '太深了！快离开水里！',
         'valve': '水闸被淹了！射击阀门把水排掉！',
         'rise': '潮水涨上来了，快上台阶！',
+        'piranha': '食人鱼！等它们浮上水面再射击！',
+        'gun': '臂炮在水下无法发射。先把它举出水面！',
       },
       'drill': {
         'drop': '落石！快离开阴影！',
@@ -953,7 +958,9 @@ export default {
         'rail': '磁力轨道！箭头指向吸力方向。顶着冲过去，或者顺势滑行。',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': '传送带逆着你走？射那盏大灯，它们就会全部掉头！',
+        'riders': '射击蓝色开关！出口会打开一小会儿。顺着传送带快跑过去！',
         'bridge': '桥被锁住了。打倒那两台机器！',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': '太宽了，走不过去。从边缘滑铲出去，惯性会带你过去。',
         'wind': '等阵风停了再走。或者躲到柱子后面。',
+        'gun': '打完二十发它就要装弹。躲在掩体后，灯变绿就跑！',
       },
       'vex': {
         'roof': '闪电！光圈一亮就快躲开！',

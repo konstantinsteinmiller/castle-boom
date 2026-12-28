@@ -98,6 +98,8 @@ export interface Enemy {
   hatched?: number
   /** A Scrapling's (a crawler's) hop out of the Scrapper: the height it starts from (m). */
   hopY?: number
+  /** …or let down from high up (the Arc Spider's brood): how long it takes (s). */
+  hopT?: number
   /** Knocked out of the air by a stun: how fast it is falling (m/s, `fallStunned`). */
   fallV?: number
   /** Under the floor (a Mole Driller between surfacings, the Drill Master's
@@ -293,6 +295,9 @@ export interface Enemy {
    *  Store room's drones after its chest, `Mission.chestRoomDrones`); unlike a
    *  bonus it is rebuilt by a Repair Drone, and pays as any machine. */
   optional?: boolean
+  /** An `optional` one on a platform nobody has to climb (the belt hall's deck,
+   *  #255): no lock and no fight before Flux is up there or hits it. */
+  aloft?: boolean
   /** One of Dr. Vex's spy cams (`sim/tutorialLife.ts`). */
   spyCam?: boolean
   calledDrone?: boolean
@@ -462,7 +467,7 @@ export interface World {
   nav: Nav
   time: number
   /** `y`: the height of the player's feet (the climb; 0 on a flat map). */
-  player: { x: number; z: number; yaw: number; pitch: number; y?: number }
+  player: { x: number; z: number; yaw: number; pitch: number; y?: number; vx?: number; vz?: number }
   combat: CombatPlayer
   enemies: Enemy[]
   fx: Particles
@@ -496,6 +501,10 @@ export interface World {
   pull?(x: number, z: number, speed: number, dur: number): void
   /** Flux walks at `mul` of his speed for `dur` s (an Arc Spider's web). */
   slowPlayer?(mul: number, dur: number): void
+  /** The floor under Flux is ice for `dur` s: his walk slides (#253, the Icebreaker Brute's rink). */
+  icePlayer?(dur: number): void
+  /** Flux's walk turned round for `dur` s: forward is back, left is right (#253, the Lodestone Golem's flip). */
+  invertPlayer?(dur: number): void
   /** Flux frozen solid for `dur` s (#211, the Frost Master's Absolute Zero): he cannot walk, slide or shoot; a hit breaks it early. */
   freezePlayer?(dur: number): void
   /** The Frost Master's frost wave (`fx/frostWave.ts`), in a level that has him. */
@@ -534,8 +543,10 @@ export interface World {
    *  attacker is stunned (a plain block only softens it, as before).
    *  `noChip`: a block takes all of it (a Master's homing missile, #188).
    *  `blast`: a slide's i-frames take none of it (a Master's charged blast,
-   *  #188): only a raised shield, or being out of its reach. */
-  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean }): 'hit' | 'block' | 'parry' | 'miss'
+   *  #188): only a raised shield, or being out of its reach. `quick`: the breath
+   *  Flux gets after this hit (s; 0.8 without it): a volley's or a barrage's
+   *  blows add up as long as he stands in them (#253). */
+  hitPlayer(e: Enemy | null, dmg: number, opts: { blockable: boolean; parryable?: boolean; fromX: number; fromZ: number; kind: 'melee' | 'aoe' | 'shot'; hazard?: string; floorY?: number; noChip?: boolean; blast?: boolean; lob?: boolean; light?: boolean; proj?: boolean; quick?: number }): 'hit' | 'block' | 'parry' | 'miss'
   shake(amount: number): void
   sfx(name: string, x?: number, z?: number): void
 }

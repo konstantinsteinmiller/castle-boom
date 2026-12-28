@@ -125,23 +125,18 @@ let cached: DeviceClass | null = null
 let cachedRenderer = ''
 
 /**
- * `weak` when the device has told us something that makes a full-resolution
- * canvas a bad opening bet. Resolved on the first call and remembered.
+ * The verdict on this device, given its GPU's name (`''`: not known yet, only
+ * the rest counts). The loading mini-game asks this inside index.html, before
+ * the bundle (`utils/loaderGame`): one table for both.
  *
  * `?device=weak|normal` pins it, for QA and for A/B arms — there is otherwise
  * no way to see what a Chromebook is shown from a desk.
  */
-export const deviceClass = (): DeviceClass => {
-  if (cached) return cached
-
+export const classOf = (renderer: string): DeviceClass => {
   let pinned: string | null = null
   try { pinned = new URLSearchParams(window.location.search).get('device') } catch { /* no window */ }
-  if (pinned === 'weak' || pinned === 'normal') {
-    cached = pinned
-    return cached
-  }
+  if (pinned === 'weak' || pinned === 'normal') return pinned
 
-  cachedRenderer = readRenderer()
   const nav = typeof navigator === 'undefined'
     ? undefined
     : navigator as Navigator & { deviceMemory?: number }
@@ -150,9 +145,27 @@ export const deviceClass = (): DeviceClass => {
   // full resolution. `undefined` is most browsers and is not evidence.
   const tinyRam = typeof nav?.deviceMemory === 'number' && nav.deviceMemory <= 2
   const fewCores = typeof nav?.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 2
+  return (classifyRenderer(renderer) === 'weak' || tinyRam || fewCores) ? 'weak' : 'normal'
+}
 
-  cached = (classifyRenderer(cachedRenderer) === 'weak' || tinyRam || fewCores) ? 'weak' : 'normal'
-  return cached
+declare global {
+  interface Window {
+    /** The GPU's name, once the loading mini-game has asked for it: no second throwaway context for the same question. */
+    __loaderGpu?: string
+  }
+}
+
+/**
+ * `weak` when the device has told us something that makes a full-resolution
+ * canvas a bad opening bet. Resolved on the first call and remembered.
+ */
+export const deviceClass = (): DeviceClass => {
+  if (cached) return cached
+  // Pinned: nothing to ask the GPU for.
+  let pinned = false
+  try { pinned = /[?&]device=(weak|normal)\b/.test(window.location.search) } catch { /* no window */ }
+  if (!pinned) cachedRenderer = (typeof window !== 'undefined' && window.__loaderGpu) || readRenderer()
+  return (cached = classOf(cachedRenderer))
 }
 
 /** The renderer string the class was decided from — diagnostics only. Empty

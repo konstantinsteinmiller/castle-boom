@@ -125,9 +125,9 @@ describe('the cliff hall, made easier to stay in', () => {
 })
 
 describe('a second power on the way', () => {
-  it('the salvage bay (its cargo pod) lends the flame, the Shield hall the Ice Lance, off the way from door to door', () => {
+  it('the charge room (its cargo pod) lends the flame, the Shield hall the Ice Lance, off the way from door to door', () => {
     const spots = planBorrowed(map, { tutorial: true, owned: [], slots: [] })
-    expect(spots.map(s => [s.weapon, s.room])).toEqual([['flameWave', 2], ['iceLance', 3]])
+    expect(spots.map(s => [s.weapon, s.room])).toEqual([['flameWave', 1], ['iceLance', 3]])
     const ice = spots[1]!
     const k = Math.floor(ice.z / CELL) * map.w + Math.floor(ice.x / CELL)
     expect(map.room[k]).toBe(3)

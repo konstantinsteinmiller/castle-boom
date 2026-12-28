@@ -28,7 +28,7 @@ import { CombatSystem, shotBlockable, type CombatHost } from '@/game/sim/combat'
 import { spawnEncounters, spawnTutorial, placeGolems } from '@/game/sim/spawn'
 import { planWalkthrough } from '@/game/sim/walkthrough'
 import { MissionObjects, objectiveTarget, type ObjectiveHost, type TargetSource } from '@/game/sim/objectives'
-import { buildEnemyRig, poseGolem, BASE_COLORS } from '@/game/models/enemies'
+import { buildEnemyRig, poseGolem, BASE_COLORS, GOLEM_CRATE } from '@/game/models/enemies'
 import { buildCrate } from '@/game/models/props'
 import { bbox, bboxSplit } from '@/game/models/kit'
 import { CRATE_BEVEL } from '@/game/models/cratePieces'
@@ -241,6 +241,26 @@ describe('crate golem: asleep it is a crate', () => {
     }
     expect(Math.abs(lo)).toBeLessThan(0.03)
     expect(hi).toBeGreaterThan(1.65)
+  })
+
+  // Owner, 2026-12-29: "his hands and arms clip into his body".
+  it.each([['at rest', 0], ['wound up', -1], ['thrown', 1]])('its arms hang free of the box, %s', (_, arm) => {
+    const rig = buildEnemyRig('golem')
+    poseGolem(rig, 1, arm, 0, 0, 0)
+    rig.root.updateMatrixWorld(true)
+    const { position: pos, skinIndex: skin } = rig.mesh.geometry.attributes
+    const bones = rig.mesh.skeleton.bones
+    const arms = ['elbowL', 'elbowR'].map(n => bones.indexOf(rig.bones[n]!))
+    const v = new Vector3()
+    let inside = 0
+    for (let i = 0; i < pos!.count; i++) {
+      if (!arms.includes(skin!.getX(i))) continue
+      v.fromBufferAttribute(pos as never, i)
+      rig.mesh.applyBoneTransform(i, v)
+      rig.bones.body!.worldToLocal(v.applyMatrix4(rig.mesh.matrixWorld))
+      if (Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < GOLEM_CRATE / 2 - 0.005) inside++
+    }
+    expect(inside).toBe(0)
   })
 
   it('wears its sector\'s crate colours; an elite\'s gold is on its limbs only', () => {

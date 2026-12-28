@@ -256,7 +256,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
   },
   steelHound: {
     budget: 15000, light: 9000, theme: 'blaze', drawn: () => buildSteelHound(),
-    plays: [['lunge', 'red: dodge'], ['pounce', 'block it or slide out'], ['breath', 'block it'], ['howl', 'from half health']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['lunge', 'red: dodge'], ['pounce', 'block it or slide out'], ['breath', 'block it'], ['howl', 'from half health'], ['hunt', 'step off its lanes, or behind the pillar']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: STEEL_HOUND as unknown as MiniBossSpec<never>,
       begin: (w, e, what, room) => beginHound(w, e, e.challenge!.mem as HoundMem, what as 'lunge', room),
@@ -264,26 +264,30 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
         const m = old as HoundMem
         if (m.cone) m.cone.visible = false
         m.fire?.ground.clear()
+        m.fire?.ring.clear()
         Object.assign(mem as HoundMem, { cone: m.cone, mark: m.mark, fire: m.fire, fx: w.fx, drawn: m.drawn })
       }
     }
   },
   icebreakerBrute: {
     budget: 20000, light: 9000, theme: 'cryo', drawn: () => buildIcebreakerBrute(),
-    plays: [['slam', 'red: dodge'], ['boulder', 'red: leave the ring'], ['shield', 'walk round it']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['slam', 'red: dodge'], ['boulder', 'red: leave the ring'], ['shield', 'walk round it'], ['breath', 'red: out of the cone'], ['rink', 'slides you; let it skate into the wall']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: ICEBREAKER_BRUTE as unknown as MiniBossSpec<never>,
       begin: (w, e, what, room) => beginBrute(w, e, e.challenge!.mem as BruteMem, what as 'slam', room),
       again: (_w, old, mem) => {
         const m = old as BruteMem
         if (m.rock) m.rock.visible = false
-        Object.assign(mem as BruteMem, { layer: m.layer, ice: m.ice, rock: m.rock, drawn: m.drawn })
+        if (m.frost.mark) m.frost.mark.mesh.visible = false
+        m.rink.ice?.clear()
+        Object.assign((mem as BruteMem).rink, { ice: m.rink.ice })
+        Object.assign(mem as BruteMem, { frost: m.frost, layer: m.layer, ice: m.ice, rock: m.rock, drawn: m.drawn })
       }
     }
   },
   arcSpider: {
     budget: 20000, light: 9000, theme: 'volt', drawn: () => buildArcSpider(),
-    plays: [['pylons', 'red: off the lines'], ['web', 'block it'], ['dash', 'red: away from the wall']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['pylons', 'red: off the lines'], ['web', 'block it'], ['dash', 'red: away from the wall'], ['reel', 'block the thread, or the bite'], ['hang', 'off its rings; shoot it down'], ['brood', 'shoot them on their threads']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: ARC_SPIDER as unknown as MiniBossSpec<never>,
       begin: (w, e, what, room) => beginSpider(w, e, e.challenge!.mem as SpiderMem, what as 'pylons', room),
@@ -296,7 +300,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
   },
   lodestoneGolem: {
     budget: 20000, light: 9000, theme: 'magnet', drawn: () => buildLodestoneGolem(),
-    plays: [['pull', 'red: run or slide out, then the slam'], ['slam', 'red: out of the ring'], ['fling', 'red: leave the rings']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['pull', 'red: run or slide out, then the slam'], ['slam', 'red: out of the ring'], ['fling', 'red: leave the rings'], ['mortar', 'red: run out of the disc'], ['flip', 'block it, or walk the wrong way']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: LODESTONE_GOLEM as unknown as MiniBossSpec<never>,
       begin: (w, e, what, room) => beginGolem(w, e, e.challenge!.mem as LodeMem, what as 'pull', room),
@@ -329,7 +333,7 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
   },
   pufferMatriarch: {
     budget: 20000, light: 9000, theme: 'tide', drawn: () => buildPufferMatriarch(),
-    plays: [['bounce', 'red: off its path'], ['mines', 'red: pop them or leave the rings'], ['jet', 'block it']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
+    plays: [['bounce', 'red: off its path'], ['mines', 'red: pop them or leave the rings'], ['jet', 'block it'], ['blowUp', 'red: out of the ring; she stays this big'], ['spikeRelease', 'block it, or behind a pillar']], moves: ['idle', 'walk', 'entrance', 'hit', 'stun', 'defeat'],
     mini: {
       spec: PUFFER_MATRIARCH as unknown as MiniBossSpec<never>, hover: HOVER,
       begin: (w, e, what, room) => beginPuffer(w, e, e.challenge!.mem as PufferMem, what as 'bounce', room),
@@ -339,7 +343,8 @@ export const FIGURES: Record<FigureId, FigureSpec> = {
         for (const r of spare) r.root.visible = false
         if (m.arc) m.arc.visible = false
         m.water?.clear()
-        Object.assign(mem as PufferMem, { spare, arc: m.arc, mark: m.mark, layer: m.layer, water: m.water, drawn: m.drawn })
+        m.volley?.clear()
+        Object.assign(mem as PufferMem, { spare, arc: m.arc, mark: m.mark, layer: m.layer, water: m.water, volley: m.volley, drawn: m.drawn })
       }
     }
   },

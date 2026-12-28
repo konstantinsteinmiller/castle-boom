@@ -2,18 +2,19 @@ import { Group, Object3D, Quaternion, Vector3 } from 'three'
 import { TELE_RED } from '../../fx/teleRing'
 import type { Enemy, World } from '../world'
 import type { Room } from '../../world/levelGen'
-import { PLAYER_R } from '../constants'
+import { PLAYER_R, chill } from '../constants'
 import { firstInReach, ANYWHERE } from '../reach'
 import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import { buildIcebreakerBrute, poseIcebreakerBrute, newBrutePose, BRUTE_STRIDE, ICEBREAKER_COLORS, ICEBREAKER_SCALE, type BrutePose } from '../../models/miniBoss/icebreakerBrute'
 import { stone, paint, staticProp, type Rig } from '../../models/kit'
 import { figureRig } from '../../models/figureRigs'
 import { toonVC, glowVC } from '../../models/toon'
-import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, inCone, teleRing, near, ease, angDiff, floorLayer, eyeAt, sprung, type PoseVel } from './kit'
-import { aimAt, hurry, warned } from '../foresight'
+import { faceTo, moveBody, distToPlayer, keepInRoom, inRoom, inCone, teleRing, near, ease, sweepAside, roomBox, runIn, angDiff, floorLayer, eyeAt, sprung, toPillar, type PoseVel } from './kit'
+import { aimAt, aimYaw, hurry, warned } from '../foresight'
 import { pushHud } from '../../state/hud'
 import { sceneQuality } from '../../engine/quality'
 import { snow } from '../../fx/frostWave'
+import { BlackIce } from '../../fx/blackIce'
 import { BruteIce, CRYSTAL_R, CRYSTAL_TOP, boulderOf } from '../../fx/bruteIce'
 import { PuffJet, type JetLook } from '../../fx/houndFire'
 import { FloorTell } from '../../fx/floorTell'
@@ -24,7 +25,7 @@ import { groundAt } from '../../world/nav'
  *
  * The Guardroid grown huge and iced over: a slow, heavy wall of a machine,
  * nothing like the Frost Master's quick android. It lumbers at Flux and
- * fights with the floor and its armour. Three moves, each with a big
+ * fights with the floor and its armour. Five moves, each with a big
  * wind-up, the frost glow flaring and the ring over it, the area drawn on
  * the floor before anything lands:
  *
@@ -44,13 +45,22 @@ import { groundAt } from '../../world/nav'
  *    core — the weak spot — is on its back: walk round it. A full charge
  *    breaks the shield like any guard (and stuns it): it falls into its slabs.
  *
+ *  - ICE BREATH (red: out of the cone; up close, #253). The Ice Golem's, below.
+ *  - BLACK ICE (from two thirds of its health; red, #253). It beats the floor
+ *    with both fists and the whole room freezes over: Flux's feet slide
+ *    (`World.icePlayer`), and now the slow one is quick. RINK_RUNS times it
+ *    gathers itself (RINK_AIM) on a red lane right through him to the far wall
+ *    and skates it, faster and faster, until it runs into that wall: there it
+ *    stands dazed (RINK_DAZE), its core turned to the room. The room's pillar
+ *    in its way, and it is stunned for longer, the ice gone.
+ *
  * All of it is the Frost Master's ice (`fx/bruteIce.ts`): the same cut spikes
  * and snow, shards and frost where it strikes; the boulder that flies is the
  * one it lifted.
  *
  * THE ICE GOLEM (`sim/iceGolem.ts`, an ordinary machine of the same stage) is
  * its wild cousin and fights with this very module (`BruteMem.wild`): the same
- * three moves, on whatever ledge it stands, and one more:
+ * moves bar the black ice, on whatever ledge it stands, and first of all:
  *
  *  - ICE BREATH (red: out of the cone). It throws its head back and draws the
  *    cold in (FROST_TELE) while a cone fills in on the floor, following him until
@@ -109,11 +119,23 @@ export const FROST_SLOW = 0.5
 const FROST_SLOW_T = 1.4
 /** The Steel Hound's jet (`fx/houndFire.ts`), of frost: paler, heavier, it sinks. */
 const FROST_JET: JetLook = { n: 130, life: 0.62, size: [0.2, 1.2], speed: 15, drag: 2.1, rise: -0.7, wide: [0.42, 0.14], hot: '#dcf7ff', cool: '#58b8f0', cover: 0.7, thick: 0.9 }
+/** The black ice: from this share of its health, its wind-up (s), how often it
+ *  skates (the second: under a third of its health), each time's wind-up (s),
+ *  the speed it starts with, its push and its top speed (m/s, m/s², m/s), what
+ *  it does to who stands there (of its damage), how long the wall dazes it, and the pillar (s). */
+export const RINK_AT = 0.67
+export const RINK_TELE = 1.35
+export const RINK_RUNS: readonly [number, number] = [3, 4]
+export const RINK_AIM = 0.85
+const RINK_V: readonly [number, number, number] = [5, 22, 14.5]
+const RINK_DMG = 1.25
+export const RINK_DAZE = 1.35
+export const RINK_STUN = 2.4
 /** What stands higher or lower than this off its floor is out of its reach (m). */
 const LEVEL = 1.7
 
-type Attack = 'slam' | 'boulder' | 'shield'
-export type WildAttack = Attack | 'breath'
+type Attack = 'slam' | 'boulder' | 'shield' | 'breath' | 'rink'
+export type WildAttack = Exclude<Attack, 'rink'>
 
 /** What makes a Brute an Ice Golem. */
 export interface Wild {
@@ -121,10 +143,6 @@ export interface Wild {
   size: number
   /** From half health it slams in a fan and hurries (a champion, an elite). */
   grim: boolean
-  jet: PuffJet | null
-  mark: FloorTell | null
-  /** Bites of this breath so far. */
-  ticks: number
 }
 
 /** `tall`, `wide`: of the tallest; `lx`, `lz`: the way it leans. */
@@ -135,7 +153,13 @@ export interface BruteMem {
   /** Its sprung pose channels' velocities (`kit.ts` `sprung`). */
   vel: PoseVel
   pose: BrutePose
-  attack: WildAttack | ''
+  attack: Attack | ''
+  /** Its breath: the frost as drawn, its cone on the floor, the bites of this one so far. */
+  frost: { jet: PuffJet | null; mark: FloorTell | null; ticks: number }
+  /** Its black ice: there, as drawn; what it is at on it, how often it has skated, the lane it is on. */
+  rink: { on: boolean; ice: BlackIce | null; at: 'beat' | 'aim' | 'skate' | 'daze'; n: number; ax: number; az: number; len: number; ran: number; post: boolean }
+  sinceRink: number
+  rinked: boolean
   lanes: Lane[]
   /** The spikes' front, run along every lane (m). */
   front: number
@@ -171,7 +195,8 @@ const makeIce = (e: Enemy, m: BruteMem): BruteIce | null => {
   m.layer = floorLayer(e, m.layer)
   const ice = new BruteIce(e.rig)
   m.layer.add(ice.root)
-  if (m.wild) m.layer.add((m.wild.jet ??= new PuffJet(FROST_JET, m.wild.size / 1.2, 17)).points)
+  m.layer.add((m.frost.jet ??= new PuffJet(FROST_JET, (m.wild?.size ?? ICEBREAKER_SCALE) / 1.2, 17)).points)
+  if (!m.wild) m.layer.add((m.rink.ice ??= new BlackIce()).mesh)
   return ice
 }
 
@@ -191,11 +216,13 @@ export const BRUTE_REACH: Record<Attack, number> = {
   // The spikes run out along the floor to SPIKE_RANGE.
   slam: SPIKE_RANGE + PLAYER_R,
   // The boulder is thrown onto his spot; the shield is a stance.
-  boulder: ANYWHERE, shield: ANYWHERE
+  boulder: ANYWHERE, shield: ANYWHERE,
+  // Its cone (his body counts in `inCone`); the ice is all over the room.
+  breath: FROST_RANGE + PLAYER_R, rink: ANYWHERE
 }
 
-/** …and the Ice Golem's: its cone (his body counts in `inCone`). */
-export const ICE_GOLEM_REACH: Record<WildAttack, number> = { ...BRUTE_REACH, breath: FROST_RANGE + PLAYER_R }
+/** …and the Ice Golem's. */
+export const ICE_GOLEM_REACH: Record<WildAttack, number> = BRUTE_REACH
 
 /** Flux is on its level: what runs over its floor can touch him. */
 const level = (w: World, e: Enemy, m: BruteMem): boolean => !m.wild || Math.abs((w.player.y ?? 0) - fy(e)) < LEVEL
@@ -228,13 +255,17 @@ const pickWild = (w: World, e: Enemy, m: BruteMem, d: number, room: Room): WildA
 
 const pick = (e: Enemy, m: BruteMem, d: number): Attack | null => {
   if (m.sinceShield >= (m.phase2 ? 2 : 3)) return 'shield'
+  // Hurt, it takes the floor from under him: at once, then every so often
+  if (e.hp < e.maxHp * RINK_AT && (!m.rinked || m.sinceRink >= 4)) return 'rink'
+  if (m.attack !== 'breath' && d < FROST_RANGE - 0.4 && Math.random() < 0.42) return 'breath'
   let a: Attack = Math.random() < (d > 6.5 ? 0.35 : 0.65) ? 'slam' : 'boulder'
   if (a === m.attack && e.step >= 1) a = a === 'slam' ? 'boulder' : 'slam'
   return firstInReach(BRUTE_REACH, d, a, a === 'slam' ? 'boulder' : 'slam')
 }
 
 /** Start a move (its AI; the boss lab picks one by name). */
-export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room: Room): void => {
+export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: Attack, room: Room): void => {
+  m.sinceRink = a === 'rink' ? 0 : m.sinceRink + 1
   e.step = a === m.attack ? e.step + 1 : 0
   m.attack = a
   e.attack = a
@@ -273,7 +304,7 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
     puffs(w, x, fy(e), z, 0.8, 8)
   } else if (a === 'breath') {
     e.teleDur = warned(w, e, FROST_TELE)
-    const q = m.wild!
+    const q = m.frost
     q.ticks = 0
     if (!q.mark) {
       // (On its root, which no size of its rig scales: the cone is metres)
@@ -282,12 +313,67 @@ export const beginBrute = (w: World, e: Enemy, m: BruteMem, a: WildAttack, room:
       e.root.add(q.mark.mesh)
     }
     w.sfx('trapHiss', e.x, e.z)
+  } else if (a === 'rink') {
+    e.teleDur = RINK_TELE
+    m.rinked = true
+    Object.assign(m.rink, { at: 'beat', n: 0 })
+    pushHud({ t: 'flash', color: ICEBREAKER_COLORS.frost, strength: 0.3 })
+    w.sfx('charge1', e.x, e.z)
   } else {
     e.teleDur = warned(w, e, SHIELD_TELE)
     m.pose.noShield = false
     m.sinceShield = 0
     w.sfx('trapHiss', e.x, e.z)
   }
+}
+
+/** The room freezes over from under its fists. */
+const freeze = (w: World, e: Enemy, m: BruteMem, room: Room): void => {
+  const y0 = fy(e)
+  const [x, z] = [e.x + Math.sin(e.yaw) * 1.4, e.z + Math.cos(e.yaw) * 1.4]
+  m.rink.on = true
+  m.rink.ice?.spread(x, y0, z, roomBox(room, 0.02))
+  m.ice?.burst(x, y0 + 0.2, z, 1.6, y0)
+  puffs(w, x, y0, z, 1.6, 18)
+  w.shocks.spawn(x, y0 + 0.06, z, 4.5, ICEBREAKER_COLORS.frost, 0.5)
+  w.shake(0.5)
+  w.sfx('stomp', e.x, e.z)
+  w.sfx('freeze', e.x, e.z)
+}
+
+/** The ice goes. */
+const thaw = (m: BruteMem): void => {
+  if (!m.rink.on) return
+  m.rink.on = false
+  m.rink.ice?.thaw()
+}
+
+/** How long it skates a lane of `len` m (s). */
+const skateTime = (len: number): number => {
+  const [v0, a, v1] = RINK_V
+  const t = (v1 - v0) / a
+  const s = v0 * t + (a * t * t) / 2
+  return len < s ? (Math.sqrt(v0 * v0 + 2 * a * len) - v0) / a : t + (len - s) / v1
+}
+
+/** Its next lane over the ice: right through him, to the wall behind him. */
+const rinkAim = (w: World, e: Enemy, m: BruteMem, room: Room): void => {
+  const q = m.rink
+  e.state = 'tele'
+  e.st = 0
+  e.hitPlayer = false
+  e.teleDur = warned(w, e, RINK_AIM)
+  e.teleRed = true
+  const d = distToPlayer(w, e)
+  const yaw = aimYaw(w, e, (e.teleDur + skateTime(d)) * 0.6)
+  Object.assign(q, { at: 'aim', ax: Math.sin(yaw), az: Math.cos(yaw), ran: 0 })
+  q.len = runIn(room, e.x, e.z, q.ax, q.az, 60, e.def.radius + 0.2)
+  // The pillar in its way ends it there (one it only brushes does not)
+  q.post = toPillar(w.map, e.x, e.z, q.ax, q.az, e.def.radius * 0.75).t < q.len
+  if (q.post) q.len = toPillar(w.map, e.x, e.z, q.ax, q.az, e.def.radius).t
+  const hold = skateTime(q.len)
+  w.markers.lane(e.x + q.ax * 0.6, e.z + q.az * 0.6, e.x + q.ax * (q.len + 1), e.z + q.az * (q.len + 1), 1.2, e.teleDur + hold, e, TELE_RED, { hold })
+  w.sfx('alert', e.x, e.z)
 }
 
 const dropShield = (m: BruteMem): void => {
@@ -335,6 +421,12 @@ const breakShield = (w: World, e: Enemy, m: BruteMem): void => {
 /** The spikes up and the boulder in flight: they outlive the attack. */
 const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
   const y0 = fy(e)
+  if (m.rink.on && e.state !== 'dead') {
+    w.icePlayer?.(0.12)
+    // Frost off his feet as he slides
+    const v = Math.hypot(w.player.vx ?? 0, w.player.vz ?? 0)
+    if (v > 2 && Math.random() < dt * 14) w.fx.emit({ x: w.player.x, y: y0 + 0.1, z: w.player.z, vy: 0.6, color: '#e8f8ff', size: 0.3, sizeEnd: 0.7, life: 0.4, drag: 2 })
+  }
   if (m.ice) {
     m.ice.eyeX = w.player.x
     m.ice.eyeZ = w.player.z
@@ -397,7 +489,9 @@ const tickHazards = (w: World, e: Enemy, m: BruteMem, dt: number): void => {
 const stride = (e: Enemy, m: BruteMem, dt: number): void => {
   const moved = Math.hypot(e.x - e.px, e.z - e.pz)
   const sp = dt > 0 ? moved / dt : 0
-  m.pose.walk = ease(m.pose.walk, Math.min(1, sp / 1.8), 8, dt)
+  const glides = m.attack === 'rink' && m.rink.at === 'skate'
+  m.pose.walk = ease(m.pose.walk, glides ? 0 : Math.min(1, sp / 1.8), 8, dt)
+  if (glides) return
   // (A smaller one takes more steps for the same way)
   m.pose.phase += moved * BRUTE_STRIDE * (m.wild ? ICEBREAKER_SCALE / m.wild.size : 1)
 }
@@ -419,7 +513,8 @@ const drawFrost = (e: Enemy, m: BruteMem, jet: PuffJet, dt: number): void => {
 
 export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
   init: () => ({
-    ice: null, drawn: -1, wild: null,
+    ice: null, drawn: -1, wild: null, frost: { jet: null, mark: null, ticks: 0 },
+    rink: { on: false, ice: null, at: 'beat', n: 0, ax: 0, az: 1, len: 0, ran: 0, post: false }, sinceRink: 0, rinked: false,
     pose: newBrutePose(), vel: {}, attack: '', lanes: [], front: 0, spikes: [], bx: 0, bz: 0, bt: -1, marked: false, rock: null,
     shieldUp: false, sinceShield: 1, phase2: false, landed: false, layer: null
   }),
@@ -475,6 +570,8 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
     let shield = 0
     let inhale = 0
     let breath = 0
+    let skate = 0
+    let daze = 0
     let heat = 1
     switch (e.state) {
       case 'engage': {
@@ -515,7 +612,17 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           breath = down ? 1 : 0
           // Its aim follows him until the lock, then holds.
           if (e.teleDur - e.st > FROST_LOCK) faceTo(e, w.player.x, w.player.z, k < 0.4 ? 4 : 2.2, dt)
-          m.wild!.mark!.set(k, w.time)
+          m.frost.mark!.set(k, w.time)
+        } else if (m.attack === 'rink') {
+          if (m.rink.at === 'aim') {
+            // It leans into its lane, a foot scraping the ice behind it
+            skate = 0.55 * Math.min(1, k * 2)
+            faceTo(e, e.x + m.rink.ax, e.z + m.rink.az, 9, dt)
+            if (Math.random() < dt * 30) snow(w.fx, e.x - Math.sin(e.yaw), fy(e) + 0.15, e.z - Math.cos(e.yaw), -Math.sin(e.yaw) * 4, -Math.cos(e.yaw) * 4, Math.random() < 0.4)
+          } else {
+            raise = Math.min(1, k * 1.7)
+            faceTo(e, w.player.x, w.player.z, 2, dt)
+          }
         } else {
           shield = Math.min(1, k * 1.5)
           faceTo(e, w.player.x, w.player.z, 3, dt)
@@ -555,6 +662,12 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           } else if (m.attack === 'breath') {
             w.sfx('flameJet', e.x, e.z)
             w.sfx('freeze', e.x, e.z)
+          } else if (m.attack === 'rink') {
+            if (m.rink.at === 'beat') freeze(w, e, m, room)
+            else {
+              m.rink.at = 'skate'
+              w.sfx('dash', e.x, e.z)
+            }
           } else {
             m.shieldUp = true
             w.sfx('freeze', e.x, e.z)
@@ -593,7 +706,7 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
           heat = 1.6
           if (e.st >= 0.5) { e.state = 'recover'; e.st = 0 }
         } else if (m.attack === 'breath') {
-          const q = m.wild!
+          const q = m.frost
           breath = 1
           heat = 2.2
           q.mark!.set(1, w.time, 0.8)
@@ -606,6 +719,49 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
             }
           }
           if (e.st >= FROST_T) { e.state = 'recover'; e.st = 0 }
+        } else if (m.attack === 'rink' && m.rink.at === 'beat') {
+          slam = 1
+          heat = 2.2
+          if (e.st > 0.75) rinkAim(w, e, m, room)
+        } else if (m.attack === 'rink') {
+          const q = m.rink
+          skate = 1
+          heat = 2
+          const v = Math.min(RINK_V[2], RINK_V[0] + RINK_V[1] * e.st)
+          const step = Math.min(v * dt, q.len - q.ran)
+          q.ran += step * chill(e)
+          const frac = moveBody(w, e, q.ax * step, q.az * step)
+          // Its skates throw the ice up on both sides
+          for (const s of [-1, 1]) {
+            if (Math.random() < 0.6) snow(w.fx, e.x + q.az * s * 0.7, fy(e) + 0.15, e.z - q.ax * s * 0.7, q.az * s * 3 - q.ax * 3, -q.ax * s * 3 - q.az * 3, Math.random() < 0.35)
+          }
+          if (!e.hitPlayer && distToPlayer(w, e) < e.def.radius + PLAYER_R + 0.25) {
+            e.hitPlayer = true
+            // (A perfect block stops it cold, and stuns it: `clear` ends the ice)
+            if (w.hitPlayer(e, Math.round(e.dmg * RINK_DMG), { blockable: false, parryable: true, fromX: e.x, fromZ: e.z, kind: 'melee' }) === 'parry') break
+          }
+          if (e.hitPlayer) sweepAside(w, e, q.ax, q.az)
+          const done = q.ran >= q.len - 1e-3
+          const post = (done && q.post) || (frac < 0.35 && step > v * dt * 0.9 && e.st > 0.08)
+          if (post || done) {
+            const [x, z] = [e.x + q.ax * 1.2, e.z + q.az * 1.2]
+            m.ice?.burst(x, fy(e) + 1.2, z, 1.5, fy(e))
+            puffs(w, x, fy(e) + 0.4, z, 1, 14)
+            w.shake(post ? 0.55 : 0.4)
+            w.sfx('bonk', e.x, e.z)
+            w.sfx('stomp', e.x, e.z)
+            pushHud({ t: 'text', x: e.x, y: fy(e) + e.rig.height + 0.3, z: e.z, key: 'combat.dizzy', color: '#ffe07a' })
+            q.n++
+            e.st = 0
+            if (post) {
+              thaw(m)
+              e.state = 'stun'
+              e.stunT = RINK_STUN
+            } else {
+              q.at = 'daze'
+              e.state = 'recover'
+            }
+          }
         } else {
           shield = 1
           heat = 1.5
@@ -622,6 +778,18 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
         break
       }
       case 'recover': {
+        if (m.attack === 'rink') {
+          // Its face to the wall, its back to the room
+          daze = e.st < RINK_DAZE - 0.25 ? 1 : 0
+          heat = 0.8
+          const over = m.rink.n >= RINK_RUNS[e.hp < e.maxHp / 3 ? 1 : 0]
+          if (over && e.st > RINK_DAZE * 0.6) thaw(m)
+          if (e.st < RINK_DAZE) break
+          if (!over) {
+            rinkAim(w, e, m, room)
+            break
+          }
+        }
         // Heavy and slow to come round: its opening.
         faceTo(e, w.player.x, w.player.z, 1.6, dt)
         slam = m.attack === 'slam' ? Math.max(0, 1 - e.st * 2) : 0
@@ -634,11 +802,13 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
         break
       }
     }
-    if (m.wild?.mark && !(m.attack === 'breath' && (e.state === 'tele' || e.state === 'act'))) m.wild.mark.mesh.visible = false
+    if (m.frost.mark && !(m.attack === 'breath' && (e.state === 'tele' || e.state === 'act'))) m.frost.mark.mesh.visible = false
     keepInRoom(e, room)
     stride(e, m, dt)
     p.inhale = sprung(p.inhale, m.vel, 'inhale', inhale, 10, dt)
     p.breath = sprung(p.breath, m.vel, 'breath', breath, 12, dt)
+    p.skate = sprung(p.skate, m.vel, 'skate', skate, 11, dt)
+    p.daze = ease(p.daze, daze, 8, dt)
     p.raise = sprung(p.raise, m.vel, 'raise', raise, 10, dt)
     p.slam = sprung(p.slam, m.vel, 'slam', slam, 18, dt)
     p.lift = sprung(p.lift, m.vel, 'lift', lift, 10, dt)
@@ -651,6 +821,9 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
     const p = m.pose
     tickHazards(w, e, m, dt)
     breakShield(w, e, m)
+    thaw(m)
+    p.skate = ease(p.skate, 0, 8, dt)
+    p.daze = ease(p.daze, 0, 8, dt)
     p.dying = Math.min(1, e.deathT / 1.1)
     p.raise = sprung(p.raise, m.vel, 'raise', 0, 8, dt)
     p.slam = sprung(p.slam, m.vel, 'slam', 0, 8, dt)
@@ -672,10 +845,12 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
     const dt = m.drawn < 0 ? 0 : Math.max(0, Math.min(0.1, time - m.drawn))
     m.drawn = time
     // Whatever it was at is over: its arms sink while it reels
-    if (e.state === 'stun') for (const k of ['raise', 'slam', 'lift', 'hurl', 'shield', 'walk', 'inhale', 'breath'] as const) p[k] = ease(p[k], 0, 7, dt)
+    p.daze = e.state === 'stun' ? ease(p.daze, e.stunT > 0.3 ? 1 : 0, 7, dt) : p.daze
+    if (e.state === 'stun') for (const k of ['raise', 'slam', 'lift', 'hurl', 'shield', 'walk', 'inhale', 'breath', 'skate'] as const) p[k] = ease(p[k], 0, 7, dt)
     p.time = time
     poseIcebreakerBrute(e.rig, p)
-    if (m.wild?.jet) drawFrost(e, m, m.wild.jet, dt)
+    if (m.frost.jet) drawFrost(e, m, m.frost.jet, dt)
+    m.rink.ice?.update(dt)
     if (!m.ice) return
     m.ice.begin()
     for (const s of m.spikes) if (s.obj.visible) m.ice.put(s.obj)
@@ -688,7 +863,8 @@ export const ICEBREAKER_AI: MiniBossBehaviour<BruteMem> = {
   },
 
   clear(w, e, m) {
-    if (m.wild?.mark) m.wild.mark.mesh.visible = false
+    if (m.frost.mark) m.frost.mark.mesh.visible = false
+    thaw(m)
     // A stun drops the shield (a full charge broke it), and what it was lifting.
     breakShield(w, e, m)
     if (m.ice && m.attack === 'boulder' && !m.pose.noRock && m.pose.lift > 0.3) {

@@ -1,10 +1,10 @@
 // ─── Outline watchdog (weak devices) ────────────────────────────────────────
 //
-// Weak devices still under 15 fps once Flux has landed get, in order: the
-// pixel ratio capped at 2 (re-measured), then no outlines.
+// Weak devices under 30 fps once Flux has landed get the steps of
+// `paceWatch.ts`, each measured again; still under 15, no outlines.
 //
 // The cartoon outlines draw every outlined part a second time. On a weak
-// device that, after the 2x pixel cap, the lighter shapes and the bare levels,
+// device that, after those steps, the lighter shapes and the bare levels,
 // still runs under 15 fps once Flux has landed, they are switched off for the
 // rest of the session (user decision 2026-12-04). Decided once, from the
 // median frame over the first ~3 s of play, so it never flickers on and off.
@@ -16,13 +16,16 @@
 
 import { deviceClass } from '@/use/deviceProfile'
 import { setLevelInkVisible, setOutlinesVisible } from '../models/toon'
-import { capPixelRatio } from './renderer'
+import { touchFirst } from './input'
+import { paceStep } from './paceWatch'
 import { noteTrimStart } from './trimWatch'
 
 export const OUTLINE_MIN_FPS = 15
 /** The walls' ink stays above this median frame rate. */
 export const LEVEL_INK_MIN_FPS = 20
 const SAMPLE_MS = 3000
+/** After a step, the frames of the change itself are not counted. */
+const SETTLE_MS = 400
 
 const forced = ((): 'off' | 'on' | null => {
   try {
@@ -32,7 +35,7 @@ const forced = ((): 'off' | 'on' | null => {
 })()
 
 let armed = false
-let ratioStepDone = false
+let settle = 0
 let decided = forced !== null
 const samples: number[] = []
 let sampled = 0
@@ -59,19 +62,21 @@ export const levelInkFits = (intervals: readonly number[]): boolean => medianFps
 /** Every frame, with its interval (ms). Costs one branch until armed. */
 export const sampleOutlineFrame = (ms: number): void => {
   if (!armed) return
+  if (settle > 0) { settle -= Math.max(0, ms); return }
   if (ms > 0 && ms < 2000) { samples.push(ms); sampled += ms }
   if (sampled < SAMPLE_MS) return
   armed = false
   setLevelInkVisible(levelInkFits(samples))
   noteTrimStart(medianFps(samples))
-  if (!outlinesTooSlow(samples)) { decided = true; return }
-  // First step: cap the pixel ratio at 2 and measure again. Only if that
-  // changed nothing, or did not lift it over 15 fps, drop the outlines.
-  if (!ratioStepDone) {
-    ratioStepDone = true
-    if (capPixelRatio()) { armed = true; samples.length = 0; sampled = 0; return }
+  if (paceStep(medianFps(samples), touchFirst())) {
+    armed = true
+    settle = SETTLE_MS
+    samples.length = 0
+    sampled = 0
+    return
   }
   decided = true
+  if (!outlinesTooSlow(samples)) return
   dropped = true
   setOutlinesVisible(false)
 }
@@ -81,4 +86,4 @@ let dropped = false
 export const outlinesDroppedByWatch = (): boolean => dropped
 
 /** Test seam. */
-export const __resetOutlineWatch = (): void => { dropped = false; armed = false; ratioStepDone = false; decided = forced !== null; samples.length = 0; sampled = 0 }
+export const __resetOutlineWatch = (): void => { dropped = false; armed = false; settle = 0; decided = forced !== null; samples.length = 0; sampled = 0 }

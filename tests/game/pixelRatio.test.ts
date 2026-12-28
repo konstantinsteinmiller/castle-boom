@@ -1,25 +1,15 @@
-// The canvas's pixel ratio: native, unless a weak device was measured under
-// 15 fps (user decision 2026-12-05), then capped at 2. Never below 1.
+// The canvas's pixel ratio: the display's own, on every device and at every
+// frame rate. (A slow phone's picture gets smaller, not softer: `paceWatch`.)
 
 import { describe, expect, it } from 'vitest'
 import { pixelRatioFor } from '@/game/engine/renderer'
 
 describe('the pixel ratio', () => {
-  it('is never below the device ratio when not capped', () => {
-    for (const d of [1, 1.25, 1.5, 1.6, 1.75, 2, 2.625, 3, 3.5, 4]) expect(pixelRatioFor(d, false)).toBeGreaterThanOrEqual(d)
-  })
-  it('a capped device draws at most 2x, and never below its own ratio up to 2', () => {
-    expect(pixelRatioFor(3, true)).toBe(2)
-    expect(pixelRatioFor(2.625, true)).toBe(2)
-    expect(pixelRatioFor(2.5, true)).toBe(2.5)
-    expect(pixelRatioFor(2, true)).toBe(2)
-    expect(pixelRatioFor(1.5, true)).toBe(1.5)
-  })
-  it('a 3x phone draws at 3 when not capped', () => {
-    expect(pixelRatioFor(3, false)).toBe(3)
+  it('is the display\'s own', () => {
+    for (const d of [1, 1.25, 1.5, 1.6, 1.75, 2, 2.625, 3, 3.5, 4]) expect(pixelRatioFor(d)).toBe(d)
   })
   it('never below 1', () => {
-    expect(pixelRatioFor(0.5, false)).toBe(1)
-    expect(pixelRatioFor(0, true)).toBe(1)
+    expect(pixelRatioFor(0.5)).toBe(1)
+    expect(pixelRatioFor(0)).toBe(1)
   })
 })

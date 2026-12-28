@@ -1,6 +1,6 @@
 import { findPath, smoothPath, hasLineOfSight } from '../world/nav'
 import { chargeInfo } from '../sim/stats'
-import { EYE_H, PITCH_MAX, PITCH_MIN } from '../sim/constants'
+import { EYE_H, PITCH_MAX_HALL, PITCH_MIN } from '../sim/constants'
 import type { Enemy } from '../sim/world'
 import type { BotMission } from './view'
 
@@ -81,7 +81,7 @@ export class Ctx {
     if (Math.hypot(dx, dz) > 0.05) p.yaw = Math.atan2(-dx, -dz)
     if (y !== undefined) {
       const eye = p.y + EYE_H
-      p.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, Math.atan2(y - eye, Math.max(0.3, Math.hypot(dx, dz)))))
+      p.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX_HALL, Math.atan2(y - eye, Math.max(0.3, Math.hypot(dx, dz)))))
     }
     this.syncEye()
   }

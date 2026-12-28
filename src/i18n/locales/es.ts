@@ -43,6 +43,7 @@ export default {
     'parry': '¡PARADA!',
     'guardBreak': '¡GUARDIA ROTA!',
     'guardCracked': '¡Guardia quebrada!',
+    'flipped': '¡Movimiento invertido!',
     'xp': '+{n} XP',
     'lastStand': '¡Último aliento! Sistemas reiniciados.',
     'weak': '¡DEBILIDAD!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Acechador Glitch',
     'sawGyro': 'Giro Sierra',
     'sentinelPrototype': 'Prototipo Centinela',
+    'mirrorShade': 'Tu propia Sombra',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': '¡Escudo de hielo! Dispara al núcleo helado de su espalda o rompe el escudo con una carga completa.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'A medio construir. Eso es cosa tuya.',
+      'mirror': '¡Esa Sombra aprendió a luchar de ti! ¡Hazlo mejor que de costumbre!',
     },
     'warn': {
       'boss': 'Maestro del Núcleo adelante.',
@@ -899,7 +902,7 @@ export default {
       'slide': '¡Desliza justo antes de que el anillo rojo te alcance!',
       'block': 'Mantén bloqueo cuando dispare. ¡Justo al impactar es perfecto!',
       'blockMiss': '¡Escudo arriba! ¡Bloquea justo al impacto y devuélvelo!',
-      'chargeMiss': '¡Prueba un disparo cargado manteniendo pulsado el botón del cañón!',
+      'chargeMiss': '¡Mantén pulsado tu botón de ataque para un ataque más fuerte!',
       'charge': '¡Mantén disparo hasta que el cañón brille, y suelta!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': '¡Demasiado hondo! ¡Sal del agua!',
         'valve': '¡Esclusa inundada! Dispara a la válvula para vaciarla.',
         'rise': '¡Sube la marea! ¡Arriba por los escalones!',
+        'piranha': '¡Pirañas! Dispárales cuando suban a la superficie.',
+        'gun': 'El cañón no dispara bajo el agua. ¡Sácalo primero!',
       },
       'drill': {
         'drop': '¡Caen rocas! Sal de las sombras.',
@@ -953,7 +958,9 @@ export default {
         'rail': '¡Raíl magnético! Las flechas marcan la atracción. Resiste o déjate llevar.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': '¿Las cintas van en tu contra? ¡Dispara a la lámpara grande y todas cambian de sentido!',
+        'riders': '¡Dispara a un interruptor azul! La salida se abre un momento. ¡Corre a favor de la cinta!',
         'bridge': 'Puente bloqueado. ¡Acaba con las dos máquinas!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Demasiado ancho para cruzar andando. Deslízate por el borde: el impulso te lleva.',
         'wind': 'Espera a que pase la ráfaga y avanza. O escóndete tras un pilar.',
+        'gun': 'Veinte disparos y luego recarga. ¡Quédate a cubierto y corre cuando las luces se pongan verdes!',
       },
       'vex': {
         'roof': '¡Rayos! ¡Muévete cuando se encienda el anillo!',

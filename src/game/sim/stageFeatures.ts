@@ -25,6 +25,10 @@ import { MasterCameo } from './stages/masterCameo'
 import type { CameoBody } from './cameoDuel'
 import { VexDrop } from './stages/vexDrop'
 import { SlideIceFeature } from './stages/slideIce'
+import { BeltFeature } from './stages/belts'
+import { WallBeltFeature } from './stages/wallBelts'
+import { OreTrailFeature } from './stages/oreTrail'
+import { GatlingFeature } from './stages/gatling'
 
 /**
  * ─── Stage features: the platform stages' mechanics, one file each ───────────
@@ -81,6 +85,15 @@ export interface StageFeature {
   /** A player shot's step, from (px, py, pz) to (x, y, z), before the walls
    *  stop it: true when the feature caught it (the shot ends there). */
   shot?(s: Shot): boolean
+  /** Something of this feature to shoot at, near the view (vx, vy, vz) from
+   *  the eye (x, y, z): within `cone` (rad) of it the shot goes there, as at a
+   *  machine (a touch player's thumb never lands dead on it). */
+  aimAt?(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null
+  /** The same for something a stage is about: under the crosshair it comes
+   *  before a machine beside it, and the camera is not drawn off it to one. */
+  aimFirst?(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null
+  /** Flux is on the belt hall's deck: its wall hides the machines over the belts. */
+  readonly partedOff?: boolean
   /** A Core Master on show here, for Flux's shots (`sim/cameoDuel.ts`). */
   readonly cameo?: CameoBody | null
   save?(): unknown
@@ -183,6 +196,17 @@ export const buildStageFeatures = (host: ClimbHost, t: Terrain, run: StageRun): 
   // ── cryo (Glacier Run): the slide puzzle (#245), last ──
   if (t.slide) out.push(new SlideIceFeature(host, t))
 
+  // ── the Wake-Up Call's belt hall (#255), after every older slot ──
+  if (t.belts?.length) out.push(new BeltFeature(host, t))
+
+  // ── its conveyors along the walls (#259), after that ──
+  if (t.wallBelts?.length) out.push(new WallBeltFeature(host, t))
+
+  // ── blaze (Meltdown Descent): the hanging ore trail and the forge (#254), last ──
+  if (t.trail?.length) out.push(new OreTrailFeature(host, t))
+
+  // ── gale (Sky Docks): the gun gallery (#256), last ──
+  if (t.guns?.length) out.push(new GatlingFeature(host, t))
 
   return out
 }

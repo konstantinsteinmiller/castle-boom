@@ -6,6 +6,7 @@ import { Crimson, ENTER_T, type AllyHit, type CrimsonArm } from './crimson'
 import { terrainBetween } from './leap'
 import { startMiniBoss } from './miniBosses'
 import type { RoomCrane } from './roomCrane'
+import type { HoundMem } from './miniBoss/steelHound'
 
 /**
  * ─── The Crimson's three fights (#236, #237, #238) ──────────────────────────
@@ -13,7 +14,9 @@ import type { RoomCrane } from './roomCrane'
  *  - SHOW (the Wake-Up Call's second room): his duel with a Steel Hound is on
  *    when Flux looks in, and he wins it about SHOW_KILL seconds after Flux
  *    comes in, with the lasso and his biggest shot, sooner with Flux's help
- *    (a third of the work and more); he may as well watch; the hound hunts whoever it has a grudge against.
+ *    (a third of the work and more); he may as well watch. Three times it spits a
+ *    fireball at him and he shows what a shield is for: a perfect block, and it
+ *    flies back (SHOW_BLOCKS). The hound hunts whoever it has a grudge against.
  *  - MIRROR (the Steel Hound's challenge room): he drops in as it burst out
  *    of the floor and gives back what Flux deals, hit for hit, with the same
  *    kind of blow: a charge for a charge, fire for a weapon. Flux idle, he
@@ -35,7 +38,7 @@ export interface CrimsonHost extends World {
 }
 
 /** The duel is over this long after Flux comes in (s), about, if he only looks on. */
-export const SHOW_KILL = 19
+export const SHOW_KILL = 22
 /** So long the last lasso holds the hound (s): his biggest shot loads and lands in it. */
 const SHOW_BOUND = 2.9
 /** What he takes off the hound a second, as a share of its health. (Owner, 2026-12-27:
@@ -45,6 +48,14 @@ export const SHOW_RATE = 0.055
 export const SHOW_LAST = 0.2
 /** …of which he leaves it this much until that shot is there. */
 const SHOW_KEEP = 0.06
+/** When he waits for its fireballs (s after Flux came in): three perfect blocks to look at. */
+export const SHOW_BLOCKS: readonly number[] = [1.8, 7, 12]
+/** His last shots not before this (s after Flux came in); from then on he owes the hound all that is left. */
+const SHOW_END = 18
+/** This close to the next block it starts nothing else (s): a howl or a breath would put it off. */
+const BLOCK_CLEAR = 1.8
+/** So long he waits for one (s); then the duel goes on, and it tries again a little later. */
+const BLOCK_WAIT = 5
 /** Flux this close to its room and the duel is on (m). */
 const SHOW_NEAR = 13
 /** What he gives back of Flux's damage. */
@@ -80,7 +91,7 @@ export class CrimsonRun {
   get over(): boolean { return this.done }
   get room(): number { return this.r.id }
   private readonly r: Room
-  private readonly door: { x: number; y: number; z: number }
+  private readonly door: { x: number; y: number; z: number; ix: number; iz: number }
   /** Where the hound was last in sight of the doorway. */
   private lit: { x: number; z: number; y: number } | null = null
 
@@ -96,7 +107,7 @@ export class CrimsonRun {
       cranes: () => w.roomCranes ?? [],
       ...(kind === 'show' ? {
         // Never out of the sight of whoever stands in the doorway
-        seen: (x: number, y: number, z: number) => this.inSight(x, y, z)
+        seen: (x: number, y: number, z: number) => this.inSight(x, y, z) && this.inSight(x, y, z, 2)
       } : {}),
       // Not in a doorway's mouth
       avoid: (x, z) => w.map.doors.some(d => Math.hypot(cellCenter(d.i) - x, cellCenter(d.j) - z) < CELL * 1.6)
@@ -105,10 +116,23 @@ export class CrimsonRun {
     if (foes.every(e => e.state === 'dead')) this.done = true
   }
 
-  /** Whoever stands in the doorway sees one who stands here. */
-  private inSight(x: number, y: number, z: number): boolean {
-    const d = this.door
-    return hasLineOfSight(this.w.nav, d.x, d.z, x, z) && !terrainBetween(this.w, d.x, d.y + 0.7, d.z, x, y + 0.7, z)
+  /** Whoever stands in the doorway (`back` m further out in it) sees one who stands here. */
+  private inSight(x: number, y: number, z: number, back = 0): boolean {
+    const { door: d, w } = this
+    const ox = d.x - d.ix * back
+    const oz = d.z - d.iz * back
+    if (terrainBetween(w, ox, d.y + 0.7, oz, x, y + 0.7, z)) return false
+    if (!back) return hasLineOfSight(w.nav, ox, oz, x, z)
+    // From in the doorway: out through its mouth, then through the room. (In the
+    // doorway itself he counts as behind the round wall: from there nothing was
+    // in sight, and he fought the whole duel from one spot, 2026-12-28)
+    const ahead = (x - ox) * d.ix + (z - oz) * d.iz
+    if (ahead <= back) return true
+    const k = back / ahead
+    const mx = ox + (x - ox) * k
+    const mz = oz + (z - oz) * k
+    if (Math.abs((mx - ox) * d.iz) + Math.abs((mz - oz) * d.ix) > CELL * 0.45) return false
+    return hasLineOfSight(w.nav, mx, mz, x, z)
   }
 
   /** The hound neither stalks nor stands behind a pillar or a platform. */
@@ -123,7 +147,7 @@ export class CrimsonRun {
   }
 
   /** The way in: just inside the room's first door. */
-  private doorIn(): { x: number; y: number; z: number } {
+  private doorIn(): { x: number; y: number; z: number; ix: number; iz: number } {
     const m = this.w.map
     const d = m.doors.find(q => q.to === this.r.id) ?? m.doors[0]!
     const cx = (this.r.x0 + this.r.w / 2) * CELL
@@ -134,7 +158,7 @@ export class CrimsonRun {
     const dj = d.axis === 'z' ? Math.sign(cz - z) : 0
     const px = x + di * CELL * 0.9
     const pz = z + dj * CELL * 0.9
-    return { x: px, y: Math.max(0, groundAt(m, x, z)), z: pz }
+    return { x: px, y: Math.max(0, groundAt(m, x, z)), z: pz, ix: di, iz: dj }
   }
 
   private pay(e: Enemy, n: number, o: AllyHit): void {
@@ -177,6 +201,7 @@ export class CrimsonRun {
   }
 
   update(dt: number, playing: boolean): void {
+    this.stepDt = dt
     const he = this.he
     if (!this.done) {
       if (this.kind === 'show') this.show(dt)
@@ -195,6 +220,40 @@ export class CrimsonRun {
   // ─── The duel in the tutorial ───────────────────────────────────────────────
 
   private started = false
+  /** Waiting for a fireball so long (s; −1: not now), and not before this again. */
+  private blockT = -1
+  private nextBlock = SHOW_BLOCKS[0]!
+
+  /** Three times: he stands there, it spits, he blocks. */
+  private lesson(e: Enemy, dt: number): boolean {
+    const he = this.he
+    const m = e.challenge?.mem as HoundMem | undefined
+    if (!m || he.parries >= SHOW_BLOCKS.length) { he.brace = false; return false }
+    if (this.blockT < 0) {
+      if (this.t > this.nextBlock - BLOCK_CLEAR && e.state === 'engage') e.cd = Math.max(e.cd, 0.3)
+      if (this.t < this.nextBlock || he.arm || e.leap) return false
+      this.blockT = 0
+      this.seen = he.parries
+    }
+    this.blockT += dt
+    he.brace = true
+    if (he.parries > this.seen || this.blockT > BLOCK_WAIT) {
+      this.nextBlock = he.parries > this.seen ? Math.max(this.t + 2.5, SHOW_BLOCKS[he.parries] ?? Infinity) : this.t + 1
+      this.blockT = -1
+      he.brace = false
+      return false
+    }
+    // Its next one is that, and for him: it begins no other meanwhile
+    if (e.state === 'engage') e.cd = Math.max(e.cd, 0.5)
+    // (One ball at a time, and from near enough that he need not wait for it)
+    if (e.state === 'engage' && he.mode === 'stand' && !he.ballComing() && Math.hypot(e.x - he.x, e.z - he.z) < 12) {
+      m.want = 'fireball'
+      e.prey = he
+    }
+    return true
+  }
+
+  private seen = 0
 
   private show(dt: number): void {
     const e = this.foes[0]!
@@ -206,6 +265,8 @@ export class CrimsonRun {
       if (Math.hypot(dx, dz) > SHOW_NEAR) return
       this.started = true
       startMiniBoss(e)
+      const m = e.challenge?.mem as HoundMem | undefined
+      if (m) m.scripted = true
       e.state = 'engage'
       e.st = 0
       e.cd = 0.6
@@ -223,15 +284,19 @@ export class CrimsonRun {
     // Whoever it has a grudge against: him, mostly; Flux if he shot it, or came too close
     if (hurt > 0) this.idle = 0
     else this.idle += dt
-    this.turnOn(e, () => (this.idle < 3 || Math.hypot(p.x - e.x, p.z - e.z) < 5 ? 0.45 : 0.85), 1.4)
+    if (this.blockT < 0) this.turnOn(e, () => (this.idle < 3 || Math.hypot(p.x - e.x, p.z - e.z) < 5 ? 0.45 : 0.85), 1.4)
     if (this.t < 0) return
     this.t += dt
     // He keeps at it until it is down: no clock ends the duel, only what is left of the hound
-    const due = Math.max(0, e.maxHp * SHOW_RATE * this.t - this.paid)
+    this.lesson(e, dt)
+    // (Not to its end before all three are shown)
+    const left = SHOW_BLOCKS.length - he.parries
+    const spare = left > 0 || this.t < SHOW_END ? Math.max(0, e.hp - e.maxHp * (SHOW_LAST + 0.02)) : Infinity
+    const due = Math.min(spare, this.t > SHOW_END ? e.hp : Math.max(0, e.maxHp * SHOW_RATE * this.t - this.paid))
     if (he.finish || e.hp <= e.maxHp * SHOW_LAST) {
       he.finish = true
       // The lasso, then his biggest shot: that one ends it
-      he.owed = he.giga ? Math.min(e.hp, e.maxHp * SHOW_LAST) : Math.min(due, Math.max(0, e.hp - e.maxHp * SHOW_KEEP))
+      he.owed = he.giga ? Math.min(e.hp, e.maxHp * SHOW_LAST) : Math.min(due, e.maxHp * SHOW_LAST, Math.max(0, e.hp - e.maxHp * SHOW_KEEP))
       // Bound by the last lasso: it reels where it stands until that shot is there
       if (he.bound && e.hp > 0 && e.state !== 'dead' && e.state !== 'stun' && !e.leap) {
         e.state = 'stun'
@@ -239,16 +304,18 @@ export class CrimsonRun {
         e.stunT = SHOW_BOUND
         e.stunAge = 0
       }
-    } else he.owed = due
+    } else he.owed = Math.min(due, e.maxHp * SHOW_LAST)
   }
 
   /** Each attack anew: is it for him or for Flux? `him`: the chance of it.
    *  Flux gone up onto a platform for `up` s: Flux, whatever the dice say. */
   private aloft = 0
+  /** This step's length (60 or 30 a second, `engine/paceWatch.ts`). */
+  private stepDt = 1 / 60
   private turnOn(e: Enemy, him: () => number, up = 0): void {
     const p = this.w.player
     const high = (p.y ?? 0) > (e.floor ?? 0) + 0.8 && this.inside()
-    this.aloft = high ? this.aloft + 1 / 60 : 0
+    this.aloft = high ? this.aloft + this.stepDt : 0
     const busy = e.state === 'tele' || e.state === 'act'
     if (!busy && (this.wasTele || !this.inside() !== !!e.lone)) e.prey = !this.inside() || this.rng() < him() ? this.he : null
     if (e.state !== 'act' && this.inside() && this.aloft > up && this.kind === 'mirror') e.prey = null

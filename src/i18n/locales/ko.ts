@@ -43,6 +43,7 @@ export default {
     'parry': '패링!',
     'guardBreak': '가드 브레이크!',
     'guardCracked': '가드가 깨졌다!',
+    'flipped': '이동이 뒤집혔다!',
     'xp': '+{n} 경험치',
     'lastStand': '불굴! 시스템 재가동.',
     'weak': '약점!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': '글리치 스토커',
     'sawGyro': '톱날 자이로',
     'sentinelPrototype': '센티널 프로토타입',
+    'mirrorShade': '너 자신의 셰이드',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': '얼음 방패! 등 뒤의 서리 코어를 쏘거나 풀 차지로 방패를 부숴라.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': '짓다 만 상태야. 네가 해낸 거야.',
+      'mirror': '저 셰이드는 네 싸움법을 배웠어! 평소보다 더 잘 싸워!',
     },
     'warn': {
       'boss': '앞에 코어 마스터.',
@@ -899,7 +902,7 @@ export default {
       'slide': '빨간 링이 닿기 직전에 슬라이딩으로 피하세요!',
       'block': '공격할 때 막기를 누르세요. 맞는 순간 딱 맞추면 퍼펙트예요!',
       'blockMiss': '방패를 들어요! 맞는 순간 막으면 되돌려 보내요!',
-      'chargeMiss': '캐논 버튼을 길게 눌러 차지 샷을 쏴 봐!',
+      'chargeMiss': '공격 버튼을 길게 누르면 더 강하게 공격할 수 있어!',
       'charge': '캐논이 빛날 때까지 사격을 누르고 있다가 놓으세요!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': '너무 깊어! 물 밖으로 나가!',
         'valve': '물에 잠긴 갑문! 밸브를 쏴서 물을 빼!',
         'rise': '물이 차오른다. 계단 위로!',
+        'piranha': '피라냐다! 수면으로 올라올 때 쏴!',
+        'gun': '캐논은 물속에서 발사되지 않아. 먼저 물 밖으로 꺼내!',
       },
       'drill': {
         'drop': '낙석이야! 그림자 밖으로 피해!',
@@ -953,7 +958,9 @@ export default {
         'rail': '자석 레일! 화살표가 당기는 방향이야. 버티며 가거나, 타고 가!',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': '벨트가 반대로 움직여? 큰 램프를 쏘면 전부 방향이 바뀌어!',
+        'riders': '파란 스위치를 쏴! 출구가 잠깐 열려. 벨트 방향으로 돌아서 서둘러!',
         'bridge': '다리가 잠겨 있어. 기계 두 대를 모두 쓰러뜨려!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': '걸어서 건너기엔 너무 넓어. 가장자리에서 슬라이딩하면 날아갈 거야.',
         'wind': '돌풍이 멎을 때까지 기다렸다가 움직여. 아니면 기둥 뒤에 숨어.',
+        'gun': '스무 발을 쏘면 재장전해. 엄폐하고 있다가 램프가 초록색이 되면 뛰어!',
       },
       'vex': {
         'roof': '번개야! 고리가 빛나면 피해!',

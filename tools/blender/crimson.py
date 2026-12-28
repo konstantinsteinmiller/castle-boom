@@ -58,11 +58,11 @@ def both(fn):
 # ── Paint ───────────────────────────────────────────────────────────────────
 
 def red(y0, y1, **k):
-    return gloss(coat('#f0323c', '#cf1b29', '#7c0a1a', y0, y1, edge='#ff9d8a', edge_k=0.55, crease='#2c0410', **k), '#ffd9c8', 0.42, 0.86)
+    return gloss(coat('#ce3076', '#b21c67', '#6b0c49', y0, y1, edge='#db7a9c', edge_k=0.55, crease='#260420', **k), '#ffd9c8', 0.42, 0.86)
 
 
 def wine(y0, y1, **k):
-    return coat('#a81426', '#7e0d1e', '#430611', y0, y1, edge='#e8505a', edge_k=0.5, crease='#1c020a', **k)
+    return coat('#90155c', '#6c0e4b', '#3a072c', y0, y1, edge='#c84983', edge_k=0.5, crease='#180215', **k)
 
 
 def white(y0, y1, **k):

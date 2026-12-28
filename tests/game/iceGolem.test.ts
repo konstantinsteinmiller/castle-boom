@@ -133,7 +133,7 @@ describe('its fight', () => {
     const { w } = arena(e, { x: MID, z: MID + 4 })
     beginBrute(w, e, e.iceFoe!.mem, 'breath', ROOM)
     for (let n = 0; n < 30; n++) { w.time += DT; updateEnemy(w, e, DT); syncEnemyVisual(e, w.time, DT) }
-    const mark = e.iceFoe!.mem.wild!.mark!
+    const mark = e.iceFoe!.mem.frost.mark!
     expect(mark.mesh.visible).toBe(true)
     e.state = 'dead'
     e.deathT = 0

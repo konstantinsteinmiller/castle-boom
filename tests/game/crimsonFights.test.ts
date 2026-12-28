@@ -27,7 +27,7 @@ import { cellCenter } from '@/game/world/levelGen'
 import { groundAt, hasLineOfSight } from '@/game/world/nav'
 import { terrainBetween } from '@/game/sim/leap'
 import type { Enemy } from '@/game/sim/world'
-import { SHOW_LAST, MIRROR_SHARE, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
+import { SHOW_BLOCKS, SHOW_LAST, MIRROR_SHARE, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
 import { ENEMIES } from '@/game/data/enemies'
 
 const ctx: unknown = new Proxy(function () {}, {
@@ -275,13 +275,15 @@ describe('the Twin hall (#238)', () => {
     // Run off to a corner: neither is left behind
     const far: [number, number] = [cellCenter(room.x0), cellCenter(room.z0 + 8)]
     put(...far)
-    tick(5, () => put(...far))
-    for (const e of [a, b]) expect(Math.hypot(e.x - far[0], e.z - far[1])).toBeLessThan(14)
+    // (36 runs, 2026-12-28: each within 10 m of him after 0.1 to 12.5 s, the slow ones busy with Crimson on the way)
+    const near = [a, b].map(() => Infinity)
+    tick(18, () => { put(...far); [a, b].forEach((e, n) => { near[n] = Math.min(near[n]!, Math.hypot(e.x - far[0], e.z - far[1])) }) })
+    for (const d of near) expect(d).toBeLessThan(10)
   }, 90000)
 })
 
 describe('the duel in the tutorial\'s round hall (#236)', () => {
-  it.each([1, 2, 3, 4, 5, 6])('won about 20 s after Flux comes in, all of it in sight of the door (seed %i)', async seed => {
+  it.each([1, 2, 3, 4, 5, 6])('won 20 to 25 s after Flux comes in, with three perfect blocks, all of it in sight of the door (seed %i)', async seed => {
     const { m, tick, put } = await open('tutorial', seed)
     const run = m.crimson!
     expect(run.kind).toBe('show')
@@ -298,21 +300,39 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     let hid = 0
     let n = 0
     let dead = -1
-    tick(26, () => {
+    const spots = new Set<string>()
+    let was = 0
+    let up = -1
+    const raised: number[] = []
+    tick(32, () => {
       t += STEP
       put(...door)
       if (dead < 0 && e.state === 'dead') dead = t
+      if (dead < 0) {
+        // How long the shield was up when the ball met it
+        const on = he.guarding
+        if (on && up < 0) up = t
+        if (!on) up = -1
+        if (he.parries > was) { was = he.parries; raised.push(t - up) }
+      }
       if (dead >= 0) return
       n++
+      if (he.mode === 'stand') spots.add(`${Math.round(he.x)},${Math.round(he.z)}`)
       for (const o of [{ x: e.x, y: (e.floor ?? 0) + e.y, z: e.z }, { x: he.x, y: he.y, z: he.z }]) {
         if (!hasLineOfSight(m.nav, ...door, o.x, o.z) || terrainBetween(m, door[0], 0.7, door[1], o.x, o.y + 0.7, o.z)) hid++
       }
     })
-    expect(dead).toBeGreaterThan(14.5)
-    // (12 seeds: 16.3 to 21.9, Flux only looking on)
-    expect(dead).toBeLessThan(24)
+    // (24 duels: 19.9 to 25.3 and one of 27.5, Flux only looking on)
+    expect(dead).toBeGreaterThan(18.5)
+    expect(dead).toBeLessThan(29)
+    // The lesson: three fireballs, each met at the last moment
+    expect(he.parries).toBe(SHOW_BLOCKS.length)
+    expect(raised.length).toBe(3)
+    for (const r of raised) expect(r).toBeLessThan(0.75)
     expect(hid / n).toBeLessThan(0.04)
     expect(run.over).toBe(true)
+    // He leaps about for it, he does not shoot it down from one spot (5 to 8 in six duels)
+    expect(spots.size).toBeGreaterThanOrEqual(5)
     // He is gone, the Hardhat is up, the door waits on it alone
     tick(6, () => put(...door))
     expect(he.here).toBe(false)
@@ -395,7 +415,8 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       let eyed = 0
       tick(30, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
       expect(dead).toBeGreaterThan(13)
-      if (dead < 24) quick++
+      // (20.4 to 26 s since he shows three blocks, 2026-12-28)
+      if (dead < 27) quick++
       if (eyed > 30) hunted++
       m.dispose()
     }

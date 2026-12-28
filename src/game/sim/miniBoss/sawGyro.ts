@@ -7,7 +7,8 @@ import type { MiniBossBehaviour, MiniBossSpec } from './types'
 import {
   buildSawGyro, poseSawGyro, newGyroPose, buildSawBlade, poseSawBlade, GYRO_COLORS, GYRO_SCALE, GYRO_CORE_Y, type GyroPose
 } from '../../models/miniBoss/sawGyro'
-import { faceTo, moveBody, distToPlayer, keepInRoom, roomBox, floorLayer, teleRing, near, ease, TAU, sprung, type PoseVel } from './kit'
+import { faceTo, moveBody, carryBody, distToPlayer, keepInRoom, roomBox, floorLayer, teleRing, near, ease, TAU, sprung, toPillar, type PoseVel } from './kit'
+import { chill } from '../constants'
 import { closer, hurry, warned } from '../foresight'
 import { fxLayer, alignFx } from './worldFx'
 import { GyroHeat, LANES, halfEllipse, straight, wayAt, type Way } from '../../fx/gyroHeat'
@@ -154,29 +155,42 @@ export const toWall = (box: readonly [number, number, number, number], x: number
   return tx < tz ? { t: Math.max(0, tx), xWall: true } : { t: Math.max(0, tz), xWall: false }
 }
 
+/** Where along a half of the whirl's ellipses the pillar is looked for. */
+const CLOSE = [0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+
 const rideBox = (e: Enemy, room: Room) => roomBox(room, e.def.radius + 0.15)
 
-/** Draw the ricochet's path from where it stands: this leg to the wall, and
- *  the leg after the bounce. */
-const drawPath = (e: Enemy, m: GyroMem, room: Room): void => {
-  const box = rideBox(e, room)
-  const a = toWall(box, e.x, e.z, m.vx, m.vz)
+/** A leg of the ricochet from (x, z) along (ax, az): how long until a wall or
+ *  the cover pillar stops it, and which way it goes from there. */
+const leg = (w: World, e: Enemy, room: Room, x: number, z: number, ax: number, az: number): { t: number; ax: number; az: number } => {
+  const a = toWall(rideBox(e, room), x, z, ax, az)
+  const p = toPillar(w.map, x, z, ax, az, e.def.radius)
+  if (p.t >= a.t) return { t: a.t, ax: a.xWall ? -ax : ax, az: a.xWall ? az : -az }
+  const into = 2 * (ax * p.nx + az * p.nz)
+  return { t: p.t, ax: ax - into * p.nx, az: az - into * p.nz }
+}
+
+/** Draw the ricochet's path from where it stands: this leg to the wall or the
+ *  pillar, and the leg after the bounce. */
+const drawPath = (w: World, e: Enemy, m: GyroMem, room: Room): void => {
+  const a = leg(w, e, room, e.x, e.z, m.vx, m.vz)
   const hx = e.x + m.vx * a.t
   const hz = e.z + m.vz * a.t
   m.way = straight(e.x, e.z, hx, hz)
   m.run = 0
-  const bx = a.xWall ? -m.vx : m.vx
-  const bz = a.xWall ? m.vz : -m.vz
-  const b = toWall(box, hx, hz, bx, bz)
-  m.next = straight(hx, hz, hx + bx * Math.min(b.t, 7), hz + bz * Math.min(b.t, 7))
+  const b = leg(w, e, room, hx, hz, a.ax, a.az)
+  m.next = straight(hx, hz, hx + a.ax * Math.min(b.t, 7), hz + a.az * Math.min(b.t, 7))
 }
 
 /** Half an ellipse from (x, z) that runs right over where Flux stands and ends
  *  well past him, round the side it goes (the other where a wall is in the way
- *  there), inside its room. With him close by against a wall it swings back out
- *  into the room instead, and comes at him from there. */
+ *  there), inside its room and clear of the cover pillar. With him close by
+ *  against a wall or behind the pillar it swings back out into the room
+ *  instead, and comes at him from there. */
 export const planArc = (w: World, e: Enemy, m: { side: number }, room: Room, x: number, z: number): Way => {
   const [x0, z0, x1, z1] = rideBox(e, room)
+  const posts = w.map.pillars.filter(p => !p.gone && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1)
+  const clear = (px: number, pz: number): boolean => posts.every(p => Math.hypot(px - p.x, pz - p.z) >= p.r + e.def.radius)
   const into = (px: number, pz: number): [number, number] => [Math.min(x1, Math.max(x0, px)), Math.min(z1, Math.max(z0, pz))]
   /** A way `long` m long that comes by what stands `d` m off at angle `to`. */
   const bend = (to: number, d: number, long: number): Way | null => {
@@ -197,7 +211,7 @@ export const planArc = (w: World, e: Enemy, m: { side: number }, room: Room, x: 
         const fits = [0.15, 0.3, 0.5, 0.7, 0.85, 1].every((s) => {
           const [px, pz] = wayAt(way, s)
           return px >= x0 - 0.01 && px <= x1 + 0.01 && pz >= z0 - 0.01 && pz <= z1 + 0.01
-        })
+        }) && (!posts.length || CLOSE.every(s => clear(...wayAt(way, s))))
         if (fits) { m.side = side; return way }
       }
     }
@@ -211,14 +225,20 @@ export const planArc = (w: World, e: Enemy, m: { side: number }, room: Room, x: 
     const way = bend(to, Math.max(0.3, d), long)
     if (way) return way
   }
-  if (d > 3) return straight(x, z, tx, tz)
+  if (d > 3 && toPillar(w.map, x, z, (tx - x) / d, (tz - z) / d, e.def.radius).t >= d) return straight(x, z, tx, tz)
   // Out towards the middle of its room
   const back = Math.atan2((x0 + x1) / 2 - x, (z0 + z1) / 2 - z)
-  return bend(back, WHIRL_MIN, WHIRL_MIN) ?? straight(x, z, ...into(x + Math.sin(back) * WHIRL_MIN, z + Math.cos(back) * WHIRL_MIN))
+  for (let k = 0; k < 24; k++) {
+    const turn = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.26
+    const way = bend(back + turn, WHIRL_MIN, WHIRL_MIN)
+    if (way) return way
+  }
+  return straight(x, z, ...into(x + Math.sin(back) * WHIRL_MIN, z + Math.cos(back) * WHIRL_MIN))
 }
 
 /** On along its half of an ellipse for a tick: true at its end. */
 const rideArc = (w: World, e: Enemy, m: GyroMem, v: number, dt: number): boolean => {
+  v *= chill(e)
   const way = m.way!
   const a = Math.PI * m.run
   const bent = way.vx !== 0 || way.vz !== 0
@@ -228,7 +248,7 @@ const rideArc = (w: World, e: Enemy, m: GyroMem, v: number, dt: number): boolean
   // (Shouldered aside by him it slides round and back onto its line, never through)
   const off = Math.hypot(x - e.x, z - e.z)
   const step = Math.min(1, (v * 1.45 * dt) / Math.max(1e-6, off))
-  const got = moveBody(w, e, (x - e.x) * step, (z - e.z) * step)
+  const got = carryBody(w, e, (x - e.x) * step, (z - e.z) * step)
   return m.run >= 1 || (got < 0.3 && m.run > 0.05)
 }
 
@@ -267,7 +287,7 @@ export const beginGyro = (w: World, e: Enemy, m: GyroMem, a: Attack, room: Room)
     m.vx = dx / d
     m.vz = dz / d
     m.bounces = 0
-    drawPath(e, m, room)
+    drawPath(w, e, m, room)
     w.sfx('charge2', e.x, e.z)
   } else if (a === 'whirl') {
     e.teleDur = warned(w, e, WHIRL_TELE * tempo)
@@ -501,11 +521,18 @@ export const SAW_GYRO_AI: MiniBossBehaviour<GyroMem> = {
               break
             }
           }
-          if (hitX || hitZ || (frac < 0.35 && e.st > 0.05)) {
-            // A wall: off it, sparks, a thud.
+          // (A hair before it touches: moving on it would slide round the pillar)
+          const post = toPillar(w.map, e.x, e.z, m.vx, m.vz, e.def.radius)
+          const hitPost = !hitX && !hitZ && post.t < RICO_SPEED * dt
+          if (hitX || hitZ || hitPost || (frac < 0.35 && e.st > 0.05)) {
+            // A wall or the pillar: off it, sparks, a thud.
             if (hitX) m.vx = -m.vx
             if (hitZ) m.vz = -m.vz
-            if (!hitX && !hitZ) { m.vx = -m.vx; m.vz = -m.vz }
+            if (hitPost) {
+              const into = 2 * (m.vx * post.nx + m.vz * post.nz)
+              m.vx -= into * post.nx
+              m.vz -= into * post.nz
+            } else if (!hitX && !hitZ) { m.vx = -m.vx; m.vz = -m.vz }
             m.bounces++
             w.fx.sparks(e.x, y0 + 0.7, e.z, '#ffe07a', 20, 8, 0.2)
             w.fx.flash(e.x, y0 + 0.8, e.z, '#ffb44a', 2.4, 0.12)
@@ -521,7 +548,7 @@ export const SAW_GYRO_AI: MiniBossBehaviour<GyroMem> = {
               break
             }
             e.hitPlayer = false
-            drawPath(e, m, room)
+            drawPath(w, e, m, room)
           }
           show(m, 0, m.way, e.def.radius, 0.85, m.run)
           show(m, 1, m.next, e.def.radius, 0.45)

@@ -19,7 +19,7 @@ vi.mock('@/game/world/textures', async (orig) => {
 import { Quaternion, Scene, Vector3 } from 'three'
 import { generateMap, cellCenter, CELL } from '@/game/world/levelGen'
 import { createNav } from '@/game/world/nav'
-import { createMiniBoss, startMiniBoss, updateMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
+import { createMiniBoss, miniBossDied, startMiniBoss, updateMiniBoss, syncMiniBoss } from '@/game/sim/miniBosses'
 import { MINI_BOSSES } from '@/game/sim/miniBoss/registry'
 import { sprung, ease } from '@/game/sim/miniBoss/kit'
 import { newBodyDyn, stepBodyDyn, WALKER } from '@/game/models/bodyDyn'
@@ -73,6 +73,35 @@ const arena = (spec: (typeof MINI_BOSSES)[keyof typeof MINI_BOSSES]) => {
   startMiniBoss(e)
   return { e, w, tick }
 }
+
+describe('a fallen mini-boss', () => {
+  // (Playtest 2026-12-28: a dead Steel Hound's stacks threw sparks for good, out of nothing)
+  it.each(Object.values(MINI_BOSSES).map(s => [s.id, s] as const))('%s leaves nothing burning, sparking or smoking behind', (_id, spec) => {
+    const { e, w, tick } = arena(spec)
+    let n = 0
+    const count = (): void => { n++ }
+    Object.assign(w.fx, { emit: count, sparks: count, orbBurst: count, flash: count, riseRing: count })
+    const scene = new Scene()
+    scene.add(e.root)
+    for (let k = 0; k < 60 * 14; k++) tick()
+    expect(n, 'it is a lively one').toBeGreaterThan(0)
+    e.state = 'dead'
+    e.hp = 0
+    e.deathT = 0
+    miniBossDied(w, e)
+    for (let k = 0; k < 60 * 8; k++) {
+      tick()
+      if (e.deathT > 1.1) e.shattered = true
+    }
+    n = 0
+    for (let k = 0; k < 60 * 5; k++) tick()
+    expect(n).toBe(0)
+    // Its flames, jets and marks round it are all out of sight
+    const left: string[] = []
+    scene.traverseVisible(o => { if (o !== e.root && ((o as { isPoints?: boolean }).isPoints || ((o as { isMesh?: boolean }).isMesh && ((o as { count?: number }).count ?? 1) > 0))) left.push(o.name || o.type) })
+    expect(left).toEqual([])
+  })
+})
 
 describe('mini-boss motion: the helpers', () => {
   it('sprung arrives about when ease does, but starts gently and swings a little past', () => {
@@ -209,7 +238,7 @@ describe('mini-boss motion: in the fight', () => {
         type Jet = { points: { visible: boolean }; from: Vector3[] }
         const fire = () => (e.challenge!.mem as { fire: { breath: Jet; smoke: Jet[] } | null }).fire
         let seen = 0
-        for (let i = 0; i < 60 * 30 && seen < 30; i++) {
+        for (let i = 0; i < 60 * 90 && seen < 30; i++) {
           // (Raised for the breath alone: the map is flat, up there it would only pounce)
           e.floor = e.state === 'act' && e.attack === 'breath' ? floor : 0
           tick()

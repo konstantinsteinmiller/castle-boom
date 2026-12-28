@@ -43,6 +43,7 @@ export default {
     'parry': 'PARERAT!',
     'guardBreak': 'GARDET BRUTET!',
     'guardCracked': 'Gardet spräckt!',
+    'flipped': 'Styrningen är omvänd!',
     'xp': '+{n} XP',
     'lastStand': 'Sista striden! System omstartade.',
     'weak': 'SVAG PUNKT!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch-Smygare',
     'sawGyro': 'Sågsnurra',
     'sentinelPrototype': 'Väktar-Prototyp',
+    'mirrorShade': 'Din egen Skugga',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Issköld! Skjut på frostkärnan på ryggen, eller krossa skölden med en full laddning.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Halvfärdigt. Det var du.',
+      'mirror': 'Den Skuggan har lärt sig slåss av dig! Gör det bättre än vanligt!',
     },
     'warn': {
       'boss': 'Kärnmästare framför.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Glid undan precis innan den röda ringen når dig!',
       'block': 'Håll in block när den skjuter. Precis när det träffar är perfekt!',
       'blockMiss': 'Sköld upp! Blockera precis när det träffar, så flyger det tillbaka!',
-      'chargeMiss': 'Testa ett laddat skott genom att hålla in kanonknappen!',
+      'chargeMiss': 'Håll in din attackknapp för en starkare attack!',
       'charge': 'Håll in skjut tills kanonen lyser, släpp sedan!',
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'För djupt! Ut ur vattnet!',
         'valve': 'Översvämmad sluss! Skjut på ventilen för att tömma den.',
         'rise': 'Tidvattnet stiger. Upp för trappan!',
+        'piranha': 'Pirayor! Skjut när de kommer upp till ytan.',
+        'gun': 'Kanonen skjuter inte under vatten. Få upp den först!',
       },
       'gm': {
         'button': 'Vex trycker på något... Gör dig redo!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnetskena! Pilarna visar dragningen. Kämpa emot, eller åk med.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Går banden emot dig? Skjut på den stora lampan så vänder alla!',
+        'riders': 'Skjut på en blå brytare! Utgången öppnas en kort stund. Spring runt med bandet!',
         'bridge': 'Bron är låst. Slå ut båda maskinerna!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Gapet är för brett att gå. Glid över kanten — du flyger över.',
         'wind': 'Vänta tills vindbyn lägger sig, rör dig sedan. Eller göm dig bakom en pelare.',
+        'gun': 'Tjugo skott, sedan laddar den om. Stanna i skydd och spring när lamporna blir gröna!',
       }
     },
     'secret': {

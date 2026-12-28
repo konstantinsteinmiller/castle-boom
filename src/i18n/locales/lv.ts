@@ -43,6 +43,7 @@ export default {
     'parry': 'ATVAIRĪTS!',
     'guardBreak': 'AIZSARDZĪBA SALAUZTA!',
     'guardCracked': 'Aizsardzība plaisā!',
+    'flipped': 'Kustība apgriezta!',
     'xp': '+{n} XP',
     'lastStand': 'Pēdējā pretestība! Sistēmas pārstartētas.',
     'weak': 'VĀJŠ!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Glitch glūņa',
     'sawGyro': 'Zāģa žiroskops',
     'sentinelPrototype': 'Sarga prototips',
+    'mirrorShade': 'Tava paša Ēna',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Ledus vairogs! Šauj sala kodolā uz tā muguras vai salauz vairogu ar pilnu lādiņu.',
@@ -845,6 +847,7 @@ export default {
     },
     'fortress': {
       'bays': 'Pusuzbūvēts. Tas ir tavs darbs.',
+      'mirror': 'Šī Ēna cīnīties iemācījās no tevis! Dari to labāk nekā parasti!',
     },
     'warn': {
       'boss': 'Priekšā Kodola meistars.',
@@ -923,7 +926,7 @@ export default {
       'slide': 'Aizslīdi tieši pirms sarkanais gredzens tevi sasniedz!',
       'block': 'Turi bloku, kad tas šauj. Tieši trāpījuma brīdī ir ideāli!',
       'blockMiss': 'Vairogu augšā! Bloķē tieši trāpījumā, un tas lido atpakaļ!',
-      'chargeMiss': 'Izmēģini lādētu šāvienu, turot nospiestu lielgabala pogu!',
+      'chargeMiss': 'Turi nospiestu uzbrukuma pogu, lai uzbruktu spēcīgāk!',
       'charge': 'Turi šaušanu, līdz lielgabals iemirdzas, tad atlaid!'
     },
     'train': {
@@ -966,6 +969,8 @@ export default {
         'deep': 'Pārāk dziļi! Ārā no ūdens!',
         'valve': 'Applūdusi slūža! Šauj vārstā, lai to iztukšotu.',
         'rise': 'Nāk paisums. Augšā pa pakāpieniem!',
+        'piranha': 'Piraijas! Šauj, kad tās uznirst virspusē.',
+        'gun': 'Lielgabals zem ūdens nešauj. Vispirms izcel to!',
       },
       'gm': {
         'button': 'Vex kaut ko spiež... Sagatavojies!',
@@ -990,7 +995,9 @@ export default {
         'rail': 'Magnētiskā sliede! Bultas rāda vilkmi. Izlauzies cauri vai brauc līdzi.'
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Lentes skrien tev pretī? Šauj uz lielo lampu, un visas apgriezīsies!',
+        'riders': 'Šauj uz zilu slēdzi! Izeja uz brīdi atveras. Skrien lentes virzienā!',
         'bridge': 'Tilts ir aizslēgts. Iznīcini abas mašīnas!',
       },
       'blaze': {
@@ -1019,6 +1026,7 @@ export default {
       'gale': {
         'leap': 'Sprauga par platu, lai pārietu. Noslīdi no malas — tevi aiznesīs.',
         'wind': 'Pagaidi, līdz brāzma norimst, tad ej. Vai paslēpies aiz kolonnas.',
+        'gun': 'Divdesmit šāvieni, tad tas pārlādējas. Paliec aizsegā un skrien, kad lampas kļūst zaļas!',
       }
     },
     'secret': {

@@ -69,6 +69,8 @@ export interface LodePose {
   wind: number
   /** The throw: the right arm whipped forward. */
   throw: number
+  /** Both arms flung wide, the magnets humming between their poles (the flip's wind-up). */
+  flip: number
   /** Crouched and dark (its entrance, before the field switches on). */
   sleep: number
   /** Glow: 1 at rest, up to ~2.4 at a tell's peak. */
@@ -86,7 +88,7 @@ export interface LodePose {
 }
 
 export const newLodePose = (): LodePose => ({
-  walk: 0, phase: 0, pull: 0, drag: 0, heave: 0, slam: 0, wind: 0, throw: 0, sleep: 0, heat: 1, dying: 0, time: 0, step: 0, vx: 0, vz: 0, turn: 0,
+  walk: 0, phase: 0, pull: 0, drag: 0, heave: 0, slam: 0, wind: 0, throw: 0, flip: 0, sleep: 0, heat: 1, dying: 0, time: 0, step: 0, vx: 0, vz: 0, turn: 0,
   scrap: Array.from({ length: LODE_SCRAP }, () => ({ x: 0, y: 1.7, z: 0, s: 1, spin: 0 }))
 })
 
@@ -318,7 +320,7 @@ export const poseLodestoneGolem = (rig: Rig, p: LodePose): void => {
   const bob = Math.sin(T * 2) * 0.015 * (1 - wk) + Math.abs(step) * 0.05 * wk
   nudge(rig, 'body', 0, bob - 0.38 * sleep - 0.12 * p.slam - 0.08 * p.heave - 0.3 * p.dying, 0.05 * p.slam)
   pose(rig, 'body',
-    -0.16 * p.pull + 0.4 * p.slam - 0.12 * p.heave + 0.2 * sleep + 0.25 * p.dying + tremble,
+    -0.16 * p.pull - 0.22 * p.flip + 0.4 * p.slam - 0.12 * p.heave + 0.2 * sleep + 0.25 * p.dying + tremble,
     0.4 * p.wind - 0.35 * p.throw,
     0.05 * step * wk + Math.sin(T * 27) * 0.06 * p.dying)
   // Arms: hanging; both thrust forward for the pull, overhead for the heave,
@@ -329,16 +331,18 @@ export const poseLodestoneGolem = (rig: Rig, p: LodePose): void => {
   const up = -2.85 * p.heave
   const down = -0.9 * p.slam
   const rx = fwd + up + down
-  pose(rig, 'shoulderL', rx + swing - 1.25 * p.wind + 0.2 * sleep, 0, -0.18 + 0.12 * p.pull - 0.25 * p.heave + tremble)
+  pose(rig, 'shoulderL', rx + swing - 1.25 * p.wind + 0.2 * sleep, 0, -0.18 + 0.12 * p.pull - 0.25 * p.heave - 1.4 * p.flip + tremble)
   pose(rig, 'shoulderR', rx - swing - 3.5 * p.wind - 1.3 * p.throw + 0.2 * sleep, 0,
-    0.18 - 0.12 * p.pull + 0.25 * p.heave + 0.45 * p.wind - tremble)
+    0.18 - 0.12 * p.pull + 0.25 * p.heave + 0.45 * p.wind + 1.4 * p.flip - tremble)
   pose(rig, 'elbowL', -0.25 - 0.2 * p.heave + 0.1 * p.slam, 0, 0)
   pose(rig, 'elbowR', -0.25 - 0.2 * p.heave - 1.1 * p.wind + 0.1 * p.slam, 0, 0)
   // The magnets turn their poles to Flux as the pull begins.
-  pose(rig, 'handL', 0, 0.6 * p.pull, 0)
-  pose(rig, 'handR', 0, -0.6 * p.pull, 0)
+  // (and turn over and over as it changes them)
+  const hum = 1.1 * Math.sin(T * 17) * p.flip
+  pose(rig, 'handL', 0, 0.6 * p.pull + hum, 0)
+  pose(rig, 'handR', 0, -0.6 * p.pull - hum, 0)
   // Legs: a heavy stomp of a gait; braced wide for the pull and the slam.
-  const brace = Math.max(p.pull, p.slam, p.heave * 0.6)
+  const brace = Math.max(p.pull, p.slam, p.heave * 0.6, p.flip)
   pose(rig, 'hipL', 0.45 * step * wk - 0.35 * brace - 0.5 * sleep, 0, -0.12 * brace)
   pose(rig, 'hipR', -0.45 * step * wk - 0.35 * brace - 0.5 * sleep, 0, 0.12 * brace)
   pose(rig, 'kneeL', Math.max(0, -step) * 0.6 * wk + 0.5 * brace + 0.9 * sleep, 0, 0)

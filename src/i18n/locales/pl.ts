@@ -43,6 +43,7 @@ export default {
     'parry': 'PAROWANIE!',
     'guardBreak': 'GARDA ROZBITA!',
     'guardCracked': 'Garda pęka!',
+    'flipped': 'Ruch odwrócony!',
     'xp': '+{n} XP',
     'lastStand': 'Ostatni bastion! Systemy zrestartowane.',
     'weak': 'SŁABOŚĆ!',
@@ -186,6 +187,7 @@ export default {
     'glitchStalker': 'Usterkowy Łowca',
     'sawGyro': 'Piłożyro',
     'sentinelPrototype': 'Prototyp Strażnika',
+    'mirrorShade': 'Twój własny Cień',
     // The one-time toast when its guard first turns a shot (#153).
     'guard': {
       'icebreakerBrute': 'Lodowa tarcza! Strzelaj w mroźny rdzeń na jego plecach albo rozbij tarczę pełnym ładunkiem.',
@@ -821,6 +823,7 @@ export default {
     },
     'fortress': {
       'bays': 'Zbudowane do połowy. Twoja zasługa.',
+      'mirror': 'Ten Cień nauczył się walczyć od ciebie! Zrób to lepiej niż zwykle!',
     },
     'warn': {
       'boss': 'Mistrz Rdzenia przed nami.',
@@ -899,7 +902,7 @@ export default {
       'slide': 'Wślizgnij się, tuż zanim czerwony pierścień cię dosięgnie!',
       'block': 'Przytrzymaj blok, gdy strzela. Trafienie w idealnym momencie!',
       'blockMiss': 'Tarcza w górę! Zablokuj w chwili trafienia i odeślij go!',
-      'chargeMiss': 'Spróbuj naładowanego strzału – przytrzymaj przycisk działa!',
+      'chargeMiss': 'Przytrzymaj przycisk ataku, aby zaatakować mocniej!',
       'charge': 'Przytrzymaj ogień, aż działo się rozjarzy, potem puść!',
     },
     'train': {
@@ -942,6 +945,8 @@ export default {
         'deep': 'Za głęboko! Wyjdź z wody!',
         'valve': 'Zalana śluza! Strzel w zawór, żeby ją osuszyć.',
         'rise': 'Nadchodzi przypływ. W górę po schodach!',
+        'piranha': 'Piranie! Strzelaj, gdy wypłyną na powierzchnię.',
+        'gun': 'Działo nie strzela pod wodą. Najpierw je wyciągnij!',
       },
       'drill': {
         'drop': 'Spadające skały! Wyjdź z cieni.',
@@ -953,7 +958,9 @@ export default {
         'rail': 'Szyna magnetyczna! Strzałki pokazują przyciąganie. Przebij się albo daj się nieść.',
       },
       'scrapyard': {
-        // The Wake-Up Call's cliff hall (#215)
+        // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
+        'belts': 'Taśmy jadą pod prąd? Strzel w wielką lampę, a wszystkie zawrócą!',
+        'riders': 'Strzel w niebieski przełącznik! Wyjście otworzy się na chwilę. Biegnij z taśmą!',
         'bridge': 'Most jest zablokowany. Zniszcz obie maszyny!',
       },
       'blaze': {
@@ -986,6 +993,7 @@ export default {
         // Sky Docks (gale stage)
         'leap': 'Za szeroko, by przejść. Wślizgnij się z krawędzi – pęd cię przeniesie.',
         'wind': 'Poczekaj, aż podmuch ucichnie, i ruszaj. Albo schowaj się za filarem.',
+        'gun': 'Dwadzieścia strzałów i przeładowuje. Zostań za osłoną i biegnij, gdy lampy zmienią się na zielone!',
       },
       'vex': {
         'roof': 'Pioruny! Uciekaj, gdy pierścień się zaświeci!',

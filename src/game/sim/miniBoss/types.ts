@@ -31,6 +31,8 @@ export type ChallengeSector = Exclude<SectorId, 'scrapyard'>
 export type MiniBossId =
   | 'steelHound' | 'icebreakerBrute' | 'arcSpider' | 'stormHornetQueen' | 'lodestoneGolem'
   | 'burrowWyrm' | 'pufferMatriarch' | 'glitchStalker' | 'sawGyro' | 'sentinelPrototype'
+  // (On the Fortress's route, not in a challenge room: `sim/gateBoss.ts`)
+  | 'mirrorShade'
 
 export interface MiniBossDef extends EnemyDef {
   /** Its weak spot (`data/weakspots.ts` reads `def.weak`). */
@@ -70,6 +72,8 @@ export interface MiniBossBehaviour<M = unknown> {
   /** Drop what it has drawn in the world (floor fx): a stun cut its attack
    *  short, or it died. */
   clear?(w: World, e: Enemy, m: M): void
+  /** It is up on a wall or a ceiling: nothing pushes it back over the floor. */
+  offFloor?(e: Enemy, m: M): boolean
   /** Ticks while it is stunned (`fight` does not): what it has put in the
    *  world goes on by itself. */
   reeling?(w: World, e: Enemy, m: M, dt: number): void

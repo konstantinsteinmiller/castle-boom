@@ -1538,3 +1538,99 @@ A second weak run gave no result. Not measured on a real phone.
 - Afterwards (owner's picture): the roof arches' undersides and all stars were wound the wrong way round and never drawn.
   Turned round, no triangle more; `labBudget.test.ts` now compares every face with the way it should point. The forge's fire
   is a shader of its own (`fx/forgeFire.ts`, 12 triangles, one draw while the forge is in view; the static flames are gone).
+
+## 2026-12-27 (night) — Why a Mali-G52 phone still runs at 16 fps in 3.3.0 (measured, nothing changed yet)
+
+- Playtest 02b25499 (Mali-G52 MC2, 2.75x, landscape 2400x1050): median 16 fps in room 0, 8-14 facing a bare wall. The watchdog had
+  already capped it at 2x and dropped the outlines (they vanish 0.5 s into the video). Report: `reports/weak-phone-fps-3.3.0.html`.
+- Real phones, same chip, versions 2.x/3.x: G52 720p-class 20 fps (13), 1080p-class 14 (8); G57 36 (20) and 30 (19).
+- Phone model: the shipped build, Intel UHD + a full-canvas ballast shader (~15 ms/Mpx), CPU 6x, own browsers pinned to the P-cores.
+  Native 13.5-15.7 fps (real 14), at 2x 15.0. The 720p class comes out too slow (13, real 20).
+- Thread CPU per frame at 60 fps, unthrottled: main 3.5 ms, of it the HUD ~1.5, drawing the scene ~0.6, one step ~0.6.
+  **The coach's glyph (SMIL `animate` + `animateMotion`) restyles, lays out and repaints the HUD every frame, even under `display: none`**:
+  paused, main 3.5 -> 2.7, GPU process 2.2 -> 1.5.
+- Canvas side 100/90/80/70/60/50 % at native ratio, fps: as shipped 15.8/16.9/17.2/16.5/17.5/16.0 (no effect); with the glyph
+  paused, a still HUD and 30 Hz logic 24.3/30.0/38.1/46.3/50.0/47.7.
+- Steps at native, one run: 14.2 -> glyph paused 19.5 -> HUD still 22.3 (30 Hz logic adds nothing there; at 2x, another run, 32 -> 39).
+- Per pixel (UHD, timer query): 4.1 ms the world, 2.8 with a flat material (-32 %, the most baked light can save); front-to-back
+  sorting and no see-through meshes: no gain.
+- Lower ratio + upscaler: REJECTED. Plain stretch is SOFT at 0.9 and below (2x: 0.15); EASU + RCAS reads SHARP but costs 8-9.6 ms
+  against 4.4 ms for the whole native frame.
+- Harness traps: throttled fps of parallel browsers is worthless (12 fps against 40 alone); without pinning Windows moves the renderer to
+  E-cores; SwiftShader at 2400x1050 gives 1 fps; `display: none` does not stop SMIL, so hiding an element hides its cost badly.
+- Not measured: a real phone, boss fights, later levels, the recorder's cost on a Mali.
+
+## 2026-12-28 — Slow phones: hints, HUD, light, 30 Hz logic, a framed picture instead of a soft one (kept)
+
+- **Hints played by hand** (no SMIL, no CSS animation inside an svg; a layer of its own, writes only what visibly changed, nothing while
+  hidden). Main thread / all threads per frame, UHD: three hints at once 5.18/8.91 ms -> 1.22/2.29; no hint 3.00/5.94 -> 1.76/3.63.
+- **HUD writes only on change** (target frame, charge ring, hit arrows, screen effects); alarms no longer animate `filter`/`box-shadow`.
+- **Light per vertex, weak tier.** Three.js toon band kept per pixel, angles per vertex: UHD 4.55 -> 4.29 ms (-6 %), <= 0.2 % of the
+  pixels differ by more than 3/255. For the merged world meshes the whole colour per vertex: SwiftShader (arithmetic-limited, as a Mali
+  is) 162.6 -> 95 ms (-42 %), 0.2-0.6 % of the pixels differ. On Intel that one is SLOWER (5.57 against 4.53 ms: the textures are read
+  back to back), so Intel keeps the first. `?perf=light-pixel|light-vertex`.
+- **30 Hz logic** under 29 fps, drawing interpolated. The mission tests also pass with it (`vitest.step30.config.ts`); the only
+  failures left are tests that press a button in the very step the config skips.
+- **Picture at 90 %, then 80 %** in a frame, phones only, each step kept only if it brings 6 %, grown back above 38 fps. Replaces the
+  2x pixel cap, which was soft. `?logic=30|60`, `?playfield=90|80|full`, `?perf=pace-legacy`.
+- Old and new build side by side in one run (UHD + ballast, CPU 3x, on a machine busy with other jobs, so all numbers low; 8 rounds,
+  forth and back, one page paused while the other runs), median fps: 3.3.0 at 2x **8.9**, 3.3.0 native 7.7, new native 9.2,
+  + 30 Hz **11.0**, + 90 % 11.6, + 80 % **12.4**. Logic per frame 59 -> 25 ms.
+- By itself, braked 4x: 30 Hz after 3 s, 90 % after 6, 80 % after 10, ratio 2.75 throughout; on a fast GPU nothing changes.
+- Trap: a test job capped to one or two cores makes the game a weak device (no ship over the tutorial, demos drawn every 80 ms).
+- Not measured: a real phone. The Mali's share of the light saving is an estimate from SwiftShader.
+
+## 2026-12-28 — Piranhas, ferries, the round hall's crane (cost check, not an optimisation)
+
+- Draw calls in one view, 1280x720, with and without the new things: jetty 73 / 68 (4 fish, 142 triangles each: one instanced mesh and
+  its ink; the rest is the view's own movement), lock 41 / 40, channel 36 / 36, arena 61 / 64 (noise of +-4 between two frames).
+- The round hall with its crane 52 / 48 calls, 77,021 / 74,263 triangles. The city stays off in there, as before.
+- Not measured: frame time on a phone.
+
+## 2026-12-28 — Belt hall twice as big, four drones over it
+
+- Draw calls / triangles in one view, 1280x720: as first built door 109 / 195k, ring 77 / 172k, exit 81 / 159k, deck 114 / 203k. What costs:
+  the four drones 12 calls and 14-20k triangles, the three on the deck 8-9 calls and 22-32k, parcel stacks 4-20k.
+- **Kept:** the wall between deck and belts hides one side from the other (machines, belts, lamp, parcels), and no stacks stand between the way in
+  and the lamp. Now door 98 / 152k, ring 66 / 123k, exit 71 / 130k, deck 95 / 158k. Phone view: start 95 / 151k, ring 68 / 128k, exit 72 / 131k,
+  deck 85 / 157k.
+- Riding parcels: 16 groups -> one instanced mesh and its ink.
+- Not measured: frame time on a phone.
+
+## 2026-12-28 — Wall belts, the ore trail, the cameos' loader; rooms that came too late
+
+- **Rooms popping in (fixed).** The tutorial builds its later rooms while he plays, but not during a fight, and the Charge room's drones
+  count as one now that its door opens at once: 14 rooms stayed unbuilt until he stood next door. Rooms in sight (over the walls too) from
+  here or from the next room are now built first and in a fight as well, still in 1-2 ms slices. And from the start pad only one door deep was
+  drawn: past the second, open door stood the sky. Walk through the level at CPU 4x: 9 kinds of missing room before, 0-1 single frame after.
+  From the pad now 122 calls / 148k triangles (the second room's shell on top).
+- Wall belts, hidden and shown in turn (phone view): 0-2 calls and under 0.7k triangles a room, except the Charge room, where moving
+  things made the reading noisy (86-102 calls).
+- Ore trail, phone view: r0 106 calls / 119k, r3 51 / 141k, r6 92 / 116k; the forge arena 54-70 / 90-99k (desktop). Its beams and posts are part of
+  each room's own mesh; the wagons are one instanced set. Not measured on its own.
+- The cameo's loader and crane: standing parts in the machine's mesh, the ram and the hook two draws each.
+- Not measured: frame time on a phone.
+
+## 2026-12-28 — New mini-boss moves (cost not measured)
+
+- The hunt's ring of fire: one mesh, one draw (80 segments, 40 on weak devices). The ice floor: one mesh. Mortar scrap and the Matriarch's
+  spines: one instanced mesh each. The turned-controls frame is painted once per screen size, then only its opacity changes.
+- Not measured: frame time on a phone while they run.
+
+## 2026-12-28 — Gun gallery, spider hall, second belt loop, the player's Shade (cost not measured)
+
+- The gun's rounds come from the shot pool; its lamps are painted, no lights. The spider hall's ceiling and tall walls are in the room's own mesh.
+- Belts: both loops and three lanes stay one mesh. The three blue switches are new meshes of their own (body, ink and lit ring each), hidden from the deck.
+- The Shade reuses the Shade's body; its charge glow and shield are made with the mission, behind the loading screen.
+- Not measured: frame time on a phone.
+
+## 2026-12-29 — Loading mini-game in 3D (#262)
+
+- Built page, own headless Chrome on an RTX 4090 laptop. Page 44-45 KB gzip (figures 30 KB). It plays on a worker; the numbers below are
+  for the page's own thread, which only a browser without that gets, phone view 3x, a tap every 0.4 s, processor slowed:
+  1x 0.3 ms a picture (p95 0.6), 4x 3.5 ms (p95 9.0), 6x 11.4 ms (p95 24.3, there it leaves by itself, as meant).
+- **Kept:** all flat shapes of a picture (shot, sparks, bolts) in one upload and one draw instead of one each: 4x p95 15.4 -> 9.0 ms; before it, it
+  left the slowed phone by itself, after it stays.
+- Start over 15 Mbit/s, 2x slowed, with and without it in turn, five each: median 6.1 s with, 7.5 s without. Spread 5.7-14.3 s, so no more than "no slowdown seen".
+- Weak devices, and those without a graphics chip: no canvas, and the splash's grid stands still.
+- Not measured: a real phone.

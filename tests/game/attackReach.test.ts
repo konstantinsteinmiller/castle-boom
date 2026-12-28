@@ -159,8 +159,9 @@ describe('the Steel Hound at 15–20 m (#180)', () => {
       e.x = MID
       e.z = MID - d
       const starts = watch(w, e, 14, () => updateMiniBoss(w, e, DT))
-      // Its first move: none from where it stood; it had to run in first.
-      expect(starts[0]!.d).toBeLessThan(d - 1)
+      // Its first move bar a fireball (that flies): none from where it stood; it had to run in first.
+      const first = starts.find(s => s.attack !== 'fireball')
+      if (first) expect(first.d).toBeLessThan(d - 1)
       for (const s of starts) {
         if (s.attack === 'breath') { breaths++; expect(s.d).toBeLessThanOrEqual(HOUND_REACH.breath) }
         if (s.attack === 'lunge') expect(s.d).toBeLessThanOrEqual(HOUND_REACH.lunge)

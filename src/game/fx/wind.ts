@@ -254,8 +254,9 @@ export class WindWave extends GroundWave {
   }
 
   /** A tornado stands at (x, z), `wide` m to each side: said every tick by
-   *  whatever it is (`of`); once that falls silent it dies down where it was. */
-  twister(of: object, x: number, z: number, wide: number): void {
+   *  whatever it is (`of`); once that falls silent it dies down where it was.
+   *  `y`: the floor under it (it climbs onto a dock and down again). */
+  twister(of: object, x: number, z: number, wide: number, y = 0): void {
     let t = this.twisters.find(q => q.of === of)
     if (!t) {
       t = this.twisters.find(q => !q.of) ?? this.twisters.reduce((a, b) => (b.seen < a.seen ? b : a))
@@ -263,7 +264,7 @@ export class WindWave extends GroundWave {
       t.grow = 0
     }
     t.seen = 0.05
-    t.mesh.position.set(x, 0, z)
+    t.mesh.position.set(x, t.grow ? t.mesh.position.y + (y - t.mesh.position.y) * 0.2 : y, z)
     t.mesh.visible = true
     t.mat.uniforms.uWide!.value = wide
   }

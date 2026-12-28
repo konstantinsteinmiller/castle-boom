@@ -6,6 +6,7 @@ import { newBossAnim, stepBossAnim } from '../models/bossAnim'
 import type { BossId } from '../models/bosses'
 import type { Rig } from '../models/kit'
 import { moveCircle } from '../world/nav'
+import { chill } from './constants'
 import { createBoss, syncBossVisual } from './bosses'
 import { keepOffPlayer, stepMotion } from './enemies'
 import type { Enemy, World } from './world'
@@ -126,7 +127,7 @@ export class ShadowCopies {
     const go = (dx: number, dz: number, v: number): void => {
       const l = Math.hypot(dx, dz)
       if (l < 0.05) return
-      const s = Math.min(l, v * dt)
+      const s = Math.min(l, v * dt * chill(e))
       moveCircle(w.nav, e.x, e.z, (dx / l) * s, (dz / l) * s, e.def.radius, _to)
       e.x = _to[0]
       e.z = _to[1]

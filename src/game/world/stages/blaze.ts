@@ -65,6 +65,10 @@ const DEN_PLATFORM = 3
 /** The rooms of the ride (depot, two hills, yard, hard-hat room): the stack's
  *  room numbers below are its own, this many on in the finished map. */
 const RIDE_ROOMS = 5
+/** The arena's number in the stack, and how deep its open cells are (m): the
+ *  lava in them stands in sight. */
+const ARENA = 8
+const ARENA_LAVA = 2.4
 /** Fire vents: seconds per cycle (the jets roar `VENT_ON` of it), and the
  *  wall nozzle's mouth over its floor (chest height: the jet hits a body). */
 const VENT_ON = 1.1
@@ -635,6 +639,30 @@ export const generateMeltdown = (seed: number): MapData => {
   lorryRide(p, mulberry32(seed ^ 0x10771))
   p.corridor(4, LEAD_ROWS, 0, 1, 2, L(7))
   p.absorb(b, LEAD_ROWS)
+
+  // ── The forge (#254) ────────────────────────────────────────────────────────
+  // Ore wagons hang from a rail over every room from the depot to here and tip
+  // into the bed across from the way in. Lava runs down two walls into open
+  // cells of the floor, and two more lie open in it: off the way to the exit
+  // room, off the fire jets, the cover pillars and the crates' places.
+  {
+    const room = ARENA + RIDE_ROOMS
+    const y = LEAD_ROWS
+    p.trail = Array.from({ length: room + 1 }, (_, n) => n)
+    p.pitKind(room, 'lava')
+    p.shallow[room] = ARENA_LAVA
+    p.pits(2, 11 + y, 3, 11 + y)
+    p.pits(1, 17 + y, 2, 17 + y)
+    p.pits(4, 12 + y, 4, 12 + y)
+    p.pits(6, 13 + y, 6, 13 + y)
+    p.forge = {
+      room, x: cellCenter(1), z: cellCenter(14 + y), nx: 1, nz: 0,
+      falls: [
+        ...[2, 3].map(i => ({ x: cellCenter(i), z: (11 + y) * CELL, nx: 0, nz: 1 })),
+        ...[1, 2].map(i => ({ x: cellCenter(i), z: (18 + y) * CELL, nx: 0, nz: -1 }))
+      ]
+    }
+  }
 
   // The beam-in room: beside the depot, the pad out of the machines' sight.
   p.beamRoom(41, 8, 4, 3, 42, 7, 0, -1, 1)

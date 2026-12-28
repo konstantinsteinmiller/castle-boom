@@ -50,10 +50,10 @@ export abstract class GroundWave {
   /** What the front throws up as it runs. */
   protected abstract crest(x: number, z: number, r: number, speed: number, fx: Pick<Particles, 'emit'>): void
 
-  /** From (x, z), out to `reach` metres at `speed` m/s. */
-  cast(x: number, z: number, reach: number, speed = 20): void {
+  /** From (x, z), out to `reach` metres at `speed` m/s, on the floor at `y`. */
+  cast(x: number, z: number, reach: number, speed = 20, y = 0): void {
     const s = this.slots.find(q => q.r < 0) ?? this.slots.reduce((a, b) => (a.n < b.n ? a : b))
-    s.root.position.set(x, 0, z)
+    s.root.position.set(x, y, z)
     s.r = 0
     s.max = Math.min(this.far, reach)
     s.speed = speed

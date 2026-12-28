@@ -25,17 +25,19 @@ import type { LessonView } from '@/game/sim/lessons'
  * let go — it flies into the target and bursts. A wrong try replays a quick
  * tap whose pellet skips off; the player's own hold drives it live.
  *
- * jsdom runs no SMIL, so the film is checked where it lives: in the key
- * times and values bound to its `<animate>` elements.
+ * The film is checked twice: in its tracks (key times and values), and on the
+ * drawing itself as the HUD's ticker plays it (`glyphMotion.ts`).
  */
 
 // The game, reduced to what the HUD reads: one mission whose charge a test sets.
 const game = vi.hoisted(() => ({ mission: null as unknown }))
 vi.mock('@/game/boot', () => ({ currentMission: () => game.mission, input: { device: 'touch' } }))
+// (A test job on two cores reads as a weak device, which draws the film in 80 ms steps)
+vi.mock('@/use/deviceProfile', async orig => ({ ...(await orig<object>()), deviceClass: () => 'normal' }))
 // Each mounted demo registers a HUD ticker: none may outlive its test.
 enableAutoUnmount(afterEach)
 
-/** A linear SMIL track's value at time t (s). */
+/** A linear track's value at time t (s). */
 const sample = (a: DemoAnim, t: number): number => {
   const ks = a.keyTimes.split(';').map(Number)
   const vs = a.values.split(';').map(Number)
@@ -77,7 +79,7 @@ describe('the demo\'s film matches the game', () => {
   })
 
   it.each([['touch', 'up'], ['touch', 'down'], ['mouse', 'up'], ['mouse', 'down']] as const)(
-    '%s / %s: every SMIL track is well keyed (0 → 1, never backwards, one value per key)', (device, aim) => {
+    '%s / %s: every track is well keyed (0 → 1, never backwards, one value per key)', (device, aim) => {
       const g = chargeDemo(device, aim)
       const tracks = { ...g.loop, ...g.clip }
       for (const [name, a] of Object.entries(tracks)) {
@@ -200,6 +202,8 @@ describe('the demo\'s film matches the game', () => {
 
 describe('ChargeDemo on screen', () => {
   afterEach(() => { game.mission = null })
+  /** `s` seconds of the HUD's ticker. */
+  const play = (s: number, dt = 1 / 60) => { for (let t = dt; t <= s + 1e-9; t += dt) tickHud(dt) }
 
   it('touch: a finger on the play area, a dimple and ripple at the fingertip, the rings round it, the shot beside', () => {
     const w = mount(ChargeDemo, { props: { device: 'touch' } })
@@ -212,14 +216,25 @@ describe('ChargeDemo on screen', () => {
     }
     // No mouse, and no invented fire button.
     expect(loop.find('.body').exists()).toBe(false)
-    // SMIL runs only on SVG-namespaced elements, with their camelCase attributes.
-    const l1 = loop.find('path.cd-l1')
-    const fill = l1.findAll('animate').find(a => a.attributes('attributeName') === 'stroke-dashoffset')!
-    expect(fill.element.namespaceURI).toBe('http://www.w3.org/2000/svg')
+    // Played by hand, no SMIL: its clock repainted the whole HUD every frame.
+    expect(w.findAll('animate, animateTransform')).toHaveLength(0)
     const g = chargeDemo('touch', 'up')
-    expect(fill.attributes('keyTimes')).toBe(g.loop.l1.keyTimes)
-    expect(fill.attributes('values')).toBe(g.loop.l1.values)
-    expect(fill.attributes('repeatCount')).toBe('indefinite')
+    const dash = () => Number(loop.find('path.cd-l1').attributes('stroke-dashoffset'))
+    expect(dash()).toBeGreaterThan(100)
+    play((T.press + T.l1) / 2)
+    expect(dash()).toBeGreaterThan(40)
+    expect(dash()).toBeLessThan(60)
+    play(T.l2 - (T.press + T.l1) / 2)
+    expect(dash()).toBe(0)
+    expect(Number(loop.find('path.cd-l2').attributes('stroke-dashoffset'))).toBeLessThan(8)
+    play((T.release + T.hit) / 2 - T.l2)
+    // Let go: on its way to the target.
+    const dy = Number(/translate\(0 (-?[\d.]+)\)/.exec(loop.find('g.cd-shot').attributes('transform')!)![1])
+    expect(dy).toBeLessThan(-10)
+    expect(dy).toBeGreaterThan(g.target.y - g.orb.y)
+    // And from the top again.
+    play(T.loop - (T.release + T.hit) / 2 + 0.05)
+    expect(dash()).toBeGreaterThan(100)
     expect(loop.find('path.cd-l2').attributes('d')).toBe(g.ring2)
     // The track sits at the inner ring's radius, round the press point, and
     // outside the fading ring group: every frame of the film shows a timer ring.
@@ -229,7 +244,6 @@ describe('ChargeDemo on screen', () => {
     for (const sel of ['circle.cd-core', 'circle.cd-halo', 'path.cd-streak', 'circle.cd-burst', 'path.cd-sparks']) {
       expect(loop.find(sel).exists(), sel).toBe(true)
     }
-    expect(loop.find('g.cd-shot animateTransform').attributes('values')).toBe(g.loop.fly.values)
   })
 
   it('desktop: the mouse with its LEFT button sinking, the ripple from that button\'s centre', () => {
@@ -239,7 +253,9 @@ describe('ChargeDemo on screen', () => {
     expect(loop.find('.hand-fill').exists()).toBe(false)
     expect(loop.find('path.hot').attributes('d')).toBe(MOUSE_BUTTONS.left.d)
     expect(loop.find('path.btn').attributes('d')).toBe(MOUSE_BUTTONS.right.d)
-    expect(loop.find('path.hot animateTransform').attributes('values')).toBe(chargeDemo('mouse', 'up').loop.button.values)
+    play((T.press + T.l1) / 2)
+    expect(loop.find('path.hot').attributes('transform')).toBe('translate(0 3)')
+    expect(loop.find('path.hot').attributes('fill')).toBe('#f0ae22')
     // The ripple, back in the mouse's own box, is on the left face.
     const c = loop.find('circle.cd-ripple')
     const mx = (Number(c.attributes('cx')) - DEMO_PRESS.x) / DEMO_MOUSE_SCALE + MOUSE_MID.x
@@ -264,11 +280,15 @@ describe('ChargeDemo on screen', () => {
     const clip = w.find('svg.cd-clip')
     expect(clip.exists()).toBe(true)
     expect(w.find('svg.cd-loop').exists()).toBe(false)
-    // Played once and held: no repeat, frozen at the end.
-    for (const a of clip.findAll('animate, animateTransform')) {
-      expect(a.attributes('repeatCount')).toBeUndefined()
-      expect(a.attributes('fill')).toBe('freeze')
-    }
+    // Played once and held: the pellet out, skipped off, gone, and it stays so.
+    const pellet = () => clip.find('.cd-pellet').attributes('opacity')
+    play((DEMO_CLIP.fire + DEMO_CLIP.bounce) / 2)
+    expect(Number(pellet())).toBe(1)
+    play(DEMO_CLIP.dur * 2)
+    expect(Number(pellet())).toBe(0)
+    const end = clip.html()
+    play(DEMO_CLIP.dur)
+    expect(clip.html()).toBe(end)
     // A small pellet (the quick shot's size), the target's skin flaring.
     expect(Number(clip.find('.cd-pellet circle.cd-core').attributes('r'))).toBe(DEMO_ORB.core[0])
     expect(clip.find('path.cd-rim').attributes('d')).toBe(chargeDemo('touch', 'up').rim)
@@ -276,6 +296,19 @@ describe('ChargeDemo on screen', () => {
     expect(clip.find('.cd-l1').exists()).toBe(false)
     await w.setProps({ clip: 0 })
     expect(w.find('svg.cd-loop').exists()).toBe(true)
+  })
+
+  it('waits while nobody sees it, and a phone\'s frame rate does not slow it', async () => {
+    const w = mount(ChargeDemo, { props: { device: 'touch', idle: true } })
+    const loop = w.find('svg.cd-loop')
+    const before = loop.html()
+    play(T.l1)
+    expect(loop.html()).toBe(before)
+    await w.setProps({ idle: false })
+    play((T.press + T.l1) / 2, 1 / 12)
+    const dash = Number(loop.find('path.cd-l1').attributes('stroke-dashoffset'))
+    expect(dash).toBeGreaterThan(25)
+    expect(dash).toBeLessThan(75)
   })
 
   it('live: while the player really holds fire, the still follows that charge; letting go resumes the film', () => {
@@ -324,8 +357,6 @@ describe('ChargeDemo on screen', () => {
   it('reduced motion: the still pose — pressed, rings well on, a big shot aimed at the target — breathing slowly', () => {
     const w = mount(ChargeDemo, { props: { device: 'touch' } })
     const still = w.find('svg.cd-still')
-    // Still: nothing in it is SMIL-animated.
-    expect(still.findAll('animate, animateTransform')).toHaveLength(0)
     expect(still.find('circle.cd-dimple').exists()).toBe(true)
     expect(still.find('.hand-fill').exists()).toBe(true)
     expect(still.find('path.cd-trail').attributes('d')).toBe(chargeDemo('touch', 'up').flight)

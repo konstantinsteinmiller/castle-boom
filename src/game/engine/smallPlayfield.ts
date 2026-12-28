@@ -28,9 +28,17 @@ export const smallPlayfieldEnabled = (): boolean => {
   return envOn && touchFirst() && deviceClass() === 'weak'
 }
 
-/** The canvas's live offset from the HUD layer's top (CSS px), kept by the
+/** The canvas's live offset from the HUD layer's corner (CSS px), kept by the
  *  scene: world-to-screen projections add it. 0 on a full-screen canvas. */
-export const playfieldOffset = { top: 0 }
+export const playfieldOffset = { top: 0, left: 0 }
+
+/**
+ * The margins (CSS px) of a picture that covers `share` of the screen each way
+ * (`paceWatch.ts`), centred so the crosshair stays the middle of both. Whole
+ * pixels, or the canvas would be stretched by a fraction and go soft.
+ */
+export const pictureMargins = (w: number, h: number, share: number): { x: number; y: number } =>
+  ({ x: Math.round((w * (1 - share)) / 2), y: Math.round((h * (1 - share)) / 2) })
 
 export interface PlayfieldInsets { top: number; bottom: number }
 

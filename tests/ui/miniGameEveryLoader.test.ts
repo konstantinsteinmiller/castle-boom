@@ -21,7 +21,6 @@ vi.mock('@/game/flow', async () => {
 import MissionLoading from '@/components/hud/MissionLoading.vue'
 
 const read = (p: string): string => readFileSync(resolve(__dirname, '../..', p), 'utf8')
-const SRC = read('public/js/mini-game.js')
 type F = { loading: boolean; loadingSector: string; loadingBoss: string; loadingLab: boolean; loadProgress: number }
 const f = (): F => flow.value as F
 
@@ -29,7 +28,7 @@ describe('the mini-game on every loader', () => {
   let run: ReturnType<typeof vi.fn>
   beforeEach(() => {
     run = vi.fn(() => () => {})
-    ;(window as unknown as { mdMini: unknown }).mdMini = { run }
+    ;(window as unknown as { __loaderGame: unknown }).__loaderGame = { mount: run }
   })
   afterEach(() => { Object.assign(f(), { loading: false, loadingSector: '', loadingBoss: '', loadingLab: false }) })
 
@@ -41,7 +40,7 @@ describe('the mini-game on every loader', () => {
   ])('the mission beam runs it at once for %s', async (_, s) => {
     Object.assign(f(), s, { loading: true })
     const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
-    const c = w.find('canvas.mini-game')
+    const c = w.find('.mini-game')
     expect(c.exists()).toBe(true)
     expect(run).toHaveBeenCalledWith(c.element)
     w.unmount()
@@ -57,7 +56,7 @@ describe('the mini-game on every loader', () => {
 
   it('no beam, no mini-game', () => {
     const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
-    expect(w.find('canvas.mini-game').exists()).toBe(false)
+    expect(w.find('.mini-game').exists()).toBe(false)
     expect(run).not.toHaveBeenCalled()
   })
 
@@ -80,41 +79,37 @@ describe('the mini-game on every loader', () => {
     const html = read('index.html')
     const splash = html.indexOf('<div id="static-splash">')
     expect(splash).toBeGreaterThan(0)
-    expect(html.indexOf('<canvas class="s-mini" aria-hidden="true"></canvas>')).toBeGreaterThan(splash)
-    const tag = html.indexOf('<script src="/js/mini-game.js"></script>')
+    expect(html.indexOf('<div class="s-mini" aria-hidden="true"></div>')).toBeGreaterThan(splash)
+    const tag = html.indexOf('<!--loader-game-->')
     const bundle = html.indexOf('<script type="module" src=')
     expect(tag).toBeGreaterThan(splash)
     if (bundle > 0) expect(tag).toBeLessThan(bundle)
+  })
+
+  it('a weak device: its place is folded away on both sides', () => {
+    expect(read('index.html')).toMatch(/\.no-play \.s-mini \{ display: none; \}/)
+    expect(read('src/components/atoms/LoaderMiniGame.vue')).toMatch(/\n\.no-play \.mini-game\n {2}display: none/)
+  })
+
+  it('every endless animation of a loading screen waits for a real graphics chip', () => {
+    expect(read('index.html')).toMatch(/html:not\(\.lively\) \.s-grid \{ animation-play-state: paused; \}/)
+    for (const [f, sel] of [['atoms/FLogoProgress', '.backdrop-grid'], ['atoms/SplashBackdrop', '.backdrop-grid'], ['hud/MissionLoading', '.beam']]) {
+      const src = read(`src/components/${f}.vue`).replace(/\r\n/g, '\n')
+      expect(src, f).toContain(`\nhtml:not(.lively) ${sel}\n  animation-play-state: paused\n`)
+      expect(src.match(/animation: [^\n]*infinite/g), f).toHaveLength(1)
+    }
   })
 
   it('a short screen shrinks it rather than hiding it; gone only with no room', () => {
     const html = read('index.html')
     const vue = read('src/components/atoms/LoaderMiniGame.vue')
     expect(html).not.toMatch(/max-height: 600px\)\s*\{[^}]*\.s-mini\s*\{\s*display: none/)
-    expect(html).toMatch(/@media \(max-height: 600px\) \{[\s\S]*?\.s-mini \{ position: static; margin: 0; \}/)
+    expect(html).toMatch(/@media \(max-height: 600px\) \{[\s\S]*?\.s-mini \{ position: relative; left: auto; margin: 0; \}/)
     expect(html).toMatch(/@media \(max-height: 240px\) \{ \.s-mini \{ display: none; \} \}/)
-    expect(vue).toMatch(/@media \(max-height: 600px\)\n {2}\.mini-game\n {4}position: static\n {4}margin: 0/)
+    expect(vue).toMatch(/@media \(max-height: 600px\)\n {2}\.mini-game\n {4}position: relative\n {4}left: auto\n {4}margin: 0/)
     expect(vue).toMatch(/@media \(max-height: 240px\)\n {2}\.mini-game\n {4}display: none/)
     // The logo makes room the same way on both sides of the hand-over.
     expect(html).toMatch(/\.s-logo \{ width: min\(100%, 256px, 42vh\); \}/)
     expect(read('src/components/atoms/FLogoProgress.vue')).toMatch(/@media \(max-height: 600px\)\n {2}\.logo\n {4}width: min\(100%, 256px, 42vh\)/)
-  })
-
-  it('draws its first frame inside run(), not a frame later', () => {
-    new Function(SRC)()
-    const g = (window as unknown as { mdMini: { run: (c: HTMLCanvasElement) => () => void } }).mdMini
-    const canvas = document.createElement('canvas')
-    document.body.appendChild(canvas)
-    const ctx = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true })
-    canvas.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext']
-    Object.defineProperty(canvas, 'clientWidth', { value: 300 })
-    Object.defineProperty(canvas, 'clientHeight', { value: 80 })
-    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
-    const stop = g.run(canvas)
-    expect(canvas.width).toBe(Math.round(300 * (window.devicePixelRatio || 1)))
-    expect(canvas.height).toBe(Math.round(80 * (window.devicePixelRatio || 1)))
-    stop()
-    canvas.remove()
-    vi.restoreAllMocks()
   })
 })

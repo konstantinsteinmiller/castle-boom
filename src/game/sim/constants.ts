@@ -17,6 +17,8 @@ export const LOOK_LOCK = 0.0023
 export const TURN_RATE = 2.3
 export const PITCH_MIN = -0.95
 export const PITCH_MAX = 0.62
+/** …and in a hall with a ceiling to fight up at (`Terrain.roofs`). */
+export const PITCH_MAX_HALL = 1.3
 
 export const DOOR_OPEN_DIST = 4.4
 export const DOOR_OPEN_SPEED = 2.6
@@ -32,11 +34,15 @@ export const INTERACT_DIST = 3.4
  *  and a line that grazes a wall cell's corner would only hide the prompt. */
 export const INTERACT_NEAR = 1.8
 
-/** Ice Lance: how long a hit keeps a machine chilled (s), and how much it
- *  slows its movement and wind-ups (a Core Master shrugs off half of it). */
+/** Ice Lance: how long a hit keeps a machine frozen (s). */
 export const FREEZE_T = 3
-export const FREEZE_SLOW = 0.3
-export const FREEZE_SLOW_BOSS = 0.15
+/** What is left of a frozen machine's movement (owner, 2026-12-29: half, for all of them, bosses too). */
+export const FREEZE_MOVE = 0.5
+/**
+ * What a machine's speed is worth just now. For whatever goes by speed: a walk, a strafe, a dash, a charge. A jump keeps its arc
+ * and its time, a teleport its spot, and wind-ups, shots and turns their own pace.
+ */
+export const chill = (e: { frozenT: number, state: string }): number => (e.frozenT > 0 && e.state !== 'dead' ? FREEZE_MOVE : 1)
 
 /** The tutorial's charge-only targets (the training drones, the supply
  *  crates, the Armour Drone's plating) give way to quick shots too, slowly:

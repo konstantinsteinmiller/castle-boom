@@ -2,7 +2,7 @@ import type { SectorId } from '../world/themes'
 import type { EnemyKind } from '../models/enemies'
 import { SECTOR_BY_ID, enemyLevelFor, runLevelFor, type Sector } from './regions'
 import { mulberry32, randInt, pick, weighted } from '../world/rng'
-import { STAGE_LENGTH, isStageSector } from '../world/stages/meta'
+import { STAGE_LENGTH, STAGE_MAP, isStageSector } from '../world/stages/meta'
 import type { Rarity } from './items'
 
 /**
@@ -54,6 +54,15 @@ export const rewardFor = (template: QuestTemplate, level: number, story: boolean
     guaranteed: bossLike ? 'prototype' : undefined
   }
 }
+
+/** The tutorial's map: one up whenever its rooms move (2: the belt hall, #255;
+ *  3: twice as big, and the Drone room gone),
+ *  so nobody resumes an older run inside a wall (`flow.bootTarget`). */
+export const TUTORIAL_MAP = 3
+
+/** Which map a run of this quest plays on (a save from another one is stale). */
+export const questMap = (q: Pick<Quest, 'template' | 'sector'>): number =>
+  q.template === 'tutorial' ? TUTORIAL_MAP : q.template === 'stage' && isStageSector(q.sector) ? STAGE_MAP[q.sector] ?? 0 : 0
 
 /** The first mission, "Wake-Up Call". Its seed is chosen for its layout: a
  *  one-door start room facing that door, then four rooms on the way to the

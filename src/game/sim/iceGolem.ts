@@ -25,6 +25,10 @@ import { ICEBREAKER_AI, type BruteMem } from './miniBoss/icebreakerBrute'
 
 /** The Flame Wave (and the burn it leaves) on an Ice Golem. */
 export const FIRE_ON_ICE = 3
+/** Made of cold: the Frost Master (his double at the Twin Masters' too), the Icebreaker Brute and the Ice Golem, its like. The Ice Lance
+ *  hurts them, but never freezes them. */
+export const freezeProof = (e: Enemy): boolean =>
+  !!e.iceFoe || e.bossId === 'frostMaster' || e.echoOf === 'frostMaster' || e.challenge?.spec.id === 'icebreakerBrute'
 /** It starts nothing on a Flux farther off than this (m), nor one this much higher or lower (m). */
 const SIGHT = 17
 const STEP = 1.7
@@ -35,7 +39,7 @@ const roomOf = (w: World, e: Enemy): Room => w.map.rooms[e.room]!
 
 export const newIceState = (e: Pick<Enemy, 'elite' | 'champion'>, size: number): IceState => {
   const mem = ICEBREAKER_AI.init(e as Enemy)
-  mem.wild = { size, grim: e.elite || !!e.champion, jet: null, mark: null, ticks: 0 }
+  mem.wild = { size, grim: e.elite || !!e.champion }
   // (Its first move is not its shield)
   mem.sinceShield = 0
   return { mem, reeled: false }

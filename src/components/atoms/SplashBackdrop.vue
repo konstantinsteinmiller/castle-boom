@@ -33,6 +33,9 @@ withDefaults(defineProps<{ solid?: boolean }>(), { solid: true })
   background-size: 64px 64px
   animation: grid-pan 6s linear infinite
   will-change: transform
+// (Only once a real graphics chip is known: index.html's .s-grid.)
+html:not(.lively) .backdrop-grid
+  animation-play-state: paused
 
 @keyframes grid-pan
   to

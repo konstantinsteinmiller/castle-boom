@@ -22,6 +22,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
 import { currentMission } from '@/game/boot'
 import { chargeInfo } from '@/game/sim/stats'
+import { once, steppedSize } from './quiet'
 import { initChargeRing, paintChargeRing, RING_CUTS, RING_TIPS } from './chargeRing'
 
 /**
@@ -43,6 +44,12 @@ const pt = { x: 0, y: 0, visible: false }
 const top = { x: 0, y: 0, visible: false }
 let off: (() => void) | null = null
 let t = 0
+/** The bracket's layout and look, written only when they change. */
+const setBox = once<number>(v => { lock.value!.style.width = lock.value!.style.height = `${v}px` })
+const setTele = once<string>(v => { lock.value!.dataset.tele = v })
+const setLost = once<string>(v => { lock.value!.dataset.lost = v })
+const setLockOn = once<string>(v => { lock.value!.style.opacity = v })
+const setXh = once<string>(v => { xh.value!.style.transform = v })
 
 onMounted(() => {
   initChargeRing(l1.value!, l2.value!)
@@ -54,7 +61,7 @@ onMounted(() => {
     const info = chargeInfo(c.charging ? c.charge : 0, m.stats)
     const showing = c.charging && info.toL1 > 0.12
     paintChargeRing(xh.value, l1.value!, l2.value!, info, showing, t)
-    xh.value.style.transform = `translate(-50%, -50%) scale(${1 + (showing ? 0.25 + info.toL2 * 0.25 : 0) + c.recoil * 0.12})`
+    setXh(`translate(-50%, -50%) scale(${(1 + (showing ? 0.25 + info.toL2 * 0.25 : 0) + c.recoil * 0.12).toFixed(3)})`)
     // Lock bracket
     const tg = c.target
     if (tg && tg.state !== 'dead') {
@@ -65,16 +72,16 @@ onMounted(() => {
       m.project(tg.x, ty + tg.def.aimY * s, tg.z, pt)
       if (pt.visible) {
         const size = Math.max(34, Math.min(170, Math.abs(pt.y - top.y) * 2.3))
-        lock.value.style.opacity = '1'
-        lock.value.style.width = `${size}px`
-        lock.value.style.height = `${size}px`
-        lock.value.style.transform = `translate(${pt.x - size / 2}px, ${pt.y - size / 2}px) rotate(${Math.sin(t * 3) * 3}deg)`
-        lock.value.dataset.tele = tg.state === 'tele' ? (tg.teleRed ? 'red' : 'orange') : ''
-        lock.value.dataset.lost = m.targetHidden ? '1' : ''
+        const { box, scale } = steppedSize(size)
+        setLockOn('1')
+        setBox(box)
+        lock.value.style.transform = `translate(${(pt.x - box / 2).toFixed(1)}px, ${(pt.y - box / 2).toFixed(1)}px) rotate(${(Math.sin(t * 3) * 3).toFixed(1)}deg) scale(${scale.toFixed(3)})`
+        setTele(tg.state === 'tele' ? (tg.teleRed ? 'red' : 'orange') : '')
+        setLost(m.targetHidden ? '1' : '')
         return
       }
     }
-    lock.value.style.opacity = '0'
+    setLockOn('0')
   })
 })
 onUnmounted(() => off?.())

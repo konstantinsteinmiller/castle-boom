@@ -57,7 +57,7 @@ describe('the Wheel hall', () => {
     const r = inRoom(8, 'roller')
     const t = inRoom(8, 'trooper')
     const [dx, dz] = doorwayOf(map, 8)
-    // Flux in the Drone room, straight through the open door.
+    // Flux in the corridor, straight through the open door.
     const w = world(dx + 5 * 3, dz, [r, t])
     wake(w, r)
     for (let n = 0; n < 60 * 15; n++) {
