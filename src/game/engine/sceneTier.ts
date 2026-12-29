@@ -17,6 +17,7 @@ import { deviceClass } from '@/use/deviceProfile'
 import { sceneQuality } from './quality'
 import { touchFirst } from './input'
 import { perfFlag } from '@/use/perfVariants'
+import { bareTier } from './bareTier'
 
 const param = (name: string): string | null => {
   try { return new URLSearchParams(window.location.search).get(name) } catch { return null }
@@ -34,6 +35,7 @@ const midTouch = (): boolean => {
 
 let lite: boolean | null = null
 export const liteDecor = (): boolean => {
+  if (bareTier()) return true
   if (lite !== null) return lite
   const q = param('decor')
   if (q === 'off') return (lite = true)
@@ -50,11 +52,13 @@ export const setLiteDecor = (v: boolean | null): void => { lite = v }
  * - `medium`: lite decor or the low scenery on a device that is not weak
  *   (a mid-range phone, an iPhone);
  * - `strong`: everything else.
- * `?tier=weak|medium|strong` pins it.
+ * `?tier=weak|medium|strong` pins it (`bare`: `bareTier.ts`).
  */
 export type DeviceTier = 'weak' | 'medium' | 'strong'
 let tier: DeviceTier | null = null
 export const deviceTier = (): DeviceTier => {
+  // (The weakest settings are the weak tier's and then some: `bareTier.ts`)
+  if (bareTier()) return 'weak'
   if (tier) return tier
   const q = param('tier')
   if (q === 'weak' || q === 'medium' || q === 'strong') return (tier = q)
@@ -88,11 +92,12 @@ export const setSlowIntro = (v: boolean): void => { slowIntro = v }
 
 /**
  * Dr. Vex's warship over the tutorial (owner, 2026-12-26: none of it on weak
- * devices): not on a weak device, nor on one whose intro just ran slowly. The
+ * devices): not on a weak device, nor on one whose intro just ran slowly, nor
+ * on the weakest settings (`bareTier.ts`), found out while it flies. The
  * drones it would drop beam in instead. `?perf=ship-weak-legacy`: always.
  */
 const SHIP_WEAK_LEGACY = perfFlag('ship-weak-legacy')
-export const tutorialShipOn = (): boolean => SHIP_WEAK_LEGACY || (deviceTier() !== 'weak' && !slowIntro)
+export const tutorialShipOn = (): boolean => !bareTier() && (SHIP_WEAK_LEGACY || (deviceTier() !== 'weak' && !slowIntro))
 
 /**
  * The red hero's duel with a Steel Hound in the tutorial's round hall (#236):

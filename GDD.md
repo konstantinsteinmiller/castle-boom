@@ -145,7 +145,16 @@ A weak device that cannot hold 30 fps gives things up in this order, each step
 measured before the next: the wall trim and ink, half the logic steps (30 a
 second, drawn as smoothly), then on a phone the picture shrinks to 90 % and at
 most 80 % of the screen, in a tech frame; the HUD keeps the whole screen. With clear room above 30 fps it grows back. Its
-last step is the cartoon outlines, under 15 fps. **The picture is never drawn
+last step is the cartoon outlines, under 15 fps.
+
+**The weakest settings.** Any device that runs under 20 fps in two 2-second windows in a row in its first 15 seconds of play
+(later: for 10 seconds) skips those steps and gets everything at once: the picture on 80 % of the screen with the loading
+screen's grid round it, half the logic steps, no outlines, ink or trim, light models, half the sparks and smoke. The sky is
+empty: no city, no traffic, no wounded drone. No conveyors along the tutorial's walls, no warship of Dr. Vex anywhere (what it
+brings beams in), no Shade leaping over the pad, no lesson holograms. The device keeps this for a week, then it is measured again; one that then
+holds 45 fps was only busy, and gets it all back.
+
+**The picture is never drawn
 soft**: every pixel stays one pixel of the display.
 
 **Languages.** Text in 39 languages, including Arabic (right to left), Hindi, Thai,
@@ -509,7 +518,7 @@ throughout.
 - **0:00.** Vex's warship hangs over the pad and has dropped two small red drones the
   moment Flux lands, even when the landing is skipped. Then it leaves. A wounded drone trails smoke across the sky and bursts beyond the wall.
   On a weak device, or one whose intro just ran slowly, the ship stays away for the whole level: the two
-  drones beam in instead.
+  drones beam in instead. On the weakest settings the wounded drone and the Shade below stay away too.
 - **The first crane.** As Flux steps into the room after the pad, the crane swings its crate across his view
   and sets it down on the far side: a supply crate with a health capsule in it.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
@@ -596,7 +605,8 @@ throughout.
    "Scrap Burst copied."
 3. A door opens to a small lesson room. The new weapon hangs in the air as a
    hologram, and blue practice drones line up for it. The first drone the new weapon takes is the lesson learned: the hologram
-   goes, the other drones fold away and none comes again, on this run or a later one.
+   goes, the other drones fold away and none comes again, on this run or a later one. Nobody is made to use it:
+   two waves shot down with the plain cannon end the lesson as well, and the way out opens.
 4. Flux calls the drone. We see him from outside for the first time in the mission: he
    walks over, hops on, and is flown away over the walls. "Level cleared".
 5. The results screen.
@@ -1281,7 +1291,7 @@ Nobody loses XP, bolts or gear.
   player has really done it a few times, and come back if somebody seems stuck.
 - **By example.** In every lesson room a hologram of Flux performs the move on a loop. It fades out when the player
   comes within about 3 m, and ends for good once the lesson is done, also after a pause and resume. A room whose teacher has
-  fallen shows none either.
+  fallen shows none either. On the weakest settings there are none: the wall screen and the finger on the button show the move.
 - **The key grows.** While a lesson asks for a button (dodge, weapon switch, charged shot), its key swells to
   one and a half times its size and back, over and over, so it is seen in the thick of a fight.
 - **Every press is answered.** Gel at full health, an empty weapon slot, too little energy: the button shakes, a sound

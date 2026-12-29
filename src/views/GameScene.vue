@@ -1,5 +1,7 @@
 <template lang="pug">
-  div.scene-root(:class="{ 'small-pf': playfieldStyle, 'weak-fx': CALM_HUD }")
+  div.scene-root(:class="{ 'small-pf': playfieldStyle && !margins, 'framed-pf': margins, 'weak-fx': CALM_HUD }")
+    //- Behind a smaller picture: painted once, never again (`v-once`).
+    div.pf-backdrop(v-once aria-hidden="true")
     div.canvas-host(ref="canvasHost" :class="{ framed: margins }" :style="playfieldStyle")
     //- The mission's gestures, and the walk through the lab (#173).
     div.input-surface(v-show="flow.screen === 'mission' || flow.screen === 'hub'" ref="surface")
@@ -547,6 +549,21 @@ onUnmounted(() => {
     background-image: linear-gradient(rgba(120, 160, 230, 0.16) 2px, transparent 2px), linear-gradient(90deg, rgba(120, 160, 230, 0.16) 2px, transparent 2px)
     background-size: 32px 32px
     pointer-events: none
+// Round a smaller picture (`paceWatch.ts`) the same pattern, in the blue of the
+// loading screens' middle: their edge is nearly black, and here only the edge
+// is seen (owner, 2026-12-29). As still as CSS gets, for the slowest devices: an
+// element of its own that Vue renders once, in a layer of its own that the
+// browser paints once. Nothing in it moves, and no HUD change repaints it.
+.pf-backdrop
+  display: none
+  position: absolute
+  inset: 0
+  pointer-events: none
+  contain: strict
+  will-change: transform
+  background: linear-gradient(rgba(150, 190, 255, 0.2) 2px, transparent 2px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(150, 190, 255, 0.2) 2px, transparent 2px) 0 0 / 32px 32px, #1d2f63
+.framed-pf > .pf-backdrop
+  display: block
 .input-surface
   position: absolute
   inset: 0

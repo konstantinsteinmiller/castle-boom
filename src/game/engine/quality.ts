@@ -1,5 +1,6 @@
 import { deviceClass, isAppleTouch } from '@/use/deviceProfile'
 import { IOS_LEGACY } from '@/use/perfVariants'
+import { bareTier } from './bareTier'
 
 /**
  * ─── Scenery quality ─────────────────────────────────────────────────────────
@@ -29,8 +30,9 @@ export const sceneQuality = (): SceneQuality => {
   let pinned: string | null = null
   try { pinned = new URLSearchParams(window.location.search).get('scenery') } catch { /* no window */ }
   if (pinned === 'low' || pinned === 'full') return (cached = pinned)
-  let weak = false
-  try { weak = deviceClass() === 'weak' } catch { /* no WebGL to ask */ }
+  // (`bareTier`: found too slow for anything more in the last week)
+  let weak = bareTier()
+  try { weak ||= deviceClass() === 'weak' } catch { /* no WebGL to ask */ }
   const nav = typeof navigator === 'undefined' ? undefined : navigator as Navigator & { deviceMemory?: number }
   let touch = false
   try { touch = window.matchMedia('(pointer: coarse)').matches } catch { /* no matchMedia */ }

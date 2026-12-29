@@ -1,4 +1,5 @@
 import { perfFlag } from '@/use/perfVariants'
+import { bareTier } from './bareTier'
 
 /**
  * ─── Who keeps a light build's wall trim ─────────────────────────────────────
@@ -36,7 +37,7 @@ let slow: boolean | null = null
 let inRow = 0
 
 /** Does this device draw (and build) its light walls' trim? */
-export const trimFits = (): boolean => !LEGACY && (PINNED || !(slow ??= remembered()))
+export const trimFits = (): boolean => !LEGACY && !bareTier() && (PINNED || !(slow ??= remembered()))
 
 /** Is there still something to find out? */
 export const trimWatchOpen = (): boolean => !PINNED && trimFits()

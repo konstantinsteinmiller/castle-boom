@@ -19,6 +19,7 @@ import { generateMeltdown } from '@/game/world/stages/blaze'
 import { spawnClimb } from '@/game/sim/climbSpawn'
 import { VexDrop, DROP_CROSS, DROP_AT, DROP_FALL } from '@/game/sim/stages/vexDrop'
 import { CELL } from '@/game/world/levelGen'
+import { setBareTier } from '@/game/engine/bareTier'
 import type { Enemy } from '@/game/sim/world'
 import type { ClimbBody } from '@/game/sim/climb'
 
@@ -86,6 +87,22 @@ describe('the Blaze yard\'s Shade, dropped by Vex\'s ship', async () => {
     expect(e2.offstage).toBe(false)
     expect(e2.awake).toBe(true)
     f.dispose()
+  })
+
+  it('on the weakest settings no ship crosses: the beam alone brings it', () => {
+    setBareTier(true)
+    try {
+      const e2 = { ...shade, offstage: true, awaitDrop: true, hold: true, awake: false, y: 0, state: 'idle' } as Enemy
+      const f = new VexDrop({ ...host, enemies: [e2] } as never, t)
+      const ship = (f as unknown as { ship: { visible: boolean; children: unknown[] } }).ship
+      expect(ship.children).toHaveLength(0)
+      for (let n = 0; n < DROP_CROSS / DT; n++) {
+        f.update(DT, n * DT, body(shade.x + 3, shade.z), true)
+        expect(ship.visible).toBe(false)
+      }
+      expect([e2.offstage, e2.awake, e2.y]).toEqual([false, true, 0])
+      f.dispose()
+    } finally { setBareTier(false) }
   })
 
   it('a resume after the drop puts it straight on its post', () => {

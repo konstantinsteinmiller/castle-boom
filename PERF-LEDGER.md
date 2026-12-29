@@ -1665,3 +1665,18 @@ A second weak run gave no result. Not measured on a real phone.
 - **Kept:** all lava of a room is one draw, the falls down the walls with it (they were a mesh and a material of their own): a vertex attribute tells
   the shared lava material which corners run down. The Blaze Master's arena: 2 lava draws -> 1.
 - Not measured: a real phone.
+
+## 2026-12-29 — The weakest settings, all at once (`engine/bareTier.ts`)
+
+- Why: 108 Poki recordings of the last five days, 23 stayed under 20 fps from 8 s on. An Adreno 610 phone on 3.4.1 ran at 3-14 fps for 15 s while
+  the steps came one by one (90 % picture tried and taken back, outlines gone at 14 s); its player left at 33 s.
+- The rule, tried on those recordings: two 2 s windows in a row under 20 fps, from 1 s after landing. 33 hits, about 5 s in; it finds 20 of the 23, 6
+  hits later ran at 30 fps and more. One window: 49 hits, 17 of them wrong. Two of 3 s: misses 7 of the 23.
+- Draws / triangles, tutorial, machines out of view, weak -> weakest: pad 51 / 25.2k -> 32 / 12.6k, second room 48 / 26.1k -> 25 / 11.6k; 36 % fewer pixels.
+- Frame rate, dev build, Intel UHD, phone view 2.81x, one after the other on a PC in use, so noisy. CPU 2x: pad 32 -> 30, second room 20 -> 30 and 20.
+  CPU 3x, two rounds: pad 5.5 -> 6.7 and 4.0 -> 8.6, second room 5.0 -> 5.5 and 4.3 -> 7.5. Better in most pairs, how much is not settled.
+- **Null:** the HUD's animations, glows and shadows off, or no HUD at all: no difference beyond the noise. Left as they are.
+- What is left at CPU 3x: half the time is the browser's own, 22 % the game's steps, 16 % drawing. More pixels or triangles saved will not help a phone
+  that waits for its processor.
+- Trap: `?tier=` and the other pins go BEFORE the `#` of the address; behind it nothing reads them.
+- Not measured: a real phone.

@@ -117,9 +117,10 @@ const CLEAR_SETTLE = 1.2
 const WEAPON_TRIES = 3
 /** A taught lesson's drones come back this long after a try with the buster (s). */
 const WEAPON_AGAIN = 1.5
-/** More taught waves in a row than this shot down with the buster: Flux walks
- *  to the room's lesson board (`sim/boardShow.ts`, #233). */
-export const WEAPON_FAILS_OK = 2
+/** A taught lesson sends this many waves at most: shot down with the buster,
+ *  the last one ends it all the same (owner, 2026-12-29: nobody is made to
+ *  learn it, the way on opens). */
+export const WEAPON_WAVES = 2
 /** The weapon has taken a drone: the others get this long to fall to it too (s),
  *  then they fold away. */
 export const WEAPON_FOLD = 0.8
@@ -256,11 +257,13 @@ export class LessonDirector {
   /** Since when a lesson drone has been outside the lesson's room (-1: none). */
   private strayFrom = -1
   /** A stage's beam-in lesson names its weapon (`teachWeapon`): the
-   *  automatic room-by-room one stands down, and a try shot down with the
-   *  buster brings the drones back instead of giving up. */
+   *  automatic room-by-room one stands down, and a wave shot down with the
+   *  buster brings the drones back once (`WEAPON_WAVES`). */
   private taught: { id: WeaponId; room: number; again: number; fails: number } | null = null
   /** The weapon a lesson finished this mission with (the mission's cue). */
   weaponLearned: WeaponId | null = null
+  /** The taught lesson is over without it: its last wave fell to the buster. */
+  weaponPassed = false
   private weaponRooms = new Set<number>()
   /** The gel lesson ran and ended this mission (learned, or — outside the
    *  tutorial — nothing left to repair); the walkthrough's gel door waits on
@@ -530,8 +533,9 @@ export class LessonDirector {
 
     // ── 1. Charge: while the drone hovers. Its glyph waits for the coach's
     // move and look (a phone player shown a finger on the drone first never
-    // found the stick), for a quick shot off the bubble, or for REVEAL_AFTER. ──
-    if (this.target?.alive) {
+    // found the stick), for a quick shot off the bubble, or for REVEAL_AFTER.
+    // (Left alive behind a waived door it holds up no weapon lesson.) ──
+    if (this.target?.alive && !this.taught) {
       if (o.controls || this.playT >= REVEAL_AFTER) this.revealCharge()
       return
     }
@@ -595,10 +599,13 @@ export class LessonDirector {
           this.weaponLearned = this.taught?.id ?? this.weaponSlot()?.id ?? null
           this.taught = null
         } else if (this.taught) {
-          // The taught lesson never gives up: the drones come back in a beat.
+          // One more wave in a beat; after the last the lesson is over.
           this.live = null
           this.taught.again = h.time + WEAPON_AGAIN
-          this.taught.fails++
+          if (++this.taught.fails >= WEAPON_WAVES) {
+            this.taught = null
+            this.weaponPassed = true
+          }
         } else {
           // Shot down with the buster: not learned. Try again in a later room.
           this.weaponTries++
@@ -631,6 +638,7 @@ export class LessonDirector {
     const slot = this.slotOf(id)
     if (!room || !slot) return false
     this.taught = { id, room: roomId, again: 0, fails: 0 }
+    this.weaponPassed = false
     this.weaponRooms.add(roomId)
     this.startWeapon(room, slot)
     return this.live === 'weapon'
@@ -701,19 +709,6 @@ export class LessonDirector {
     if (s[0] === id) return { slot: 1, id }
     if (s[1] === id) return { slot: 2, id }
     return null
-  }
-
-  /** Too many waves in a row went down without the weapon: the board is due. */
-  get boardDue(): boolean {
-    return !!this.taught && this.live === null && this.taught.fails > WEAPON_FAILS_OK
-  }
-
-  /** The board is being shown: the next wave waits `s` seconds more, and the
-   *  count of failed waves starts over. */
-  holdWave(s: number): void {
-    if (!this.taught || this.live !== null) return
-    this.taught.fails = 0
-    this.taught.again = this.host.time + s
   }
 
   /** The taught weapon lesson's drones are up (the room's subject). */

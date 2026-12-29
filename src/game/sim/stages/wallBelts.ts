@@ -11,6 +11,7 @@ import type { Shot } from '../world'
 import { segNear } from '../secrets'
 import { roomAt } from '../lessons'
 import type { StageFeature } from '../stageFeatures'
+import { bareTier } from '../../engine/bareTier'
 
 /**
  * ─── Conveyors along the walls (the Wake-Up Call, #259) ──────────────────────
@@ -29,6 +30,10 @@ import type { StageFeature } from '../stageFeatures'
  * Where a load is follows from the metres run alone; only what was shot down
  * is kept. A belt pays for its first PAID loads: it never ends, and a player
  * who stood and shot at it would never have to go on.
+ *
+ * On the weakest settings (`engine/bareTier.ts`) there are none: not built, and
+ * gone at once if the device is found out while they run (`LevelMeshes.hideBelts`
+ * takes their frames).
  */
 
 export const CRATE_BOLTS = 1
@@ -66,11 +71,12 @@ const _aim = { x: 0, y: 0, z: 0 }
 export const isScrap = (k: number): boolean => ((k % 3) + 3) % 3 === 2
 
 export class WallBeltFeature implements StageFeature {
-  private readonly belts: BeltRt[]
+  private belts: BeltRt[]
+  private readonly slabs: Slab[] = []
   private run = 0
 
   constructor(private readonly host: ClimbHost, t: Terrain) {
-    this.belts = (t.wallBelts ?? []).map((def): BeltRt => {
+    this.belts = (bareTier() ? [] : t.wallBelts ?? []).map((def): BeltRt => {
       const lines = runLines(def)
       const runs = lines.map((l, n): RunRt => {
         const last = n === lines.length - 1
@@ -79,6 +85,7 @@ export class WallBeltFeature implements StageFeature {
         host.nav.plats?.push(plat)
         const slab: Slab = { minX: x0, minZ: z0, maxX: x1, maxZ: z1, active: true, low: true }
         host.nav.slabs.push(slab)
+        this.slabs.push(slab)
         const mx = (l.run.x0 + l.run.x1) / 2
         const mz = (l.run.z0 + l.run.z1) / 2
         const parent = host.propParent(mx, mz)
@@ -106,11 +113,25 @@ export class WallBeltFeature implements StageFeature {
     return loadAt(b.def, r.l, r.last, this.run - k * WALL_BELT_GAP, _at)
   }
 
+  /** The device turned out too slow for them: away with it all. */
+  private clear(): void {
+    const plats = this.host.nav.plats
+    for (const b of this.belts) for (const r of b.runs) {
+      const at = plats?.indexOf(r.plat) ?? -1
+      if (at >= 0) plats!.splice(at, 1)
+      r.top.visible = r.crates.root.visible = r.scrap.root.visible = false
+    }
+    for (const s of this.slabs) s.active = false
+    this.belts = []
+  }
+
   cull(vis: Uint8Array): void {
     for (const b of this.belts) for (const r of b.runs) r.shown = !!vis[r.l.run.room]
   }
 
   update(dt: number, _time: number, p: ClimbBody, playing: boolean): void {
+    if (this.belts.length && bareTier()) this.clear()
+    if (!this.belts.length) return
     this.run += WALL_BELT_V * dt
     wallBeltRun.x = this.run % 1500
     for (const b of this.belts) {

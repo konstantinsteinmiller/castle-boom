@@ -49,7 +49,7 @@ import { raiseSpiderHall } from '../world/spiderHall'
 import { createBuildSlicer, createSlicer, type Slice } from '../engine/slicer'
 import { botHook } from '../bot/hook'
 import { fightHook } from '../dev/hook'
-import { createNav, moveCircle, slipCorner, isSolidAt, hasLineOfSight, seesFoe, floorAt, findPath, smoothPath, type Nav, type Slab } from '../world/nav'
+import { createNav, moveCircle, slipCorner, isSolidAt, hasLineOfSight, seesFoe, floorAt, findPath, type Nav, type Slab } from '../world/nav'
 import { buildSlideMarks } from '../fx/slideMarks'
 import { buildLevel, buildWallPlug, doorFramePos, SKY_FAR, type LevelMeshes } from '../world/levelMesh'
 import { roomSightSteps } from '../world/roomSight'
@@ -80,7 +80,6 @@ import { spawnEncounters, spawnTutorial, roomLeash, FIRST_BULWARK_HP, TUTORIAL_H
 import { makeVoltlings, wavesDue } from './voltlings'
 import { baseStats, chargeInfo, chargeMul, type ChargeInfo, type PlayerStats } from './stats'
 import { ChargeShow, showHoldFor } from './chargeShow'
-import { BoardShow, boardDistance } from './boardShow'
 import { TutorialOpening, OVER_H, OPENING_LEAD, type ShipWay } from './tutorialOpening'
 import { ChestLift, storeLiftSpot, fullyIn } from './chestLift'
 import { Particles } from '../fx/particles'
@@ -129,6 +128,8 @@ import { showBanner, clearBanner } from '../state/banner'
 import { DEFEAT_DELAY, SINK_S } from './respawn'
 import { armOutlineWatch } from '../engine/outlineWatch'
 import { trimFits } from '../engine/trimWatch'
+import { bareTier } from '../engine/bareTier'
+import { armBareWatch, barePlaying } from '../engine/bareWatch'
 import { updateVisibleWorld, MATRIX_LEGACY, TWOPASS_LEGACY, onePass } from '../engine/visibleMatrices'
 import { keepPrograms } from '../engine/programKeeper'
 import { qualityStep, ladderPlaying, ladderRoomEntry, LADDER_LEGACY } from '../engine/qualityLadder'
@@ -138,7 +139,7 @@ import * as playtest from '../playtestLog'
 import { guardAction } from './bossGuard'
 import { HIDDEN_WAY_KEY, HIDDEN_WAY_XP, SWEEP_BONUS, firstMissionXp } from './tutorialXp'
 import { BACK_OFF_R, DoorTease, PAYOFF_ROOMS, ownStanding, planTease, teasesFrom, trailSpots } from './roomPayoff'
-import { BlockScreen, SCREEN_W, SCREEN_H, BEZEL_PAD } from '../fx/blockScreen'
+import { BlockScreen } from '../fx/blockScreen'
 import { LessonScreen } from '../fx/lessonScreen'
 import { TutorialLife, quietAfter } from './tutorialLife'
 import { rescueLanding } from './rescueSpot'
@@ -1085,13 +1086,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private charged = false
   private chargeHintT = 0
   private chargeHints = 0
-  /** Flux walks to the weapon lesson's board and looks at it
-   *  (`sim/boardShow.ts`, #233), and that board; null when it does not run. */
-  private boardShow: BoardShow | null = null
-  private boardShown: LessonScreen | null = null
-  /** 0..1: Atlas is out of the view while the board is read (it hung over the
-   *  board's key on a phone). */
-  private atlasAside = 0
   /** The tutorial's first seconds (`sim/tutorialOpening.ts`); null elsewhere. */
   private opening: TutorialOpening | null = null
   /** The weapon lesson room behind the boss (`map.exit`): its pedestal (lit
@@ -1283,8 +1277,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.scene.add(this.level.sky)
     onProgress(0.55)
     await slice()
-    this.city = await buildCityscape(this.map, this.theme, slice)
-    this.scene.add(this.city.root)
+    // (On the weakest settings there is none: `engine/bareTier.ts`)
+    if (!bareTier()) {
+      this.city = await buildCityscape(this.map, this.theme, slice)
+      this.scene.add(this.city.root)
+    }
     performance.mark('mb:city')
     await slice()
 
@@ -3531,13 +3528,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
 
   /** A charged shot into the sky (#181): a nearby taxi or drone meets it. */
   lureSky(s: Shot): void {
-    this.city?.lure(s.x, s.y, s.z, s.vx, s.vy, s.vz, s.life * Math.hypot(s.vx, s.vy, s.vz))
+    if (!bareTier()) this.city?.lure(s.x, s.y, s.z, s.vx, s.vy, s.vz, s.life * Math.hypot(s.vx, s.vy, s.vz))
   }
 
   /** A player shot over the walls on the city's traffic (#169): a downed
    *  taxi or parcel drone bursts into flame, with a bang, and sinks. */
   shotHitsSky(s: Shot): boolean {
-    if (!this.city?.shotHits(s.x, s.y, s.z, s.radius, _v)) return false
+    if (bareTier() || !this.city?.shotHits(s.x, s.y, s.z, s.radius, _v)) return false
     this.fx.orbBurst(_v.x, _v.y, _v.z, '#ff7a3a', 3)
     this.fx.flash(_v.x, _v.y, _v.z, '#ffd27a', 7, 0.3)
     this.fx.sparks(_v.x, _v.y, _v.z, '#ffb04a', 18, 9, 0.5)
@@ -5013,7 +5010,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.stepBeamIn(dt, first)
     } else if (hud.phase === 'play') {
       if (this.chargeShow) this.stepChargeShow(dt)
-      if (this.boardShow) this.stepBoardShow(dt)
       this.updatePlayer(dt, first)
     } else if (hud.phase === 'dead') {
       this.stepDead(dt, rawDt)
@@ -5151,6 +5147,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.stepReadAhead(dt)
     this.stepBossWarm()
     ladderPlaying(hud.phase === 'play' && !this.disposed)
+    barePlaying(hud.phase === 'play' && !this.disposed)
     // The tutorial's opening (#Event-Analysis): the ship, the ambush, the crash.
     // Its clock starts OPENING_LEAD before the beam-in ends, and the drones
     // are in as he lands (owner, 2026-12-25). Every step, not once a frame:
@@ -5647,70 +5644,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   }
 
 
-  /** Too many waves of the weapon lesson went down without the weapon: Flux
-   *  goes to the room's lesson board. False with no board in the room. */
-  private startBoardShow(room: number): boolean {
-    const sc = this.lessonScreens.find(s => s.room === room && s.sc.kind === 'weapon')?.sc
-    if (!sc) return false
-    const p = this.player
-    const at = sc.root.position
-    const yaw = sc.root.rotation.y
-    const dist = boardDistance(SCREEN_W / 2 + BEZEL_PAD, SCREEN_H / 2 + BEZEL_PAD, this.camera.fov, this.camera.aspect)
-    const x = at.x + Math.sin(yaw) * dist
-    const z = at.z + Math.cos(yaw) * dist
-    const raw = hasLineOfSight(this.nav, p.x, p.z, x, z) ? null : findPath(this.nav, p.x, p.z, x, z)
-    this.boardShow = new BoardShow([...(raw ? smoothPath(this.nav, p.x, p.z, raw).slice(0, -1) : []), [x, z]])
-    this.boardShown = sc
-    hud.boardShow = true
-    // Whatever the hands were at is let go, without a shot.
-    const c = this.combat
-    c.charging = false
-    c.charge = 0
-    c.blocking = false
-    this.fireBufferT = 0
-    this.keptRelease = null
-    p.path = null
-    return true
-  }
-
-  /**
-   * One step of the walk to the lesson board, before the player's own: his
-   * hands are out of it from the first step to the last. He walks there with
-   * his eyes on the board, stands before it and reads it; then the next wave
-   * of drones comes.
-   */
-  private stepBoardShow(dt: number): void {
-    const s = this.boardShow!
-    const inp = this.input
-    const p = this.player
-    inp.moveX = inp.moveY = inp.turn = 0
-    inp.lookDX = inp.lookDY = 0
-    inp.taps.length = 0
-    inp.fireHeld = inp.firePressed = inp.fireReleased = inp.fireCancelled = false
-    inp.blockPressed = inp.blockHeld = false
-    inp.slideQueued = inp.tankQueued = inp.interactQueued = inp.beamQueued = false
-    inp.weaponQueued = 0
-    const at = this.boardShown!.root.position
-    const back = s.phase === 'turn'
-    const yaw = Math.atan2(-(at.x - p.x), -(at.z - p.z)) + (back ? Math.PI : 0)
-    const pitch = back ? 0 : Math.atan2(at.y - (p.y + EYE_H), Math.max(0.8, Math.hypot(at.x - p.x, at.z - p.z)))
-    const k = Math.min(1, dt * 6)
-    p.yaw += angDiff(yaw, p.yaw) * k
-    p.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, p.pitch + (pitch - p.pitch) * k))
-    const was = s.phase
-    const go = s.step(dt, p.x, p.z, Math.abs(angDiff(yaw, p.yaw)))
-    if (go) {
-      // As the stick would push him, in the view's own frame.
-      inp.moveY = -Math.sin(p.yaw) * go[0] - Math.cos(p.yaw) * go[1]
-      inp.moveX = Math.cos(p.yaw) * go[0] - Math.sin(p.yaw) * go[1]
-    }
-    if (was === 'walk' && s.phase === 'look') this.boardShown!.cue(0.5)
-    // The next wave waits for him, and comes a beat after.
-    this.lessons.holdWave(s.phase === 'done' ? 0.4 : 1)
-    if (s.phase === 'turn' && hud.boardShow) hud.boardShow = false
-    if (s.phase === 'done') this.boardShow = this.boardShown = null
-  }
-
   /** The checklist's tap on an open lesson: point the way for a while. */
   pointToLesson(id: TrainId): void {
     const at = this.lessonSpots.get(id)
@@ -6128,9 +6061,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // The beam-out room never locks for good: a lesson with nothing to
       // shoot for EXIT_STALL (no row fits, its drones gone) lights the
       // pedestal anyway.
-      this.exitIdleFrom = d || this.boardShow ? -1 : this.exitIdleFrom < 0 ? this.time : this.exitIdleFrom
-      // Wave after wave shot down with the buster: to the board (#233).
-      if (inRoom && !this.boardShow && this.lessons.boardDue && !this.startBoardShow(ex.room)) this.lessons.holdWave(0.4)
+      this.exitIdleFrom = d ? -1 : this.exitIdleFrom < 0 ? this.time : this.exitIdleFrom
       if (exitStalled(this.exitIdleFrom, this.time)) {
         this.exitIdleFrom = -1
         tr.leave()
@@ -6140,6 +6071,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (this.lessons.weaponLearned === id) {
         markTip(`train:weapon:${id}`)
         this.trainDone('weapon')
+        tr.leave()
+        this.lightExit()
+      } else if (this.lessons.weaponPassed) {
+        // Two waves shot down with the buster: the way on opens, and the
+        // lesson is not asked for again (the coach still hints at the weapon).
+        markTip(`train:weapon:${id}`)
         tr.leave()
         this.lightExit()
       }
@@ -6496,7 +6433,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const g = glyph?.glyph()
     hud.holoAct = g?.act ?? ''
     hud.holoDown = !!g?.down
-    if (glyph && g?.act) {
+    // (Nothing stands under the pinned key on the weakest settings)
+    if (glyph && g?.act && !bareTier()) {
       glyph.headAt(_holoAt)
       this.project(_holoAt.x, _holoAt.y, _holoAt.z, _holoPt)
       hudLive.holoX = _holoPt.x
@@ -6802,6 +6740,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.phaseT = 0
       playtest.missionLanded(this.time)
       armOutlineWatch()
+      armBareWatch()
       this.startStoryBeat()
       // The tutorial's start room: the game fires the first charged shot
       // itself, at the side drone, before the player's turn.
@@ -7172,7 +7111,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // A lesson hologram shows its own input: the coach hushes all but the
     // thumbs and survival (a fire glyph kept coming back in the shield and
     // slide lessons, pointing at the wrong button).
-    c.quiet = this.lessons.focus(p.x, p.z, p.yaw) || hud.holoAct !== '' || !!this.chargeShow?.active || !!this.boardShow
+    c.quiet = this.lessons.focus(p.x, p.z, p.yaw) || hud.holoAct !== '' || !!this.chargeShow?.active
     c.veteran = profile.world.tutorialDone
     c.gelLesson = this.lessons.gelLive || !!this.walk?.gelPending
     c.blockLesson = !!this.walk?.blockPending(p.x, p.z)
@@ -8194,6 +8133,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const inkFar = this.farPlain ? LITE_INK_FAR : INK_FAR
     const lv = this.level
     lv.showTrim?.(trimFits())
+    if (bareTier()) lv.hideBelts?.()
     const n = lv.rooms.length
     const vis = this.roomVis
     const cam = this.camera
@@ -8230,7 +8170,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // what shows through its doors: not the city and its traffic, no room over
     // the walls, not its own walls' backs (owner, 2026-12-26).
     const shut = !ARENA_LEGACY && !overWalls && !cine && inRoundRoom(this.map, p.x, p.z)
-    this.city?.setShown(!shut)
+    this.city?.setShown(!shut && !bareTier())
     lv.showOutside?.(!shut)
     if (here < 0 || overWalls || NO_PORTAL) {
       if (NO_PORTAL || SIGHT_LEGACY || here < 0 || this.debugCam) vis.fill(ROOM_FULL)
@@ -8663,7 +8603,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private applyLook(dt: number): void {
     const p = this.player
     const inp = this.input
-    const live = hud.phase === 'play' && !this.fumble.stunned && !this.chargeShow?.active && !this.boardShow
+    const live = hud.phase === 'play' && !this.fumble.stunned && !this.chargeShow?.active
     if (live && (inp.lookDX || inp.lookDY)) {
       const s = (inp.device === 'touch' ? LOOK_TOUCH * this.touchLookMul : inp.locked ? LOOK_LOCK : LOOK_MOUSE) * this.lookSens
       // Full speed, always: the soft lock below stands aside while the
@@ -8779,7 +8719,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     cam.updateMatrixWorld()
     this.level.sky.position.copy(cam.position)
     // Once play has begun, the rest of the city streams in: a few ms a frame.
-    if (this.city && hud.phase === 'play' && !this.cityDone) this.cityDone = this.city.stream(CITY_STREAM_MS)
+    if (this.city && hud.phase === 'play' && !this.cityDone && !bareTier()) this.cityDone = this.city.stream(CITY_STREAM_MS)
     // Experiment: the still skyline baked into a backdrop once it is all in
     // and risen out of the haze (`?bake=` px a cube face, 1024 by default).
     if (CITY_BAKED && this.city && this.cityDone) {
@@ -8790,7 +8730,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         this.city.bake(getRenderer(), px)
       }
     }
-    this.city?.update(this.time, cam.position, _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)))
+    if (!bareTier()) this.city?.update(this.time, cam.position, _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)))
     this.city?.sinking(this.skySmoke)
 
     for (const e of this.enemies) {
@@ -8964,8 +8904,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const t = this.time
     const talk = this.atlas.line ? 1 : 0
     const vc = this.vmCamera
-    this.atlasAside = Math.max(0, Math.min(1, this.atlasAside + (this.boardShow ? dt : -dt) * 3))
-    const peek = this.atlas.peek * (1 - this.atlasAside)
+    const peek = this.atlas.peek
     const d = 1.3
     const ty = Math.tan((vc.fov * Math.PI) / 360)
     const tx = ty * vc.aspect
@@ -9414,7 +9353,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     hud.slideCue = false
     hud.blockCue = false
     hud.chargeShow = ''
-    hud.boardShow = false
     this.blockScreen?.dispose()
     this.blockScreen = null
     for (const l of this.lessonScreens) l.sc.dispose()

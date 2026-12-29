@@ -14,6 +14,7 @@ import type { Enemy, World, PickupKind } from './world'
 import { ScrapperCameo } from './scrapperCameo'
 import type { CameoBody } from './cameoDuel'
 import { ShadeCameo, shadeDue, shadeGate } from './shadeCameo'
+import { bareTier } from '../engine/bareTier'
 import type { Crate } from './objectives'
 import type { AtlasLine } from './atlas'
 import { roomAt } from './lessons'
@@ -504,7 +505,7 @@ export class TutorialLife {
     this.route = buildGuideRoute(h.map, path)
     if (this.route) this.buildPup(resumed)
     this.buildCameo()
-    if (!resumed) {
+    if (!resumed && !bareTier()) {
       const g = shadeGate(h.map, h.nav, path)
       if (g && path[0] !== undefined) this.shadeIn = new ShadeCameo(h, g, path[0])
     }
@@ -572,7 +573,8 @@ export class TutorialLife {
     if (!s || s.done) return
     const p = this.h.player
     if (!s.started) {
-      if (k > 0) {
+      // (Nor on the weakest settings: `engine/bareTier.ts`)
+      if (k > 0 || bareTier()) {
         s.finish()
         return
       }

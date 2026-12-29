@@ -151,9 +151,6 @@ export const hud = shallowReactive({
    *  a drone ('aim'), holds fire to a full charge ('hold') and lets go
    *  ('release'); the HUD shows that input held meanwhile. */
   chargeShow: '' as '' | 'aim' | 'hold' | 'release',
-  /** Flux stands before a lesson board, his controls held (`sim/boardShow.ts`):
-   *  the crosshair and the input glyphs keep off the board. */
-  boardShow: false,
   /** Somebody here can freeze Flux: the ice for the screen's edge is made ready (`FrostVignette`). */
   frosty: false,
   /** …and somebody can turn his walk round (`FlipVignette`). */

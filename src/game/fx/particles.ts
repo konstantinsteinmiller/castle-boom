@@ -2,6 +2,7 @@ import {
   BufferGeometry, BufferAttribute, Points, ShaderMaterial, AdditiveBlending, Color, type Texture
 } from 'three'
 import { glowTexture } from '../world/textures'
+import { bareTier } from '../engine/bareTier'
 
 /**
  * ─── Pooled additive particles ───────────────────────────────────────────────
@@ -71,6 +72,8 @@ export class Particles {
   private geo: BufferGeometry
   private mat: ShaderMaterial
   private tmp = new Color()
+  /** The weakest settings draw every second one (`bareTier.ts`). */
+  private skip = false
 
   constructor(capacity = 900, map: Texture = glowTexture()) {
     this.cap = capacity
@@ -114,6 +117,7 @@ export class Particles {
   }
 
   emit(s: ParticleSpec): void {
+    if (bareTier() && (this.skip = !this.skip)) return
     let i: number
     if (this.n < this.cap) i = this.n++
     else i = Math.floor(Math.random() * this.cap) // pool full: recycle a random slot

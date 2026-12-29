@@ -26,6 +26,7 @@
 // `?quality=0|1|2` forces a rung (and stops the ladder).
 
 import { perfFlag } from '@/use/perfVariants'
+import { bareTier } from './bareTier'
 import { setOutlinesVisible } from '../models/toon'
 import { liteDecor, setLiteDecor } from './sceneTier'
 import { noteTrimWindow, trimWatchOpen } from './trimWatch'
@@ -139,6 +140,8 @@ export const ladderRoomEntry = (): void => { restart() }
  *  keeps a light build's wall trim (`trimWatch.ts`), which goes on after the
  *  ladder has settled. */
 export const sampleLadderFrame = (ms: number): void => {
+  // (Nothing left to give up on the weakest settings: `bareWatch.ts`)
+  if (bareTier()) return
   if (!playing || (settled && !modelWatchOpen() && !(trimWatchOpen() && liteDecor()))) return
   if (ms > 0 && ms < 500) { samples.push(ms); sampled += ms }
   if (sampled < WINDOW_MS) return

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderTarget, MeshBasicMaterial } from 'three'
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
 import { sampleOutlineFrame } from './outlineWatch'
+import { initBareTier, sampleBareFrame } from './bareWatch'
 import { logicHz } from './paceWatch'
 import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
 import { setSlicePace, setSliceRoom } from './slicer'
@@ -74,7 +75,7 @@ class GameApp {
   attach(container: HTMLElement): void {
     // The rung of the quality ladder this device ended on last time, before
     // any level is built (its decoration depends on it).
-    if (!ladderReady) { ladderReady = true; initQualityLadder() }
+    if (!ladderReady) { ladderReady = true; initQualityLadder(); initBareTier() }
     const r = getRenderer()
     this.container = container
     container.appendChild(r.domElement)
@@ -185,6 +186,7 @@ class GameApp {
     // Perf seam (`?perfprobe=1`, see PERF-LEDGER.md): a const-false no-op in
     // every player's session.
     frameStart(now)
+    sampleBareFrame(dtMs)
     sampleOutlineFrame(dtMs)
     sampleLadderFrame(dtMs)
     this.acc += dt

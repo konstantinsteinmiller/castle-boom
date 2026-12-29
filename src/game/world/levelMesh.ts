@@ -59,6 +59,9 @@ export interface LevelMeshes {
   /** Draw a light build's wall trim, or not (`wallTrim.ts`; rooms built later
    *  follow). Absent on a full build. */
   showTrim?: (on: boolean) => void
+  /** Take the frames of the conveyors along the walls away, for good (the
+   *  weakest settings, found out while they stand: `engine/bareTier.ts`). */
+  hideBelts?: () => void
   /** A round room's outside faces (its walls' backs and tops), drawn or not:
    *  nobody inside it sees them. */
   showOutside?: (on: boolean) => void

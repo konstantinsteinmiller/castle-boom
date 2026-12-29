@@ -28,6 +28,7 @@ import { oreTrail } from './oreTrail'
 import { indexRuns } from './indexRuns'
 import { showTrimRange, postBall, postGeo, trimPick, trimRange, wallRails, wallTrim, type TrimRange } from './wallTrim'
 import { trimFits } from '../engine/trimWatch'
+import { bareTier } from '../engine/bareTier'
 
 /** A spike: a pyramid with `n` bare faces, a flat one toward each wall. */
 const spike = (r: number, h: number, n: number): BufferGeometry => stripUv(new ConeGeometry(r, h, n, 1, true, Math.PI / n))
@@ -249,7 +250,7 @@ export const buildClimbLevel = async (
   const snowy = theme.id === 'cryo'
   const pitKindAt = (k: number) => pitKindOf(t, roomOf(k))
 
-  type Parts = { ink: Map<number, BufferGeometry>; batches: QuadBatch[]; backs: QuadBatch[]; decor: BufferGeometry[][]; glows: BufferGeometry[][]; trim: BufferGeometry[][]; trimGlow: BufferGeometry[][]; lava: BufferGeometry[][] }
+  type Parts = { ink: Map<number, BufferGeometry>; batches: QuadBatch[]; backs: QuadBatch[]; decor: BufferGeometry[][]; belts: BufferGeometry[][]; glows: BufferGeometry[][]; trim: BufferGeometry[][]; trimGlow: BufferGeometry[][]; lava: BufferGeometry[][] }
   /** The set dressing's vertex runs by prop index, filled by the pass that builds its room. */
   const dressRuns: Array<{ room: number; toon: [number, number]; glow: [number, number] } | null | undefined> = []
 
@@ -270,6 +271,9 @@ export const buildClimbLevel = async (
     // A light build's walls have no trim to carry an outline: their lines alone.
     const inkWalls: InkWall[] = []
     // A light build's trim, apart: it is merged behind the room's decoration.
+    /** The wall conveyors' frames: between the decoration and its trim, so
+     *  cutting a room's mesh short takes them out (`hideBelts`). */
+    const belts: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     const trim: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     const trimGlow: BufferGeometry[][] = Array.from({ length: nRooms }, () => [])
     const hung = new Array<number>(nRooms).fill(0)
@@ -909,9 +913,9 @@ export const buildClimbLevel = async (
     }
 
     // ── The conveyors' frames and hatches (#259; `sim/stages/wallBelts.ts` runs them) ──
-    for (const w of t.wallBelts ?? []) {
+    for (const w of bareTier() ? [] : t.wallBelts ?? []) {
       runLines(w).forEach((l, n) => {
-        if (keep(l.run.room)) decor[l.run.room]!.push(...wallBeltFrame(w, l, n === w.runs.length - 1))
+        if (keep(l.run.room)) belts[l.run.room]!.push(...wallBeltFrame(w, l, n === w.runs.length - 1))
       })
     }
 
@@ -956,12 +960,12 @@ export const buildClimbLevel = async (
     if (LITE) {
       for (const run of dressRuns) {
         if (!run || !keep(run.room)) continue
-        run.toon[0] += vertsOf(decor[run.room]!)
+        run.toon[0] += vertsOf(decor[run.room]!) + vertsOf(belts[run.room]!)
         run.glow[0] += vertsOf(glows[run.room]!)
       }
     }
     await slice()
-    return { batches, backs, decor, glows, trim, trimGlow, lava, ink: wallInk(LITE ? inkWalls : inkWalls.filter(w => w.soft), keep) }
+    return { batches, backs, decor, belts, glows, trim, trimGlow, lava, ink: wallInk(LITE ? inkWalls : inkWalls.filter(w => w.soft), keep) }
   }
 
   // ── Secret false walls: a striped slab over the alcove's mouth, each its
@@ -1028,6 +1032,8 @@ export const buildClimbLevel = async (
   /** The meshes with a light build's trim at their end, and whether it is drawn. */
   const trims: TrimRange[] = []
   let trimShown = true
+  const beltRuns: TrimRange[] = []
+  let beltsShown = true
   /** …and the round rooms' walls with their outside faces at the end. */
   const outsides: TrimRange[] = []
   let outsideShown = true
@@ -1050,9 +1056,11 @@ export const buildClimbLevel = async (
         bounds[r] = { x: bs.center.x, z: bs.center.z, r: bs.radius }
       }
       await slice()
-      if (parts.decor[r]!.length + parts.trim[r]!.length) {
-        const dg = merge([...parts.decor[r]!, ...parts.trim[r]!])
-        if (parts.trim[r]!.length) trims.push(trimRange(dg, parts.decor[r]!))
+      const body = [...parts.decor[r]!, ...parts.belts[r]!]
+      if (body.length + parts.trim[r]!.length) {
+        const dg = merge([...body, ...parts.trim[r]!])
+        if (parts.trim[r]!.length) trims.push(trimRange(dg, body))
+        if (parts.belts[r]!.length) beltRuns.push(trimRange(dg, parts.decor[r]!))
         dg.computeBoundingSphere()
         decorGeo[r] = dg
         g.add(still(new Mesh(dg, toonVC())))
@@ -1070,6 +1078,7 @@ export const buildClimbLevel = async (
       const lines = parts.ink.get(r)
       if (lines) g.add(inkMesh(lines))
       if (!trimShown) for (const x of trims) showTrimRange(x, false)
+      if (!beltsShown) for (const x of beltRuns) showTrimRange(x, false)
       if (parts.lava[r]!.length) g.add(new Mesh(merge(parts.lava[r]!), lavaMaterial()))
       secretWalls.forEach((w, k) => { if (secretOwner[k] === r) g.add(w) })
       onProgress?.(++n / ids.length)
@@ -1149,6 +1158,14 @@ export const buildClimbLevel = async (
       if (on === trimShown) return
       trimShown = on
       for (const x of trims) showTrimRange(x, on)
+    }
+  }
+  if (t.wallBelts?.length) {
+    out.hideBelts = (): void => {
+      if (!beltsShown) return
+      beltsShown = false
+      // (The trim after them goes too: nobody without the one keeps the other)
+      for (const x of beltRuns) showTrimRange(x, false)
     }
   }
   if (map.round) {

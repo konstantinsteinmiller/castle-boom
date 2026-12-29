@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Scene } from 'three'
 import { AMBUSH_AT, CRASH_AT, CRASH_LEN, ENCORE_SHIP_IN, SHIP_AT, TutorialOpening } from '@/game/sim/tutorialOpening'
+import { setBareTier } from '@/game/engine/bareTier'
 import { noteIntroPace, setDeviceTier, setSlowIntro, SLOW_INTRO_FPS, tutorialShipOn } from '@/game/engine/sceneTier'
 import { COVERED_SLICE_MS, createBuildSlicer, createSlicer, setSlicePace, setSliceRoom, SLOW_SLICE_MAX } from '@/game/engine/slicer'
 
@@ -10,7 +11,7 @@ import { COVERED_SLICE_MS, createBuildSlicer, createSlicer, setSlicePace, setSli
  * nobody sees.
  */
 const frames = (fps: number, n = 60): number[] => Array.from({ length: n }, () => 1000 / fps)
-afterEach(() => { setDeviceTier(null); setSlowIntro(false); setSliceRoom(false); setSlicePace(0); vi.restoreAllMocks() })
+afterEach(() => { setBareTier(false); setDeviceTier(null); setSlowIntro(false); setSliceRoom(false); setSlicePace(0); vi.restoreAllMocks() })
 
 describe('no warship on slow devices', () => {
   const play = (before?: () => void) => {
@@ -61,6 +62,36 @@ describe('no warship on slow devices', () => {
     expect(g.at).toHaveLength(1)
     expect(g.o.holo).toBeNull()
     g.op.dispose()
+  })
+
+  it('the weakest settings: an empty sky, no wounded drone either', () => {
+    setBareTier(true)
+    const g = play()
+    g.run(CRASH_AT + CRASH_LEN + 2)
+    g.op.encore()
+    g.run(ENCORE_SHIP_IN + (CRASH_AT - SHIP_AT) + CRASH_LEN + 20)
+    expect(g.seen()).toBe(false)
+    expect(g.at).toHaveLength(1)
+    expect([g.count('vexGlitch'), g.count('explode'), g.count('alert')]).toEqual([0, 0, 0])
+    g.op.dispose()
+  })
+
+  it('found out while the ship flies: it is gone that step, and the drones are in exactly once', () => {
+    for (const s of [0.4, 1.5, 3, 6]) {
+      setBareTier(false)
+      setDeviceTier('strong')
+      const g = play()
+      g.run(SHIP_AT + s)
+      setBareTier(true)
+      g.run(0.05)
+      expect((g.o.ship as unknown as { parent: unknown }).parent, String(s)).toBeNull()
+      expect(g.o.holo).toBeNull()
+      g.op.encore()
+      g.run(40)
+      expect(g.at, String(s)).toHaveLength(1)
+      expect(g.laugh).not.toHaveBeenCalled()
+      g.op.dispose()
+    }
   })
 
   it('a strong device keeps it', () => {

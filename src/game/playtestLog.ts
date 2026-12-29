@@ -260,6 +260,13 @@ export const lessonGate = (room: number, waived: boolean, seconds: number): void
   milestoneLive(`lesson-${where}`, how)
 }
 
+/** The device went to the weakest settings (`engine/bareWatch.ts`), or back:
+ *  whether its GPU is a known weak one, and how fast it ran. */
+export const bareTier = (how: 'weak' | 'other' | 'lifted', fps: number): void => {
+  track('bare_tier', { how, fps: Math.round(fps) })
+  milestoneLive('bare', how)
+}
+
 /** The start gate ("Tap to start") went up, and was pressed after `seconds`
  *  (#Event-Analysis P1, 2026-12-08: ~30 % of fresh sessions never started the
  *  intro). Once a page each. */

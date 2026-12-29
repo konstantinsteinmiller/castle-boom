@@ -122,6 +122,22 @@ export const paceStep = (fps: number, phone: boolean): boolean => {
   return true
 }
 
+/** The weakest settings (`bareWatch.ts`): all of it at once, not measured step by step. */
+export const paceFloor = (): void => {
+  hz = pinnedHz ?? 30
+  pictureShare.value = pinnedShare ?? PICTURE_SHARES[PICTURE_SHARES.length - 1]!
+  before = null
+  growing = false
+  shareSettled = true
+  save()
+}
+/** They were not needed after all: everything back. */
+export const paceLift = (): void => {
+  hz = pinnedHz ?? 60
+  pictureShare.value = pinnedShare ?? 1
+  save()
+}
+
 /** Test seam. */
 export const __resetPace = (p: Pace = load()): void => {
   hz = p.hz

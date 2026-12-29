@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FloorTell } from './floorTell'
+import { bareTier } from '../engine/bareTier'
 import { buildHero, buildViewmodel, animateHeroIdle, animateHeroWalk, animateHeroHop, heroFeet, HERO_MUZZLE_X, HERO_MUZZLE_Y, type HeroColors } from '../models/hero'
 import { buildEnemyRig, poseHeli, poseTrooper, poseHopper } from '../models/enemies'
 import { pose, poseToward, nudge, atDetail, type Rig } from '../models/kit'
@@ -500,6 +501,14 @@ export class LessonHologram {
     const was = this.shown
     this.shown = Math.min(1, Math.max(0, this.shown + (show ? dt * 2.5 : -dt * 2.5)))
     if (this.shown <= 0.01) { this.root.visible = false; return }
+    // On the weakest settings nothing of it is drawn or posed: only its clock
+    // runs, which the finger on the lesson's button keeps time by (`glyph`).
+    if (bareTier()) {
+      this.root.visible = false
+      this.near = 1
+      this.clock += dt
+      return
+    }
     const near = eye ? holoNearAlpha(this.bodyDistance(eye.x, eye.z)) : 1
     this.near = was <= 0.01 ? near : this.near + Math.max(-dt * 6, Math.min(dt * 6, near - this.near))
     // (Out of sight its loop runs on, so the bodies it is measured by move.)

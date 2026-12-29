@@ -4,7 +4,11 @@
 // No wall is open for them, each room draws only its own run, and a load shot
 // down pays a bolt.
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+vi.mock('@/game/world/textures', async (orig) => {
+  const { Texture } = await import('three')
+  return { ...(await orig<object>()), levelAtlas: () => new Texture() }
+})
 import { Group, InstancedMesh, Matrix4, Vector3, type Mesh } from 'three'
 import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { createNav, floorAt, hasLineOfSight, moveBody, moveCircle } from '@/game/world/nav'
@@ -19,6 +23,8 @@ import { PLAYER_R } from '@/game/sim/constants'
 import type { ClimbBody, ClimbHost } from '@/game/sim/climb'
 import type { Enemy, Shot } from '@/game/sim/world'
 import { coplanarPairs } from './coplanar'
+import { setBareTier } from '@/game/engine/bareTier'
+import { buildClimbLevel } from '@/game/world/climbMesh'
 
 const map = generateWakeUpCall(1)
 const belts = map.terrain!.wallBelts!
@@ -230,4 +236,44 @@ describe('what it costs', () => {
     expect(loadAt(b, l, false, l.len + LOAD_R + 0.01, at)).toBe(false)
     expect(cellCenter(0)).toBe(CELL / 2)
   })
+})
+
+describe('on the weakest settings (`engine/bareTier.ts`)', () => {
+  afterEach(() => setBareTier(false))
+  const drawn = (lv: Awaited<ReturnType<typeof buildClimbLevel>>, r: number): number => {
+    let n = 0
+    lv.rooms[r]!.traverse(o => {
+      const g = (o as Mesh).geometry
+      if (g?.index) n += Math.min(g.index.count, g.drawRange.start + g.drawRange.count) / 3
+    })
+    return n
+  }
+
+  it('none is built: no load, no frame, nothing to stand on', async () => {
+    const full = await buildClimbLevel(map, THEMES.scrapyard)
+    setBareTier(true)
+    const w = rig()
+    expect([w.nav.plats?.length ?? 0, w.loads(0).length]).toEqual([0, 0])
+    w.go(3)
+    expect(w.shot(...([10, WALL_BELT_TOP + 0.34, 4] as const))).toBe(false)
+    const bare = await buildClimbLevel(map, THEMES.scrapyard)
+    for (const r of [0, 1]) expect(drawn(bare, r), String(r)).toBeLessThan(drawn(full, r))
+  }, 30000)
+
+  it('found out while they run: loads, tops, frames and floors go at once', async () => {
+    const w = rig()
+    w.go(2)
+    expect(w.loads(0).length).toBeGreaterThan(0)
+    const slabs = w.nav.slabs.filter(s => s.active).length
+    const lv = await buildClimbLevel(map, THEMES.scrapyard)
+    const before = [0, 1].map(r => drawn(lv, r))
+    setBareTier(true)
+    lv.hideBelts!()
+    w.go(0.1)
+    expect(w.nav.plats).toHaveLength(0)
+    expect(w.nav.slabs.filter(s => s.active).length).toBe(slabs - 5)
+    for (const g of w.groups) g.traverseVisible(o => expect(o instanceof InstancedMesh || o.name === 'wallBelt').toBe(false))
+    ;[0, 1].forEach((r, n) => expect(drawn(lv, r)).toBeLessThan(before[n]!))
+    expect(w.f.save()).toEqual([])
+  }, 30000)
 })

@@ -1,6 +1,7 @@
 import { AdditiveBlending, CylinderGeometry, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
 import { buildVexShip, SHIP_SCALE } from '../tutorialOpening'
 import { wake } from '../enemies'
+import { bareTier } from '../../engine/bareTier'
 import type { Enemy, World } from '../world'
 import type { Terrain } from '../../world/levelGen'
 import type { ClimbBody, ClimbHost } from '../climb'
@@ -55,9 +56,12 @@ export class VexDrop implements StageFeature {
   private dir: [number, number] = [1, 0]
 
   constructor(private readonly host: DropHost, private readonly terrain: Terrain) {
-    const g = buildVexShip()
-    g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
-    this.ship.add(g)
+    // (On the weakest settings no ship: the beam alone brings it)
+    if (!bareTier()) {
+      const g = buildVexShip()
+      g.traverse(o => { if (o instanceof Mesh) this.junk.push(o.geometry) })
+      this.ship.add(g)
+    }
     this.ship.scale.setScalar(SHIP_SCALE)
     this.ship.visible = false
     host.scene.add(this.ship)
@@ -103,10 +107,10 @@ export class VexDrop implements StageFeature {
       // Everything else of its room is down.
       if (this.host.enemies?.some(o => o !== e && o.room === e.room && o.state !== 'dead' && !o.offstage)) return
       this.t = 0
-      this.ship.visible = true
       this.host.sfx('droneArrive', this.x, this.z)
     }
     this.t += dt
+    this.ship.visible = !bareTier()
     const u = this.t / DROP_CROSS
     // Eased in and out: it slows over the room.
     const s = (u - DROP_AT) * DROP_SPAN * (1 + 0.6 * Math.abs(u - DROP_AT))

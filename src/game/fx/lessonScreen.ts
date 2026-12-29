@@ -127,13 +127,6 @@ export class LessonScreen {
     this.surface.step(dt, true)
   }
 
-  /** Play the loop from `lead` seconds before its (last) press: the player
-   *  was brought here to see it. */
-  cue(lead: number): void {
-    const p = LESSON_PRESS[this.kind]
-    this.surface.seek(Math.max(0, p[p.length - 1]![0] - lead))
-  }
-
   /** Flux left the board's room: free the weak tier's cached frames. */
   release(): void { this.surface.release() }
 

@@ -16,6 +16,7 @@
 
 import { deviceClass } from '@/use/deviceProfile'
 import { setLevelInkVisible, setOutlinesVisible } from '../models/toon'
+import { bareTier } from './bareTier'
 import { touchFirst } from './input'
 import { paceStep } from './paceWatch'
 import { noteTrimStart } from './trimWatch'
@@ -62,6 +63,8 @@ export const levelInkFits = (intervals: readonly number[]): boolean => medianFps
 /** Every frame, with its interval (ms). Costs one branch until armed. */
 export const sampleOutlineFrame = (ms: number): void => {
   if (!armed) return
+  // The weakest settings have taken it all already (`bareWatch.ts`).
+  if (bareTier()) { armed = false; decided = true; return }
   if (settle > 0) { settle -= Math.max(0, ms); return }
   if (ms > 0 && ms < 2000) { samples.push(ms); sampled += ms }
   if (sampled < SAMPLE_MS) return

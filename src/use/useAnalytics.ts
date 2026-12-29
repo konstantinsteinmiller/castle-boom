@@ -63,6 +63,7 @@ export type AnalyticsEvent =
   | 'mission_room'
   | 'lesson_gate'
   | 'gate_shown'
+  | 'bare_tier'
   | 'gate_pressed'
   | 'defeat_choice'
   | 'boss_guard'

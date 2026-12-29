@@ -145,12 +145,6 @@ export class ScreenSurface {
     if (this.mat && this.mat.map !== t) this.mat.map = t
   }
 
-  /** Go on from loop time `u` at the next step. */
-  seek(u: number): void {
-    this.clock = u
-    this.since = Infinity
-  }
-
   /** The drawing changed (the device's buttons): redraw on the next step and
    *  forget the cached frames. */
   invalidate(): void {

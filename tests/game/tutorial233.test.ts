@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 // Roadmap #233 (owner, 2026-12-23): in the tutorial the Wheel hall's Roller and
-// Shield Trooper keep their corners instead of stacking up in the doorway, the
-// Shade waits well inside the Crossing hall, and after more than two weapon
-// waves in a row shot down with the buster Flux walks to the lesson board. And
-// the lighter Vex ship for weak devices in the first rooms.
+// Shield Trooper keep their corners instead of stacking up in the doorway, and
+// the Shade waits well inside the Crossing hall. And the lighter Vex ship for weak devices in the first rooms.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/game/fx/markers', async () => {
   const { Mesh, Group } = await import('three')
@@ -21,8 +19,6 @@ import { spawnTutorial } from '@/game/sim/spawn'
 import { updateEnemy, wake } from '@/game/sim/enemies'
 import { DoorTease, planTease, teasesFrom } from '@/game/sim/roomPayoff'
 import { WALK_SPEED } from '@/game/sim/constants'
-import { BOARD_LOOK, BoardShow, boardDistance } from '@/game/sim/boardShow'
-import { SCREEN_H, SCREEN_W, BEZEL_PAD } from '@/game/fx/blockScreen'
 import { SHIP_LITE_TRIS, buildVexShip, vexShipParts } from '@/game/sim/tutorialOpening'
 import { setDeviceTier } from '@/game/engine/sceneTier'
 import { coplanarOverlaps } from './coplanar'
@@ -129,46 +125,6 @@ describe('the peek through the door', () => {
     tease.update(w.player.x, w.player.z, 2)
     for (let n = 0; n < 60 * 8; n++) updateEnemy(w, t.e, 1 / 60)
     expect(Math.hypot(t.e.x - t.home[0], t.e.z - t.home[1])).toBeLessThan(0.3)
-  })
-})
-
-describe('the walk to the lesson board', () => {
-  it('goes to the spot, looks for its two seconds only once there and turned, then turns back to the room', () => {
-    const s = new BoardShow([[0, -3], [3, -3]])
-    let x = 0
-    let z = 0
-    let look = 0
-    for (let n = 0; n < 60 * 20 && s.phase !== 'done'; n++) {
-      const was = s.phase
-      const go = s.step(1 / 60, x, z, 0)
-      if (go) { x += go[0] * 4.7 / 60; z += go[1] * 4.7 / 60 }
-      if (was === 'look') { look += 1 / 60; expect(go).toBeNull() }
-    }
-    expect(s.phase).toBe('done')
-    expect(Math.hypot(x - 3, z + 3)).toBeLessThan(0.2)
-    expect(look).toBeCloseTo(BOARD_LOOK, 1)
-  })
-
-  it('a way he cannot walk ends the walk by itself: he looks from where he stands', () => {
-    const s = new BoardShow([[50, 0]])
-    let t = 0
-    for (; t < 20 && s.phase !== 'done'; t += 1 / 60) s.step(1 / 60, 0, 0, 1)
-    expect(s.phase).toBe('done')
-    expect(t).toBeLessThan(10)
-  })
-
-  it('the whole board fits the view, on a desktop and on a phone held upright', () => {
-    for (const aspect of [16 / 9, 4 / 3, 9 / 16, 9 / 19.5]) {
-      const w = SCREEN_W / 2 + BEZEL_PAD
-      const h = SCREEN_H / 2 + BEZEL_PAD
-      const d = boardDistance(w, h, 70, aspect)
-      const ty = Math.tan((70 * Math.PI) / 360)
-      expect(w / (d * ty * aspect)).toBeLessThan(0.95)
-      expect(h / (d * ty)).toBeLessThan(0.6)
-      // …and he stands inside the room.
-      const s = map.lessonScreens!.find(k => k.kind === 'weapon')!
-      expect(isSolidAt(nav, s.x + Math.sin(s.yaw) * d, s.z + Math.cos(s.yaw) * d)).toBe(false)
-    }
   })
 })
 

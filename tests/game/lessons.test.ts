@@ -439,6 +439,31 @@ describe('the special-weapon lesson (sleeping drones)', () => {
     expect(enemies.filter(e => e.state !== 'dead')).toHaveLength(3)
   })
 
+  // (Owner, 2026-12-29: nobody is made to learn the weapon)
+  it('the second wave shot down with the buster ends it: not learned, and no drone comes again', () => {
+    const { d, host, enemies } = intoQuietRoom()
+    for (const e of enemies) e.state = 'dead'
+    run(d, host, 2)
+    expect(d.weaponPassed).toBe(false)
+    expect(enemies).toHaveLength(6)
+    for (const e of enemies) e.state = 'dead'
+    run(d, host, 0.1)
+    expect(d.weaponPassed).toBe(true)
+    expect(d.weaponLearned).toBeNull()
+    run(d, host, 20)
+    expect(enemies).toHaveLength(6)
+    expect(d.weaponLive).toBe(false)
+  })
+
+  it('a charge drone left alive behind a waived door does not hold it up', () => {
+    const { d, host, enemies } = intoQuietRoom()
+    ;(d as unknown as { target: { alive: boolean } }).target = { alive: true }
+    d.update = d.update.bind(d)
+    for (const e of enemies) e.state = 'dead'
+    for (let t = 0; t < 2; t += 1 / 60) { host.time += 1 / 60; (d as unknown as { animate: () => void }).animate = () => {}; d.update(1 / 60, { playing: true, combat: false } as never) }
+    expect(enemies).toHaveLength(6)
+  })
+
   // Playtest 2026-10-20 (Blaze, the room behind the boss): the lesson began
   // on the threshold, put a drone back through the open doorway, the door
   // shut behind Flux and the beam-out pedestal stayed dark for good.

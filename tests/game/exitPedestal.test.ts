@@ -38,6 +38,7 @@ vi.mock('@/game/state/profile', async (orig) => ({
 
 import { Mission, setupFromQuest } from '@/game/sim/mission'
 import { storyQuest, bossQuest } from '@/game/data/quests'
+import { profile } from '@/game/state/profile'
 import { SECTORS } from '@/game/data/regions'
 import { createInput, consumeEdges, type Input } from '@/game/engine/input'
 import { flow } from '@/game/flow'
@@ -260,4 +261,44 @@ describe('the lit pedestal after a Master always beams Flux out', () => {
       }
     }, 60000)
   }
+})
+
+// Owner, 2026-12-29: nobody is made to use the new weapon. Two waves of its
+// practice drones shot down with the buster, and the way out is open.
+describe('the weapon lesson never holds a player who only uses the buster', () => {
+  it('two waves down: the pedestal lights, no third wave, Flux keeps his controls and beams out', async () => {
+    // (As after the tutorial)
+    profile.tips = { 'lesson:charge': true, 'lesson:crate': true }
+    const { m, step } = await build(SECTORS.find(s => s.id === 'blaze')!, true)
+    try {
+      beatBoss(m, step)
+      const room = m.map.rooms[m.map.exit!.room]!
+      const at = m.exitPad!.root.position
+      const [cx, cz] = [(room.x0 + room.w / 2) * CELL, (room.z0 + room.h / 2) * CELL]
+      put(m, cx, cz, at.y)
+      let waves = 0
+      const seen = new Set<Enemy>()
+      for (let k = 0; k < 40 && !m.exitLit; k++) {
+        step(0.5)
+        const up = m.lessons.drones.filter(x => x.state !== 'dead')
+        if (up.some(d => !seen.has(d))) waves++
+        for (const d of up) {
+          seen.add(d)
+          m.system.damageEnemy(d, 1e6, { crit: false, charge: 0, fromX: cx, fromZ: cz, x: d.x, y: d.y, z: d.z, color: '#fff' })
+        }
+        // Nobody walks him anywhere
+        expect(Math.hypot(m.player.x - cx, m.player.z - cz)).toBeLessThan(1)
+      }
+      expect(waves).toBe(2)
+      expect(m.exitLit).toBe(true)
+      step(6)
+      expect(m.lessons.drones).toHaveLength(0)
+      expect(hud.objectiveDone).toBe(true)
+      put(m, at.x, at.z)
+      step(0.5)
+      expect(hud.phase).toBe('beamOut')
+    } finally {
+      m.dispose()
+    }
+  }, 60000)
 })

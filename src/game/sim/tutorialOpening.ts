@@ -1,6 +1,7 @@
 import { BufferGeometry, Group, Mesh, type Material, type Scene } from 'three'
 import { ell, rbox, rcyl, rcone, sph, dome, torus, lathe, atFullDetail, paint, xform, staticProp, type V3, type Rig } from '../models/kit'
 import { deviceTier, tutorialShipOn } from '../engine/sceneTier'
+import { bareTier } from '../engine/bareTier'
 import { perfFlag } from '@/use/perfVariants'
 import { toonVC, glowVC } from '../models/toon'
 import { buildEnemyRig } from '../models/enemies'
@@ -529,8 +530,18 @@ export class TutorialOpening {
     this.flight = 'gone'
   }
 
-  /** No ship on this device after all: its meshes and Vex's projection go. */
+  /** No ship on this device after all: its meshes and Vex's projection go.
+   *  Found out while it flew (`bareTier.ts`), it is gone on the spot, and the
+   *  drones it had not set down yet are in. */
   private dropShip(): void {
+    if (this.flight !== 'wait' && this.flight !== 'gone') {
+      this.flight = 'gone'
+      this.needsDrop = false
+      if (!this.ambushSent) this.ambushDue = true
+      for (const d of this.drops) d.root.visible = false
+    }
+    this.shipFrame = null
+    this.hoverDone = true
     this.shipOn = false
     this.ship.removeFromParent()
     this.holo?.dispose()
@@ -542,9 +553,9 @@ export class TutorialOpening {
     const t0 = this.t
     this.t += dt
     const t = this.t
+    if (this.shipOn && !tutorialShipOn()) this.dropShip()
     // The opening's ship (#223): its own flight, the drop, the park.
     if (!this.encored && t0 < SHIP_AT && t >= SHIP_AT) {
-      if (this.shipOn && !tutorialShipOn()) this.dropShip()
       if (this.shipOn) {
         this.needsDrop = true
         this.sfx('vexGlitch')
@@ -570,7 +581,8 @@ export class TutorialOpening {
       const up = this.hovering && !this.hoverDone ? 1 : 0
       this.lift += Math.max(-dt / ENCORE_LIFT_S, Math.min(dt / ENCORE_LIFT_S, up - this.lift))
     }
-    if (t0 < this.crashAt && t >= this.crashAt) {
+    // (On the weakest settings the sky stays empty)
+    if (t0 < this.crashAt && t >= this.crashAt && !bareTier()) {
       this.crashFrame = frame(c)
       this.drone.root.visible = true
       this.sfx('alert')
