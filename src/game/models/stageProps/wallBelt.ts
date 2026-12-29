@@ -2,7 +2,8 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Mesh, ShaderMateri
 import { TELL_GLSL } from '../../fx/floorTell'
 import type { WallBelt } from '../../world/levelGen'
 import { WALL_BELT_OFF, WALL_BELT_TOP, WALL_BELT_W, runLines, type RunLine } from '../../world/wallBelts'
-import { bbox, bcyl, merge, openPost, paint, stripUv, xform } from '../kit'
+import { bbox, bcyl, merge, openPost, paint, plate, stripUv, xform } from '../kit'
+import { block } from '../beam'
 
 /**
  * A conveyor along a wall (#259, `sim/stages/wallBelts.ts`). Its frame and its
@@ -144,18 +145,18 @@ export const buildWallBeltTop = (b: WallBelt, l: RunLine, last: boolean): Mesh =
 
 /** A supply crate on the belt (origin: its foot). */
 export const beltCrate = (): BufferGeometry => merge([
-  xform(paint(bbox(0.8, 0.66, 0.8, 0.07), '#c98a4a'), [0, 0.35, 0]),
-  xform(paint(bbox(0.86, 0.12, 0.86, 0.04), '#6b4a2c'), [0, 0.12, 0]),
-  xform(paint(bbox(0.86, 0.12, 0.86, 0.04), '#6b4a2c'), [0, 0.6, 0]),
-  xform(paint(bbox(0.2, 0.3, 0.88, 0.03), '#ffc93a'), [0, 0.36, 0]),
-  xform(paint(bbox(0.88, 0.3, 0.2, 0.03), '#ffc93a'), [0, 0.36, 0])
+  // (Cut corners, one band, a label on each side: 60 triangles)
+  xform(block(0.8, 0.66, 0.8, 0.08, '#c98a4a', 'Y'), [0, 0.35, 0]),
+  xform(block(0.87, 0.14, 0.87, 0.09, '#6b4a2c', 'Y'), [0, 0.09, 0]),
+  plate(0.24, 0.26, 0.82, '#ffc93a', [0, 0.42, 0], 'zZ'),
+  plate(0.82, 0.26, 0.24, '#ffc93a', [0, 0.42, 0], 'xX')
 ])
 
 /** A heap of scrap: a gear, a pipe, a plate, a dented box (origin: its foot). */
 export const beltScrap = (): BufferGeometry => merge([
-  xform(paint(bbox(0.56, 0.34, 0.5, 0.06), '#8b5a44'), [-0.12, 0.17, 0.08], [0.08, 0.5, 0.1]),
-  xform(paint(bcyl(0.3, 0.12, 0.03, 8), '#8c96a8'), [0.17, 0.42, -0.02], [0.9, 0.3, 0.2]),
-  xform(paint(bcyl(0.09, 0.86, 0.02, 6), '#4f8f94'), [0.05, 0.3, 0.27], [0.1, 0.4, 1.35]),
-  xform(paint(bbox(0.5, 0.05, 0.42, 0.02), '#5a6278'), [0.22, 0.14, -0.24], [0.35, 0.8, 0.25]),
-  xform(paint(bbox(0.22, 0.2, 0.22, 0.04), '#c43a2a'), [-0.24, 0.44, -0.1], [0.5, 0.2, 0.5])
+  plate(0.56, 0.34, 0.5, '#8b5a44', [-0.12, 0.17, 0.08], 'xXYzZ', [0.08, 0.5, 0.1]),
+  xform(block(0.54, 0.12, 0.54, 0.16, '#8c96a8', 'yY'), [0.17, 0.42, -0.02], [0.9, 0.3, 0.2]),
+  plate(0.15, 0.86, 0.15, '#4f8f94', [0.05, 0.3, 0.27], 'xXyYzZ', [0.1, 0.4, 1.35]),
+  plate(0.5, 0.05, 0.42, '#5a6278', [0.22, 0.14, -0.24], 'xXyYzZ', [0.35, 0.8, 0.25]),
+  plate(0.22, 0.2, 0.22, '#c43a2a', [-0.24, 0.44, -0.1], 'xXyYzZ', [0.5, 0.2, 0.5])
 ])

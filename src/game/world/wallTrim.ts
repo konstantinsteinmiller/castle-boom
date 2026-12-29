@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three'
+import { block } from '../models/beam'
 import { cap, paint, rbox, sph, tube, xform, type V3 } from '../models/kit'
 import { cornerAxes, cornerKey, joinRuns, type InkWall } from './wallInk'
 
@@ -44,7 +45,7 @@ export const wallTrim = (
     const x = w.ax + (w.bx - w.ax) / L * len / 2
     const z = w.az + (w.bz - w.az) / L * len / 2
     const along: V3 = alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
-    add(w.owner, xform(paint(cap(0.2, len - 0.4, 8, 2), colors.trim), [x, y1, z], along))
+    add(w.owner, xform(block(0.38, len, 0.38, 0.11, colors.trim, 'yY'), [x, y1, z], along))
     if (snowy) add(w.owner, xform(paint(rbox(0.62, 0.26, len + 0.1, 0.45, 8, 4), '#f7fcff'), [x, y1 + 0.2, z], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
   }
   const axes = cornerAxes(walls)
@@ -63,7 +64,7 @@ export const wallTrim = (
     const h = hi - lo + 0.25
     // (Its ends are under the ball and in the floor: a plain tube, a tenth of the full build's.)
     add(owner, xform(paint(tube(0.3, 0.3, h, 10), colors.pilaster), [x, lo + h / 2, z]))
-    add(owner, xform(paint(sph(0.34, 10, 6), colors.trim), [x, hi + 0.25, z]))
+    add(owner, xform(block(0.66, 0.5, 0.66, 0.19, colors.trim, 'Y', 0.55), [x, hi + 0.27, z]))
   }
   return out
 }

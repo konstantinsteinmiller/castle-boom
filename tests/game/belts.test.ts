@@ -18,7 +18,7 @@ import { CELL, cellCenter } from '@/game/world/levelGen'
 import { mirrorX } from '@/game/world/stages/builder'
 import { spawnTutorial } from '@/game/sim/spawn'
 import { THEMES } from '@/game/world/themes'
-import { BeltFeature, HINT_AFTER, OPEN_T, RIDERS, LAMP_REST, LANE_V, RING_V, TURN_AFTER, beltRun, ringLegs, ringPoint } from '@/game/sim/stages/belts'
+import { BeltFeature, HINT_AFTER, RIDER_BODY, OPEN_T, RIDERS, LAMP_REST, LANE_V, RING_V, TURN_AFTER, beltRun, ringLegs, ringPoint } from '@/game/sim/stages/belts'
 import { buildBeltLamp, buildBeltRider, buildLadderSign, buildParcelStacks } from '@/game/models/stageProps/belts'
 import { planWalkthrough } from '@/game/sim/walkthrough'
 import { buildGuideRoute } from '@/game/sim/pupGuide'
@@ -150,7 +150,7 @@ describe('the belts', () => {
         if (r.f.wayOf() > 0) r.shoot()
         // In front of the lane first, then in
         r.step(...at(LX, open ? z + 2 : START.z))
-      } else if (z > low2 - 0.3) {
+      } else if (z > LOOP.j1 * CELL + 0.3) {
         // Before the lane out: open, or a switch first
         if (r.f.openFor() < 1 && z < OUT.j0 * CELL) r.shootBlue()
         r.step(...at(LX, open ? z + 2 : low2 + 0.3))
@@ -336,6 +336,29 @@ describe('the belts', () => {
       }
     }
   }, 60_000)
+
+  it('nobody walks through a blue switch: he slips round it, and it round him', () => {
+    for (const off of [0, 0.02, -0.3]) for (const way of [1, -1]) {
+      const r = rig()
+      r.go(0.2)
+      const q = r.f.riderAt(0)
+      const run: [number, number] = [0, 0]
+      beltRun(hall, q.x, q.z, 1, run)
+      const v = Math.hypot(...run)
+      const [dx, dz] = [run[0] / v, run[1] / v]
+      Object.assign(r.p, { x: q.x - dx * way * 1.6 + dz * off, z: q.z - dz * way * 1.6 - dx * off })
+      let near = Infinity
+      let past = false
+      for (let t = 0; t < 1.6; t += DT) {
+        r.step(dx * way * WALK_SPEED, dz * way * WALK_SPEED)
+        const b = r.f.riderAt(0)
+        near = Math.min(near, Math.hypot(r.p.x - b.x, r.p.z - b.z))
+        past ||= ((r.p.x - b.x) * dx + (r.p.z - b.z) * dz) * way > 0.8
+      }
+      expect(near, `${off} ${way}`).toBeGreaterThan(PLAYER_R + RIDER_BODY - 0.08)
+      expect(past, `${off} ${way}`).toBe(true)
+    }
+  })
 
   it('keeps its way, its hint and its parcels in a save', () => {
     const r = rig()

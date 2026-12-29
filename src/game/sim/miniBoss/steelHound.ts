@@ -987,7 +987,7 @@ export const STEEL_HOUND: MiniBossSpec<HoundMem> = {
   nameKey: 'miniboss.steelHound',
   reach: HOUND_REACH,
   def: {
-    kind: 'miniboss', hp: 1050, dmg: 15, speed: 3.4, radius: 1.1, hitR: 1.3, aimY: 1.1, fly: 0,
+    kind: 'miniboss', hp: 630, dmg: 15, speed: 3.4, radius: 1.1, hitR: 1.3, aimY: 1.1, fly: 0,
     aggro: 30, range: [4, 8], xp: 150, bolts: [24, 36], cooldown: 1.125, tele: LUNGE_TELE, unblockable: true, armor: 1,
     // Its molten core, glowing through the grille on its back.
     weak: { part: 'core', up: 1.63, fwd: -0.11, side: 0, r: 0.38 },

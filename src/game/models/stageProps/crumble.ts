@@ -1,5 +1,6 @@
 import { Group, Mesh, type BufferGeometry } from 'three'
-import { rbox, rcyl, xform, paint, merge } from '../kit'
+import { bbox, plate as slab, topDisc, xform, paint, merge } from '../kit'
+import { block } from '../beam'
 import { toonVC, outlineMat } from '../toon'
 import { CELL } from '../../world/levelGen'
 import { PlateMark, skirt, HAZARD } from './plate'
@@ -29,11 +30,11 @@ const plate = (x0: number, x1: number, sz: number, ends: readonly number[], beam
   const sx = x1 - x0
   const cx = (x0 + x1) / 2
   return [
-    xform(paint(rbox(sx, CRUMBLE_THICK, sz, 0.14, 12, 6), PLATE), [cx, -CRUMBLE_THICK / 2, 0]),
-    xform(paint(rbox(sx - 0.34, 0.05, sz - 0.34, 0.12, 12, 4), TOP), [cx, 0.005, 0]),
+    xform(paint(bbox(sx, CRUMBLE_THICK, sz, 0.05), PLATE), [cx, -CRUMBLE_THICK / 2, 0]),
+    xform(block(sx - 0.34, 0.05, sz - 0.34, 0.1, TOP, 'Y'), [cx, 0.005, 0]),
     xform(skirt(sx / 2 + 0.012, sz / 2 + 0.012, -0.31, -0.12), [cx, 0, 0]),
-    ...ends.flatMap(x => [-1, 1].map(s => xform(paint(rcyl(0.085, 0.07, 0.025, 8, 1), BOLT), [x, 0.01, s * (sz / 2 - 0.16)]))),
-    ...beams.map(x => xform(paint(rbox(0.26, 0.34, sz * 0.86, 0.16, 8, 4), GIRDER), [x, -CRUMBLE_THICK - 0.14, 0]))
+    ...ends.flatMap(x => [-1, 1].map(s => xform(paint(topDisc(0.085, 0.07, 6), BOLT), [x, -0.025, s * (sz / 2 - 0.16)]))),
+    ...beams.map(x => slab(0.26, 0.34, sz * 0.86, GIRDER, [x, -CRUMBLE_THICK - 0.14, 0], 'xXyzZ'))
   ]
 }
 

@@ -1,6 +1,6 @@
 import { CELL, Cell, type DrawbridgeSpec, type Terrain } from '../../world/levelGen'
-import { floorAt, type Plat } from '../../world/nav'
-import { buildDrawbridge, LAMP_OFF, LAMP_ON, type DrawbridgeMesh } from '../../models/stageProps/drawbridge'
+import { floorAt, type Plat, type Rail } from '../../world/nav'
+import { buildDrawbridge, LAMP_OFF, LAMP_ON, RAIL_IN, RAIL_TOP, type DrawbridgeMesh } from '../../models/stageProps/drawbridge'
 import { TargetArrow } from '../../fx/lessonHologram'
 import type { ClimbBody, ClimbHost } from '../climb'
 import { AtlasCue, type StageFeature } from '../stageFeatures'
@@ -41,6 +41,8 @@ export const KICK_REMIND_AFTER = 18
 interface BridgeRt {
   def: DrawbridgeSpec
   plat: Plat
+  /** Its two guard rails: solid once the deck is floor. */
+  rails: Rail[]
   mesh: DrawbridgeMesh
   /** 0 in .. 1 out. */
   p: number
@@ -99,6 +101,13 @@ export class DrawbridgeFeature implements StageFeature {
       const z1 = z0 + (d.dj ? d.n : 1) * CELL
       const plat: Plat = { x0, z0, x1, z1, top: -1e4, dx: 0, dz: 0 }
       nav.plats!.push(plat)
+      // (From each rail out to the deck's edge: nobody stands outside it)
+      const rail = (a: number, b: number): Rail => ({
+        ...(d.di ? { x0: x0 + 0.15, x1: x1 - 0.15, z0: z0 + a, z1: z0 + b } : { x0: x0 + a, x1: x0 + b, z0: z0 + 0.15, z1: z1 - 0.15 }),
+        y0: d.y, y1: d.y + RAIL_TOP, on: false
+      })
+      const rails = [rail(0, CELL / 2 - RAIL_IN), rail(CELL / 2 + RAIL_IN, CELL)]
+      nav.rails!.push(...rails)
       // The lamp stands on the wall's side: the way across (local z) that has no floor.
       const px = -d.dj
       const pz = d.di
@@ -114,7 +123,7 @@ export class DrawbridgeFeature implements StageFeature {
         g.rotation.y = Math.atan2(-d.dj, d.di)
         host.propParent(hx, hz).add(g)
       }
-      this.bridges.push({ def: d, plat, mesh, p: 0, group, cleared: false, x: hx, z: hz })
+      this.bridges.push({ def: d, plat, rails, mesh, p: 0, group, cleared: false, x: hx, z: hz })
       // Atlas: one line at the foot of the first bridge's tower.
       if (!this.cues.length) {
         const cx = hx - d.di * CELL * 2.5
@@ -147,7 +156,7 @@ export class DrawbridgeFeature implements StageFeature {
       b.p = open ? Math.min(1, b.p + dt / OUT_TIME) : 0
       b.mesh.set(b.p)
       // Floor only once it has locked.
-      b.plat.top = b.p >= 1 ? b.def.y : -1e4
+      this.floor(b)
       if (b.p >= 1) {
         b.mesh.lamp.color.set(LAMP_ON)
         this.host.sfx('door', b.x, b.z)
@@ -161,6 +170,12 @@ export class DrawbridgeFeature implements StageFeature {
       c.update(p, playing)
     }
     this.pointKicks(dt, p, playing)
+  }
+
+  /** Out and locked, the deck is floor and its rails hold. */
+  private floor(b: BridgeRt): void {
+    b.plat.top = b.p >= 1 ? b.def.y : -1e4
+    for (const r of b.rails) r.on = b.p >= 1
   }
 
   /** Flux stands in a hall whose decks this works. */
@@ -243,7 +258,7 @@ export class DrawbridgeFeature implements StageFeature {
         const out = this.isOpen(b)
         b.p = out ? 1 : 0
         b.mesh.set(b.p)
-        b.plat.top = out ? b.def.y : -1e4
+        this.floor(b)
         b.mesh.lamp.color.set(out ? LAMP_ON : LAMP_OFF)
       }
     }

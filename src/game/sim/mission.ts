@@ -11,7 +11,7 @@ import { SQUASH_HAZARDS, SQUASH_DUR, SQUASH_LIFT, SQUASH_SPRING, SQUASH_FLAT_W, 
 import {
   Scene, PerspectiveCamera, Fog, HemisphereLight, DirectionalLight, Color, Vector3, Vector2,
   Mesh, CylinderGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide, Group, AmbientLight,
-  Frustum, Matrix4, Sphere, WebGLRenderTarget, Quaternion, Euler, Shape, ShapeGeometry, type Object3D
+  Frustum, Matrix4, Sphere, WebGLRenderTarget, Quaternion, Euler, Shape, ShapeGeometry, type Object3D, Box3
 } from 'three'
 import { BOSS_WARM_R, bossDrawables, drawAlone } from './bossWarm'
 import { screenTarget } from '../engine/screenTarget'
@@ -112,7 +112,8 @@ import { isBoardRun, questMap, type Quest } from '../data/quests'
 import { hasChallengeRoom, mastersBeaten } from '../data/challenge'
 import { ChallengeRun, type ChallengeReward } from './challenge'
 import { GateBoss } from './gateBoss'
-import { fightShowOn } from '../engine/sceneTier'
+import type { View } from './stageFeatures'
+import { fightShowOn, liteDecor } from '../engine/sceneTier'
 import { CrimsonRun, type CrimsonFight } from './crimsonRooms'
 import { createMiniBoss, dressMiniBoss, updateMiniBoss, syncMiniBoss, miniBossDied, MINI_SHATTER_AT } from './miniBosses'
 import { miniBossFor } from './miniBoss/registry'
@@ -304,8 +305,8 @@ const TRAIN_OF: Partial<Record<string, TrainId>> = { charge: 'charge', block: 'b
 /** …and which hologram stands in it (the crate and chest rooms have one too). */
 /** The duel's hound (#236): its hits do this share to Flux (his to it do all of theirs, owner 2026-12-27). */
 const DUEL_DMG = 0.45
-/** …and it has this much more health than its kind (owner, 2026-12-27). */
-const DUEL_HP = 1.3
+/** …and more health than its kind (owner, 2026-12-27: 1.3 times the 1050 it had then). */
+const DUEL_HP = 1.3 * 1050 / 630
 const HOLO_OF: Partial<Record<string, HoloId>> = { ...TRAIN_OF, crate: 'crate', chest: 'chest' }
 /** A shot opens a closed (not held) door within this reach (m) it is aimed at. */
 const SHOT_DOOR_R = 10
@@ -429,6 +430,9 @@ const _shipPt = { x: 0, y: 0, visible: false }
 const _frustum = new Frustum()
 const _pv = new Matrix4()
 const _portal = new Sphere()
+const _gate = new Vector3()
+const _small = new Box3()
+const _smallOne = new Box3()
 const _stray: [number, number, number] = [0, 0, 0]
 /** The fumbling muzzle's sputter colours (`syncViewmodel`). */
 const FUMBLE_SPARKS = ['#ff5a3a', '#ffd84a', '#7ff4ff', '#ffffff']
@@ -597,6 +601,16 @@ const TRAP_FIGHT_R = 12
  *  triangles as the thing itself (2026-12-23). `?perf=ink-far`: at any distance. */
 const INK_FAR = 40
 const FAR_INK = perfFlag('ink-far')
+/** A light build is plainer from nearer on (2026-12-29, owner: the open-sky
+ *  levels showed six rooms with everything in them): no outline past the first,
+ *  no small props in a room whose edge is past the second, no machine that is
+ *  not awake past the third (m). `?perf=far-legacy`: as everywhere else. */
+const LITE_INK_FAR = 22
+const LITE_SMALL_FAR = 26
+const LITE_IDLE_FAR = 36
+/** A prop smaller than this (m, its radius) is a small one. */
+const SMALL_R = 1.25
+const FAR_LEGACY = perfFlag('far-legacy')
 /** How many doors deep the view reaches. Two covers a room seen through the
  *  next room's far door; anything deeper is past the fog anyway. */
 const PORTAL_DEPTH = 2
@@ -742,6 +756,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   doors: DoorState[] = []
   /** Per room group: visible this frame (portal culling). */
   private roomVis = new Uint8Array(0)
+  /** What the camera sees, for the stage's features (`updateRoomCulling`). */
+  private view: View | null = null
   /** Per room, the rooms it sees whatever its doors do (`world/roomSight.ts`). */
   private sight: number[][] = []
   private cullAdded: number[] = []
@@ -1837,6 +1853,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   private backfillBusy = false
   /** Each room's outline meshes (the quality ladder), and Flux's last room. */
   private readonly outlineLists: Array<{ n: number; list: Mesh[]; on: boolean } | undefined> = []
+  /** The same for a room's small props (`roomSmall`). */
+  private readonly smallLists: Array<{ n: number; list: Mesh[]; on: boolean } | undefined> = []
+  /** Plainer from nearer on (`LITE_INK_FAR` …). */
+  private readonly farPlain = liteDecor() && !FAR_LEGACY
   private ladderRoom = -2
   /** Seconds of play so far, and the wait before the next backfilled room. */
   private playT = 0
@@ -5006,6 +5026,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         e.state = 'idle'
         e.st = 0
         e.path = null
+        e.pathT = 0
       }
       // A weak or medium device: a machine nobody sees, outside Flux's room,
       // thinks at 12 Hz on the time it saved up (`enemies.aiStep`).
@@ -6570,12 +6591,10 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }, this.doors.find(d => d.id === ch.door)?.mesh.beacon ?? null, !!setup.snapshot?.prize)
   }
 
-  /** The Crimson's fight in this level, if it has one: the Steel Hound's
-   *  challenge room, the Fortress's Twin hall, the Wake-Up Call's duel. */
+  /** The Crimson's fight in this level, if it has one: the Fortress's Twin hall
+   *  (the Wake-Up Call's duel: `setupDuel`). The Steel Hound's room is Flux's
+   *  alone, a real challenge (owner, 2026-12-29). */
   private setupCrimson(): void {
-    const ch = this.map.challenge
-    const hound = this.challenge?.foe
-    if (ch && hound?.challenge?.spec.id === 'steelHound') return this.callCrimson('mirror', [hound], ch.room)
     const twins = this.enemies.filter(e => e.kind === 'echo')
     if (twins.length === 2 && twins[0]!.room === twins[1]!.room) this.callCrimson('twins', twins, twins[0]!.room)
   }
@@ -8043,9 +8062,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // unlit material); the glitch washes it out.
     fx.screenMat.color.setScalar(glitch ? 1.9 : 1.25 + 0.2 * Math.sin(t * 2.6))
     fx.glowMat.opacity = (0.4 + 0.2 * Math.sin(t * 2.6 + 0.8)) * a * (glitch ? 1.4 : 1)
-    for (let k = 0; k < fx.chevronMats.length; k++) {
+    // What only the corridor sees is not drawn from behind the gate (six draws
+    // in the arena, 2026-12-29).
+    fx.front.visible = d.mesh.root.worldToLocal(_gate.copy(this.camera.position)).z * fx.approach > 0
+    if (fx.front.visible) {
       // The pulse runs from the far chevron to the gate: "in there".
-      fx.chevronMats[k]!.opacity = (0.18 + 0.7 * Math.max(0, Math.sin(t * 4.2 + k * 1.1))) * a
+      for (let k = 0; k < 3; k++) fx.chevron(k, (0.18 + 0.7 * Math.max(0, Math.sin(t * 4.2 + k * 1.1))) * a)
     }
     if (!this.bossWarned && bossAlive && !this.bossStarted && hud.phase === 'play') {
       const p = this.player
@@ -8112,9 +8134,44 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     for (const m of e.list) m.layers.mask = on ? 1 : 0
   }
 
+  /** Show or hide the small things that stand in room `i` (capsules, levers,
+   *  lamps, signs): what is wider than SMALL_R stays (bridges, lifts, walls). */
+  private roomSmall(i: number, on: boolean): void {
+    const g = this.level.rooms[i]!
+    let e = this.smallLists[i]
+    if (!e || e.n !== g.children.length) {
+      if (e && !e.on) for (const m of e.list) m.layers.mask = 1
+      const list: Mesh[] = []
+      for (const c of g.children) {
+        if ((c as Mesh).isMesh) continue
+        const own: Mesh[] = []
+        let wide = false
+        c.updateWorldMatrix(true, true)
+        _small.makeEmpty()
+        c.traverse(o => {
+          const m = o as Mesh
+          if (!m.isMesh) return
+          own.push(m)
+          if ((o as { isInstancedMesh?: boolean }).isInstancedMesh) wide = true
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+          _small.union(_smallOne.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld))
+        })
+        if (!wide && own.length && (c.userData.small || _small.getBoundingSphere(_portal).radius < SMALL_R)) list.push(...own)
+      }
+      e = this.smallLists[i] = { n: g.children.length, list, on: true }
+    }
+    if (e.on === on) return
+    e.on = on
+    // (Its ink is out before it is: `LITE_INK_FAR`)
+    for (const m of e.list) if (on || m.layers.mask) m.layers.mask = on ? 1 : 0
+    // (Listed again with the outlines, which this may have switched on)
+    if (on) this.outlineLists[i] = undefined
+  }
+
   private updateRoomCulling(): void {
     const p = this.player
     const far = this.theme.fogFar + 6
+    const inkFar = this.farPlain ? LITE_INK_FAR : INK_FAR
     const lv = this.level
     lv.showTrim?.(trimFits())
     const n = lv.rooms.length
@@ -8217,7 +8274,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       // A room's outlines: not past the distance where the line is thinner
       // than half a pixel; on the quality ladder's first rung only where Flux is.
       if (v === ROOM_FULL && !LADDER_LEGACY) {
-        const ink = i === here || (qualityStep() < 1 && (FAR_INK || Math.hypot(bb.x - p.x, bb.z - p.z) - bb.r < INK_FAR))
+        const edge = Math.hypot(bb.x - p.x, bb.z - p.z) - bb.r
+        if (this.farPlain) {
+          const small = i === here || edge < LITE_SMALL_FAR
+          if (!small || this.smallLists[i]?.on === false) this.roomSmall(i, small)
+        }
+        const ink = i === here || (qualityStep() < 1 && (FAR_INK || edge < inkFar))
         if (!ink || this.outlineLists?.[i]?.on === false) this.roomOutlines(i, ink)
       }
     }
@@ -8234,18 +8296,38 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     for (const d of this.doors) {
       d.mesh.root.visible = shut ? vis[d.from] === ROOM_FULL || vis[d.to] === ROOM_FULL
         : vis[d.from] !== ROOM_HIDDEN || vis[d.to] !== ROOM_HIDDEN
-      if (d.frame) d.frame.visible = d.mesh.root.visible
+      // Each by itself: they share their meshes, which are in view as soon as
+      // one of them is (2026-12-29: up to nine doors behind the camera).
+      if (d.mesh.root.visible && !FAR_LEGACY) {
+        _portal.center.set(d.x, d.y + WALL_H / 2, d.z)
+        _portal.radius = CELL * 1.3
+        d.mesh.root.visible = _frustum.intersectsSphere(_portal)
+      }
+      const line = !this.farPlain || Math.hypot(d.x - p.x, d.z - p.z) < LITE_INK_FAR
+      d.mesh.ink = line
+      if (d.frame) {
+        d.frame.visible = d.mesh.root.visible
+        d.frame.userData.plain = !line
+      }
     }
     this.level.syncFrames?.()
     this.doorBatch?.sync()
-    this.climb?.cull(vis)
+    this.climb?.cull(vis, this.view ??= {
+      seen: (x, y, z, r) => {
+        _portal.center.set(x, y, z)
+        _portal.radius = r
+        return _frustum.intersectsSphere(_portal)
+      },
+      away: (x, z) => Math.hypot(x - this.player.x, z - this.player.z),
+      ink: inkFar
+    })
     const lift = this.chestLift
     if (lift && !LIFT_CULL_LEGACY) lift.show(vis[cellOwner(lift.x, lift.z)] === ROOM_FULL)
     const onDeck = !!this.map.terrain?.belts && !!this.climb?.partedOff()
     for (const e of this.enemies) {
       const alive = !e.shattered && (e.state !== 'dead' || e.deathT < 0.2)
       const away = Math.hypot(e.x - p.x, e.z - p.z)
-      const near = away < far
+      const near = away < (this.farPlain && !e.awake && !e.boss ? Math.min(far, LITE_IDLE_FAR) : far)
       const o = cellOwner(e.x, e.z)
       const seen = o < 0 || vis[o] === ROOM_FULL || (vis[o] === ROOM_SHELL && (e.awake || !!e.boss))
       // (The belt hall's wall parts its deck from its belts: nothing is seen over it)
@@ -8253,7 +8335,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       e.root.visible = alive && (!e.offstage || e.hang !== undefined) && !e.buried && near && seen && !parted
       e.shadow.visible = e.root.visible
       // (By its layer: `visible` is the hit flash's and the cloak's)
-      if (e.rig.outline) e.rig.outline.layers.mask = FAR_INK || away < INK_FAR ? 1 : 0
+      if (e.rig.outline) e.rig.outline.layers.mask = FAR_INK || away < inkFar ? 1 : 0
     }
     const red = this.crimson?.he
     if (red) {

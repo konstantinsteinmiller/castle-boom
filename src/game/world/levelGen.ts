@@ -265,6 +265,8 @@ export interface Lift {
 export interface Crusher {
   i: number
   j: number
+  /** It hangs this far off its cell's middle along x (m; `crusherX`). */
+  dx?: number
   /** The floor it slams onto (m). */
   y: number
   /** Seconds between slams, and the loop offset. */
@@ -272,6 +274,9 @@ export interface Crusher {
   phase: number
   room: number
 }
+
+/** Where a crusher hangs, along x (m). */
+export const crusherX = (c: Pick<Crusher, 'i' | 'dx'>): number => (c.i + 0.5) * CELL + (c.dx ?? 0)
 
 /** A lane down a staircase that scrap balls roll along. */
 export interface RollerLane {

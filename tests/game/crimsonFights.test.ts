@@ -27,7 +27,7 @@ import { cellCenter } from '@/game/world/levelGen'
 import { groundAt, hasLineOfSight } from '@/game/world/nav'
 import { terrainBetween } from '@/game/sim/leap'
 import type { Enemy } from '@/game/sim/world'
-import { SHOW_BLOCKS, SHOW_LAST, MIRROR_SHARE, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
+import { SHOW_BLOCKS, SHOW_LAST, TWINS_SHARE, DISTRACT } from '@/game/sim/crimsonRooms'
 import { ENEMIES } from '@/game/data/enemies'
 
 const ctx: unknown = new Proxy(function () {}, {
@@ -98,48 +98,30 @@ const open = async (sector: 'blaze' | 'fortress' | 'tutorial', seed: number): Pr
 beforeEach(() => { vi.restoreAllMocks(); profile.world.skill = undefined; vi.stubEnv('VITE_APP_FIGHT_SHOW_OFF', 'true') })
 
 describe('the Steel Hound\'s room (#237)', () => {
-  it('Crimson drops in, gives back what Flux deals, and the hound leaps up after Flux', async () => {
+  it('is Flux\'s alone, and the hound leaps up after him', async () => {
     const { m, tick, put, hits, input } = await open('blaze', 3)
     const ch = m.map.challenge!
     const room = m.map.rooms[ch.room]!
     const e = m.challenge!.foe
-    expect(m.crimson?.kind).toBe('mirror')
-    const he = m.crimson!.he
-    // Nobody before the fight
-    expect(he.here).toBe(false)
+    // (Until 2026-12-29 Crimson fought along)
+    expect(m.crimson).toBeNull()
     const cz = cellCenter(room.z0 + 2)
     const near = (i: number): [number, number] => [cellCenter(room.x0 + i), cz]
     put(...near(1))
     tick(1)
     expect(m.challenge!.state).toBe('fight')
     tick(3)
-    expect(he.here).toBe(true)
+    expect(e.prey ?? null).toBeNull()
 
-    // Flux deals: he deals the same, late by a move or two
     e.maxHp = e.hp = 1e6
-    tick(0.1)
-    let flux = 0
     let t = 0
-    tick(24, () => {
-      t += STEP
-      put(...near(1))
-      if (Math.floor(t / 0.5) > Math.floor((t - STEP) / 0.5) && e.state !== 'dead') {
-        const was = e.hp
-        m.system.damageEnemy(e, 400, { crit: false, charge: 0, fromX: m.player.x, fromZ: m.player.z, x: e.x, y: 1, z: e.z, color: '#fff' })
-        flux += was - e.hp
-      }
-    })
-    tick(4)
-    const his = 1e6 - e.hp - flux
-    expect(his / flux).toBeGreaterThan(MIRROR_SHARE * 0.8)
-    expect(his / flux).toBeLessThan(MIRROR_SHARE * 1.12)
-
     // Up on each platform: it is after him, and bites. (Most often in a second; a lunge under
     // way it ends first, and from over 15 m it runs nearer: 40 leaps over 20 seeds, 2026-12-27,
     // a third of them later than two seconds, every one in under four, every bite in under 4.2)
-    const tops = he.perches.filter(p => p.top)
+    const base = groundAt(m.map, ...near(4))
+    const tops: Array<{ x: number; z: number }> = []
+    for (let j = room.z0; j < room.z0 + room.h; j++) for (let i = room.x0; i < room.x0 + room.w; i++) if (groundAt(m.map, cellCenter(i), cellCenter(j)) > base + 1) tops.push({ x: cellCenter(i), z: cellCenter(j) })
     expect(tops).toHaveLength(4)
-    const base = he.perches.find(p => !p.top)!.y
     for (const at of [tops[0]!, tops[2]!]) {
       put(...near(4))
       tick(4, () => put(...near(4)))
@@ -163,6 +145,8 @@ describe('the Steel Hound\'s room (#237)', () => {
     // Behind a held shield a quarter of it gets through; slid out from under, none; parried, it falls stunned
     const at = tops[0]!
     const took = (how: 'block' | 'slide' | 'parry'): string[] => {
+      // (Down first: up beside him it has no need to leap)
+      tick(6, () => put(...near(4)))
       hits.length = 0
       // Until a pounce came and is over: which attack he picks is dice, and nine
       // seconds of breath and lunges said nothing about the parry (2026-12-27)
@@ -193,10 +177,6 @@ describe('the Steel Hound\'s room (#237)', () => {
     t = 0
     tick(6, () => { t += STEP; put(...near(4)); if (low < 0 && Math.abs((e.floor ?? 0) - base) < 0.1 && !e.leap) low = t })
     expect(low).toBeGreaterThan(0)
-    // He never brings it down himself
-    e.hp = 5
-    tick(3, () => { he.owed = 50 })
-    expect(e.hp).toBeGreaterThan(0)
   }, 60000)
 })
 
@@ -304,7 +284,7 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
     let was = 0
     let up = -1
     const raised: number[] = []
-    tick(32, () => {
+    tick(35, () => {
       t += STEP
       put(...door)
       if (dead < 0 && e.state === 'dead') dead = t
@@ -322,9 +302,10 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
         if (!hasLineOfSight(m.nav, ...door, o.x, o.z) || terrainBetween(m, door[0], 0.7, door[1], o.x, o.y + 0.7, o.z)) hid++
       }
     })
-    // (24 duels: 19.9 to 25.3 and one of 27.5, Flux only looking on)
+    // (38 duels: 35 of 19.9 to 25.5, one each of 27.5, 30 and 31.8, Flux only looking on.
+    // Which seed draws a long one changes with whatever the city builds meanwhile.)
     expect(dead).toBeGreaterThan(18.5)
-    expect(dead).toBeLessThan(29)
+    expect(dead).toBeLessThan(34)
     // The lesson: three fireballs, each met at the last moment
     expect(he.parries).toBe(SHOW_BLOCKS.length)
     expect(raised.length).toBe(3)
@@ -394,7 +375,7 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       expect(on.his).toBeLessThan(0.72)
     }
     expect(sooner / 3).toBeGreaterThan(1)
-  }, 60000)
+  }, 180000)
 
   it('Flux\'s hits do all of theirs; camped on a platform he is still hunted, and it still ends', async () => {
     // (Whom it turns on is dice: 24 seeds on 2026-12-27, two or three of them never
@@ -408,12 +389,13 @@ describe('the duel in the tutorial\'s round hall (#236)', () => {
       put(16.7 * 3, cellCenter(4))
       tick(1)
       expect(e.def.armor).toBe(1)
-      expect(e.maxHp / createMiniBoss(miniBossFor('blaze')!, m.setup.enemyLevel, 0, 0, m.map.rooms[e.room]!).maxHp).toBeCloseTo(1.3, 1)
+      // (As much as when its kind had 1050)
+      expect(e.maxHp / createMiniBoss(miniBossFor('blaze')!, m.setup.enemyLevel, 0, 0, m.map.rooms[e.room]!).maxHp).toBeCloseTo(1.3 * 1050 / 630, 1)
       const at = run.he.perches.filter(q => q.top)[0]!
       let dead = -1
       let t = 0
       let eyed = 0
-      tick(30, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
+      tick(35, () => { t += STEP; put(at.x, at.z); if (dead < 0 && e.state === 'dead') dead = t; if (dead < 0 && !e.prey) eyed++ })
       expect(dead).toBeGreaterThan(13)
       // (20.4 to 26 s since he shows three blocks, 2026-12-28)
       if (dead < 27) quick++

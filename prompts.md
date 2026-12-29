@@ -1345,3 +1345,15 @@ pasted image.)
 - 00:18 the crate golems lid is not correctly opened[Image #75] and his hands and arms clip into his body [Image #76].
 - 00:20 icebreaker-brute enemy cannot be frozen, just like Frost Master.
 - 00:30 /btw whats the estimated time left?
+- 00:34 commit and push and quick deploy to Poki when your fully done.
+- 00:40 do #261 when the deploy is finished
+- 00:58 the player should not be able to walk over the bridges reiling and not clip into it, those need collision[Image #77]. on the lore cart rides[Image #78], the player can walk through the small walls, they entering side should be open before the ride and close after the player walked onto it and the exit side should open when Flux arrives at the end, all of this small walls should have collision for an immersive gameplay. The 2nd part of the conveyor belt puzzle has shields without collision on the conveyor belt and the player can walk through them and clip into them. In the challenge room of the Blaze Master arena Crimson should not fight with Flux against the steelhound, this should be a real challenge. in the Blaze Master boss arena dont hide the lava underneath a grey plane[Image #79], here the lava is the environmental design, not just for falling down to.
+- 01:00 I mean remove the grey plane for all holes in the blaze master boss room
+- 01:09 /btw whats the estimated time left?
+- 01:12 make the spikes in the spike pits less round to save on triangles
+- 03:54 open the report now, add the frame rates later
+- 04:06 do all six fixes from the report in your order, dont do "A lighter arm and Atlas for weak devices" (these are too important to look good. Lower the crates quality on the conveyor belt, make the conveyor puzzle room a lot cheaper, probably too many round shapes or overly complicated shapes, use more beveled edges to prevent too many faces. lower triangles where save without huge quality loss for all the marked rooms) . In the secret path hammer room of Blaze Masters level, the player clips through the first hammer when jumping down, move the hammer a bit away from the ledge and add collision to the hammer plate.
+- 04:09 simplify volts maglev track(no round shapes, less detailed curves), simplify the Blaze Masters level tracks for the wagons, the top side is never seen by a player and can remove all triangles from top-down on the track and wagon, make the wagon model very simple with beveled corners instead of rounded shapes.
+- 04:40 /btw whats the estimated time left?
+- 04:40 analyse please if the conveyor belt puzzle in the tutorial level is annoying or interesting or just a chore for players, you can use https://app.poki.dev/hyperg8/games/9b504ac8-a798-4111-b0e5-a7c569fcec46/game-events/progress-events events from 3.4.0 from that, do a lot of people quit there? also do a playtest there as desktop and mobile to check if that is actually fun or not. open a structured brave report when done.
+- 04:54 reduce draw calls in the Blaze boss room, all spikes can be drawn in one draw call there.

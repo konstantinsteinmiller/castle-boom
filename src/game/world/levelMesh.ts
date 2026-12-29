@@ -7,6 +7,7 @@ import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
 import { inkMesh, wallInk, type InkWall } from './wallInk'
 import { rcyl, cap, rbox, xform, paint, paintBy, merge, sph, torus } from '../models/kit'
+import { bandBeam, block } from '../models/beam'
 import { mulberry32 } from './rng'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { noSlice, type Slice } from '../engine/slicer'
@@ -366,7 +367,7 @@ export const buildLevel = async (
     await slice()
   }
 
-  // Door frames: a rounded lintel with hazard stripes across the doorway.
+  // Door frames: a cut-cornered lintel with hazard stripes across the doorway.
   // A frame is seen from BOTH rooms, so it belongs to neither: all frames
   // share one always-visible group, which portal culling never hides.
   const doorDecor: BufferGeometry[] = []
@@ -374,18 +375,11 @@ export const buildLevel = async (
   for (const d of map.doors) {
     const [fx, fz] = doorFramePos(d)
     const along = d.axis === 'x' ? 'z' : 'x'
-    const lintel = paintBy(
-      xform(rbox(along === 'x' ? CELL + 0.4 : 0.8, 0.7, along === 'z' ? CELL + 0.4 : 0.8, 0.3, 16, 6), [fx, WALL_H - 0.55, fz]),
-      (x, y, z) => {
-        const t = along === 'x' ? x : z
-        return Math.floor((t + y) * 2.2) & 1 ? theme.hazard : theme.crateTrim
-      }
-    )
-    doorDecor.push(lintel)
+    for (const g of bandBeam(CELL + 0.4, 0.7, 0.8, 7, theme.crateTrim, theme.hazard, along)) doorDecor.push(xform(g, [fx, WALL_H - 0.55, fz]))
     for (const s of [-1, 1]) {
       const px = along === 'x' ? fx + s * (CELL / 2) : fx
       const pz = along === 'z' ? fz + s * (CELL / 2) : fz
-      doorDecor.push(xform(paint(rcyl(DOOR_POST_R, WALL_H, DOOR_POST_BEVEL, 12, 1), d.boss ? theme.trim : theme.pilaster), [px, WALL_H / 2, pz]))
+      doorDecor.push(xform(doorPost(d.boss ? theme.trim : theme.pilaster), [px, WALL_H / 2, pz]))
     }
     // Hazard stripes on the floor under the door.
     doorStripe(doorBatch, d, fx, fz, 0, cHaz)
@@ -477,6 +471,9 @@ export const baseboardGeo = (): BufferGeometry => cap(0.13, CELL - 0.3, 8, 1)
 /** A door post's radius and bevel (m). */
 export const DOOR_POST_R = 0.4
 export const DOOR_POST_BEVEL = 0.15
+/** The post itself: a square one with cut edges, its corners at that radius,
+ *  its foot in the floor. */
+export const doorPost = (hex: string): BufferGeometry => block(DOOR_POST_R * 1.85, WALL_H, DOOR_POST_R * 1.85, DOOR_POST_R * 0.54, hex, 'Y')
 /** The hazard stripe under a door: its half-width across the doorway and
  *  its lift off the floor (m). Its ends sit on the post centres, so its
  *  corners must stay inside the post's round foot at that lift (a bevelled

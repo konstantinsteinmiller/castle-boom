@@ -1,9 +1,9 @@
 import { Color } from 'three'
 import { CELL, type RailSpec } from '../../world/levelGen'
-import { groundAt, type Plat } from '../../world/nav'
+import { groundAt, type Plat, type Rail } from '../../world/nav'
 import { buildRail, buildCart, buildMineCart, buildQuadcopter, QUAD_SKID, type CartMesh, type RailMesh } from '../../models/stageProps/rail'
 import type { ClimbBody, ClimbHost } from '../climb'
-import type { StageFeature } from '../stageFeatures'
+import type { StageFeature, View } from '../stageFeatures'
 
 /**
  * ─── The maglev cart (Rail Rush, `world/stages/volt.ts`) ────────────────────
@@ -48,6 +48,13 @@ const DECK_HW = 1.25
 const DECK_HL = 1.3
 /** Where the deck's platform waits while it flies (m): out of the level. */
 const PARK = -1e4
+/** Flux is in the cart, clear of its walls, this near its middle (m)… */
+const ABOARD = 0.6
+/** …its gates move this long (s), and hold from half way up on. */
+const GATE_T = 0.35
+/** The cart's walls to a body: over the deck and under it (m). */
+const WALL_TOP = 0.66
+const WALL_FOOT = 0.45
 /** The quadcopter flies its course with rounded corners: each corner is a
  *  curve this wide (m), cut short to under half of either leg, drawn as
  *  this many short chords (a cart's track keeps its sharp corners). */
@@ -171,16 +178,21 @@ export class RailFeature implements StageFeature {
   private lines = 'volt'
   private spark = 0
   private readonly host: ClimbHost
-  private readonly bi: number
-  private readonly bj: number
   private readonly rail: RailMesh
   private readonly cart: CartMesh
   /** The rooms the track runs over: it is drawn while one of them is. */
   private readonly over: number[]
+  /** The rooms each piece of the track is in. */
+  private readonly pieces: number[][]
   /** The quadcopter's deck over its course (REST_LIFT; 0 for a cart), and
    *  its deck as a platform to step onto while it rests (none for a cart). */
   private lift = 0
   private deck: Plat | null = null
+  /** Its low walls to a body: left, right, the gate at its back (the way on),
+   *  the one at its front (the way off). Up in the air it needs none. */
+  readonly walls: Rail[]
+  /** How far its gates are up: back, front. */
+  private readonly gate: [number, number] = [0, 1]
 
   constructor(host: ClimbHost, def: RailSpec) {
     this.host = host
@@ -214,11 +226,12 @@ export class RailFeature implements StageFeature {
       const ds = this.cum[n + 1]! - this.cum[n]!
       this.vmax[n] = Math.min(this.vmax[n]!, Math.sqrt(this.vmax[n + 1]! ** 2 + 2 * BRAKE * ds))
     }
-    this.bi = def.boardAt.i
-    this.bj = def.boardAt.j
     const map = host.map
     const t = map.terrain!
-    this.rail = buildRail(host.theme, P, (x, z) => {
+    // The Rotor Run flies its course: no track, a quadcopter for a cart,
+    // and Atlas's own lines.
+    this.air = host.theme.id === 'rotor'
+    this.rail = buildRail(host.theme, this.air ? [] : P, (x, z) => {
       const g = groundAt(map, x, z)
       if (g > -Infinity) return g
       const i = Math.floor(x / CELL)
@@ -227,9 +240,6 @@ export class RailFeature implements StageFeature {
       return r >= 0 ? t.pitBottom[r] ?? -12 : -12
     }, host.theme.id === 'drill' || host.theme.id === 'blaze')
     host.scene.add(this.rail.root)
-    // The Rotor Run flies its course: no track, a quadcopter for a cart,
-    // and Atlas's own lines.
-    this.air = host.theme.id === 'rotor'
     // The Deep Mine's ore tub and the Meltdown's ore lorry (#212) ride the same sleepered steel.
     this.mine = host.theme.id === 'drill' || host.theme.id === 'blaze'
     this.lines = this.air ? 'rotor' : host.theme.id === 'drill' ? 'drill' : host.theme.id === 'blaze' ? 'blaze' : 'volt'
@@ -241,6 +251,8 @@ export class RailFeature implements StageFeature {
       this.deck = { x0: 0, z0: 0, x1: 0, z1: 0, top: -Infinity, dx: 0, dz: 0 }
       host.nav.plats.push(this.deck)
     }
+    this.walls = [0, 1, 2, 3].map(() => ({ x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0, on: false }))
+    host.nav.rails?.push(...this.walls)
     const over = new Set<number>()
     for (let n = 1; n < P.length; n++) {
       const a = P[n - 1]!
@@ -252,7 +264,9 @@ export class RailFeature implements StageFeature {
       }
     }
     this.over = [...over]
+    this.pieces = this.rail.pieces.map(q => [...new Set(q.pts.map(p => this.ownerAt(p.x, p.z)))].filter(o => o >= 0))
     this.place(0)
+    this.gates(Infinity)
   }
 
   private ownerAt(x: number, z: number): number {
@@ -265,8 +279,15 @@ export class RailFeature implements StageFeature {
   /** Track and cart stand at the scene root (the track runs through several
    *  rooms, the cart rides from one to the next): each shows only while a
    *  room it is in does. */
-  cull(vis: Uint8Array): void {
+  cull(vis: Uint8Array, view?: View): void {
     this.rail.root.visible = !this.air && this.over.some(r => vis[r] === 1)
+    if (this.rail.root.visible && view) {
+      const P = this.rail.pieces
+      this.rail.show(
+        n => (!this.pieces[n]!.length || this.pieces[n]!.some(r => vis[r])) && view.seen(P[n]!.x, P[n]!.y, P[n]!.z, P[n]!.r + 1),
+        n => view.away(P[n]!.x, P[n]!.z) - P[n]!.r < view.ink
+      )
+    }
     const o = this.ownerAt(this.x, this.z)
     this.cart.root.visible = o < 0 || vis[o] === 1
   }
@@ -390,10 +411,59 @@ export class RailFeature implements StageFeature {
       d.z1 = away ? PARK : q.z + hz
       d.top = away ? PARK : this.y
     }
+    this.wall()
     root.rotation.order = 'YXZ'
     root.rotation.y = Math.atan2(-q.dx, -q.dz)
     root.rotation.x = q.pitch
     root.rotation.z = this.bank
+  }
+
+  /** The walls where the cart stands; none while it rides (it carries him). */
+  private wall(): void {
+    const { inner, side, end } = this.cart
+    this.walls.forEach((w, n) => {
+      const gate = n > 1
+      w.on = this.state !== 'ride' && (!gate || this.gate[n - 2]! > 0.5)
+      if (!w.on) return
+      // In its own frame: along its heading, and across it
+      const s = n % 2 ? 1 : -1
+      const [a0, a1] = gate ? [s * inner[1], s * end] : [-end, end]
+      const [c0, c1] = gate ? [-side, side] : [s * inner[0], s * side]
+      const xs = [a0, a1].flatMap(a => [c0, c1].map(c => this.x + this.dirX * a + this.dirZ * c))
+      const zs = [a0, a1].flatMap(a => [c0, c1].map(c => this.z + this.dirZ * a - this.dirX * c))
+      w.x0 = Math.min(...xs)
+      w.x1 = Math.max(...xs)
+      w.z0 = Math.min(...zs)
+      w.z1 = Math.max(...zs)
+      w.y0 = this.y - WALL_FOOT
+      w.y1 = this.y + WALL_TOP
+    })
+  }
+
+  /** The gate at the back stands open until he is in, the one at the front
+   *  once he is there (`dt` Infinity: at once). */
+  private gates(dt: number): void {
+    const want = [this.state === 'wait' ? 0 : 1, this.state === 'done' ? 0 : 1] as const
+    let moved = false
+    for (const n of [0, 1] as const) {
+      const was = this.gate[n]
+      if (was === want[n]) continue
+      const d = dt / GATE_T
+      this.gate[n] = was < want[n] ? Math.min(1, was + d) : Math.max(0, was - d)
+      moved = true
+      if (dt < 1 && was === 1 - want[n]) this.host.sfx('door', this.x, this.z)
+    }
+    if (moved || dt === Infinity) {
+      this.cart.setGates(this.gate[0], this.gate[1])
+      this.wall()
+    }
+  }
+
+  /** He stands in the cart, clear of its walls. */
+  private aboard(p: ClimbBody): boolean {
+    const dx = p.x - this.x
+    const dz = p.z - this.z
+    return Math.abs(dx * this.dirX + dz * this.dirZ) < ABOARD && Math.abs(dx * this.dirZ - dz * this.dirX) < ABOARD
   }
 
   /** The quadcopter tilts into its turn as its pull asks (v²·turn / g),
@@ -418,8 +488,8 @@ export class RailFeature implements StageFeature {
     const dy = y - this.y
     if (dy < -0.8 - r) return false
     if (dy <= 0.02 + r) return true
-    // Above the deck only the side rails (and the front bar) are solid.
-    return dy <= 0.66 + r && (Math.abs(side) > 1.05 || along > 1.2)
+    // Above the deck only its walls and the gates that are up are solid.
+    return dy <= WALL_TOP + r && (Math.abs(side) > this.cart.inner[0] || (along > this.cart.inner[1] && this.gate[1] > 0.5) || (along < -this.cart.inner[1] && this.gate[0] > 0.5))
   }
 
   /** Back in the boarding slot, waiting. */
@@ -429,13 +499,14 @@ export class RailFeature implements StageFeature {
     this.bank = 0
     this.beat = 0
     this.place(0)
+    this.gates(Infinity)
     this.cart.padMat.color.set(this.host.theme.pipe)
   }
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
     const host = this.host
     if (this.state === 'wait' || this.state === 'board') {
-      const on = playing && p.ground && p.ladder < 0 && Math.floor(p.x / CELL) === this.bi && Math.floor(p.z / CELL) === this.bj &&
+      const on = playing && p.ground && p.ladder < 0 && this.aboard(p) &&
         Math.abs(p.y - this.y) < 0.4
       if (on) {
         this.state = 'board'
@@ -457,6 +528,7 @@ export class RailFeature implements StageFeature {
       this.place(this.s + this.v * dt)
       if (this.s >= this.length - 1e-3) this.arrive(p)
     }
+    this.gates(dt)
     // The strips crackle; the magnet pads glow while it rides.
     const f = Math.sin(time * 37) * Math.sin(time * 23 + 1.3)
     if (this.mine) this.rail.stripMat.color.copy(f > 0.8 ? STEEL_GLINT : STEEL)
@@ -549,6 +621,7 @@ export class RailFeature implements StageFeature {
     if (s === 1) {
       this.state = 'done'
       this.place(this.length)
+      this.gates(Infinity)
     } else {
       this.reset()
     }

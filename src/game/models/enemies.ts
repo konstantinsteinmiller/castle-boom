@@ -2,7 +2,7 @@ import { figureRig } from './figureRigs'
 import { poseSpiderLegs } from './spiderLegs'
 import { Color, Euler, Quaternion } from 'three'
 import {
-  RigBuilder, sph, ell, cap, torus, rcyl, rcone, dome, paintBy, xform, type Rig, pose, nudge, scaleBone,
+  RigBuilder, sph, ell, cap, torus, tube, rcyl, rcone, dome, paintBy, xform, type Rig, pose, nudge, scaleBone,
   rbox, bboxSplit, stone
 } from './kit'
 import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
@@ -403,16 +403,17 @@ export const buildHeli = (c: EnemyColors = BASE_COLORS.heli): Rig => {
     .bone('clawL', 'body', [-0.16, -0.24, 0.02])
     .bone('clawR', 'body', [0.16, -0.24, 0.02])
   b.part('body', ell(0.36, 0.3, 0.34, 18, 12), c.main)
-  b.part('body', ell(0.3, 0.14, 0.28), c.metal, { p: [0, -0.2, 0] })
-  b.part('body', torus(0.34, 0.035, 6, 24), c.deep, { p: [0, -0.04, 0], r: [Math.PI / 2, 0, 0] })
+  // (It comes in swarms: its small parts are few-sided)
+  b.part('body', ell(0.3, 0.14, 0.28, 12, 6), c.metal, { p: [0, -0.2, 0] })
+  b.part('body', torus(0.34, 0.035, 4, 18), c.deep, { p: [0, -0.04, 0], r: [Math.PI / 2, 0, 0] })
   eye(b, 'body', [0, 0.04, 0.27], 0.13, c.eye, 0, true)
-  b.part('body', rcyl(0.05, 0.14, 0.02, 10), c.metal, { p: [0, 0.32, 0] })
-  b.part('rotor', sph(0.07, 10, 8), c.accent)
-  b.part('rotor', ell(0.62, 0.025, 0.08), c.accent, { p: [0, 0.02, 0] })
-  b.part('rotor', ell(0.08, 0.025, 0.62), c.accent, { p: [0, 0.02, 0] })
+  b.part('body', tube(0.05, 0.05, 0.14, 6), c.metal, { p: [0, 0.32, 0] })
+  b.part('rotor', sph(0.07, 8, 6), c.accent)
+  b.part('rotor', ell(0.62, 0.025, 0.08, 10, 4), c.accent, { p: [0, 0.02, 0] })
+  b.part('rotor', ell(0.08, 0.025, 0.62, 10, 4), c.accent, { p: [0, 0.02, 0] })
   b.mirror((s, t) => {
-    b.part(`claw${t}`, cap(0.04, 0.1), c.metal, { p: [0, -0.06, 0] })
-    b.part(`claw${t}`, ell(0.06, 0.04, 0.08), c.deep, { p: [s * 0.02, -0.14, 0.03] })
+    b.part(`claw${t}`, tube(0.04, 0.04, 0.16, 6), c.metal, { p: [0, -0.06, 0] })
+    b.part(`claw${t}`, ell(0.06, 0.04, 0.08, 8, 4), c.deep, { p: [s * 0.02, -0.14, 0.03] })
   })
   return b.build({ outline: 0.015, height: 0.8 })
 }
@@ -658,11 +659,12 @@ export const buildEmber = (c: EnemyColors = BASE_COLORS.ember): Rig => {
   b.part('body', ell(0.17, 0.2, 0.05, 12, 8), c.accent, { p: [0, 0.3, 0.22], glow: true, outline: false })
   eye(b, 'body', [-0.09, 0.44, 0.2], 0.055, c.eye, 0, true)
   eye(b, 'body', [0.09, 0.44, 0.2], 0.055, c.eye, 0, true)
-  b.part('flame', rcone(0.14, 0.01, 0.34, 0.01, 8), c.accent, { p: [0, 0.14, 0], glow: true, outline: false })
-  b.part('flame', rcone(0.09, 0.01, 0.26, 0.01, 8), c.main, { p: [-0.13, 0.04, -0.02], r: [0, 0, 0.4] })
-  b.part('flame', rcone(0.09, 0.01, 0.26, 0.01, 8), c.main, { p: [0.13, 0.04, -0.02], r: [0, 0, -0.4] })
+  // (It comes in swarms: flames of six sides, open where they stand in the body)
+  b.part('flame', tube(0.01, 0.14, 0.34, 6), c.accent, { p: [0, 0.14, 0], glow: true, outline: false })
+  b.part('flame', tube(0.01, 0.09, 0.26, 6), c.main, { p: [-0.13, 0.04, -0.02], r: [0, 0, 0.4] })
+  b.part('flame', tube(0.01, 0.09, 0.26, 6), c.main, { p: [0.13, 0.04, -0.02], r: [0, 0, -0.4] })
   b.mirror((s, t) => {
-    b.part(`arm${t}`, cap(0.05, 0.16), c.deep, { p: [s * 0.02, -0.08, 0.04] })
+    b.part(`arm${t}`, tube(0.05, 0.05, 0.22, 6), c.deep, { p: [s * 0.02, -0.08, 0.04] })
     b.part(`arm${t}`, sph(0.07, 8, 6), c.accent, { p: [s * 0.02, -0.2, 0.08], glow: true, outline: false })
   })
   return b.build({ outline: 0.014, height: 0.95 })

@@ -4,7 +4,7 @@ import { oreTrail, trailAt, type OreTrail } from '../../world/oreTrail'
 import { BED_HALF, BED_TOP, TRUNNION, Wagons, buildLavaFalls, tickLavaFalls } from '../../models/stageProps/oreTrail'
 import type { ClimbBody, ClimbHost } from '../climb'
 import { roomAt } from '../lessons'
-import type { StageFeature } from '../stageFeatures'
+import type { StageFeature, View } from '../stageFeatures'
 
 /**
  * ─── The hanging trail and the forge (Meltdown Descent, #254) ────────────────
@@ -53,6 +53,7 @@ export class OreTrailFeature implements StageFeature {
   private run = 0
   /** The rooms drawn in full. */
   private shown: Uint8Array | null = null
+  private view: View | null = null
   private splash = 0
   private readonly y: number = 0
   private readonly foot: number = 0
@@ -78,8 +79,9 @@ export class OreTrailFeature implements StageFeature {
     }
   }
 
-  cull(vis: Uint8Array): void {
+  cull(vis: Uint8Array, view?: View): void {
     (this.shown ??= new Uint8Array(vis.length)).set(vis)
+    this.view = view ?? null
   }
 
   private seen(room: number): boolean {
@@ -100,6 +102,8 @@ export class OreTrailFeature implements StageFeature {
           if (!trailAt(r, s, _at)) continue
           const u = last ? s - (trail.tip - TIP_FROM) : -1
           const tip = u <= 0 ? null : TIP_TO * smooth(u / TIP_LEN) * (1 - smooth((s - trail.tip - TIP_BACK) / 1.6))
+          // (With a wide berth: the view is the last frame's)
+          if (tip === null && this.view && !this.view.seen(_at.x, _at.y - 1, _at.z, 3.5)) continue
           wagons.put(_at.x, _at.y, _at.z, _at.yaw, Math.sin(time * 1.1 + k * 1.7) * 0.035, tip)
           if (f && tip !== null && u < TIP_LEN + 0.7 && tip > 0.9) this.pour(dt, f.x, f.z)
         }

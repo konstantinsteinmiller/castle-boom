@@ -53,10 +53,12 @@ const face = (e: Enemy, x: number, z: number, rate: number, dt: number): void =>
 const go = (w: World, e: Enemy, m: TwinMem, tx: number, tz: number, speed: number, dt: number): number => {
   let gx = tx
   let gz = tz
-  if (hasLineOfSight(w.nav, e.x, e.z, tx, tz) && m.stuck < 0.25) m.path = null
-  else {
+  if (hasLineOfSight(w.nav, e.x, e.z, tx, tz) && m.stuck < 0.25) {
+    m.path = null
+    m.pathT = 0
+  } else {
     m.pathT -= dt
-    if (!m.path || m.pathT <= 0) {
+    if (m.pathT <= 0) {
       m.path = findPath(w.nav, e.x, e.z, tx, tz, 700) ?? null
       m.pathT = 0.8
     }

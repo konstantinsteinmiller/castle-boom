@@ -36,6 +36,7 @@ import { buildTeleporter } from '@/game/models/props'
 import { buildWeaponCapsule } from '@/game/models/weaponCapsule'
 import { merge, paint, rcyl, xform } from '@/game/models/kit'
 import { toonVC } from '@/game/models/toon'
+import { buildVents, FIRE_LOOK, type VentAt } from '@/game/models/stageProps/vents'
 import { ClimbRun, type ClimbHost } from '@/game/sim/climb'
 import { MissionObjects, type ObjectiveHost } from '@/game/sim/objectives'
 import { BossArena, type ArenaHost } from '@/game/sim/bossArena'
@@ -224,6 +225,11 @@ const levelObjects = (map: MapData, sector: SectorId, template: QuestTemplate): 
   // Whatever the run and the arena hung in the level: named by their fields.
   for (const o of cap.children) {
     if (placed.some(p => p.root === o)) continue
+    // (A room's fire vents are drawn together: each audited by itself)
+    if (o.userData.vents) {
+      for (const v of o.userData.vents as VentAt[]) add(buildVents(theme, FIRE_LOOK, null as never, [v]).root, 'fire vent')
+      continue
+    }
     let path = names.get(o)
     o.traverse(c => { path ??= names.get(c) })
     path ??= posNames.get(`${posKey(o.position.x, o.position.z)},${o.position.y.toFixed(2)}`) ?? posNames.get(posKey(o.position.x, o.position.z))

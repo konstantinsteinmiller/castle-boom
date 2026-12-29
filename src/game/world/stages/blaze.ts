@@ -66,9 +66,10 @@ const DEN_PLATFORM = 3
  *  room numbers below are its own, this many on in the finished map. */
 const RIDE_ROOMS = 5
 /** The arena's number in the stack, and how deep its open cells are (m): the
- *  lava in them stands in sight. */
+ *  lava stands a hand's width under the rim, in sight from right across the room
+ *  (deeper down only whoever stood at the edge saw it; 2026-12-29). */
 const ARENA = 8
-const ARENA_LAVA = 2.4
+const ARENA_LAVA = 0.8
 /** Fire vents: seconds per cycle (the jets roar `VENT_ON` of it), and the
  *  wall nozzle's mouth over its floor (chest height: the jet hits a body). */
 const VENT_ON = 1.1
@@ -381,7 +382,9 @@ const hiddenRun = (p: Builder, seed: number): ClimbSpot[] => {
   floor(27, 24, 27, 25, L3)
   floor(25, 22, 25, 24, L3 - 3)
   const swing = 2.6 + rng() * 0.4
-  for (const [n, i] of [30, 28, 26].entries()) p.crushers.push({ i, j: Z(23), y: L3, period: swing, phase: (n * 0.37 + rng() * 0.1) * swing, room: h3 })
+  // (The first one stands clear of the ledge over it: at rest its plate hangs at
+  // the height of a head jumping down)
+  for (const [n, [i, dx]] of ([[30, -2], [28, -1], [26, 0]] as const).entries()) p.crushers.push({ i, ...(dx ? { dx } : {}), j: Z(23), y: L3, period: swing, phase: (n * 0.37 + rng() * 0.1) * swing, room: h3 })
   p.levers.push({ i: 31, j: Z(21), side: 'n', room: h3, hold: HAMMER_HOLD })
   p.levers.push({ i: 27, j: Z(25), side: 's', room: h3, hold: HAMMER_HOLD })
   p.rewards.push({ x: cellCenter(25), z: cellCenter(Z(22)), y: L3 - 3, room: h3, kind: 'bolts' })

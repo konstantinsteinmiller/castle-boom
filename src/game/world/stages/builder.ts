@@ -987,7 +987,7 @@ export const mirrorX = (m: MapData): MapData => {
     pit: flip(t.pit),
     ladders: t.ladders.map(l => ({ ...l, i: mi(l.i), di: -l.di })),
     lifts: t.lifts.map(l => ({ ...l, ax: X - l.ax, bx: X - l.bx })),
-    crushers: t.crushers.map(c => ({ ...c, i: mi(c.i) })),
+    crushers: t.crushers.map(c => ({ ...c, i: mi(c.i), ...(c.dx ? { dx: -c.dx } : {}) })),
     lanes: t.lanes.map(l => ({ ...l, x: X - l.x, dx: -l.dx })),
     checkpoints: t.checkpoints.map(c => ({ ...c, x: X - c.x, yaw: -c.yaw, cells: c.cells.map(mk) })),
     rewards: t.rewards.map(r => ({ ...r, x: X - r.x })),

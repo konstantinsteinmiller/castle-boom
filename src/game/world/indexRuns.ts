@@ -1,4 +1,4 @@
-import { BufferAttribute, Sphere, Vector3, type BufferGeometry } from 'three'
+import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three'
 import { merge } from '../models/kit'
 
 /**
@@ -45,6 +45,15 @@ export class IndexRuns {
     })
     this.fit()
     geo.boundingSphere = this.bounds
+  }
+
+  /** The same items over the same corners, shown and hidden by themselves (an
+   *  outline that ends nearer than its body). */
+  twin(): IndexRuns {
+    const g = new BufferGeometry()
+    for (const [k, a] of Object.entries(this.geo.attributes)) g.setAttribute(k, a)
+    g.setIndex(new BufferAttribute(this.all.slice(), 1))
+    return new IndexRuns(g, this.runs, this.spheres)
   }
 
   /** `bounds` around the shown items' spheres. */

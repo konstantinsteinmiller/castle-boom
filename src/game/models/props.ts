@@ -1,7 +1,8 @@
 import { Group, Mesh, MeshBasicMaterial, AdditiveBlending, Color, CylinderGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute, PlaneGeometry, CanvasTexture, SRGBColorSpace } from 'three'
 import { drawVexFace } from './street'
 import { buildEnemyRig, type EnemyColors } from './enemies'
-import { bbox, bcyl, bhoop, rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv, tapered, topDisc } from './kit'
+import { bbox, bcyl, bhoop, rcyl, rbox, torus, sph, ell, cap, dome, xform, paint, paintBy, merge, lathe, stripUv, tapered, topDisc, slab } from './kit'
+import { block } from './beam'
 import { toonVC, glowVC, outlineMat, morphTwin } from './toon'
 import { CRATE_BEVEL, CRATE_S, crateBumper, crateDisc, crateNub } from './cratePieces'
 import { PAL, RARITY_COLOR } from './palette'
@@ -57,7 +58,12 @@ export interface BossDoorFx {
   domeMat: MeshBasicMaterial
   beamMat: MeshBasicMaterial
   floorMat: MeshBasicMaterial
-  chevronMats: MeshBasicMaterial[]
+  /** Chevron `k` (0 the nearest to the gate) at brightness `a`. */
+  chevron(k: number, a: number): void
+  /** Everything only the corridor's side shows (screen, its glow, the floor's
+   *  lights), and that side's sign of local z. */
+  front: Group
+  approach: 1 | -1
   /** The red eye in the middle of the shutter (both faces): the mission blinks it. */
   eyeMat: MeshBasicMaterial
   /** Warning strength 0..1, eased by the mission (it powers down once the
@@ -135,6 +141,8 @@ export interface DoorMesh {
   /** A plain door's halves parted sideways, 0 (shut) .. 1 (0.35 m each):
    *  a morph target, so both halves draw as one mesh. No-op on the boss door. */
   part(k: number): void
+  /** Its cartoon line is drawn (a light build leaves it out far away). */
+  ink?: boolean
   boss: boolean
   lamp: Mesh
   lampMat: MeshBasicMaterial
@@ -239,17 +247,20 @@ export const buildDoor = (theme: Theme, boss: boolean, approach: 1 | -1 = 1, cha
   const toon: BufferGeometry[] = []
   const glowG: BufferGeometry[] = []
   for (const s of [-1, 1]) {
-    toon.push(xform(paint(rbox(w / 2 - 0.05, h, 0.34, 0.3, 8, 6), leaf.body), [s * (w / 4), h / 2, 0]))
-    // Chevron stripes on the leading edges (a challenge door's: gold bands)
-    toon.push(paintBy(
-      xform(rbox(0.28, h - 0.3, 0.44, 0.3, 4, 12), [s * 0.16, h / 2, 0]),
-      (_x, y) => (Math.floor(y * 2.6) & 1 ? leaf.stripe : leaf.trim)
-    ))
-    // (Half domes: their backs are inside the leaf)
+    // (A square leaf with cut edges: its top is in the lintel)
+    toon.push(xform(block(w / 2 - 0.05, h, 0.34, 0.09, leaf.body, 'y'), [s * (w / 4), h / 2, 0]))
+    // Stripes on the leading edges (a challenge door's: gold bands), each its
+    // own faces: front, back and the edge the halves part at
+    const bands = 6
+    for (let k = 0; k < bands; k++) {
+      const [y0, y1] = [k, k + 1].map(q => 0.15 + (h - 0.3) * q / bands) as [number, number]
+      toon.push(slab(s < 0 ? -0.3 : 0.02, s < 0 ? -0.02 : 0.3, y0, y1, -0.22, 0.22, k & 1 ? leaf.stripe : leaf.trim, s < 0 ? 'zZX' : 'zZx'))
+    }
+    // (Their backs are inside the leaf)
     for (const f of [-1, 1]) {
       const out: [number, number, number] = [f * Math.PI / 2, 0, 0]
-      toon.push(xform(paint(dome(0.36, Math.PI / 2, 14, 2), leaf.disc), [s * (w / 4), h * 0.62, f * 0.17], out, [1, 0.25, 1]))
-      glowG.push(xform(paint(dome(0.12, Math.PI / 2, 12, 2), leaf.glow), [s * (w / 4), h * 0.62, f * 0.24], out))
+      toon.push(xform(paint(topDisc(0.36, 0.07, 8, 0.07), leaf.disc), [s * (w / 4), h * 0.62, f * 0.165], out))
+      glowG.push(xform(paint(topDisc(0.13, 0.05, 6, 0.04), leaf.glow), [s * (w / 4), h * 0.62, f * 0.23], out))
     }
   }
   const leaves = assemble([partMorph(merge(toon))], [partMorph(merge(glowG))], 0.025)
@@ -527,8 +538,10 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
   if (approach < 0) glow.rotation.y = Math.PI
   glow.renderOrder = 2
   if (approach < 0) screen.rotation.y = Math.PI
-  root.add(glow)
-  root.add(screen)
+  // What only the corridor sees (`BossDoorFx.front`)
+  const front = new Group()
+  root.add(front)
+  front.add(glow, screen)
 
   // Under the screen, a lamp bar is the door's state lamp (red locked,
   // yellow opening, cyan open): the mission drives `lampMat` as on every door.
@@ -541,11 +554,12 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
   const beamMat = additive('#ffffff', 0.55, true)
   const beacons: Group[] = []
   const domeG = lathe([[0.001, 0.2], [0.1, 0.18], [0.15, 0.1], [0.16, 0]], 12)
+  // (Round, so they need not turn with their fans: one mesh)
+  root.add(new Mesh(merge([-1, 1].map(s => domeG.clone().translate(s * jx, h + 0.78, 0))), domeMat))
   const fanG = lightFan(2.6, 0.34)
   for (const s of [-1, 1]) {
     const b = new Group()
     b.position.set(s * jx, h + 0.78, 0)
-    b.add(new Mesh(domeG, domeMat))
     const fan = new Mesh(fanG, beamMat)
     fan.position.y = 0.1
     fan.renderOrder = 2
@@ -559,17 +573,20 @@ const buildBossDoor = (root: Group, panels: Group[], w: number, h: number, appro
   const pool = new Mesh(floorFade(-w / 2 + 0.1, w / 2 - 0.1, approach * 0.5, approach * (0.5 + CELL * 1.8), new Color(DANGER_RED).multiplyScalar(0.8), new Color(0, 0, 0)), floorMat)
   pool.position.y = 0.025
   pool.renderOrder = 1
-  root.add(pool)
-  const chevronMats: MeshBasicMaterial[] = []
-  for (let k = 0; k < 3; k++) {
-    const m = additive(DANGER_YELLOW, 0.5)
-    const c = new Mesh(chevron(approach * (1.3 + k * 1.25), approach, 0.9, 0.55, 0.22), m)
-    c.position.y = 0.03
-    c.renderOrder = 1
-    chevronMats.push(m)
-    root.add(c)
-  }
-  return { root, panels, part: () => {}, boss: true, lamp, lampMat, warn: { beacons, domeMat, beamMat, floorMat, chevronMats, eyeMat, level: 1, screenMat, glowMat } }
+  front.add(pool)
+  // (One mesh: each arrow's light is its corners' alpha)
+  const arrows = merge([0, 1, 2].map(k => chevron(approach * (1.3 + k * 1.25), approach, 0.9, 0.55, 0.22)))
+  const light = new Float32BufferAttribute(new Float32Array(arrows.getAttribute('position').count * 4).fill(1), 4)
+  arrows.setAttribute('color', light)
+  const each = light.count / 3
+  const arrowMesh = new Mesh(arrows, additive(DANGER_YELLOW, 1, true))
+  arrowMesh.position.y = 0.03
+  arrowMesh.renderOrder = 1
+  front.add(arrowMesh)
+  return { root, panels, part: () => {}, boss: true, lamp, lampMat, warn: { beacons, domeMat, beamMat, floorMat, front, approach, eyeMat, level: 1, screenMat, glowMat, chevron(k, a) {
+    for (let i = k * each; i < (k + 1) * each; i++) light.setW(i, a)
+    light.needsUpdate = true
+  } } }
 }
 
 // ─── Teleporter pad ──────────────────────────────────────────────────────────

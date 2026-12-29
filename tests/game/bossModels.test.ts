@@ -90,7 +90,7 @@ describe('the Crimson, the Steel Hound and Flux', () => {
     const flux = ['flux', 'fluxArm', 'shade']
     expect(figuresIn('scrapyard', true, true)).toEqual([...flux, 'fluxHolo', 'crimson', 'steelHound', 'bulwark'])
     expect(figuresIn('scrapyard', true, false)).toEqual([...flux, 'fluxHolo', 'bulwark']) // the duel switched off
-    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'crimson', 'bulwark'])
+    expect(figuresIn('blaze', false, true)).toEqual([...flux, 'steelHound', 'bulwark'])
     expect(figuresIn('cryo', false, true)).toEqual([...flux, 'icebreakerBrute', 'iceGolem', 'bulwark', 'stalker'])
     expect(figuresIn('volt', false, true)).toEqual([...flux, 'arcSpider', 'bulwark'])
     expect(figuresIn('magnet', false, true)).toEqual([...flux, 'lodestoneGolem', 'bulwark'])

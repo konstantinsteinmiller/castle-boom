@@ -35,10 +35,10 @@ describe('the spike pit on a weak device', () => {
     setDeviceTier('weak')
     const weak = await levelTris()
     setDeviceTier(null)
-    // 24 pit cells, 9 spikes and 4, a spike and its tip six faces each. (Round
-    // ones were 80 each: 35,000 triangles more, the owner's cliff hall at
-    // 270,000 a frame, 2026-12-26)
-    expect(full - weak).toBe(24 * (9 - 4) * 12)
+    // 24 pit cells: 9 spikes of four faces and 4 of three, each with a tip of as
+    // many. (Round ones were 80 each: 35,000 triangles more, the owner's cliff
+    // hall at 270,000 a frame, 2026-12-26)
+    expect(full - weak).toBe(24 * (9 * (4 + 4) - 4 * (3 + 3)))
   })
 })
 

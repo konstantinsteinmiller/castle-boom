@@ -1,8 +1,8 @@
 import { Group, Color, type MeshBasicMaterial, type Object3D, type Scene } from 'three'
 import {
-  CELL, Cell, cellCenter, pitKindOf, type MapData, type Terrain, type Ladder, type Lift, type Crusher, type RollerLane, type RewardSpot, type SecretSpec
+  CELL, Cell, cellCenter, crusherX, pitKindOf, type MapData, type Terrain, type Ladder, type Lift, type Crusher, type RollerLane, type RewardSpot, type SecretSpec
 } from '../world/levelGen'
-import { floorAt, groundAt, moveBody, platUnder, STEP_UP, type Nav, type Plat, type Slab } from '../world/nav'
+import { floorAt, groundAt, moveBody, platUnder, STEP_UP, type Nav, type Plat, type Rail, type Slab } from '../world/nav'
 import { groundUnder, tooTallFor } from './enemies'
 import { keepOnRegion } from './roam'
 import { BALL_R } from '../world/climbGen'
@@ -20,7 +20,7 @@ import type { FloorMarkers, ShockRings } from '../fx/markers'
 import { PLAYER_R, ACCEL } from './constants'
 import type { EncounterTable } from './spawn'
 import type { AtlasLine } from './atlas'
-import { buildStageFeatures, AtlasCue, type StageFeature, type MoveMod } from './stageFeatures'
+import { buildStageFeatures, AtlasCue, type StageFeature, type MoveMod, type View } from './stageFeatures'
 import type { CameoBody } from './cameoDuel'
 
 /**
@@ -93,6 +93,8 @@ const CR_RISE = 0.9
 const CR_REST = 3.8
 const CR_SIZE = 2.5
 const CR_BEAM = 5.4
+/** Its plate's height with its cap, without the rod (m). */
+const CR_THICK = 1.4
 const CR_COST = 0.2
 /** Scrap balls: the lamp's warning, the drop out of the hatch, the roll. */
 const BALL_WARN = 0.9
@@ -260,6 +262,8 @@ interface CrusherRt {
   x: number
   z: number
   slab: Slab
+  /** Its plate as a body in the air. */
+  plate: Rail
   mesh: CrusherMesh
   /** Head underside over the walkway (m). */
   head: number
@@ -430,7 +434,7 @@ export class ClimbRun {
       this.placeLift(rt, lf.ax, lf.ay, lf.az, true)
     }
     for (const cr of t.crushers) {
-      const x = (cr.i + 0.5) * CELL
+      const x = crusherX(cr)
       const z = (cr.j + 0.5) * CELL
       // Thinner along the walkway, so a body caught inside is pushed out
       // along the walk, never off its side.
@@ -441,10 +445,14 @@ export class ClimbRun {
         ? { minX: x - hb, maxX: x + hb, minZ: z - ha, maxZ: z + ha, active: false }
         : { minX: x - ha, maxX: x + ha, minZ: z - hb, maxZ: z + hb, active: false }
       nav.slabs.push(slab)
+      // The plate up there is as solid: who jumps down from a ledge beside it
+      // meets its side (owner, 2026-12-29: he went through it)
+      const plate: Rail = { x0: slab.minX, z0: slab.minZ, x1: slab.maxX, z1: slab.maxZ, y0: 0, y1: 0, on: false }
+      nav.rails?.push(plate)
       const mesh = buildCrusher(th, CR_SIZE, CR_BEAM)
       mesh.root.position.set(x, cr.y, z)
       host.propParent(x, z).add(mesh.root)
-      this.crushers.push({ def: cr, x, z, slab, mesh, head: CR_REST, warned: -1, hitCyc: -1, landed: -1, held: false, off: 0 })
+      this.crushers.push({ def: cr, x, z, slab, plate, mesh, head: CR_REST, warned: -1, hitCyc: -1, landed: -1, held: false, off: 0 })
     }
     for (const ln of t.lanes) {
       const lamp = buildLaneLamp()
@@ -663,8 +671,8 @@ export class ClimbRun {
   /** Lifts, crushers, balls, rewards, checkpoints. Before the player moves:
    *  the lifts' motion this step is what carries a rider. */
   /** Portal culling's rooms this frame, for the features' scene-root parts. */
-  cull(vis: Uint8Array): void {
-    for (const f of this.features) f.cull?.(vis)
+  cull(vis: Uint8Array, view?: View): void {
+    for (const f of this.features) f.cull?.(vis, view)
   }
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
@@ -766,6 +774,13 @@ export class ClimbRun {
 
   private readonly crusherHold = new Map<number, number>()
 
+  /** The plate where it hangs now, solid from its teeth to its top. */
+  private platePose(cr: CrusherRt, on: boolean): void {
+    cr.plate.on = on
+    cr.plate.y0 = cr.def.y + cr.head
+    cr.plate.y1 = cr.plate.y0 + CR_THICK
+  }
+
   private stepCrusher(cr: CrusherRt, time: number, p: ClimbBody, playing: boolean): void {
     const d = cr.def
     const period = Math.max(d.period, CR_WARN + CR_SLAM + CR_HOLD + CR_RISE + 0.1)
@@ -779,6 +794,7 @@ export class ClimbRun {
       cr.mesh.rod.position.y = CR_REST + 1.3
       cr.mesh.rod.scale.y = Math.max(0.05, CR_BEAM - CR_REST - 1.3)
       cr.slab.active = false
+      this.platePose(cr, true)
       cr.mesh.lampMat.color.copy(LAMP.rest)
       return
     }
@@ -807,6 +823,8 @@ export class ClimbRun {
     cr.mesh.rod.position.y = head + 1.3
     cr.mesh.rod.scale.y = Math.max(0.05, CR_BEAM - head - 1.3)
     cr.slab.active = head < BODY_H
+    // (Not as it slams: it hits who stands under it, it does not push him out)
+    this.platePose(cr, !cr.slab.active && !(u >= tSlam && u < tHold))
     // Telegraph: the lamp blinks red, a click, a ring on the walkway.
     const warning = u < tSlam
     cr.mesh.lampMat.color.copy(warning ? (Math.floor(u * 10) % 2 ? LAMP.warn : LAMP.warnDim) : head < CR_REST - 0.1 ? LAMP.hot : LAMP.idle)

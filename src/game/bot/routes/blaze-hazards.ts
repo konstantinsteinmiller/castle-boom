@@ -1,4 +1,4 @@
-import { CELL, type Terrain } from '../../world/levelGen'
+import { CELL, crusherX, type Terrain } from '../../world/levelGen'
 import { groundAt } from '../../world/nav'
 import { VENT_WARN, inJet } from '../../sim/stages/vents'
 import type { BotMission } from '../view'
@@ -131,7 +131,7 @@ export const unsafeAt = (m: BotMission, x: number, y: number, z: number, t: numb
   }
   for (const cr of tr.crushers) {
     if (Math.abs(cr.y - y) > 1.4) continue
-    const cx = (cr.i + 0.5) * CELL
+    const cx = crusherX(cr)
     const cz = (cr.j + 0.5) * CELL
     if (Math.abs(x - cx) > CR_SIZE / 2 + PLAYER_R + 0.2 || Math.abs(z - cz) > CR_SIZE / 2 + PLAYER_R + 0.2) continue
     const period = Math.max(cr.period, CR_WARN + CR_SLAM + CR_HOLD + CR_RISE + 0.1)

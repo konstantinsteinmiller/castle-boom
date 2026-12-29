@@ -1,16 +1,17 @@
 import { behindCurve, curvePieces, DOOR_HEAD } from './roundRoom'
-import { BufferGeometry, ExtrudeGeometry, Group, Mesh, Color, Shape, Vector2, type BufferAttribute, type Object3D } from 'three'
+import { BufferGeometry, ConeGeometry, ExtrudeGeometry, Group, Mesh, Color, Shape, Vector2, type BufferAttribute, type Object3D } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CELL, WALL_H, Cell, Ramp, pitKindOf, type MapData, type Door, type Terrain, type Ladder, type SignPost } from './levelGen'
+import { CELL, WALL_H, Cell, Ramp, crusherX, pitKindOf, type MapData, type Door, type Terrain, type Ladder, type SignPost } from './levelGen'
 import type { Theme } from './themes'
 import { levelAtlas } from './textures'
 import { toonVCMap, toonVC, glowVC, outlineMat } from '../models/toon'
 import { inkMesh, wallInk, type InkWall } from './wallInk'
-import { rcyl, cap, rbox, xform, paint, paintBy, merge, sph, tube, torus, stripUv, asPlain, lathe } from '../models/kit'
+import { rcyl, cap, rbox, xform, paint, paintBy, merge, sph, tube, torus, stripUv, asPlain, lathe, bhoop, openPost, plate, topDisc } from '../models/kit'
+import { bandBeam, block, cloudLump } from '../models/beam'
 import { mulberry32 } from './rng'
 import { noSlice, type Slice } from '../engine/slicer'
 import {
-  QuadBatch, cellOwners, doorFramePos, doorStripe, baseboardGeo, DOOR_POST_R, DOOR_POST_BEVEL, buildSky, outerWall, outerEnd, WALL_T, FLOOR_UV, WALL_UV, PLAIN_UV, type LevelMeshes, type UV8
+  QuadBatch, cellOwners, doorFramePos, doorStripe, baseboardGeo, doorPost, buildSky, outerWall, outerEnd, WALL_T, FLOOR_UV, WALL_UV, PLAIN_UV, type LevelMeshes, type UV8
 } from './levelMesh'
 import { BALL_R } from './climbGen'
 import { lavaCell, lavaMaterial } from '../models/lava'
@@ -27,6 +28,9 @@ import { oreTrail } from './oreTrail'
 import { indexRuns } from './indexRuns'
 import { showTrimRange, postBall, postGeo, trimPick, trimRange, wallRails, wallTrim, type TrimRange } from './wallTrim'
 import { trimFits } from '../engine/trimWatch'
+
+/** A spike: a pyramid with `n` bare faces, a flat one toward each wall. */
+const spike = (r: number, h: number, n: number): BufferGeometry => stripUv(new ConeGeometry(r, h, n, 1, true, Math.PI / n))
 
 /** Baseline arm (`?perf=frames-legacy`): a group of three meshes per door
  *  frame, as before 2026-12-21. */
@@ -319,8 +323,9 @@ export const buildClimbLevel = async (
             if (mine) lava[o]!.push(lavaCell(x0, z0, CELL, y + 0.36))
           } else if (pk === 'spikes') {
             if (mine) {
-            // (Six bare faces a spike and six a tip: no foot, the floor hides it.
-            // Rounded ones made the cliff hall 78,000 triangles; 2026-12-26)
+            // (Four bare faces a spike and four a tip, three on a weak device: no foot, the
+            // floor hides it. Rounded ones made the cliff hall 78,000 triangles, 2026-12-26;
+            // six-sided ones half as many again as these, owner 2026-12-29)
             // A bed of spikes: three rows of three cones, tall, their tips
             // lit — from the edge, far above, the pit has to read as spikes
             // (a plain dark floor read as "a floor to drop onto").
@@ -329,16 +334,16 @@ export const buildClimbLevel = async (
                 for (let c2 = 0; c2 < 2; c2++) {
                   const sx = x0 + 0.75 + a * 1.5
                   const sz = z0 + 0.75 + c2 * 1.5
-                  decor[o]!.push(xform(piece('spikeLow', () => paint(tube(0, 0.6, 1.8, 6), theme.pilaster)), [sx, y + 0.9, sz]))
+                  decor[o]!.push(xform(piece('spikeLow', () => paint(spike(0.72, 1.8, 3), theme.pilaster)), [sx, y + 0.9, sz]))
                   // The lit tip wraps the spike's top third, clear of it all round.
-                  glows[o]!.push(xform(piece('spikeTipLow', () => paint(tube(0, 0.26, 0.64, 6), theme.accent)), [sx, y + 1.58, sz]))
+                  glows[o]!.push(xform(piece('spikeTipLow', () => paint(spike(0.33, 0.64, 3), theme.accent)), [sx, y + 1.58, sz]))
                 }
               }
             } else {
             for (let a = 0; a < 3; a++) {
               for (let c2 = 0; c2 < 3; c2++) {
-                decor[o]!.push(xform(piece('spike', () => paint(tube(0, 0.44, 1.8, 6), theme.pilaster)), [x0 + 0.5 + a, y + 0.9, z0 + 0.5 + c2]))
-                glows[o]!.push(xform(piece('spikeTip', () => paint(tube(0, 0.19, 0.64, 6), theme.accent)), [x0 + 0.5 + a, y + 1.52, z0 + 0.5 + c2]))
+                decor[o]!.push(xform(piece('spike', () => paint(spike(0.5, 1.8, 4), theme.pilaster)), [x0 + 0.5 + a, y + 0.9, z0 + 0.5 + c2]))
+                glows[o]!.push(xform(piece('spikeTip', () => paint(spike(0.23, 0.64, 4), theme.accent)), [x0 + 0.5 + a, y + 1.52, z0 + 0.5 + c2]))
               }
             }
             }
@@ -351,7 +356,10 @@ export const buildClimbLevel = async (
               const px = x0 + 0.6 + rng() * 1.8
               const py = y + 0.2 + rng() * 0.5
               const pz = z0 + 0.6 + rng() * 1.8
-              if (mine) glows[o]!.push(xform(piece('puff', () => paint(sph(1, 9, 6), '#f4f9ff')), [px, py, pz], [0, 0, 0], [r, r * 0.45, r]))
+              // (A light build has one, larger, a cell: they still run into each other)
+              if (!mine || (LITE && n)) continue
+              const q = LITE ? r * 1.25 : r
+              glows[o]!.push(xform(piece('puff', () => LITE ? cloudLump('#f4f9ff') : paint(sph(1, 9, 6), '#f4f9ff')), [px, py, pz], [0, 0, 0], [q, r * 0.45, q]))
             }
           } else if (((i * 7 + j * 3) & 1) === 0) {
             // Dim warning lights far down: the pit is a drop, not a floor.
@@ -488,7 +496,7 @@ export const buildClimbLevel = async (
               } else if (c === Cell.Room && rng() < 0.45) {
                 if (mine && !curved) {
                   const accent = look?.accent ?? theme.accent
-                  some(o, glows, trimGlow)?.push(xform(piece(`strip${accent}`, () => paint(cap(0.07, 1.1, 6, 2), accent)), [mx + e.n[0] * 0.12, fy + (ramp ? 3.6 : 2.95), mz + e.n[2] * 0.12], rotAlong))
+                  some(o, glows, trimGlow)?.push(xform(piece(`strip${accent}`, () => LITE ? plate(0.12, 1.24, 0.12, accent, [0, 0, 0], 'xXyYzZ') : paint(cap(0.07, 1.1, 6, 2), accent)), [mx + e.n[0] * 0.12, fy + (ramp ? 3.6 : 2.95), mz + e.n[2] * 0.12], rotAlong))
                 }
               } else if (rng() < 0.25) {
                 // Over head height, both ends back in the wall (`wallPipe.ts`);
@@ -497,7 +505,7 @@ export const buildClimbLevel = async (
                 if (mine && !curved) {
                   let clear = py !== null
                   for (let m = 1; clear && m < bands; m++) if (Math.abs(low + (topY - low) * m / bands - py!) < 0.3) clear = false
-                  if (clear) some(o, decor, trim)?.push(...wallPipe(mx, mz, e.n, py!, alongX, theme.pipe, theme.pilaster))
+                  if (clear) some(o, decor, trim)?.push(...wallPipe(mx, mz, e.n, py!, alongX, theme.pipe, theme.pilaster, LITE))
                 }
               }
             }
@@ -565,7 +573,10 @@ export const buildClimbLevel = async (
                 if (cy > 0) b.quad(p0, p1, p2, p3, [0, 1, 0], PLAIN_UV, cl, cl, cl, cl)
                 else b.quad(p0, p3, p2, p1, [0, 1, 0], PLAIN_UV, cl, cl, cl, cl)
               }
-              decor[o]!.push(xform(piece('lip', () => paint(cap(0.11, CELL - 0.25, 6, 1), theme.trim)), [mx - e.di * 0.02, fy + 0.02, mz - e.dj * 0.02], rotAlong))
+              // (A light build's is a square bar: its ends in the bar round the corner,
+              // which lies a hair higher)
+              if (LITE) decor[o]!.push(xform(piece('lip', () => paint(openPost(0.19, CELL + 0.1, 0.19), theme.trim)), [mx - e.di * 0.02, fy + (alongX ? 0.015 : 0.03), mz - e.dj * 0.02], rotAlong))
+              else decor[o]!.push(xform(piece('lip', () => paint(cap(0.11, CELL - 0.25, 6, 1), theme.trim)), [mx - e.di * 0.02, fy + 0.02, mz - e.dj * 0.02], rotAlong))
               // A drift of snow along the ledge, just inside the stripes.
               if (snowy && !t.ice?.[k]) decor[o]!.push(xform(piece('snowLip', () => paint(rbox(0.5, 0.16, CELL - 0.5, 0.45, 8, 4), '#f7fcff')), [mx - e.di * 0.55, fy + 0.05, mz - e.dj * 0.55], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
             }
@@ -795,7 +806,7 @@ export const buildClimbLevel = async (
       const k = K(cr.i, cr.j)
       const o = owner[k]!
       if (o < 0 || !keep(o)) continue
-      const cx = (cr.i + 0.5) * CELL
+      const cx = crusherX(cr)
       const cz = (cr.j + 0.5) * CELL
       // Posts stand on the pit sides of the walkway: across the walk direction.
       const walkX = walkable(cr.i + 1, cr.j) && !t.pit[K(cr.i + 1, cr.j)]
@@ -806,12 +817,9 @@ export const buildClimbLevel = async (
       for (const s of [-1, 1]) {
         const px = cx + sideX * s * (CELL / 2 + 0.2)
         const pz = cz + sideZ * s * (CELL / 2 + 0.2)
-        decor[o]!.push(xform(paint(rcyl(0.26, top - bot, 0.1, 12), theme.pilaster), [px, (top + bot) / 2, pz]))
+        decor[o]!.push(xform(block(0.48, top - bot, 0.48, 0.13, theme.pilaster), [px, (top + bot) / 2, pz]))
       }
-      decor[o]!.push(paintBy(
-        xform(rbox(sideX ? CELL + 1.1 : 0.7, 0.6, sideZ ? CELL + 1.1 : 0.7, 0.3), [cx, top, cz]),
-        (x, y, z) => (Math.floor((sideX ? x : z) * 2.2 + y) & 1 ? theme.hazard : theme.crateTrim)
-      ))
+      for (const g of bandBeam(CELL + 1.1, 0.6, 0.7, 7, theme.crateTrim, theme.hazard, sideX ? 'x' : 'z')) decor[o]!.push(xform(g, [cx, top, cz]))
       await slice()
     }
 
@@ -937,8 +945,8 @@ export const buildClimbLevel = async (
       const k = K(Math.floor(r.x / CELL), Math.floor(r.z / CELL))
       const o = owner[k]!
       if (o < 0 || !keep(o)) continue
-      decor[o]!.push(xform(piece('rewardPad', () => paint(rcyl(0.7, 0.14, 0.06, 20, 1), theme.crateTrim)), [r.x, r.y + 0.07, r.z]))
-      glows[o]!.push(xform(piece('rewardRing', () => paint(torus(0.62, 0.05, 4, 20), '#8dff7a')), [r.x, r.y + 0.15, r.z], [Math.PI / 2, 0, 0]))
+      decor[o]!.push(xform(piece('rewardPad', () => paint(topDisc(0.7, 0.14, 12, 0.06), theme.crateTrim)), [r.x, r.y, r.z]))
+      glows[o]!.push(xform(piece('rewardRing', () => paint(bhoop(0.55, 0.1, 0.05, 12), '#8dff7a')), [r.x, r.y + 0.142, r.z]))
     }
     await slice()
     if (!LITE) for (const [o, gs] of wallRails(inkWalls, keep, theme, BAND, snowy)) decor[o]!.push(...gs)
@@ -1099,12 +1107,13 @@ export const buildClimbLevel = async (
     })
     const stripes = indexRuns(frameParts.map(p => p.batch.build()))
     const bodies = indexRuns(frameParts.map(p => (p.decor.length ? merge(p.decor) : null)))
+    const lines = bodies?.twin()
     const set = new Group()
     set.name = 'doorFrames'
     if (stripes) set.add(still(new Mesh(stripes.geo, floorMat)))
     if (bodies) {
       set.add(still(new Mesh(bodies.geo, frameMat)))
-      const ol = still(new Mesh(bodies.geo, frameOutline))
+      const ol = still(new Mesh(lines!.geo, frameOutline))
       ol.renderOrder = -1
       set.add(ol)
     }
@@ -1113,6 +1122,8 @@ export const buildClimbLevel = async (
     syncFrames = () => {
       stripes?.show(on)
       bodies?.show(on)
+      // (A light build: no line round the frames far away)
+      lines?.show(n => on(n) && !stand[n]!.userData.plain)
     }
     return stand
   })()
@@ -1276,14 +1287,11 @@ export const signPostParts = (sg: SignPost, y: number, theme: Theme): { toon: Bu
 const doorFrame = (d: Door, y: number, theme: Theme, out: BufferGeometry[], batch: QuadBatch, cHaz: Color): void => {
   const [fx, fz] = doorFramePos(d)
   const along = d.axis === 'x' ? 'z' : 'x'
-  out.push(paintBy(
-    xform(rbox(along === 'x' ? CELL + 0.4 : 0.8, 0.7, along === 'z' ? CELL + 0.4 : 0.8, 0.3, 16, 6), [fx, y + WALL_H - 0.55, fz]),
-    (x, yy, z) => (Math.floor(((along === 'x' ? x : z) + yy) * 2.2) & 1 ? theme.hazard : theme.crateTrim)
-  ))
+  for (const g of bandBeam(CELL + 0.4, 0.7, 0.8, 7, theme.crateTrim, theme.hazard, along)) out.push(xform(g, [fx, y + WALL_H - 0.55, fz]))
   for (const s of [-1, 1]) {
     const px = along === 'x' ? fx + s * (CELL / 2) : fx
     const pz = along === 'z' ? fz + s * (CELL / 2) : fz
-    out.push(xform(paint(rcyl(DOOR_POST_R, WALL_H, DOOR_POST_BEVEL, 12, 1), d.boss ? theme.trim : theme.pilaster), [px, y + WALL_H / 2, pz]))
+    out.push(xform(doorPost(d.boss ? theme.trim : theme.pilaster), [px, y + WALL_H / 2, pz]))
   }
   doorStripe(batch, d, fx, fz, y, cHaz)
 }

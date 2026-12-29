@@ -143,7 +143,7 @@ describe('the forge arena', () => {
       const a = arenaOf(m)
       expect(f.room).toBe(a.id)
       expect(pitKindOf(t, a.id)).toBe('lava')
-      expect(t.pitBottom[a.id]).toBeCloseTo(-2.4)
+      expect(t.pitBottom[a.id]).toBeCloseTo(-0.8)
       for (const q of f.falls) expect(t.pit[Math.floor((q.z + q.nz) / CELL) * m.w + Math.floor((q.x + q.nx) / CELL)]).toBe(1)
       let open = 0
       for (let k = 0; k < t.pit.length; k++) if (t.pit[k] && m.room[k] === a.id) open++

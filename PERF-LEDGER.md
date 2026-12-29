@@ -1634,3 +1634,32 @@ A second weak run gave no result. Not measured on a real phone.
 - Start over 15 Mbit/s, 2x slowed, with and without it in turn, five each: median 6.1 s with, 7.5 s without. Spread 5.7-14.3 s, so no more than "no slowdown seen".
 - Weak devices, and those without a graphics chip: no canvas, and the splash's grid stands still.
 - Not measured: a real phone.
+
+## 2026-12-29 — Every room counted (#261), thinner spikes
+
+- Weak setting, one seed a level, up to six spots a room all round, heaviest view; full tables and what fills them: `perf-triangles-report.md`.
+- Over 100k triangles: Rotor 11 rooms of 18 (worst 167k, 204 draws), Volt 5, Blaze 4, Neon 4, tutorial 1 (the conveyor hall, 100k).
+- Against 27 December: typical room Blaze +20 %, tutorial +12 %, Volt +10 %, the others 0 to +5 %. The heavy rooms were heavy before.
+- Biggest causes: open-sky levels draw nearly all rooms in full; Volt's maglev track is 57k in one piece; doors and frames of the whole level 8-13k a view.
+- **Kept, by request:** pit spikes with four faces instead of six (nine spikes and tips a cell: 108 -> 72 triangles), three on weak devices
+  (four a cell: 48 -> 24). The street is cut open under pits: one more draw call in the closed levels.
+- Trap: a count on a busy PC lost the outlines (the game's own watchdog); force `outlines=on`. Frame rates only on a quiet PC: with another job on
+  it the same room gave 3 fps instead of about 14.
+
+## 2026-12-29 — Fewer triangles everywhere (#261, second part)
+
+- Same count as above, before -> now, weak setting: rooms over 100k triangles 25 -> 0. Heaviest room Rotor 167k -> 91k, Neon 116 -> 83, Blaze 140 -> 81,
+  tutorial 100 -> 64, Cryo 80 -> 61, Drill 89 -> 61, Gale 97 -> 54, Volt 118 -> 53. Tables: `perf-triangles-report.md`.
+- **Kept:** far rooms plain in open-sky levels too; Volt's track in pieces, no round shapes; doors and frames one by one, only those in view; a broken
+  machine's parts in one skinned draw; no upper sides on hanging tracks and wagons; `block` / `bandBeam` / `plate` (cut corners) instead of rounded boxes.
+- **Kept:** a room's fire vents are one bank (`buildVents`): body, ink, lamps, fire, four draws however many they are (were three each, five while
+  burning). Each flame reads its own power and length from a uniform list, so the program is the same for every room.
+- **Kept:** the boss gate's corridor side (screen, glow, floor light, arrows) is not drawn from behind it, its arrows are one mesh; the ore wagons
+  have a sphere round those put in, so none in view means no draw. Blaze Master's room, its own props: 16 draws -> 5.
+- Trap: a shared mesh is as wide as the room, so the far-room trim no longer took it for a small prop (`userData.small`), and the placement
+  audit saw one object as big as the room (`userData.vents`: it looks at each vent by itself).
+- **Kept (a bug):** a machine with no way to Flux ran `findPath` over the whole map every step (`!e.path ||` beside the 0.7 s timer). Blaze's hidden run
+  leaves 19 behind him: step 164 ms, 5 fps in the room after it, alone 35. Now one search each 0.7 s. All rooms measured again on a quiet PC (Intel UHD with
+  ballast, 6x CPU, 2.75x): median 28 -> 31 fps, rooms under 15 fps 13 -> 4 of 214. One run each, so single rooms may be a few fps off.
+- Left alone by the owner's wish: Flux's arm and Atlas.
+- Not measured: a real phone.

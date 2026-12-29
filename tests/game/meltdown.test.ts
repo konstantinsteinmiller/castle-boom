@@ -22,8 +22,8 @@ vi.mock('@/game/fx/markers', async () => {
 })
 
 import { Group, Scene } from 'three'
-import { CELL, Cell, cellCenter, type MapData, type VentSpec } from '@/game/world/levelGen'
-import { createNav, edgeHeight, findPath, groundAt, STEP_UP } from '@/game/world/nav'
+import { CELL, Cell, cellCenter, crusherX, type MapData, type VentSpec } from '@/game/world/levelGen'
+import { createNav, edgeHeight, moveBody, findPath, groundAt, STEP_UP } from '@/game/world/nav'
 import { generateMeltdown } from '@/game/world/stages/blaze'
 import { generateClimb } from '@/game/world/climbGen'
 import { Builder, finish, mirrorX, YAW_PX } from '@/game/world/stages/builder'
@@ -923,6 +923,48 @@ describe('the hidden run (#219)', () => {
         expect(L.y1 - L.y0).toBe(1.5)
         expect(t.floor[(L.j + L.dj) * m.w + L.i + L.di]).toBe(10.5)
       }
+    }
+  })
+
+  it('a jump down off the gallery\'s ledge never goes through its first hammer: it hangs clear, and its plate is solid', () => {
+    for (const m of [...hands(5), ...hands(11)]) {
+      const t = m.terrain!
+      const [, , h3] = hidden(m)
+      const host = hostFor(m)
+      const run = new ClimbRun(host, 3)
+      const first = t.crushers.filter(c => c.room === h3)[0]!
+      const [hx, hz] = [crusherX(first), cellCenter(first.j)]
+      // The ledge is the next cell but one of the hammer's own way
+      const side = t.floor[first.j * m.w + first.i + 1]! > first.y ? 1 : -1
+      const edge = (side > 0 ? first.i + 1 : first.i) * CELL
+      expect(t.floor[first.j * m.w + first.i + side]).toBe(first.y + 3)
+      expect(Math.abs(edge - hx) - 1.25).toBeGreaterThan(2)
+      const p = body(edge + side, hz, first.y + 3)
+      run.holdCrushers(h3, 1e6)
+      run.update(DT, 10, p, true)
+      const R = 0.62
+      for (const [speed, up] of [[4.7, 0], [4.7, 8], [8, 8], [15, 3]] as const) {
+        let [x, y, vy] = [edge + side * 0.3, first.y + 3, up as number]
+        const out: [number, number] = [0, 0]
+        let met = false
+        for (let s = 0; s < 90; s++) {
+          moveBody(host.nav, x, hz, y, -side * speed * DT, 0, R, out)
+          met ||= Math.abs(out[0] - x) < speed * DT * 0.5
+          x = out[0]
+          vy -= 26 * DT
+          y = Math.max(first.y, y + vy * DT)
+          // Level with the plate (its foot 3.8 over the walk, 1.4 high): beside it
+          const level = y + 1.6 > first.y + 3.8 && y < first.y + 3.8 + 1.35
+          if (level) expect(Math.abs(x - hx), `speed ${speed}, up ${up}, at ${y.toFixed(1)}`).toBeGreaterThan(1.17 + R - 0.02)
+          if (y === first.y) break
+        }
+        expect(y, 'he lands on the walk').toBe(first.y)
+        if (speed === 15) expect(met, 'a dash into it is stopped').toBe(true)
+      }
+      // Under it he walks as before
+      moveBody(host.nav, hx + side * 2, hz, first.y, -side * 2, 0, R, [0, 0])
+      const walk = moveBody(host.nav, hx + side * 0.2, hz, first.y, -side * 0.2, 0, R, [0, 0])
+      expect(walk[0]).toBeCloseTo(hx, 3)
     }
   })
 

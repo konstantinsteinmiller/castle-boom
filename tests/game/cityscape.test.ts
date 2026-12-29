@@ -10,6 +10,7 @@ import { generateMap, CELL, WALL_H } from '@/game/world/levelGen'
 import { generateClimb } from '@/game/world/climbGen'
 import { THEMES } from '@/game/world/themes'
 import { generateStage } from '@/game/world/stages'
+import { generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { buildCityscape, cloudPalette, cloudSea, CLOUD_DRIFT, CLOUD_SINK, trafficClearance } from '@/game/world/cityscape'
 import { BoxGeometry } from 'three'
 import { coplanarPairs } from './coplanar'
@@ -29,6 +30,42 @@ describe('the cityscape', () => {
     }
     expect(await count(11)).toBe(await count(11))
     expect(await count(11)).not.toBe(await count(12))
+  })
+
+  it('its street is open under every pit: nothing lies over the lava, the spikes or the water', async () => {
+    // Blaze Master's arena, 2026-12-29: a grey plane half a metre down hid the lava
+    for (const [name, map, theme] of [['blaze', generateStage('blaze', 1), 'blaze'], ['cryo', generateStage('cryo', 1), 'cryo'], ['tutorial', generateWakeUpCall(1), 'scrapyard']] as const) {
+      const t = map.terrain!
+      const c = await buildCityscape(map, THEMES[theme], undefined, 'full')
+      c.root.updateMatrixWorld(true)
+      let pits = 0
+      const flat: number[][] = []
+      const v = [new Vector3(), new Vector3(), new Vector3()]
+      c.root.traverse(o => {
+        const g = (o as Mesh).geometry
+        if (!g || (o as InstancedMesh).isInstancedMesh) return
+        const at = g.attributes.position!
+        const ix = g.index
+        for (let k = 0, n = ix ? ix.count : at.count; k < n; k += 3) {
+          v.forEach((q, e) => q.fromBufferAttribute(at, ix ? ix.getX(k + e) : k + e).applyMatrix4(o.matrixWorld))
+          if (v.every(q => q.y < 0 && q.y > -3)) flat.push(v.flatMap(q => [q.x, q.z]))
+        }
+      })
+      const over = (x: number, z: number): boolean => flat.some(([ax, az, bx, bz, cx, cz]) => {
+        const s1 = (bx! - ax!) * (z - az!) - (bz! - az!) * (x - ax!)
+        const s2 = (cx! - bx!) * (z - bz!) - (cz! - bz!) * (x - bx!)
+        const s3 = (ax! - cx!) * (z - cz!) - (az! - cz!) * (x - cx!)
+        return (s1 > 0 && s2 > 0 && s3 > 0) || (s1 < 0 && s2 < 0 && s3 < 0)
+      })
+      for (let j = 0; j < map.h; j++) for (let i = 0; i < map.w; i++) {
+        const r = map.room[j * map.w + i]!
+        if (r < 0 || !t.pit[j * map.w + i] || t.pitBottom[r]! > -0.6) continue
+        pits++
+        expect(over((i + 0.47) * CELL, (j + 0.53) * CELL), `${name} ${i},${j}`).toBe(false)
+      }
+      expect(pits, name).toBeGreaterThan(5)
+      c.dispose()
+    }
   })
 
   it('over open sky its ground under the level is the sea of clouds, not a dark floor', async () => {
@@ -84,7 +121,8 @@ describe('the cityscape', () => {
     for (const q of ['full', 'low'] as const) {
       const sky = await shape(true, q)
       const flat = await shape(false, q)
-      expect(sky.meshes, q).toBe(flat.meshes)
+      // (One more over the ground: the street under the grid, open where a pit goes through it)
+      expect(sky.meshes, q).toBe(flat.meshes - 1)
       // The whole sea in the skyline's own mesh, and with it about what the
       // full city of a level that hides most of it costs (2026-12-23).
       expect(sky.body, q).toBeLessThan(q === 'low' ? flat.body : 20000)

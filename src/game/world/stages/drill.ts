@@ -163,20 +163,21 @@ export const generateDeepMine = (seed: number): MapData => {
   b.crumble(20, 17, L(4), 1, 1)
   rockfall(18, 19, beat(), rng() * 4)
   b.rewards.push({ x: cellCenter(21), z: cellCenter(20), y: L(4), room: 5, kind: 'bolts' })
-  b.checkpoint(25, 18, YAW_NX, cells(24, 17, 26, 20))
+  b.checkpoint(26, 18, YAW_NX, cells(24, 17, 26, 20))
   b.checkpoint(14, 19, YAW_NX, cells(13, 18, 16, 20))
   b.foe('flyer', 19, 17, YAW_NX, [13, 17, 26, 20], [L(4), L(3)])
   b.foe('ground', 15, 20, YAW_NX, [13, 17, 16, 20], undefined, 'mole')
   b.corridor(14, 16, 0, -1, 2, L(4))
-  // The mine cart (#111): it waits where the corridor comes in, climbs onto a
-  // trestle over the chasm, takes the steep drop, turns north through the
-  // corridor and runs across the Mole Warren to its west door. The islands
-  // stay a walk for whoever steps past it.
+  // The mine cart (#111): it waits a cell in from where the corridor comes in,
+  // climbs onto a trestle over the chasm, takes the steep drop, turns north
+  // through the corridor and runs across the Mole Warren to a cell short of its
+  // west door. The islands stay a walk for whoever steps past it. (Its walls
+  // are solid: right in either doorway it shut the room off, 2026-12-29.)
   const mine = railCourse([
-    [26, 18, L(4)], [22, 18, L(4) + 2.4], [17, 18, L(4) + 2.4], [14, 18, L(4)], [14, 12, L(4)], [9, 12, L(4)]
+    [25, 18, L(4)], [21, 18, L(4) + 2.4], [17, 18, L(4) + 2.4], [14, 18, L(4)], [14, 12, L(4)], [10, 12, L(4)]
   ])
-  b.rails.push({ points: mine, speed: 5, room: 5, boardAt: { i: 26, j: 18 }, exitAt: { i: 9, j: 12 } })
-  b.link([26, 18], [9, 12], 'rail')
+  b.rails.push({ points: mine, speed: 5, room: 5, boardAt: { i: 25, j: 18 }, exitAt: { i: 10, j: 12 } })
+  b.link([25, 18], [10, 12], 'rail')
 
   // ── 7 Mole warren ─────────────────────────────────────────────────────────
   b.addRoom(9, 9, 8, 6, 'combat', 'hall', L(4))

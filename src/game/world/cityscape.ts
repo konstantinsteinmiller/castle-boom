@@ -345,6 +345,84 @@ const seaRim = (sides: number, radii: number[], cols: Color[]): BufferGeometry =
   return finish(g, false)
 }
 
+/** The street's height over the level's lowest floor (m). */
+const STREET_Y = -0.5
+
+/** The cells whose floor lies under the street: its holes (pits of rooms at
+ *  street level). The street ran on over them, a grey lid on spikes and lava
+ *  (owner, 2026-12-29). Null: none. */
+const streetHoles = (map: MapData): Uint8Array | null => {
+  const t = map.terrain
+  if (!t || t.clouds) return null
+  const out = new Uint8Array(map.w * map.h)
+  let any = false
+  for (let k = 0; k < out.length; k++) {
+    if (!t.pit[k]) continue
+    const r = map.room[k]!
+    if ((r >= 0 ? t.pitBottom[r]! : t.floor[k]! - 12) >= STREET_Y + 0.05) continue
+    out[k] = 1
+    any = true
+  }
+  return any ? out : null
+}
+
+/** Flat pieces of street, their corners x, z in fours, all in one colour. */
+const flats = (quads: number[][], hex: string): BufferGeometry => {
+  const col = new Color(hex)
+  const pos: number[] = []
+  const idx: number[] = []
+  for (const q of quads) {
+    const at = pos.length / 3
+    for (let k = 0; k < 8; k += 2) pos.push(q[k]!, STREET_Y, q[k + 1]!)
+    idx.push(at, at + 1, at + 2, at, at + 2, at + 3)
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+  g.setAttribute('color', new Float32BufferAttribute(pos.map((_, i) => col.toArray()[i % 3]!), 3))
+  g.setIndex(idx)
+  return finish(g, false)
+}
+
+/** The street of a level with holes in it: `out` from the grid's edge to the
+ *  horizon, `under` the grid itself but for the holes (rows of cells, equal
+ *  ones one below the other joined). */
+export const streetWithHoles = (map: MapData, holes: Uint8Array, sides: number, r: number, hex: string): { out: BufferGeometry; under: BufferGeometry } => {
+  const [w, h] = [map.w * CELL, map.h * CELL]
+  const [cx, cz] = [w / 2, h / 2]
+  const angles = Array.from({ length: sides }, (_, s) => (s / sides) * Math.PI * 2 + Math.PI / sides)
+  for (const [x, z] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) angles.push((Math.atan2(z * cz, x * cx) + Math.PI * 2) % (Math.PI * 2))
+  angles.sort((a, b) => a - b)
+  const ring: number[][] = []
+  const inner = (a: number): [number, number] => {
+    const [c, s] = [Math.cos(a), Math.sin(a)]
+    const d = Math.min(cx / Math.max(1e-9, Math.abs(c)), cz / Math.max(1e-9, Math.abs(s)))
+    return [cx + c * d, cz + s * d]
+  }
+  angles.forEach((a, n) => {
+    const b = angles[(n + 1) % angles.length]!
+    if (Math.abs(b - a) < 1e-6) return
+    ring.push([...inner(a), ...inner(b), cx + Math.cos(b) * r, cz + Math.sin(b) * r, cx + Math.cos(a) * r, cz + Math.sin(a) * r])
+  })
+  const rows: Array<{ i0: number; i1: number; j0: number; j1: number }> = []
+  let above: typeof rows = []
+  for (let j = 0; j < map.h; j++) {
+    const row: typeof rows = []
+    for (let i = 0; i < map.w; i++) {
+      if (holes[j * map.w + i]) continue
+      const i0 = i
+      while (i < map.w && !holes[j * map.w + i]) i++
+      const same = above.find(q => q.i0 === i0 && q.i1 === i)
+      if (same) { same.j1 = j + 1; row.push(same) } else { const q = { i0, i1: i, j0: j, j1: j + 1 }; rows.push(q); row.push(q) }
+    }
+    above = row
+  }
+  return {
+    out: flats(ring, hex),
+    under: flats(rows.map(q => [q.i0 * CELL, q.j0 * CELL, q.i0 * CELL, q.j1 * CELL, q.i1 * CELL, q.j1 * CELL, q.i1 * CELL, q.j0 * CELL]), hex)
+  }
+}
+
 /**
  * The sea of clouds as one flat plane of two triangles, from horizon to
  * horizon (owner, 2026-12-23: for every device that is not strong). `aW.y` =
@@ -1820,8 +1898,17 @@ export const buildCityscape = async (
   const sky = map.terrain?.clouds ? cloudPalette(theme.id, fog) : null
   const groundHex = sky ? `#${fog.clone().lerp(new Color('#ffffff'), 0.35).getHexString()}` : '#2a3048'
   const inner = sky ? Math.min(reach + 10, 180) : 240
+  const holes = streetHoles(map)
+  let under: Mesh | null = null
   const ground = prism(low ? 20 : 40, inner, inner, 0.1, groundHex, 0, false)
-  if (sky && plan.flat) {
+  if (holes) {
+    // (Under the grid a mesh of its own: the skyline's is cut up by bearing)
+    const street = streetWithHoles(map, holes, low ? 20 : 40, inner, groundHex)
+    kit.body.push(street.out)
+    under = new Mesh(street.under, bodyMat)
+    under.name = 'street'
+    under.renderOrder = 1
+  } else if (sky && plan.flat) {
     // (By night the plane stays dark: `rim` is the palette's own sea tone)
     const top = night > 0.5 ? sky.rim.clone().lerp(sky.top, 0.35) : sky.top.clone().lerp(new Color(groundHex), 0.25)
     bodyMat.uniforms.uSea!.value.copy(night > 0.5 ? sky.under : sky.flank).lerp(top, 0.3)
@@ -1923,6 +2010,7 @@ export const buildCityscape = async (
     skyline.push({ mesh, seen: sk.seen, high: sk.high })
   }
   addSkyline(kit.body, kit.glow, bodyMat, glowMat)
+  if (under) root.add(under)
   await slice()
 
   // ── What streams in: the far band and the landmarks, a piece per job ──

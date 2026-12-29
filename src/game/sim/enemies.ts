@@ -955,7 +955,9 @@ const seek = (w: World, e: Enemy, tx: number, tz: number, speed: number, dt: num
   let gz = tz
   if (!hasLineOfSight(w.nav, e.x, e.z, tx, tz)) {
     e.pathT -= dt
-    if (!e.path || e.pathT <= 0) {
+    // (No way there: it asks again as seldom. A machine that could not reach Flux
+    // searched the whole map every step: nineteen of them, 5 fps, 2026-12-29)
+    if (e.pathT <= 0) {
       const raw = findPath(w.nav, e.x, e.z, tx, tz, 700)
       e.path = raw ? smoothPath(w.nav, e.x, e.z, raw, e.def.radius) : null
       e.pathT = 0.7
@@ -967,6 +969,7 @@ const seek = (w: World, e: Enemy, tx: number, tz: number, speed: number, dt: num
     }
   } else {
     e.path = null
+    e.pathT = 0
   }
   const dx = gx - e.x
   const dz = gz - e.z
@@ -1128,6 +1131,7 @@ const stepVoltling = (w: World, e: Enemy, dt: number, d: number, px: number, pz:
         e.z = e.pz = to[1]
         e.yaw = e.mo.pyaw = Math.atan2(px - e.x, pz - e.z)
         e.path = null
+        e.pathT = 0
         w.fx.riseRing(e.x, fy + 0.15, e.z, '#a8ecff', 0.45, 8)
       }
       w.sfx('beamIn', e.x, e.z)
@@ -1461,6 +1465,7 @@ export const drowse = (w: World, e: Enemy, dt: number): boolean => {
   enterState(e, 'idle')
   e.drowseT = 0
   e.path = null
+  e.pathT = 0
   e.farT = 0
   // A mole sleeps on the floor, never as a buried mine.
   if (e.buried) e.buried = false

@@ -1,4 +1,4 @@
-import { CELL, Cell, cellCenter, type MapData } from './levelGen'
+import { CELL, Cell, cellCenter, crusherX, type MapData } from './levelGen'
 import { groundAt } from './nav'
 
 /**
@@ -120,7 +120,7 @@ const need = (map: MapData, x: number, z: number): number => {
   let y = -Infinity
   for (const [dx, dz] of [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]] as const) y = Math.max(y, groundAt(map, x + dx, z + dz))
   y += CLEAR + WAGON_DROP
-  for (const c of t.crushers) if (Math.hypot(cellCenter(c.i) - x, cellCenter(c.j) - z) < 2.6) y = Math.max(y, c.y + HAMMER_TOP + WAGON_DROP)
+  for (const c of t.crushers) if (Math.hypot(crusherX(c) - x, cellCenter(c.j) - z) < 2.6) y = Math.max(y, c.y + HAMMER_TOP + WAGON_DROP)
   return y
 }
 

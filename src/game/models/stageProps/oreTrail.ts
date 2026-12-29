@@ -1,7 +1,8 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D } from 'three'
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Sphere, Vector3, type Object3D } from 'three'
 import { CELL, type ForgeSpec } from '../../world/levelGen'
 import { HOUSE_IN, HOUSE_OUT, type TrailRoom } from '../../world/oreTrail'
-import { bbox, bcyl, merge, openPost, paint, stripUv, tapered, xform } from '../kit'
+import { bbox, merge, openPost, paint, plate, stripUv, xform } from '../kit'
+import { bandBeam, beamAlong, block, stations, thinCourse } from '../beam'
 import { lavaCell, lavaMaterial } from '../lava'
 import { outlineMat, toonVC } from '../toon'
 
@@ -24,55 +25,15 @@ const RAIL_H = 0.3
 /** A cross-beam lies this high on the rail, this thick (m). */
 const BEAM_H = 0.34
 
-/** A rail along the points: an open box (its top is never seen). */
+/** Points of the trail nearer than this to its line are left out (m). */
+const RAIL_TOL = 0.07
+
+/** A rail along the points: its two sides and its underside. Nobody ever looks
+ *  down on the trail (owner, 2026-12-29): no top on it, nor on its wagons. */
 const rail = (pts: ReadonlyArray<readonly [number, number, number]>): BufferGeometry => {
-  const pos: number[] = []
-  const nor: number[] = []
-  const idx: number[] = []
-  const n = pts.length
-  // Straight stretches in one piece: a point between two others in line is left out
-  const keep = pts.filter((p, k) => {
-    if (!k || k === n - 1) return true
-    const [a, b] = [pts[k - 1]!, pts[k + 1]!]
-    const [ux, uy, uz, vx, vy, vz] = [p[0] - a[0], p[1] - a[1], p[2] - a[2], b[0] - p[0], b[1] - p[1], b[2] - p[2]]
-    return (ux * vx + uy * vy + uz * vz) / (Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz)) < 0.99995
-  })
-  const side = keep.map((p, k) => {
-    const [a, b] = [keep[Math.max(0, k - 1)]!, keep[Math.min(keep.length - 1, k + 1)]!]
-    const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1
-    return [(b[2] - a[2]) / l, -(b[0] - a[0]) / l] as const
-  })
-  const w = RAIL_W / 2
-  /** One long face between two edges of the section: (across, up) each. */
-  const face = (a: readonly [number, number], b: readonly [number, number], nx: number, ny: number): void => {
-    const at = pos.length / 3
-    keep.forEach((p, k) => {
-      const [sx, sz] = side[k]!
-      for (const [u, v] of [a, b]) {
-        pos.push(p[0] + sx * u, p[1] + v, p[2] + sz * u)
-        nor.push(sx * nx, ny, sz * nx)
-      }
-    })
-    for (let k = 0; k < keep.length - 1; k++) {
-      const q = at + k * 2
-      idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2)
-    }
-  }
-  face([w, 0], [w, RAIL_H], 1, 0)
-  face([-w, RAIL_H], [-w, 0], -1, 0)
-  face([-w, 0], [w, 0], 0, -1)
-  face([w, RAIL_H], [-w, RAIL_H], 0, 1)
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3))
-  // (Wound for its normals: the first face tells which way round)
-  const [i0, i1, i2] = [idx[0]! * 3, idx[1]! * 3, idx[2]! * 3]
-  const e = [pos[i1]! - pos[i0]!, pos[i1 + 1]! - pos[i0 + 1]!, pos[i1 + 2]! - pos[i0 + 2]!]
-  const f = [pos[i2]! - pos[i0]!, pos[i2 + 1]! - pos[i0 + 1]!, pos[i2 + 2]! - pos[i0 + 2]!]
-  const c = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!]
-  if (c[0]! * nor[i0]! + c[1]! * nor[i0 + 1]! + c[2]! * nor[i0 + 2]! < 0) for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2]!, idx[k + 1]!]
-  g.setIndex(idx)
-  return paint(g, IRON)
+  const st = stations(thinCourse(pts.map(([x, y, z]) => ({ x, y, z })), RAIL_TOL))
+  const [w, c] = [RAIL_W / 2, 0.04]
+  return beamAlong(st, 0, st.length - 1, [[w, RAIL_H, 1, 0], [w, c, 1, 0], [w - c, 0, 0, -1], [-w + c, 0, 0, -1], [-w, c, -1, 0], [-w, RAIL_H, -1, 0]], IRON, true)
 }
 
 /** A closed housing on a wall for the rail and its wagons to go through: local
@@ -82,16 +43,16 @@ const housing = (): BufferGeometry[] => {
   const h = top - foot
   const y = (top + foot) / 2
   const out: BufferGeometry[] = [
-    xform(paint(bbox(w, h, HOUSE_IN + HOUSE_OUT, 0.1), RUST), [0, y, (HOUSE_IN - HOUSE_OUT) / 2]),
+    xform(block(w, h, HOUSE_IN + HOUSE_OUT, 0.1, RUST, 'y'), [0, y, (HOUSE_IN - HOUSE_OUT) / 2]),
     // Its frame round the curtain, a warning lamp's hood on top
-    ...[-1, 1].map(s => xform(paint(bbox(0.24, h + 0.12, 0.26, 0.05), YELLOW), [s * (w / 2 - 0.06), y, HOUSE_IN + 0.04])),
-    xform(paint(bbox(w - 0.3, 0.26, 0.24, 0.05), YELLOW), [0, top - 0.1, HOUSE_IN + 0.04]),
-    xform(paint(bbox(w - 0.3, 0.2, 0.22, 0.05), DARK), [0, foot + 0.08, HOUSE_IN + 0.04])
+    ...[-1, 1].map(s => xform(block(0.24, h + 0.12, 0.26, 0.05, YELLOW, 'y'), [s * (w / 2 - 0.06), y, HOUSE_IN + 0.04])),
+    plate(w - 0.3, 0.26, 0.24, YELLOW, [0, top - 0.1, HOUSE_IN + 0.04], 'yZ'),
+    plate(w - 0.3, 0.2, 0.22, DARK, [0, foot + 0.08, HOUSE_IN + 0.04], 'yYZ')
   ]
   const n = 6
   const cw = (w - 0.36) / n
   for (let q = 0; q < n; q++) {
-    out.push(xform(paint(stripUv(new BoxGeometry(cw + 0.03, h - 0.34, 0.04)), q % 2 ? '#14161d' : '#23262f'), [(q - (n - 1) / 2) * cw, y - 0.02, HOUSE_IN + 0.05 + (q % 2) * 0.05]))
+    out.push(plate(cw + 0.03, h - 0.34, 0.04, q % 2 ? '#14161d' : '#23262f', [(q - (n - 1) / 2) * cw, y - 0.02, HOUSE_IN + 0.05 + (q % 2) * 0.05], q % 2 ? 'xXZ' : 'Z'))
   }
   return out
 }
@@ -105,7 +66,8 @@ export const trailFrame = (r: TrailRoom): BufferGeometry[] => {
     const len = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) + 0.5
     // (Two that cross in a bend lie one a little over the other)
     const y = b.y + RAIL_H + BEAM_H / 2 - (alongX ? 0.04 : 0.1)
-    out.push(xform(paint(bbox(alongX ? len : 0.36, BEAM_H, alongX ? 0.36 : len, 0.06), YELLOW), [(b.x0 + b.x1) / 2, y, (b.z0 + b.z1) / 2]))
+    // (Its lower edges cut; its ends lie on the walls, its top is over every eye)
+    for (const g of bandBeam(len, BEAM_H, 0.36, 1, YELLOW, YELLOW, alongX ? 'x' : 'z', true)) out.push(xform(g, [(b.x0 + b.x1) / 2, y, (b.z0 + b.z1) / 2]))
     // Its feet: posts on the walls' tops where it lies over them
     const [ux, uz] = alongX ? [1, 0] : [0, 1]
     for (const [x, z, s, top] of [[b.x0, b.z0, -1, b.t0], [b.x1, b.z1, 1, b.t1]] as const) {
@@ -124,33 +86,34 @@ export const TRUNNION = 0.92
 const TUB_L = 1.34
 
 const hanger = (): BufferGeometry[] => [
-  // The trolley on the rail, and the fork down to the trunnions
-  xform(paint(bbox(0.7, 0.2, 0.3, 0.05), IRON), [0, -0.14, 0], [0, Math.PI / 2, 0]),
-  ...[-1, 1].map(s => xform(paint(bcyl(0.13, 0.07, 0.02, 8), STEEL), [s * 0.13, 0.05, 0.2], [0, 0, Math.PI / 2])),
-  ...[-1, 1].map(s => xform(paint(bcyl(0.13, 0.07, 0.02, 8), STEEL), [s * 0.13, 0.05, -0.2], [0, 0, Math.PI / 2])),
-  xform(paint(bbox(1.16, 0.1, 0.12, 0.03), YELLOW), [0, -0.27, 0]),
-  ...[-1, 1].map(s => xform(paint(bbox(0.08, TRUNNION - 0.2, 0.14, 0.03), YELLOW), [s * 0.55, -(TRUNNION + 0.24) / 2, 0]))
+  // The trolley under the rail, and the fork down to the trunnions
+  xform(block(0.34, 0.24, 0.72, 0.07, IRON, 'y'), [0, -0.14, 0]),
+  plate(1.14, 0.1, 0.12, YELLOW, [0, -0.3, 0], 'yzZ'),
+  ...[-1, 1].map(s => xform(paint(openPost(0.08, TRUNNION - 0.14, 0.14), YELLOW), [s * 0.57, -(TRUNNION + 0.36) / 2, 0]))
 ]
 
-/** The tub round its trunnions (local y = 0 there), wide at the top. */
-const tub = (): BufferGeometry[] => [
-  xform(paint(tapered(bbox(0.92, 0.72, TUB_L, 0.08), 1.18, 1.14), RUST), [0, -0.26, 0]),
-  xform(paint(bbox(1.02, 0.09, TUB_L + 0.12, 0.03), DARK), [0, 0.06, 0]),
-  ...[-1, 1].map(s => xform(paint(bbox(0.98, 0.5, 0.07, 0.02), DARK), [0, -0.28, s * 0.36]))
+/** The tub round its trunnions (local y = 0 there), wide at the top: cut corners,
+ *  a dark rim. `inside`: what shows as it tips over (a wagon on its way is only
+ *  ever seen from below). */
+const tub = (inside = false): BufferGeometry[] => [
+  xform(block(0.92, 0.72, TUB_L, 0.16, RUST, 'y', 1.16, 1.12), [0, -0.26, 0]),
+  xform(block(1.14, 0.12, TUB_L * 1.12 + 0.08, 0.2, DARK, inside ? 'yY' : 'y'), [0, 0.06, 0])
 ]
 
-/** What it carries: ore and scrap, some of it hot. */
+/** What it carries, as far as it stands over the rim: ore and scrap, some of it hot. */
 const load = (): BufferGeometry[] => [
-  xform(paint(bbox(0.5, 0.34, 0.5, 0.1), '#5a5562'), [-0.12, 0.14, -0.3], [0.3, 0.4, 0.2]),
-  xform(paint(bbox(0.46, 0.32, 0.42, 0.1), '#8c96a8'), [0.14, 0.16, 0.06], [0.2, 0.9, 0.4]),
-  xform(paint(bbox(0.42, 0.3, 0.46, 0.1), '#ff8a3a'), [-0.14, 0.15, 0.32], [0.5, 0.2, 0.3]),
-  xform(paint(bbox(0.34, 0.26, 0.34, 0.08), '#c9572e'), [0.2, 0.12, -0.36], [0.1, 0.5, 0.6])
+  plate(0.6, 0.4, 0.62, '#5a5562', [-0.08, 0.16, -0.24], 'xXzZ', [0.16, 0.5, 0.12]),
+  plate(0.52, 0.4, 0.54, '#ff8a3a', [0.08, 0.15, 0.3], 'xXzZ', [0.14, 0.2, -0.14])
 ]
 
 const under = (g: BufferGeometry[]): BufferGeometry[] => g.map(q => xform(q, [0, -TRUNNION, 0]))
 const _m = new Matrix4()
 const _t = new Matrix4()
 const _r = new Matrix4()
+const _box = new Box3()
+const _p = new Vector3()
+/** No part of a wagon is farther from its matrix's place than this (m). */
+const WAGON_R = 2.2
 
 /** The wagons in sight: whole ones in one instanced mesh, tipping ones (only
  *  at the forge) a fork and an empty tub. */
@@ -166,14 +129,14 @@ export class Wagons {
       for (const m of out) {
         m.count = 0
         m.visible = false
-        // (All over the level: what is not in sight is not put in)
-        m.frustumCulled = false
+        // (Round the wagons put in: `end`)
+        m.boundingSphere = new Sphere()
         m.name = 'ore wagons'
         parent.add(m)
       }
       return out
     }
-    this.sets = { whole: make(merge([...hanger(), ...under(tub()), ...under(load())]), most), fork: make(merge(hanger()), tipping), tub: make(merge(tub()), tipping) }
+    this.sets = { whole: make(merge([...hanger(), ...under(tub()), ...under(load())]), most), fork: make(merge(hanger()), tipping), tub: make(merge(tub(true)), tipping) }
   }
 
   begin(): void {
@@ -203,6 +166,15 @@ export class Wagons {
         m.count = this.used[k]
         m.visible = m.count > 0
         if (m.count) m.instanceMatrix.needsUpdate = true
+      }
+      // None of them in view (all behind Flux): no draw (they were six in the
+      // Blaze Master's room wherever he looked, 2026-12-29).
+      const [body, ink] = this.sets[k] as [InstancedMesh, InstancedMesh]
+      _box.makeEmpty()
+      for (let n = 0; n < this.used[k]; n++) _box.expandByPoint(_p.fromArray(body.instanceMatrix.array, n * 16 + 12))
+      if (this.used[k]) {
+        _box.getBoundingSphere(body.boundingSphere!).radius += WAGON_R
+        ink.boundingSphere!.copy(body.boundingSphere!)
       }
     }
   }

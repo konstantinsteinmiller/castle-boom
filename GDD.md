@@ -555,7 +555,7 @@ throughout.
   again, ride on. **The second, the blue switches:** the lamp has no say here. This loop always runs the same way,
   three blue switches ride round on it, and the lane out on its far side runs against him. A shot at any switch turns that lane
   for 7 seconds: long enough to run round with the belt, too short against it. Or he goes round first and waits for
-  a switch to come by. The last three seconds tick and the switches blink; nobody already on the lane is carried back. Amber arrows run against him, green ones carry him on, the loops are pale blue; the lamp glows amber
+  a switch to come by. The switches are solid: nobody walks through one, he slips round it. The last three seconds tick and the switches blink; nobody already on the lane is carried back. Amber arrows run against him, green ones carry him on, the loops are pale blue; the lamp glows amber
   and beats while the lane ahead runs the wrong way, green while it is open. On touch a shot near the lamp finds it, even with a drone locked on.
   Four Rotor Drones circle over the belts and get in his way: red (a champion), violet (bursts), blue (armoured: a charged
   shot) and green (heals the others). None of them has to fall: the way out never waits for them, and they stay over the belts.
@@ -684,7 +684,7 @@ kicking up a wall nobody mentions, skips most of it.
 The cliff asks for its two guards and nothing else: with the Hardhat on the near side and
 the Guardroid across the pit both down, a bridge slides out in the middle, at floor level.
 The Hardhat alone brings out two more, up on the towers: a short cut for whoever tries the
-wall-kick or the ladder.
+wall-kick or the ladder. A bridge's railings are solid: he cannot step over or through them.
 
 **Boss: the Scrapper.** Charges, tosses scrap, stomps, sends two small copies of itself, and two more under half its health.
 At half health the yard's magnet crane wakes and drops crates on Flux. A crate that lands
@@ -712,7 +712,8 @@ two hills under drone fire, then from the roof of a burning stack, 21 metres up,
 the arena at its foot. Catwalks over lava, fire vents on a rhythm, rolling barrels,
 forge hammers, a lift through slag. Overhead a rail runs from the first room to the arena, and wagons of
 scrap crawl along it, always the way Flux has to go. It ends over the Blaze Master's forge bed, where they tip
-their load into the melt. Eight blue drones circle the roof for a timed
+their load into the melt. A hammer stands clear of any ledge Flux jumps down from, and its plate is
+solid while it hangs: nobody passes through one. Eight blue drones circle the roof for a timed
 shooting bonus. A hidden run full of small fire sprites.
 
 **Cameo:** Blaze is caught working a crate press. A loader's ram shoves each crate under it, and a crane
@@ -721,7 +722,11 @@ toward the door with his eyes on Flux, and leaps over the wall.
 
 **Boss: Blaze Master.** Fire waves, flame bursts, leaping slams, rings of flame; at half
 health a fire tornado. Weak to Gale Guard, which Flux won't have on a first run. Lava runs down his
-arena's walls, and open tiles in the floor drop into it, as the spike pits do elsewhere.
+arena's walls into open tiles in the floor. The lava stands just under the floor's edge there, in sight from across
+the room: it is the arena's look, not only something to fall into.
+
+**Every ride's cart** (this lorry, the mine cart, the maglev, the quadcopter) has solid sides. The gate behind stands open while it
+waits, comes up once Flux is aboard, and the one ahead goes down when he has arrived.
 
 **Mini-boss: the Steel Hound**, a furnace dog that circles, lunges, breathes fire and
 howls embers down. Its room has two platforms with crates, and nobody is safe up there: within two
@@ -729,9 +734,8 @@ seconds the hound leaps after Flux and bites. A slide or a perfect block beats t
 takes the usual 75 %. It also spits a fireball that a shield stops. Under two thirds of its
 health comes **the hunt**: it howls, a wall of flames closes in a circle round Flux, and the hound
 charges through it three or four times from another side each time, its lane on the floor. Lure it
-into the pillar and it knocks itself out, and the fire dies. **The Crimson fights along**: he gives back what Flux deals, in kind (a quick shot for a quick
-shot, a charged one for a charged one, his flame arm for a special weapon, the lasso
-every third time), and stands easy when Flux does nothing.
+into the pillar and it knocks itself out, and the fire dies. Nobody helps him here:
+the room is a real challenge (630 health, about the sturdiest of the ten mini-bosses).
 
 **Weapon won:** Flame Wave, a fireball that rolls along the floor and sets machines
 burning.
@@ -1330,7 +1334,7 @@ him, and never leap through a pillar or a platform.
 
 | Sector | Mini-boss | Its idea |
 | --- | --- | --- |
-| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, fireball, howl, a leaping bite for whoever climbs. Under 67 %: the hunt in a ring of fire. The Crimson helps |
+| Blaze Refinery | **Steel Hound** | Fights like an animal. Lunge, fire breath, fireball, howl, a leaping bite for whoever climbs. Under 67 %: the hunt in a ring of fire |
 | Cryo Plant | **Icebreaker Brute** | A walking wall. Get behind it. Under 67 %: the floor turns to ice and it skates |
 | Volt Tower | **Arc Spider** | Turns the floor into a web of lightning, reels Flux in, runs up the walls of her tall hall to shoot from the ceiling; shoot her down |
 | Sky Docks | **Storm Hornet Queen** | Summons, blows, dives and gets stuck |

@@ -1,5 +1,5 @@
-import { Color, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
-import { rbox, rcone, rcyl, torus, xform, paint, merge } from '../kit'
+import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, type BufferGeometry } from 'three'
+import { bbox, rcyl, stripUv, topDisc, torus, xform, paint, merge } from '../kit'
 import { toonVC, outlineMat } from '../toon'
 
 /**
@@ -23,7 +23,8 @@ const PALE = '#eef2fb'
 
 const TAU = Math.PI * 2
 const arc = (r: number, thick: number, from: number, len: number, seg: number): BufferGeometry =>
-  xform(torus(r, thick, 6, seg, len), [0, 0, 0], [0, 0, from])
+  // (Unlit, and looked at from the front: flat)
+  xform(stripUv(new RingGeometry(r - thick, r + thick, seg, 1, 0, len)), [0, 0, 0], [0, 0, from])
 
 const cache = new Map<TargetSign, { body: BufferGeometry; lit: BufferGeometry }>()
 
@@ -31,24 +32,24 @@ const geoOf = (sign: TargetSign): { body: BufferGeometry; lit: BufferGeometry } 
   let g = cache.get(sign)
   if (g) return g
   const body: BufferGeometry[] = [
-    xform(paint(rbox(1.08, 1.08, 0.12, 0.3, 16, 8), HOUSING), [0, 0, 0.04]),
-    xform(paint(rcyl(0.47, 0.08, 0.025, 28, 2), DISH), [0, 0, 0.11], [Math.PI / 2, 0, 0]),
+    xform(paint(bbox(1.08, 1.08, 0.12, 0.05), HOUSING), [0, 0, 0.04]),
+    xform(paint(topDisc(0.47, 0.06, 16, 0.025), DISH), [0, 0, 0.09], [Math.PI / 2, 0, 0]),
     ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([x, y]) =>
-      xform(paint(rcyl(0.05, 0.05, 0.02, 8, 1), BOLT), [x * 0.43, y * 0.43, 0.105], [Math.PI / 2, 0, 0]))
+      xform(paint(topDisc(0.055, 0.04, 6, 0.02), BOLT), [x * 0.43, y * 0.43, 0.095], [Math.PI / 2, 0, 0]))
   ]
-  const lit: BufferGeometry[] = [0, 1, 2].map(k => xform(arc(0.39, 0.038, Math.PI / 2 + 0.2 + (k * TAU) / 3, TAU / 3 - 0.4, 12), [0, 0, 0.165]))
+  const lit: BufferGeometry[] = [0, 1, 2].map(k => xform(arc(0.39, 0.038, Math.PI / 2 + 0.2 + (k * TAU) / 3, TAU / 3 - 0.4, 9), [0, 0, 0.165]))
   if (sign === 'power') {
     // A power sign: a ring open at the top, a bar through the gap
-    lit.push(xform(arc(0.17, 0.034, Math.PI / 2 + 0.62, TAU - 1.24, 18), [0, -0.02, 0.165]))
-    lit.push(xform(rbox(0.066, 0.21, 0.066, 0.4, 8, 6), [0, 0.13, 0.17]))
+    lit.push(xform(arc(0.17, 0.034, Math.PI / 2 + 0.62, TAU - 1.24, 14), [0, -0.02, 0.165]))
+    lit.push(xform(stripUv(new PlaneGeometry(0.066, 0.21)), [0, 0.13, 0.168]))
   } else if (sign === 'turn') {
     for (const k of [0, 1]) {
       const from = k * Math.PI + 0.62
       const len = Math.PI - 1.05
-      lit.push(xform(arc(0.19, 0.036, from, len, 12), [0, 0, 0.165]))
+      lit.push(xform(arc(0.19, 0.036, from, len, 9), [0, 0, 0.165]))
       // The head at the arc's end, along its way round
       const a = from + len + 0.16
-      lit.push(xform(rcone(0.1, 0.004, 0.17, 0.006, 8), [Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0.165], [0, 0, a]))
+      lit.push(xform(stripUv(new CircleGeometry(0.12, 3)), [Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0.168], [0, 0, a + Math.PI / 2]))
     }
   } else {
     // A horseshoe: one leg red, one blue, pale tips

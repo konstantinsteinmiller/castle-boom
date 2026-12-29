@@ -4,10 +4,12 @@ import {
   BELT_BACK, BELT_ON, BELT_RIDE, LAMP_SCALE, LAMP_UP, PARCEL_R, RIDER_SCALE, RIDER_UP, RUN_LOOP, RUN_RING, RidingParcels, buildBeltFloor, buildBeltLamp,
   buildBeltRider, buildLadderSign, buildParcelStacks, ringAt, type BeltFloor, type BeltLamp, type BeltRider
 } from '../../models/stageProps/belts'
+import type { Rail } from '../../world/nav'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { Shot } from '../world'
 import { segNear } from '../secrets'
 import { roomAt } from '../lessons'
+import { PLAYER_R } from '../constants'
 import type { MoveMod, StageFeature } from '../stageFeatures'
 
 /**
@@ -62,6 +64,11 @@ const PARCELS = 8
 export const RIDERS = 3
 export const OPEN_T = 7
 export const RIDER_R = 0.5 * RIDER_SCALE
+/** …and how wide one is to a body (m): he walks round it, not through it. (A lane
+ *  is 3 m, he 1.24 across: any wider and he could not pass one.) */
+export const RIDER_BODY = 0.24
+/** Up against one he slips past on the side he is on, this fast (m/s): head on he would push it for ever. */
+const SLIP = 2.4
 /** The last seconds of it tick. */
 const TICKS = 3
 /** A shot goes to a parcel within this share of the lamp's cone. */
@@ -165,6 +172,7 @@ interface HallRt {
   /** The blue switches on the loop: how far the first has ridden, and the lane
    *  out's: seconds left (Infinity: for good), its way (1 as built, −1 open). */
   riders: BeltRider[]
+  posts: Rail[]
   loopLegs: Leg[]
   loopRound: number
   rode: number
@@ -253,9 +261,11 @@ export class BeltFeature implements StageFeature {
       const loopLegs = def.loop ? ringLegs({ ring: def.loop }) : []
       const riders = def.loop ? Array.from({ length: RIDERS }, buildBeltRider) : []
       for (const q of riders) parent.add(q.root)
+      const posts = riders.map((): Rail => ({ x0: 0, z0: 0, x1: 0, z1: 0, y0: y, y1: y + RIDER_UP + RIDER_R, on: true, r: RIDER_BODY }))
+      host.nav.rails?.push(...posts)
       const h: HallRt = {
         def, y, floor, lamp, lx, ly: block + LAMP_UP, lz, to: 1, turn: 1, rest: 0, flash: 0, stuck: 0, told: false, legs, round, parcels, riding, stacks: pile, deck, sign,
-        riders, loopLegs, loopRound: loopLegs.reduce((n, l) => n + l.len, 0), rode: 0, left: 0, open: 1, toldRide: false
+        riders, posts, loopLegs, loopRound: loopLegs.reduce((n, l) => n + l.len, 0), rode: 0, left: 0, open: 1, toldRide: false
       }
       this.pose(h, 0, 0, null)
       return h
@@ -349,6 +359,14 @@ export class BeltFeature implements StageFeature {
     if (!this.halls.some(h => h.def.room === here && p.y < h.y + 1.2)) { this.pushX = this.pushZ = 0; return }
     out.pushX += this.pushX
     out.pushZ += this.pushZ
+    const v = Math.hypot(this.pushX, this.pushZ)
+    for (const h of this.halls) for (const b of h.posts) {
+      const [dx, dz] = [p.x - b.x0, p.z - b.z0]
+      if (Math.hypot(dx, dz) > PLAYER_R + RIDER_BODY + 0.06) continue
+      const k = (dx * this.pushZ - dz * this.pushX < 0 ? -SLIP : SLIP) / v
+      out.pushX += this.pushZ * k
+      out.pushZ -= this.pushX * k
+    }
   }
 
   shot(s: Shot): boolean {
@@ -552,6 +570,9 @@ export class BeltFeature implements StageFeature {
       const q = h.riders[k]!
       this.rider(h, k)
       q.root.position.set(_at.x, h.y, _at.z)
+      const b = h.posts[k]!
+      b.x0 = b.x1 = _at.x
+      b.z0 = b.z1 = _at.z
       if (p) q.head.rotation.y = Math.atan2(p.x - _at.x, p.z - _at.z)
       q.head.scale.setScalar(1 + 0.08 * ridden)
       q.ring.color.set(h.left > 0 && !off ? BELT_ON : BELT_RIDE).multiplyScalar(0.95 + 0.4 * ridden)

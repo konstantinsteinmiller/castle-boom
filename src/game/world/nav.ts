@@ -1,4 +1,4 @@
-import { CELL, Cell, Ramp, type MapData } from './levelGen'
+import { CELL, Cell, cellCenter, Ramp, type MapData } from './levelGen'
 import { behindCurve, holdInCurve } from './roundRoom'
 
 /**
@@ -28,6 +28,21 @@ export interface Slab {
   round?: number
 }
 
+/** Something low Flux walks into but shots and sight pass over: a bridge's
+ *  guard rail, a cart's side, a switch riding on a belt. It stands from `y0` to
+ *  `y1`, and holds him while his feet are between them. */
+export interface Rail {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  y0: number
+  y1: number
+  on: boolean
+  /** Round, this wide round its middle, and on the move: no path minds it. */
+  r?: number
+}
+
 export interface Nav {
   map: MapData
   /** 1 = cannot be entered (void). */
@@ -43,6 +58,8 @@ export interface Nav {
   h: number
   /** Moving platforms where they are this tick (terrain maps only). */
   plats?: Plat[]
+  /** Low walls and rails (terrain maps only). */
+  rails?: Rail[]
   /** One-way hops between cells a walk cannot make — up a ladder, across on
    *  a lift — for the objective trail's search only (terrain maps only). */
   links?: Map<number, number[]>
@@ -76,6 +93,7 @@ export const createNav = (map: MapData): Nav => {
   const nav: Nav = { map, solid, pathBlock: new Uint8Array(map.w * map.h), slabs: [], props: [], w: map.w, h: map.h }
   if (map.terrain) {
     nav.plats = []
+    nav.rails = []
     nav.links = terrainLinks(map)
   }
   // The posts stand on stage maps too (their mesh draws the same pilasters and
@@ -239,8 +257,58 @@ const resolveBody = (nav: Nav, x: number, z: number, r: number, feet: number): v
   resolveBodyWalls(nav, x, z, r, feet)
   for (let k = 0; k < SETTLE_PASSES; k++) {
     resolveExtras(nav, _res[0], _res[1], r, true)
+    resolveRails(nav, _res[0], _res[1], r, feet)
     resolveBodyWalls(nav, _res[0], _res[1], r, feet)
   }
+}
+
+/** A body reaches this far up from its feet (m), for a rail over its head. */
+const RAIL_REACH = 1.6
+
+/** Out of every rail at the height of the feet. Writes `_res`. */
+const resolveRails = (nav: Nav, x: number, z: number, r: number, feet: number): void => {
+  let px = x
+  let pz = z
+  const rails = nav.rails
+  if (rails) {
+    for (let n = 0; n < rails.length; n++) {
+      const q = rails[n]!
+      if (!q.on || feet > q.y1 - 0.05 || feet + RAIL_REACH < q.y0) continue
+      if (q.r) {
+        const dx = px - (q.x0 + q.x1) / 2
+        const dz = pz - (q.z0 + q.z1) / 2
+        const d = Math.hypot(dx, dz)
+        if (d >= r + q.r || d < 1e-4) continue
+        px += (dx / d) * (r + q.r - d)
+        pz += (dz / d) * (r + q.r - d)
+      } else [px, pz] = pushOutOfBox(px, pz, r, q.x0, q.z0, q.x1, q.z1)
+    }
+  }
+  _res[0] = px
+  _res[1] = pz
+}
+
+/** Whether the way from a to b on a floor at `y` runs through a rail. */
+const railBetween = (nav: Nav, ax: number, az: number, bx: number, bz: number, y: number): boolean => {
+  const rails = nav.rails
+  if (!rails) return false
+  for (let n = 0; n < rails.length; n++) {
+    const q = rails[n]!
+    if (!q.on || q.r || y > q.y1 - 0.05 || y + STEP_UP < q.y0) continue
+    let t0 = 0
+    let t1 = 1
+    const clip = (o: number, d: number, lo: number, hi: number): void => {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) t1 = -1; return }
+      const a = (lo - o) / d
+      const b = (hi - o) / d
+      t0 = Math.max(t0, Math.min(a, b))
+      t1 = Math.min(t1, Math.max(a, b))
+    }
+    clip(ax, bx - ax, q.x0, q.x1)
+    clip(az, bz - az, q.z0, q.z1)
+    if (t0 <= t1) return true
+  }
+  return false
 }
 
 /** The wall part of `resolveBody`: cells and columns too high for the feet. Writes `_res`. */
@@ -415,6 +483,7 @@ export const walkableLine = (nav: Nav, ax: number, az: number, bx: number, bz: n
   const len = Math.hypot(bx - ax, bz - az)
   const n = Math.max(1, Math.ceil(len / 0.4))
   let prev = groundAt(map, ax, az)
+  if (nav.rails?.length && railBetween(nav, ax, az, bx, bz, prev)) return false
   for (let s = 1; s <= n; s++) {
     const y = groundAt(map, ax + (bx - ax) * s / n, az + (bz - az) * s / n)
     if (y === -Infinity || y - prev > STEP_UP) return false
@@ -739,6 +808,7 @@ export const hasLineOfSight = (nav: Nav, ax: number, az: number, bx: number, bz:
 export const findPath = (nav: Nav, fx: number, fz: number, tx: number, tz: number, maxNodes = 1400, through = 0, links = false): Array<[number, number]> | null => {
   const terr = nav.map.terrain ? nav.map : null
   const hops = links ? nav.links : undefined
+  const fenced = !!terr && !!nav.rails?.length
   const W = nav.w
   const si = Math.floor(fx / CELL)
   const sj = Math.floor(fz / CELL)
@@ -800,6 +870,7 @@ export const findPath = (nav: Nav, fx: number, fz: number, tx: number, tz: numbe
         if (blocked(ni, nj) && !(ni === ti && nj === tj && !isSolidCell(nav, ni, nj) && nav.pathBlock[nj * W + ni]! <= through)) continue
         if (di && dj && (blocked(ci + di, cj) || blocked(ci, cj + dj))) continue
         if (terr && !walkStep(terr, ci, cj, ni, nj)) continue
+        if (fenced && railBetween(nav, cellCenter(ci), cellCenter(cj), cellCenter(ni), cellCenter(nj), terr!.terrain!.floor[cur]!)) continue
         const nk = nj * W + ni
         if (closed.has(nk)) continue
         const cost = (g.get(cur) ?? 0) + (di && dj ? 1.414 : 1)

@@ -1,5 +1,5 @@
 import { Color, Group, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three'
-import { cap, merge, paint, rbox, rcyl, sph, xform } from '../kit'
+import { bbox, merge, openPost, paint, plate, rcyl, sph, xform } from '../kit'
 import { PlateMark, skirt } from './plate'
 import { toonVC, outlineMat } from '../toon'
 
@@ -24,6 +24,10 @@ export const LAMP_ON = '#5dff7a'
 /** The deck's thickness and width (m). */
 const THICK = 0.3
 const WIDTH = 2.8
+/** The guard rails: their middle this far off the deck's, their inner face, and their top over it (m). */
+const RAIL_AT = WIDTH / 2 - 0.12
+export const RAIL_IN = RAIL_AT - 0.05
+export const RAIL_TOP = 0.66
 /** Retracted, a section's top lies this far under the tower's top (m). */
 const SUNK = 0.22
 
@@ -60,17 +64,17 @@ export const buildDrawbridge = (n: number, len: number, side: 1 | -1 = 1, sink =
   for (let k = 0; k < n; k++) {
     const s = new Group()
     const parts: BufferGeometry[] = [
-      xform(paint(rbox(len - 0.04, THICK, WIDTH, 0.1, 12, 6), STEEL), [0, -THICK / 2, 0]),
+      xform(paint(bbox(len - 0.04, THICK, WIDTH, 0.05), STEEL), [0, -THICK / 2, 0]),
       skirt((len - 0.04) / 2 + 0.012, WIDTH / 2 + 0.012, -THICK + 0.06, -0.06)
     ]
     // Kerbs and low guard rails along both sides.
     for (const z of [-1, 1]) {
-      parts.push(xform(paint(rbox(len - 0.1, 0.1, 0.2, 0.2, 8, 4), DARK), [0, 0.02, z * (WIDTH / 2 - 0.12)]))
-      parts.push(xform(paint(cap(0.035, len - 0.5, 4, 2), IRON), [0, 0.62, z * (WIDTH / 2 - 0.12)], [0, 0, Math.PI / 2]))
-      for (const x of [-1, 1]) parts.push(xform(paint(rcyl(0.05, 0.6, 0.02, 6, 2), IRON), [x * (len / 2 - 0.3), 0.32, z * (WIDTH / 2 - 0.12)]))
+      parts.push(plate(len - 0.1, 0.1, 0.2, DARK, [0, 0.02, z * (WIDTH / 2 - 0.12)], 'xXYzZ'))
+      parts.push(xform(paint(openPost(0.07, len - 0.43, 0.07), IRON), [0, 0.62, z * RAIL_AT], [0, 0, Math.PI / 2]))
+      for (const x of [-1, 1]) parts.push(xform(paint(openPost(0.09, 0.6, 0.09), IRON), [x * (len / 2 - 0.3), 0.32, z * RAIL_AT]))
     }
     // Cross ribs under the deck.
-    parts.push(xform(paint(rbox(0.16, 0.12, WIDTH - 0.3, 0.04, 4, 2), IRON), [0, -THICK - 0.04, 0]))
+    parts.push(plate(0.16, 0.12, WIDTH - 0.3, IRON, [0, -THICK - 0.04, 0], 'xXyzZ'))
     s.add(toon(parts))
     const mark = new PlateMark('move', len - 0.1, WIDTH - 0.5, LAMP_ON).way(1, 0, 0).set(0, 0)
     mark.mesh.position.y = 0.02

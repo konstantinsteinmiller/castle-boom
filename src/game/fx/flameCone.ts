@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, ShaderMaterial } from 'three'
+import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, Vector3 } from 'three'
 import { sceneQuality } from '../engine/quality'
 
 /**
@@ -38,13 +38,64 @@ void main() {
 }
 `
 
+/** Many flames in one draw (`flameBank`): each stands on its mouth `aRoot`
+ *  along `aAxis`, stretched and lit by its own `uBurn` (power, length, width). */
+const BANK_VERT = /* glsl */`
+attribute vec3 aRoot;
+attribute vec3 aAxis;
+attribute vec3 aFlame; // which flame, its layer (0 the full one, 1 its core), its noise
+uniform vec3 uBurn[BANK];
+uniform float uTime;
+uniform vec3 uLook[3];
+varying vec2 vUv;
+varying float vFacing;
+varying float vPower;
+varying float vTime;
+varying float vSeed;
+varying vec3 vCore;
+varying vec3 vMid;
+varying vec3 vEdge;
+void main() {
+  vUv = uv;
+  vec3 b = uBurn[int(aFlame.x + 0.5)];
+  vec3 rel = position - aRoot;
+  float up = dot(rel, aAxis);
+  vec3 p = aRoot + aAxis * up * b.y + (rel - aAxis * up) * b.z;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)));
+  vPower = b.x * (0.8 + 0.25 * aFlame.y);
+  vTime = uTime + 0.37 * aFlame.y;
+  vSeed = aFlame.z;
+  vCore = mix(uLook[2], vec3(1.0), aFlame.y);
+  vMid = mix(uLook[1], uLook[2], aFlame.y);
+  vEdge = mix(uLook[0], uLook[1], aFlame.y);
+  // Out: no triangle at all.
+  gl_Position = b.x < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+}
+`
+
 const FRAG = /* glsl */`
+#ifdef BANK
+varying float vPower;
+varying float vTime;
+varying float vSeed;
+varying vec3 vCore;
+varying vec3 vMid;
+varying vec3 vEdge;
+#define uPower vPower
+#define uTime vTime
+#define uSeed vSeed
+#define uCore vCore
+#define uMid vMid
+#define uEdge vEdge
+#else
 uniform float uTime;
 uniform float uPower;
 uniform float uSeed;
 uniform vec3 uCore;
 uniform vec3 uMid;
 uniform vec3 uEdge;
+#endif
 varying vec2 vUv;
 varying float vFacing;
 float hash(vec2 p) {
@@ -117,6 +168,28 @@ export const makeFlameMaterial = (c: FlameColors, plane = false): ShaderMaterial
     toneMapped: false
   })
 }
+
+/** Flames one bank can hold (a fixed number: one program for every bank). */
+export const BANK_MOST = 12
+
+/** The material of a bank of flames (edge, mid, core of the full flame; each
+ *  flame's core layer is one step hotter). `uBurn[k]`: flame `k`'s power,
+ *  length and width. */
+export const makeFlameBank = (look: readonly [string, string, string]): ShaderMaterial => new ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uBurn: { value: Array.from({ length: BANK_MOST }, () => new Vector3(0, 1, 1)) },
+    uLook: { value: look.map(c => new Color(c)) }
+  },
+  defines: { OCTAVES: sceneQuality() === 'low' ? 2 : 4, BANK: BANK_MOST },
+  vertexShader: BANK_VERT,
+  fragmentShader: FRAG,
+  transparent: true,
+  depthWrite: false,
+  blending: AdditiveBlending,
+  side: DoubleSide,
+  toneMapped: false
+})
 
 /** Drive a flame: `power` 0..1 (off .. full burn), the mission clock. */
 export const setFlame = (m: ShaderMaterial, power: number, time: number): void => {

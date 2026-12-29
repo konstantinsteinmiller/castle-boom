@@ -46,7 +46,7 @@ const seedRandom = (seed: number): void => {
 }
 beforeEach(() => { localStorage.clear() })
 
-const open = async (sector: 'tutorial' | 'blaze' | 'fortress'): Promise<Mission> => {
+const open = async (sector: 'tutorial' | 'fortress'): Promise<Mission> => {
   seedRandom(3)
   const s = SECTOR_BY_ID[sector === 'tutorial' ? 'scrapyard' : sector]
   profile.level = s.levels[0]
@@ -74,7 +74,7 @@ describe('the leap onto the rim', () => {
 })
 
 describe('off over the wall', () => {
-  it.each(['tutorial', 'blaze', 'fortress'] as const)('%s: from every spot he fights on, no step of it is in a wall, a floor or the crane', async sector => {
+  it.each(['tutorial', 'fortress'] as const)('%s: from every spot he fights on, no step of it is in a wall, a floor or the crane', async sector => {
     const m = await open(sector)
     const run = m.crimson!
     const he = run.he

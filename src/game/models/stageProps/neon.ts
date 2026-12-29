@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BoxGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, NormalBlending,
   PlaneGeometry, ShaderMaterial, UniformsLib, Vector2, type BufferGeometry, type Side
 } from 'three'
-import { ell, rbox, rcyl, xform, paint, merge } from '../kit'
+import { bbox, ell, plate, rbox, topDisc, tube, xform, paint, merge } from '../kit'
 import { buildWallTarget, type WallTarget } from './wallTarget'
 import { toonVC, outlineMat } from '../toon'
 
@@ -175,15 +175,15 @@ const emitterParts = (wid: number): { body: BufferGeometry[]; lens: BufferGeomet
   const body: BufferGeometry[] = []
   const lens: BufferGeometry[] = []
   const w = wid - 0.3
-  body.push(xform(paint(rbox(0.5, 0.36, w, 0.3), '#262a3a'), [0.05, -0.3, 0]))
-  body.push(xform(paint(rbox(0.16, 0.44, w + 0.14, 0.4), '#3c4258'), [-0.18, -0.3, 0]))
+  body.push(xform(paint(bbox(0.5, 0.36, w, 0.07), '#262a3a'), [0.05, -0.3, 0]))
+  body.push(xform(paint(bbox(0.16, 0.44, w + 0.14, 0.05), '#3c4258'), [-0.18, -0.3, 0]))
   for (const s of [-1, 1]) {
-    body.push(xform(paint(rcyl(0.06, 0.06, 0.02, 10), '#8a93ad'), [-0.27, -0.3, s * (w / 2 - 0.02)], [0, 0, Math.PI / 2]))
-    body.push(xform(paint(rbox(0.3, 0.1, 0.12, 0.4), '#3c4258'), [0.12, -0.52, s * (w / 2 - 0.14)]))
+    body.push(xform(paint(topDisc(0.06, 0.06, 6), '#8a93ad'), [-0.24, -0.3, s * (w / 2 - 0.02)], [0, 0, Math.PI / 2]))
+    body.push(plate(0.3, 0.1, 0.12, '#3c4258', [0.12, -0.52, s * (w / 2 - 0.14)], 'xXyzZ'))
   }
   // The lens: a slot of light across the inner face, sunk half into the
   // bezel (its back face inside the bezel, not on it).
-  lens.push(xform(rbox(0.1, 0.12, w - 0.3, 0.3, 8, 6), [-0.27, -0.26, 0]))
+  lens.push(xform(bbox(0.1, 0.12, w - 0.3, 0.03), [-0.27, -0.26, 0]))
   return { body, lens }
 }
 
@@ -267,8 +267,8 @@ export const buildFlySwitch = (color: string): FlySwitchMesh => {
   flyGeo ??= {
     body: merge([
       xform(paint(ell(0.4, 0.42, 0.24), '#e9eef8'), [0, 0, -0.16]),
-      xform(paint(rcyl(0.07, 0.3, 0.02, 10, 1), '#4d566e'), [0, 0.64, -0.06]),
-      xform(paint(ell(0.13, 0.09, 0.13), '#2b3146'), [0, 0.8, -0.06]),
+      xform(paint(tube(0.07, 0.07, 0.3, 6), '#4d566e'), [0, 0.64, -0.06]),
+      xform(paint(ell(0.13, 0.09, 0.13, 8, 6), '#2b3146'), [0, 0.8, -0.06]),
       ...[-1, 1].map(s => xform(paint(rbox(0.16, 0.34, 0.12, 0.3, 6, 4), '#4d566e'), [s * 0.6, 0.06, -0.06], [0, 0, s * -0.25]))
     ]),
     rotor: merge([0, 1].map(k => xform(paint(rbox(1.3, 0.035, 0.13, 0.4, 8, 3), '#c9d0e0'), [0, k * 0.012, 0], [0.12, k * Math.PI / 2, 0])))

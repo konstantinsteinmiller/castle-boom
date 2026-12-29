@@ -9,7 +9,7 @@ import type { RoomCrane } from './roomCrane'
 import type { HoundMem } from './miniBoss/steelHound'
 
 /**
- * ─── The Crimson's three fights (#236, #237, #238) ──────────────────────────
+ * ─── The Crimson's two fights (#236, #238) ─────────────────────────────────
  *
  *  - SHOW (the Wake-Up Call's second room): his duel with a Steel Hound is on
  *    when Flux looks in, and he wins it about SHOW_KILL seconds after Flux
@@ -17,20 +17,20 @@ import type { HoundMem } from './miniBoss/steelHound'
  *    (a third of the work and more); he may as well watch. Three times it spits a
  *    fireball at him and he shows what a shield is for: a perfect block, and it
  *    flies back (SHOW_BLOCKS). The hound hunts whoever it has a grudge against.
- *  - MIRROR (the Steel Hound's challenge room): he drops in as it burst out
- *    of the floor and gives back what Flux deals, hit for hit, with the same
- *    kind of blow: a charge for a charge, fire for a weapon. Flux idle, he
- *    is too, for a second or so at a time.
- *  - TWINS (the Fortress's Twin hall): three quarters of Flux's damage, on
- *    whichever Master Flux is at; now and then one of the two turns on him
- *    for DISTRACT seconds.
+ *  - TWINS (the Fortress's Twin hall): he drops in and gives back three
+ *    quarters of Flux's damage, with the same kind of blow (a charge for a
+ *    charge, fire for a weapon), on whichever Master Flux is at; now and then
+ *    one of the two turns on him for DISTRACT seconds. Flux idle, he is too.
  *
- * In the last two the last blow is always Flux's: he leaves a machine its last
+ * (He fought beside Flux in the Steel Hound's challenge room as well, #237,
+ * until 2026-12-29: the owner wants that one a real challenge.)
+ *
+ * In the second the last blow is always Flux's: he leaves a machine its last
  * point of health. The fight won, he raises his cannon, leaps onto the wall's
  * rim, looks back once and is off behind it. Nobody says who he is.
  */
 
-export type CrimsonFight = 'show' | 'mirror' | 'twins'
+export type CrimsonFight = 'show' | 'twins'
 
 export interface CrimsonHost extends World {
   allyHit(e: Enemy, dmg: number, o: AllyHit, kill: boolean): void
@@ -59,7 +59,6 @@ const BLOCK_WAIT = 5
 /** Flux this close to its room and the duel is on (m). */
 const SHOW_NEAR = 13
 /** What he gives back of Flux's damage. */
-export const MIRROR_SHARE = 1
 export const TWINS_SHARE = 0.75
 /** Flux has done nothing for this long (s): he holds too. */
 export const IDLE_AFTER = 1.1
@@ -71,8 +70,6 @@ const DROP_IN = 1.5
 /** A Master turned on him: this long (s), this often (s). */
 export const DISTRACT = 3
 const DISTRACT_EVERY: readonly [number, number] = [8, 12]
-/** How often the hound's next attack is meant for him, not Flux. */
-const HOUND_AT_HIM = 0.3
 
 export class CrimsonRun {
   readonly he: Crimson
@@ -318,9 +315,8 @@ export class CrimsonRun {
     this.aloft = high ? this.aloft + this.stepDt : 0
     const busy = e.state === 'tele' || e.state === 'act'
     if (!busy && (this.wasTele || !this.inside() !== !!e.lone)) e.prey = !this.inside() || this.rng() < him() ? this.he : null
-    if (e.state !== 'act' && this.inside() && this.aloft > up && this.kind === 'mirror') e.prey = null
     // (A camper on a platform: hunted there every other time at least)
-    if (!busy && this.inside() && this.aloft > up && this.kind === 'show' && e.prey && this.wasTele && this.rng() < 0.6) e.prey = null
+    if (!busy && this.inside() && this.aloft > up && e.prey && this.wasTele && this.rng() < 0.6) e.prey = null
     e.lone = !this.inside()
     this.wasTele = busy
     if (!this.he.here) e.prey = null
@@ -345,17 +341,12 @@ export class CrimsonRun {
     const live = this.live
     const got = this.fluxDealt()
     if (got > 0) {
-      he.owed += got * (this.kind === 'mirror' ? MIRROR_SHARE : TWINS_SHARE)
+      he.owed += got * TWINS_SHARE
       this.idle = 0
     } else this.idle += dt
     he.hold = this.idle > IDLE_AFTER && he.owed < 1
     if (!he.foe || he.foe.state === 'dead') he.foe = live[0] ?? null
     if (this.idle > ALONE_AFTER && he.foe) he.owed += he.foe.maxHp * ALONE_RATE * dt
-    if (this.kind === 'mirror') {
-      const e = this.foes[0]!
-      if (e.state !== 'alert' && e.state !== 'dead') this.turnOn(e, () => HOUND_AT_HIM, 0.15)
-      return
-    }
     // The Masters: he takes the other one on now and then, and one of them him
     this.swapT += dt
     if (live.length > 1 && this.swapT > 7 && !he.arm) {

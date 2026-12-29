@@ -1,5 +1,6 @@
 import type { BufferGeometry } from 'three'
-import { cap, paint, torus, xform, type V3 } from '../models/kit'
+import { cap, paint, torus, xform, type V3, openPost } from '../models/kit'
+import { block } from '../models/beam'
 import { CELL } from './levelGen'
 
 /**
@@ -46,7 +47,7 @@ export const wallPipeY = (fy: number, topY: number, u: number, lift = 0): number
  * parts, ready to merge into the room's decor.
  */
 export const wallPipe = (
-  mx: number, mz: number, n: readonly [number, number, number], y: number, alongX: boolean, color: string, clamp: string
+  mx: number, mz: number, n: readonly [number, number, number], y: number, alongX: boolean, color: string, clamp: string, lite = false
 ): BufferGeometry[] => {
   const len = CELL - 2 * PIPE_END
   // The run: along the wall, PIPE_OFF out from it.
@@ -60,9 +61,13 @@ export const wallPipe = (
     const ex = alongX ? s * len / 2 : 0
     const ez = alongX ? 0 : s * len / 2
     // From just inside the wall to the run's axis: the elbow into the wall.
-    parts.push(xform(paint(cap(PIPE_R, PIPE_OFF, 8, 1), color), [mx + ex + ox / 2, y, mz + ez + oz / 2], out))
+    parts.push(xform(paint(lite ? openPost(PIPE_R * 1.7, PIPE_OFF, PIPE_R * 1.7) : cap(PIPE_R, PIPE_OFF, 8, 1), color), [mx + ex + ox / 2, y, mz + ez + oz / 2], out))
   }
   // The clamp round its middle.
+  if (lite) {
+    parts.push(xform(block(0.25, 0.09, 0.25, 0.07, clamp, 'yY'), [mx + ox, y, mz + oz], along))
+    return parts
+  }
   parts.push(xform(paint(torus(PIPE_R + 0.025, 0.03, 4, 10), clamp), [mx + ox, y, mz + oz], alongX ? [0, Math.PI / 2, 0] : [0, 0, 0]))
   return parts
 }

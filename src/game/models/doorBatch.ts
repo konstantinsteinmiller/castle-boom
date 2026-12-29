@@ -113,7 +113,9 @@ export const batchDoors = (doors: readonly DoorMesh[]): DoorBatch | null => {
     root.add(m)
   }
   skin(bodyRuns, skinTwin(toonVC()))
-  skin(bodyRuns, outlineMat(thickness, OUTLINE_COLOR, true), -1)
+  // (The same corners, an index of its own: a door far away has no line)
+  const inkRuns = bodyRuns && bodyRuns.twin()
+  skin(inkRuns, outlineMat(thickness, OUTLINE_COLOR, true), -1)
   skin(glowRuns, skinTwin(glowVC()))
   let lampCol: Float32BufferAttribute | null = null
   // Each door's lamp vertices in the merged mesh: [first, count].
@@ -141,6 +143,7 @@ export const batchDoors = (doors: readonly DoorMesh[]): DoorBatch | null => {
   }
   const sync = (): void => {
     bodyRuns?.show(on)
+    inkRuns?.show(n => on(n) && plain[n]!.ink !== false)
     glowRuns?.show(on)
     lampRuns?.show(on)
     if (!lampCol) return

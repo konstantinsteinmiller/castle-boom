@@ -1,7 +1,7 @@
 import { Color } from 'three'
 import { CELL, type Terrain, type VentSpec } from '../../world/levelGen'
-import { buildVent, FIRE_LOOK, JET_LEN, COLUMN_H, type VentLook, type VentMesh } from '../../models/stageProps/vents'
-import { setFlame } from '../../fx/flameCone'
+import { buildVents, FIRE_LOOK, JET_LEN, COLUMN_H, type VentLook, type VentAt, type VentBank, type VentMesh } from '../../models/stageProps/vents'
+import { BANK_MOST } from '../../fx/flameCone'
 import type { ClimbBody, ClimbHost } from '../climb'
 import type { StageFeature } from '../stageFeatures'
 
@@ -102,6 +102,7 @@ export const FIRE_STYLE: VentStyle = { cost: 0.15, warnSfx: 'trapHiss', burnSfx:
 interface VentRt {
   def: VentSpec
   mesh: VentMesh
+  bank: VentBank
   /** The jet cell's centre and the floor under it. */
   cx: number
   cz: number
@@ -115,6 +116,7 @@ interface VentRt {
 
 export class VentFeature implements StageFeature {
   private vents: VentRt[] = []
+  private readonly banks: VentBank[] = []
   private lampIdle: Color
   private lampWarn: Color
   private lampHot: Color
@@ -123,19 +125,30 @@ export class VentFeature implements StageFeature {
     this.lampIdle = new Color(style.look.lampIdle)
     this.lampWarn = new Color(style.look.lampWarn)
     this.lampHot = new Color(style.look.lampHot)
+    // One bank a room (two, past what one can hold)
+    const open = new Map<object, { room: ReturnType<ClimbHost['propParent']>; at: VentAt[]; of: VentSpec[] }>()
+    const build = (o: { room: ReturnType<ClimbHost['propParent']>; at: VentAt[]; of: VentSpec[] }): void => {
+      const bank = buildVents(host.theme, style.look, host.fx, o.at)
+      o.room.add(bank.root)
+      this.banks.push(bank)
+      o.of.forEach((def, k) => this.vents.push({ def, mesh: bank.vents[k]!, bank, cx: (def.i + 0.5) * CELL, cz: (def.j + 0.5) * CELL, warned: -1, roared: -1, hitCyc: -1, acc: 0 }))
+    }
     for (const v of t.vents ?? []) {
       if (v.kind !== kind) continue
       const m = ventMouth(v)
-      const cx = (v.i + 0.5) * CELL
-      const cz = (v.j + 0.5) * CELL
-      const mesh = buildVent(host.theme, style.look, host.fx, m.x, v.y, m.z, v.dx, v.dz)
-      host.propParent(cx, cz).add(mesh.root)
-      this.vents.push({ def: v, mesh, cx, cz, warned: -1, roared: -1, hitCyc: -1, acc: 0 })
+      const room = host.propParent((v.i + 0.5) * CELL, (v.j + 0.5) * CELL)
+      let o = open.get(room)
+      if (!o) open.set(room, o = { room, at: [], of: [] })
+      o.at.push({ x: m.x, y: v.y, z: m.z, dx: v.dx, dz: v.dz })
+      o.of.push(v)
+      if (o.of.length === BANK_MOST) { build(o); open.delete(room) }
     }
+    for (const o of open.values()) build(o)
   }
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
     for (const rt of this.vents) this.step(rt, dt, time, p, playing)
+    for (const b of this.banks) b.tick(time)
   }
 
   private step(rt: VentRt, dt: number, time: number, p: ClimbBody, playing: boolean): void {
@@ -145,11 +158,12 @@ export class VentFeature implements StageFeature {
     const stage = stageAt(u, v.on)
     const near = Math.abs(p.y - v.y) < NEAR_DY && (p.x - rt.cx) ** 2 + (p.z - rt.cz) ** 2 < NEAR * NEAR
     const m = rt.mesh
-    const shown = !m.root.parent || m.root.parent.visible
+    const room = rt.bank.root.parent
+    const shown = !room || room.visible
     if (stage === 'warn') {
       // Pulse faster as the burst nears; hiss and ring once a cycle.
       const k = u / VENT_WARN
-      m.lampMat.color.copy(Math.floor(u * (8 + k * 14)) % 2 ? this.lampWarn : this.lampIdle)
+      m.lamp(Math.floor(u * (8 + k * 14)) % 2 ? this.lampWarn : this.lampIdle)
       if (rt.warned !== cyc) {
         rt.warned = cyc
         if (near) {
@@ -162,7 +176,7 @@ export class VentFeature implements StageFeature {
           }
         }
       }
-      m.jet.visible = false
+      m.fire(0)
       if (shown && near) {
         rt.acc += dt * 10 * k
         const n = Math.floor(rt.acc)
@@ -175,10 +189,8 @@ export class VentFeature implements StageFeature {
       const grow = Math.min(1, b / 0.12)
       const fade = Math.min(1, (v.on - b) / 0.2)
       const f = grow * fade
-      m.lampMat.color.copy(this.lampHot)
-      m.jet.visible = f > 0.01
-      m.jet.scale.set(0.8 + 0.2 * f, Math.max(0.05, f * (0.92 + Math.sin(time * 37 + v.i) * 0.08)), 0.8 + 0.2 * f)
-      for (let n = 0; n < m.layers.length; n++) setFlame(m.layers[n]!, f * (0.8 + n * 0.25), time + n * 0.37)
+      m.lamp(this.lampHot)
+      m.fire(f, Math.max(0.05, f * (0.92 + Math.sin(time * 37 + v.i) * 0.08)), 0.8 + 0.2 * f)
       if (rt.roared !== cyc) {
         rt.roared = cyc
         if (near) this.host.sfx(this.style.burnSfx, rt.cx, rt.cz)
@@ -203,8 +215,8 @@ export class VentFeature implements StageFeature {
         if (r === 'hit') this.style.onHit?.(p)
       }
     } else {
-      m.lampMat.color.copy(this.lampIdle)
-      m.jet.visible = false
+      m.lamp(this.lampIdle)
+      m.fire(0)
     }
   }
 }

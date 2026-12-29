@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Sphere, UniformsLib, Vector3, type IUniform } from 'three'
 import { TELL_GLSL } from '../../fx/floorTell'
 import { CELL, type BeltHall } from '../../world/levelGen'
-import { bbox, merge, paint, rbox, rcyl, xform } from '../kit'
+import { bbox, merge, openPost, paint, plate, topDisc, xform } from '../kit'
+import { block } from '../beam'
 import { outlineMat, toonVC } from '../toon'
 import { buildWallTarget } from './wallTarget'
 
@@ -199,10 +200,10 @@ export interface BeltLamp {
 export const buildBeltLamp = (): BeltLamp => {
   const root = new Group()
   const g = merge([
-    xform(paint(rcyl(1.15, 0.2, 0.06, 28, 2), '#3f465c'), [0, 0.09, 0]),
-    xform(paint(rcyl(0.78, 0.2, 0.06, 24, 2), '#6b7389'), [0, 0.26, 0]),
-    xform(paint(rcyl(0.8, 0.07, 0.03, 24, 1), '#ffb81f'), [0, 0.2, 0]),
-    xform(paint(rcyl(0.2, 0.9, 0.04, 14, 1), '#4d566e'), [0, 0.7, 0])
+    xform(paint(topDisc(1.15, 0.2, 12, 0.06), '#3f465c'), [0, -0.01, 0]),
+    xform(paint(topDisc(0.85, 0.07, 12, 0.03), '#ffb81f'), [0, 0.18, 0]),
+    xform(paint(topDisc(0.78, 0.2, 12, 0.06), '#6b7389'), [0, 0.16, 0]),
+    xform(paint(openPost(0.34, 0.9, 0.34), '#4d566e'), [0, 0.7, 0])
   ])
   const o = new Mesh(g, outlineMat(0.03))
   o.renderOrder = -1
@@ -234,10 +235,10 @@ export interface BeltRider {
 export const buildBeltRider = (): BeltRider => {
   const root = new Group()
   const g = merge([
-    xform(paint(bbox(1.0, 0.2, 1.0, 0.07), '#2c3f78'), [0, 0.16, 0]),
-    xform(paint(rcyl(0.34, 0.14, 0.05, 20, 2), '#7d8dbd'), [0, 0.33, 0]),
-    xform(paint(rcyl(0.13, 0.62, 0.03, 14, 1), '#4d566e'), [0, 0.68, 0]),
-    ...[-1, 1].map(s => xform(paint(bbox(0.16, 0.1, 1.06, 0.04), '#ffd84d'), [0.32 * s, 0.24, 0]))
+    xform(block(1.0, 0.2, 1.0, 0.12, '#2c3f78', 'Y'), [0, 0.16, 0]),
+    xform(paint(topDisc(0.34, 0.14, 8, 0.05), '#7d8dbd'), [0, 0.255, 0]),
+    xform(paint(openPost(0.22, 0.62, 0.22), '#4d566e'), [0, 0.68, 0]),
+    ...[-1, 1].map(s => plate(0.16, 0.1, 1.06, '#ffd84d', [0.36 * s, 0.24, 0], 'xXYzZ'))
   ])
   const o = new Mesh(g, outlineMat(0.025))
   o.renderOrder = -1
@@ -258,9 +259,10 @@ export const buildBeltRider = (): BeltRider => {
 export const PARCEL_R = 0.38
 
 const parcel = (w: number, h: number, d: number, at: [number, number, number], yaw: number, hex: string, tape: string): BufferGeometry[] => [
-  xform(paint(rbox(w, h, d, 0.12, 8, 6), hex), [at[0], at[1] + h / 2, at[2]], [0, yaw, 0]),
-  // Its tape stands proud of it all round
-  xform(paint(rbox(w * 0.2, h + 0.03, d + 0.03, 0.1, 8, 6), tape), [at[0], at[1] + h / 2, at[2]], [0, yaw, 0])
+  // Cut corners, no underside; its tape stands proud of it, over the top and
+  // down front and back: 28 triangles (owner, 2026-12-29: 160)
+  xform(block(w, h, d, 0.07, hex, 'Y'), [at[0], at[1] + h / 2, at[2]], [0, yaw, 0]),
+  plate(w * 0.2, h, d + 0.03, tape, [at[0], at[1] + h / 2 + 0.015, at[2]], 'YzZ', [0, yaw, 0])
 ]
 
 /** The sign for the ladder: a plate with a ladder and an arrow on it (origin:

@@ -102,7 +102,17 @@ export interface StageFeature {
   /** Portal culling's verdict this frame, per room (1 drawn): a part hung at
    *  the scene root (it moves across rooms, or spans them) shows only while
    *  a room it stands in does (`Mission.updateRoomCulling`). */
-  cull?(vis: Uint8Array): void
+  cull?(vis: Uint8Array, view?: View): void
+}
+
+/** What the camera sees this frame, for parts that are drawn piece by piece. */
+export interface View {
+  /** Any of the ball round (x, y, z) is on screen. */
+  seen(x: number, y: number, z: number, r: number): boolean
+  /** How far (x, z) is from Flux (m). */
+  away(x: number, z: number): number
+  /** Past this distance nothing has its cartoon line (m). */
+  ink: number
 }
 
 /** What `StageFeature.move` writes: start at friction 1, no push; each
