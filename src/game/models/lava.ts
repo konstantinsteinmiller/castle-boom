@@ -1,4 +1,4 @@
-import { Color, DataTexture, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, LinearFilter, type BufferGeometry } from 'three'
+import { BufferAttribute, Color, DataTexture, DoubleSide, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, LinearFilter, type BufferGeometry } from 'three'
 
 /**
  * ─── Lava (#279) ─────────────────────────────────────────────────────────────
@@ -10,6 +10,10 @@ import { Color, DataTexture, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, R
  * off it (`Mission.stepLava`). One plane per cell, a hand over the pit's
  * bottom (never coplanar with anything), UVs in world space so the flow runs
  * on unbroken from cell to cell.
+ *
+ * A lava fall is the same draw (owner, 2026-12-29: all lava of a room in one):
+ * its vertices carry `fall` (1 = it runs down by its own clock, and how far out
+ * at its dark edge it is). A mesh without that attribute reads as a pool.
  */
 
 const N = 64
@@ -37,6 +41,10 @@ const DEEP = new Color('#8a1405')
 const MID = new Color('#ff5a12')
 const HOT = new Color('#ffd25a')
 
+const EDGE = new Color('#a8280c')
+/** The falls' run (texture repeats). */
+const uFall = { value: 0 }
+
 let mat: MeshBasicMaterial | null = null
 
 /** The shared lava material (built once). */
@@ -62,7 +70,17 @@ export const lavaMaterial = (): MeshBasicMaterial => {
   tex.magFilter = LinearFilter
   tex.minFilter = LinearFilter
   tex.needsUpdate = true
-  mat = new MeshBasicMaterial({ map: tex, toneMapped: false })
+  mat = new MeshBasicMaterial({ map: tex, toneMapped: false, side: DoubleSide })
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uFall = uFall
+    s.uniforms.uEdge = { value: EDGE }
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 fall;\nuniform float uFall;\nvarying float vEdge;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nif (fall.x > 0.5) vMapUv = uv + vec2(0.0, uFall);\nvEdge = fall.y;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uEdge;\nvarying float vEdge;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), uEdge, vEdge);')
+  }
   return mat
 }
 
@@ -72,6 +90,7 @@ export const lavaCell = (x0: number, z0: number, size: number, y: number): Buffe
   const pos = g.attributes.position!
   const uv = g.attributes.uv!
   for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getX(k) * UV_PER_M, pos.getZ(k) * UV_PER_M)
+  g.setAttribute('fall', new BufferAttribute(new Float32Array(pos.count * 2), 2))
   return g
 }
 
@@ -79,6 +98,7 @@ export const lavaCell = (x0: number, z0: number, size: number, y: number): Buffe
 export const tickLava = (time: number): void => {
   if (!mat?.map) return
   mat.map.offset.set(time * 0.018, time * 0.011)
+  uFall.value = (time * 0.2) % 1
   const b = 0.88 + 0.12 * Math.sin(time * 1.6) + 0.04 * Math.sin(time * 4.3)
   mat.color.setRGB(b, b, b)
 }

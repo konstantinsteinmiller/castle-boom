@@ -629,6 +629,15 @@ export class ClimbRun {
     return null
   }
 
+  /** What has to be shot now for the way on (`StageFeature.call`), or null. */
+  call(): { x: number; y: number; z: number } | null {
+    for (const f of this.features) {
+      const t = f.call?.()
+      if (t) return t
+    }
+    return null
+  }
+
   /** Flux is up where a wall parts him from the rest of his room (`StageFeature.partedOff`). */
   partedOff(): boolean {
     for (const f of this.features) if (f.partedOff) return true

@@ -285,7 +285,8 @@ export default {
       'clear': 'Distruge inamicii din camera asta',
       'gel': 'Folosește un Gel Reparator',
       'go': 'Treci prin ușa deschisă',
-      'next': 'Camera următoare'
+      'next': 'Camera următoare',
+      'belts': 'Trage în lampă ca să întorci benzile'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Benzile merg împotriva ta? Trage în lampa mare și se întorc toate!',
-        'riders': 'Trage într-un comutator albastru! Ieșirea se deschide o clipă. Fugi în sensul benzii!',
+        'riders': 'Trage într-un comutator albastru! Drumul spre ladă se deschide o clipă. Fugi în sensul benzii!',
         'bridge': 'Podul este blocat. Distruge ambele mașini!',
       },
       'blaze': {

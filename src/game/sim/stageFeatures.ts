@@ -92,6 +92,8 @@ export interface StageFeature {
   /** The same for something a stage is about: under the crosshair it comes
    *  before a machine beside it, and the camera is not drawn off it to one. */
   aimFirst?(x: number, y: number, z: number, vx: number, vy: number, vz: number, cone: number): { x: number; y: number; z: number } | null
+  /** What has to be shot now for the way on (the belt hall's lamp), or null. */
+  call?(): { x: number; y: number; z: number } | null
   /** Flux is on the belt hall's deck: its wall hides the machines over the belts. */
   readonly partedOff?: boolean
   /** A Core Master on show here, for Flux's shots (`sim/cameoDuel.ts`). */

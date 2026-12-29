@@ -919,7 +919,8 @@ export const buildClimbLevel = async (
     for (const r of oreTrail(map)?.rooms ?? []) if (keep(r.room)) decor[r.room]!.push(...trailFrame(r))
     if (t.forge && keep(t.forge.room)) {
       const f = t.forge
-      const parts = forgeParts(f, t.floor[K(Math.floor(f.x / CELL), Math.floor(f.z / CELL))]!)
+      const fy = t.floor[K(Math.floor(f.x / CELL), Math.floor(f.z / CELL))]!
+      const parts = forgeParts(f, fy, (t.pitBottom[f.room] ?? fy - 8) + 0.26)
       decor[f.room]!.push(...parts.toon)
       glows[f.room]!.push(...parts.glow)
       lava[f.room]!.push(...parts.lava)

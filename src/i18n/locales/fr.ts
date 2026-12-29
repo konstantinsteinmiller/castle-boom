@@ -285,7 +285,8 @@ export default {
       'clear': 'Détruis les ennemis de cette salle',
       'gel': 'Utilise un gel réparateur',
       'go': 'Passe la porte ouverte',
-      'next': 'Salle suivante'
+      'next': 'Salle suivante',
+      'belts': 'Tire sur la lampe pour inverser les tapis'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Les tapis roulent contre toi ? Tire sur la grosse lampe, ils font tous demi-tour !',
-        'riders': 'Tire sur un interrupteur bleu ! La sortie s\'ouvre un instant. Fonce dans le sens du tapis !',
+        'riders': 'Tire sur un interrupteur bleu ! Le chemin du coffre s\'ouvre un instant. Fonce dans le sens du tapis !',
         'bridge': 'Pont verrouillé. Élimine les deux machines !',
       },
       'blaze': {

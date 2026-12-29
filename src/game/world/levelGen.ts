@@ -143,6 +143,8 @@ export interface MapData {
     /** It stands on a platform nobody has to climb (#255): asleep until Flux
      *  is up there or hits it, and no door waits for it. */
     aloft?: boolean
+    /** It comes in once Flux has ridden into the belt hall (`Enemy.lampCue`). */
+    lampCue?: boolean
   }>>
   /** A built tutorial's optional Perfect Block training room (Event-Analysis
    *  2.1.3): its room, its door in from the Shield hall, the wall screen beside
@@ -653,16 +655,17 @@ export interface IcePillar {
  * its outer cells) round the block with the lamp on it; the lanes lead onto it
  * and off it. Each shot at the lamp turns the ring and its two lanes round.
  *
- * `loop`: a second ring behind the first (owner, 2026-12-28), which always runs
- * the way `ringAt` says. Blue switches ride on it, and one shot at any of them
- * turns the last lane, the way out (`rider`), for a few seconds only.
+ * `loop`: a second ring (owner, 2026-12-28), which always runs the way `ringAt`
+ * says. Blue switches ride on it, and one shot at any of them turns the lane
+ * behind it (`rider`) for a few seconds only. A lane with `own` always runs its
+ * way, whatever is shot: `slow`, to be walked against, or `fast`.
  */
 export interface BeltHall {
   room: number
   ring: { i0: number; j0: number; i1: number; j1: number }
   /** Its boxes of cells (inclusive), the way on along each, and whether it
    *  runs that way as the lamp first stands (−1: against him). */
-  lanes: Array<{ i0: number; j0: number; i1: number; j1: number; dx: number; dz: number; start: 1 | -1; rider?: true }>
+  lanes: Array<{ i0: number; j0: number; i1: number; j1: number; dx: number; dz: number; start: 1 | -1; rider?: true; own?: 'slow' | 'fast' }>
   loop?: { i0: number; j0: number; i1: number; j1: number }
   /** A painted sign for the ladder of the way round, on the wall on cell
    *  (i, j)'s side (di, dj), its arrow along (0, to). */

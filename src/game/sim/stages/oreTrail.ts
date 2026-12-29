@@ -1,7 +1,6 @@
-import type { Mesh } from 'three'
 import { CELL, type Terrain } from '../../world/levelGen'
 import { oreTrail, trailAt, type OreTrail } from '../../world/oreTrail'
-import { BED_HALF, BED_TOP, TRUNNION, Wagons, buildLavaFalls, tickLavaFalls } from '../../models/stageProps/oreTrail'
+import { BED_HALF, BED_TOP, TRUNNION, Wagons } from '../../models/stageProps/oreTrail'
 import type { ClimbBody, ClimbHost } from '../climb'
 import { roomAt } from '../lessons'
 import type { StageFeature, View } from '../stageFeatures'
@@ -49,7 +48,6 @@ const _at = { x: 0, y: 0, z: 0, yaw: 0 }
 export class OreTrailFeature implements StageFeature {
   private readonly trail: OreTrail | null
   private readonly wagons: Wagons | null = null
-  private readonly falls: Mesh | null = null
   private run = 0
   /** The rooms drawn in full. */
   private shown: Uint8Array | null = null
@@ -66,8 +64,6 @@ export class OreTrailFeature implements StageFeature {
     if (!f) return
     const y = this.y = t.floor[Math.floor(f.z / CELL) * map.w + Math.floor(f.x / CELL)]!
     this.foot = (t.pitBottom[f.room] ?? y - 8) + 0.36
-    this.falls = buildLavaFalls(f, y, this.foot - 0.1)
-    host.propParent(f.x + f.nx * CELL, f.z + f.nz * CELL).add(this.falls)
     // The bed: taller to a body than it looks, nobody stands in the melt
     const box = { x0: f.x - BED_HALF, z0: f.z - BED_HALF, x1: f.x + BED_HALF, z1: f.z + BED_HALF }
     nav.plats?.push({ ...box, top: y + 3.4, dx: 0, dz: 0 })
@@ -111,7 +107,6 @@ export class OreTrailFeature implements StageFeature {
       wagons.end()
     }
     if (!f || !this.seen(f.room)) return
-    tickLavaFalls(time)
     this.splash = Math.max(0, this.splash - dt)
     if (roomAt(host.map, p.x, p.z) !== f.room) return
     // Where the lava lands: a spray, one fall at a time
@@ -145,9 +140,5 @@ export class OreTrailFeature implements StageFeature {
 
   dispose(): void {
     this.wagons?.dispose()
-    if (this.falls) {
-      this.falls.removeFromParent()
-      this.falls.geometry.dispose()
-    }
   }
 }

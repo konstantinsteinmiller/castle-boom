@@ -285,7 +285,8 @@ export default {
       'clear': '摧毀這個房間裡的敵人',
       'gel': '使用修理凝膠',
       'go': '穿過打開的門',
-      'next': '下一個房間'
+      'next': '下一個房間',
+      'belts': '射擊大燈，讓輸送帶掉頭'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': '輸送帶逆著你走？射那盞大燈，它們就會全部掉頭！',
-        'riders': '射擊藍色開關！出口會打開一小會兒。順著輸送帶快跑過去！',
+        'riders': '射擊藍色開關！通往補給箱的路會打開一小會兒。順著輸送帶快跑過去！',
         'bridge': '橋被鎖住了。打倒那兩台機器！',
       },
       'blaze': {

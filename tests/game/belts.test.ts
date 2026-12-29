@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // The belt hall (#255): belts he walks on freely. A lane against him cannot be
-// beaten on foot or by sliding, one shot at the lamp turns its loop round, the
-// second loop's lane out opens for a while when one of the blue switches riding
-// on it is hit, and from every spot there is a way on. The deck beside it is a fight for whoever
+// beaten on foot or by sliding, one shot at the lamp carries him in, and from the
+// ring a lane always runs out. Beside it, for a chest, a second loop: its lane
+// opens for a while when one of the blue switches riding on it is hit. From
+// every spot there is a way on. The deck beside it is a fight for whoever
 // climbs up to it, and for nobody else.
 
 import { describe, expect, it, vi } from 'vitest'
@@ -12,13 +13,13 @@ vi.mock('@/game/world/textures', async (orig) => {
   return { ...(await orig<object>()), levelAtlas: () => new Texture(), glowTexture: () => new Texture(), ringTexture: () => new Texture() }
 })
 import { Group, type Mesh } from 'three'
-import { BELT_BLOCK, BELT_DECK, BELT_HALL, BELT_SKY, generateWakeUpCall } from '@/game/world/stages/tutorial'
+import { BELT_BLOCK, BELT_CHEST, BELT_DECK, BELT_HALL, BELT_SKY, generateWakeUpCall } from '@/game/world/stages/tutorial'
 import { createNav, floorAt, moveBody } from '@/game/world/nav'
 import { CELL, cellCenter } from '@/game/world/levelGen'
 import { mirrorX } from '@/game/world/stages/builder'
 import { spawnTutorial } from '@/game/sim/spawn'
 import { THEMES } from '@/game/world/themes'
-import { BeltFeature, HINT_AFTER, RIDER_BODY, OPEN_T, RIDERS, LAMP_REST, LANE_V, RING_V, TURN_AFTER, beltRun, ringLegs, ringPoint } from '@/game/sim/stages/belts'
+import { BeltFeature, HINT_AFTER, RIDER_BODY, OPEN_T, RIDE_AFTER, RIDERS, LAMP_REST, LANE_V, RING_V, TURN_AFTER, beltRun, ringLegs, ringPoint } from '@/game/sim/stages/belts'
 import { buildBeltLamp, buildBeltRider, buildLadderSign, buildParcelStacks } from '@/game/models/stageProps/belts'
 import { planWalkthrough } from '@/game/sim/walkthrough'
 import { buildGuideRoute } from '@/game/sim/pupGuide'
@@ -32,7 +33,10 @@ const [SLIDE_SPEED, SLIDE_TIME] = [15, 0.28]
 const DT = 1 / 60
 const map = generateWakeUpCall(1)
 const hall = map.terrain!.belts![0]!
-const [IN, MID, OUT] = hall.lanes as [typeof hall.lanes[0], typeof hall.lanes[0], typeof hall.lanes[0]]
+type Lane = typeof hall.lanes[0]
+const [IN, OUT, RIDE, BACK] = hall.lanes as [Lane, Lane, Lane, Lane]
+/** The middle of the lane out, and of the chest's. */
+const [OX, SX] = [OUT, RIDE].map(l => (l.i0 + l.i1 + 1) / 2 * CELL) as [number, number]
 const LOOP = hall.loop!
 const LX = (hall.ring.i0 + hall.ring.i1 + 1) / 2 * CELL
 const LZ = (hall.ring.j0 + hall.ring.j1 + 1) / 2 * CELL
@@ -97,9 +101,9 @@ describe('the belt hall\'s plan', () => {
       expect(t.floor[k]).toBe(0)
       expect(beltRun(hall, cellCenter(k % map.w), cellCenter(Math.floor(k / map.w)), 1, [0, 0])).toBe(true)
     }
-    // Two loops and three lanes, on the floor that held one and two (owner, 2026-12-28)
-    expect(n).toBe(2 * 20 + 3 * 4)
-    expect(hall.lanes.map(l => [l.start, !!l.rider])).toEqual([[-1, false], [1, false], [-1, true]])
+    // The ring and the loop, the lane in and the one out; the chest's and the one home from it
+    expect(n).toBe(20 + 14 + 4 + 16 + 4 + 3)
+    expect(hall.lanes.map(l => [l.start, !!l.rider, l.own])).toEqual([[-1, false, undefined], [1, false, 'slow'], [-1, true, undefined], [1, false, 'fast']])
   })
 
   it('mirrors with its map: the lanes the same way on, the ring on the same cells', () => {
@@ -108,7 +112,7 @@ describe('the belt hall\'s plan', () => {
     expect(h.ring.i1 - h.ring.i0).toBe(hall.ring.i1 - hall.ring.i0)
     for (let i = h.ring.i0; i <= h.ring.i1; i++) expect(m.terrain!.belt![h.ring.j0 * m.w + i]).toBe(1)
     for (let i = h.loop!.i0; i <= h.loop!.i1; i++) expect(m.terrain!.belt![h.loop!.j0 * m.w + i]).toBe(1)
-    expect(h.lanes.map(l => [l.dx + 0, l.dz, l.start])).toEqual(hall.lanes.map(l => [l.dx, l.dz, l.start]))
+    expect(h.lanes.map(l => [l.dx + 0, l.dz, l.start])).toEqual(hall.lanes.map(l => [-l.dx + 0, l.dz, l.start]))
   })
 })
 
@@ -117,80 +121,121 @@ describe('the belts', () => {
     for (const slide of [false, true]) {
       const r = rig()
       let far = 0
-      // Sliding as often as the best upgrade allows (1 s), for a quarter minute.
-      for (let t = 0; t < 15; t += DT) {
+      // Sliding as often as the best upgrade allows (1 s), till just before the lamp turns by itself.
+      for (let t = 0; t < TURN_AFTER - 3; t += DT) {
         const v = slide && t % 1 < SLIDE_TIME ? SLIDE_SPEED : WALK_SPEED
         r.step(0, v)
         far = Math.max(far, r.p.z)
       }
       expect(far, slide ? 'sliding' : 'walking').toBeLessThan(hall.ring.j0 * CELL)
       // Letting go, he is simply back at the start.
-      r.go(3)
+      r.go(2.5)
       expect(r.p.z).toBeLessThan(IN.j0 * CELL)
     }
   })
 
-  /** The plain player: turns the belts when the lane ahead runs at him, and
-   *  walks on; round the ring the way it runs (or, `against`, by the side he is on); at the
-   *  loop he shoots a blue switch and goes round with the belt. Seconds it took, or −1. */
+  /** The plain player: turns the belts when the lane in runs at him, goes round
+   *  the ring the way it runs (or, `against`, by the side he is on) and out;
+   *  from the side way back up to the ring first. Seconds it took, or −1. */
   const cross = (r: ReturnType<typeof rig>, stick = 1, against = false): number => {
     const at = (x: number, z: number): [number, number] => {
       const d = Math.hypot(x - r.p.x, z - r.p.z)
       const v = d < 0.05 ? 0 : WALK_SPEED * stick / d
       return [(x - r.p.x) * v, (z - r.p.z) * v]
     }
-    const top = hall.ring.j0 * CELL
-    const low = cellCenter(hall.ring.j1)
-    const low2 = cellCenter(LOOP.j1)
-    for (let t = 0; t < 80; t += DT) {
+    const [top, low] = [hall.ring.j0 * CELL, hall.ring.j1 * CELL]
+    const last = (OUT.j1 + 1) * CELL
+    const [bx0, bx1] = [(LOOP.i0 + 1) * CELL - 0.65, LOOP.i1 * CELL + 0.65]
+    for (let t = 0; t < 60; t += DT) {
       const { x, z } = r.p
-      if (z > (OUT.j1 + 1.1) * CELL) return t
-      const open = Math.abs(x - LX) < CELL - 0.7
+      const out = x < (OUT.i1 + 1) * CELL
+      if (z > last + 0.3 && out) return t
       if (z < top) {
+        // In front of the lane in first, then in
         if (r.f.wayOf() > 0) r.shoot()
-        // In front of the lane first, then in
-        r.step(...at(LX, open ? z + 2 : START.z))
-      } else if (z > LOOP.j1 * CELL + 0.3) {
-        // Before the lane out: open, or a switch first
-        if (r.f.openFor() < 1 && z < OUT.j0 * CELL) r.shootBlue()
-        r.step(...at(LX, open ? z + 2 : low2 + 0.3))
-      } else if (z > LOOP.j0 * CELL) {
-        if (r.f.openFor() <= 0) r.shootBlue(1)
-        const side = cellCenter(against && x < LX ? LOOP.i0 : LOOP.i1)
-        const there = Math.abs(x - LX) > BX + 0.35 && x < LX === side < LX
-        r.step(...at(side, there ? low2 + 0.5 : cellCenter(LOOP.j0)))
-      } else if (z > low - 0.3) {
-        if (r.f.wayOf() < 0) r.shoot()
-        r.step(...at(LX, open ? z + 2 : low + 0.3))
-      } else {
+        r.step(...at(LX, Math.abs(x - LX) < CELL - 0.7 ? z + 2 : START.z))
+      } else if (z > last) r.step(...at(OX, last + CELL / 2))
+      else if (z > low + CELL && out) r.step(...at(OX, z + 2))
+      else if (z > (LOOP.j1 + 1) * CELL) r.step(...at(SX, z - 2))
+      else if (z > (LOOP.j0 + 1) * CELL - 0.6) {
+        // Off the loop: up one of its sides
+        const west = against ? x < SX : true
+        const beside = west ? x < bx0 : x > bx1
+        r.step(...at(cellCenter(west ? LOOP.i0 : LOOP.i1), beside ? z - 2 : cellCenter(LOOP.j1)))
+      } else if (z > low + CELL - 0.6 && !out) r.step(...at(Math.max(x, (LOOP.i0 + 1.7) * CELL), x > (LOOP.i0 + 1.3) * CELL ? z - 2 : cellCenter(LOOP.j0)))
+      else if (z > low + 0.2) r.step(...at(OX, Math.abs(x - OX) < CELL - 0.7 ? z + 2 : low + CELL / 2))
+      else {
         const west = against ? x < LX : r.f.wayOf() < 0
-        const side = west ? cellCenter(hall.ring.i0) : cellCenter(hall.ring.i1)
-        r.step(...at(side, Math.abs(x - LX) > BX + 0.35 && x < LX === west ? low + 0.5 : cellCenter(hall.ring.j0)))
+        const side = cellCenter(west ? hall.ring.i0 : hall.ring.i1)
+        r.step(...at(side, Math.abs(x - LX) > BX + 0.35 && x < LX === west ? low + CELL / 2 : cellCenter(hall.ring.j0)))
       }
     }
     return -1
   }
 
-  it('one shot carries him in, standing still; another one lets him on to the loop', () => {
+  it('one shot and he is through: in, standing still, round the corner and out', () => {
     const r = rig()
     expect(r.f.wayOf()).toBe(1)
     r.go(0.5)
     expect(r.shoot()).toBe(true)
     expect(r.f.wayOf()).toBe(-1)
     r.go(1)
-    // A step onto the belt, then no stick at all.
+    // A step onto the belt, then no stick at all: onto the ring and round to the lane out.
     expect(r.go(2, 0, WALK_SPEED, () => r.p.z > IN.j0 * CELL + 0.2)).toBe(true)
     expect(r.go(3, 0, 0, () => r.p.z > hall.ring.j0 * CELL)).toBe(true)
-    // Now the lane between runs against him: held at it he gets nowhere.
-    r.p.x = LX
-    r.p.z = cellCenter(hall.ring.j1)
-    r.go(4, 0, WALK_SPEED)
-    expect(r.p.z).toBeLessThan((MID.j1 + 1) * CELL)
-    const all = cross(rig())
-    expect(all).toBeGreaterThan(6)
-    expect(all).toBeLessThan(40)
+    expect(r.go(15, 0, 0, () => r.p.z > hall.ring.j1 * CELL + 0.6)).toBe(true)
+    expect(r.p.x).toBeLessThan((OUT.i1 + 1) * CELL)
+    expect(r.go(10, 0, 1, () => r.p.z > (OUT.j1 + 1.2) * CELL)).toBe(true)
+    const q = rig()
+    let shots = 0
+    const hit = q.shoot
+    q.shoot = () => { shots++; return hit() }
+    const all = cross(q)
+    expect(all).toBeGreaterThan(4)
+    expect(all).toBeLessThan(15)
+    expect(shots).toBe(1)
     // And a thumb that only pushes the stick half way gets through too.
     expect(cross(rig(), 0.75)).toBeGreaterThan(0)
+  })
+
+  it('calls for the lamp as long as the lane in runs against him, and for nothing after', () => {
+    const r = rig()
+    r.go(0.1)
+    expect(r.f.call()).toMatchObject({ x: LX, z: LZ })
+    r.shoot()
+    r.go(0.1)
+    expect(r.f.call()).toBeNull()
+    // The switches are his own affair: no marker sends him there
+    Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j1) })
+    r.go(0.1)
+    expect(r.f.call()).toBeNull()
+  })
+
+  it('the way out can be walked back up, to the side way', () => {
+    const r = rig()
+    r.shoot()
+    Object.assign(r.p, { x: OX, z: cellCenter(OUT.j1) })
+    expect(r.go(20, 0, -WALK_SPEED, () => r.p.z < OUT.j0 * CELL)).toBe(true)
+  })
+
+  it('the chest: in by a blue switch alone, home by a belt, and nobody up that', () => {
+    const chest = map.terrain!.chests!.find(q => q.room === BELT_HALL.room)!
+    expect([Math.floor(chest.x / CELL), Math.floor(chest.z / CELL)]).toEqual([...BELT_CHEST])
+    const r = rig()
+    Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j1) })
+    r.go(3, 0, WALK_SPEED)
+    expect(r.p.z).toBeLessThan((RIDE.j1 + 1) * CELL)
+    r.shootBlue()
+    expect(r.go(5, 0, WALK_SPEED, () => r.p.z > cellCenter(BELT_CHEST[1]) - 0.4)).toBe(true)
+    expect(r.go(2, WALK_SPEED, 0, () => r.p.x > chest.x - 2)).toBe(true)
+    // West, onto the belt home, and off its end without a hand on the stick
+    expect(r.go(2, -WALK_SPEED, 0, () => r.p.x < BACK.i1 * CELL + 1)).toBe(true)
+    expect(r.go(4, 0, 0, () => r.p.x < BACK.i0 * CELL)).toBe(true)
+    // From the way out nobody gets there, not even sliding
+    for (let t = 0; t < 8; t += DT) {
+      r.step(t % 1 < SLIDE_TIME ? SLIDE_SPEED : WALK_SPEED, 0)
+      expect(r.p.x).toBeLessThan(RIDE.i0 * CELL)
+    }
   })
 
   it('a rider who does nothing goes round and round the lamp, clear of its block', () => {
@@ -210,46 +255,46 @@ describe('the belts', () => {
     expect(quarters).toBeGreaterThanOrEqual(4)
   })
 
-  it('the lamp has no say over the lane out: a blue switch opens it, for a while, long enough round with the belt and too short against it', () => {
-    /** At the loop's north side, a switch hit, then round by one side and out. */
+  it('the lamp has no say over the chest lane: a blue switch opens it, for a while, long enough round with the belt and too short against it', () => {
+    /** At the loop's north side, a switch hit, then round by one side and down the lane. */
     const round = (side: number, stick = 1): boolean => {
       const r = rig()
-      Object.assign(r.p, { x: LX, z: cellCenter(LOOP.j0) })
+      Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j0) })
       r.shoot()
       r.go(1)
       expect(r.f.openFor()).toBe(0)
-      Object.assign(r.p, { x: LX, z: cellCenter(LOOP.j0) })
+      Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j0) })
       expect(r.shootBlue()).toBe(true)
       expect(r.f.openFor()).toBeCloseTo(OPEN_T)
       const v = WALK_SPEED * stick
       const x = cellCenter(side)
-      const w = Math.sign(x - LX)
+      const w = Math.sign(x - SX)
       r.go(20, w * v, 0, () => (r.p.x - x) * w > -0.2)
       r.go(20, 0, v, () => r.p.z > cellCenter(LOOP.j1) - 0.2)
-      r.go(20, -w * v, 0, () => (r.p.x - LX) * w < 1.5)
-      return r.go(4, 0, v, () => r.p.z > (OUT.j1 + 1) * CELL)
+      r.go(20, -w * v, 0, () => (r.p.x - SX) * w < 1.5)
+      return r.go(4, 0, v, () => r.p.z > (RIDE.j1 + 1) * CELL)
     }
     expect(round(LOOP.i1), 'with the belt').toBe(true)
     expect(round(LOOP.i1, 0.8), 'with the belt, at an easy pace').toBe(true)
     expect(round(LOOP.i0), 'against it').toBe(false)
   })
 
-  it('nobody on the lane out is carried back when its time is up', () => {
+  it('nobody on the chest\'s lane is carried back when its time is up', () => {
     const r = rig()
-    Object.assign(r.p, { x: LX, z: cellCenter(OUT.j0) - 0.5 })
+    Object.assign(r.p, { x: SX, z: cellCenter(RIDE.j0) - 0.5 })
     r.shootBlue()
     for (let t = 0; t < OPEN_T + 3; t += DT) {
-      r.p.z = Math.min(r.p.z, cellCenter(OUT.j0))
+      r.p.z = Math.min(r.p.z, cellCenter(RIDE.j0))
       r.step()
     }
-    expect(r.go(4, 0, WALK_SPEED, () => r.p.z > (OUT.j1 + 1) * CELL)).toBe(true)
+    expect(r.go(4, 0, WALK_SPEED, () => r.p.z > (RIDE.j1 + 1) * CELL)).toBe(true)
     r.go(1)
     expect(r.f.openFor()).toBe(0)
   })
 
-  it('a switch comes by the lane out often enough to wait for it there', () => {
+  it('a switch comes by the chest\'s lane often enough to wait for it there', () => {
     const r = rig()
-    const [x, z] = [LX, cellCenter(LOOP.j1)]
+    const [x, z] = [SX, cellCenter(LOOP.j1)]
     let near = 0
     let wait = 0
     for (let t = 0; t < 60; t += DT) {
@@ -261,18 +306,18 @@ describe('the belts', () => {
     expect(wait).toBeLessThan(6)
   })
 
-  it('one who does not find the blue switches is told, and then the way out stays open', () => {
+  it('one who does not find the blue switches is told, and then the chest\'s lane stays open', () => {
     const r = rig()
-    Object.assign(r.p, { x: LX, z: cellCenter(LOOP.j1) })
-    const stay = (s: number): void => { for (let t = 0; t < s; t += DT) { Object.assign(r.p, { x: LX, z: cellCenter(LOOP.j1) }); r.step() } }
+    Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j1) })
+    const stay = (s: number): void => { for (let t = 0; t < s; t += DT) { Object.assign(r.p, { x: SX, z: cellCenter(LOOP.j1) }); r.step() } }
     stay(HINT_AFTER + 0.5)
     expect(r.said).toEqual(['hint.scrapyard.riders'])
-    stay(TURN_AFTER - HINT_AFTER)
+    stay(RIDE_AFTER - HINT_AFTER)
     expect(r.f.openFor()).toBe(Infinity)
     const q = rig()
     q.f.restore(JSON.parse(JSON.stringify(r.f.save())))
     expect(q.f.openFor()).toBe(Infinity)
-    expect(r.go(4, 0, WALK_SPEED, () => r.p.z > (OUT.j1 + 1) * CELL)).toBe(true)
+    expect(r.go(4, 0, WALK_SPEED, () => r.p.z > (RIDE.j1 + 1) * CELL)).toBe(true)
   })
 
   it('a burst of shots turns them once', () => {
@@ -494,6 +539,7 @@ describe('the four drones over the belts', () => {
     expect(drones.map(e => (e.burst ? 'burst' : e.armored ? 'armored' : e.repair ? 'repair' : 'heli')).sort()).toEqual(['armored', 'burst', 'heli', 'repair'])
     for (const e of drones) {
       expect(e.champion).toBe(true)
+      expect(e.offstage).toBe(true)
       expect(e.hold).toBeFalsy()
       expect(e.leash![0]).toBeGreaterThan(BELT_SKY[0] * CELL)
       expect(e.leash![3]).toBeLessThan((BELT_SKY[3] + 1) * CELL)
@@ -502,6 +548,33 @@ describe('the four drones over the belts', () => {
       expect(BELT_SKY[3]).toBeLessThan(BELT_HALL.z0 + BELT_HALL.h - 2)
     }
     expect(planWalkthrough(map).gates.find(g => g.room === BELT_HALL.room)!.steps).toEqual(['belts'])
+  })
+
+  it('come in once he has ridden in, not while he looks for the lamp, and never for one who takes the deck', async () => {
+    const r = rig()
+    const drones = await cast()
+    r.enemies.push(...drones)
+    r.go(2)
+    r.shoot()
+    r.go(1)
+    expect(drones.every(e => e.offstage)).toBe(true)
+    r.go(4, 0, WALK_SPEED, () => r.p.z > hall.ring.j0 * CELL + 0.5)
+    r.go(0.1)
+    expect(drones.some(e => e.offstage)).toBe(false)
+    // Resumed with the lamp solved and him past it: they are there
+    const again = await cast()
+    const q = rig()
+    q.f.restore(r.f.save())
+    q.enemies.push(...again)
+    Object.assign(q.p, { x: OX, z: cellCenter(OUT.j0) })
+    q.go(0.1)
+    expect(again.some(e => e.offstage)).toBe(false)
+    const over = await cast()
+    const d = rig()
+    d.enemies.push(...over)
+    Object.assign(d.p, { x: cellCenter(36), z: cellCenter(BELT_HALL.z0 + BELT_HALL.h - 1) })
+    d.go(0.5)
+    expect(over.every(e => e.offstage)).toBe(true)
   })
 
   it('do not take the aim off the lamp: under the crosshair it comes first, turned away it does not', () => {

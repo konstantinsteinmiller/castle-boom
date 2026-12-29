@@ -285,7 +285,8 @@ export default {
       'clear': 'Destrúe os inimigos desta sala',
       'gel': 'Usa un xel reparador',
       'go': 'Cruza a porta aberta',
-      'next': 'Seguinte sala'
+      'next': 'Seguinte sala',
+      'belts': 'Dispara á lámpada para xirar as cintas'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'As cintas van na túa contra? Dispara á lámpada grande e todas dan a volta!',
-        'riders': 'Dispara a un interruptor azul! A saída ábrese un momento. Corre a favor da cinta!',
+        'riders': 'Dispara a un interruptor azul! O camiño ao cofre ábrese un momento. Corre a favor da cinta!',
         'bridge': 'A ponte está bloqueada. Acaba coas dúas máquinas!',
       },
       'blaze': {

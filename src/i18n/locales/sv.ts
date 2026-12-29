@@ -285,7 +285,8 @@ export default {
       'clear': 'Förstör fienderna i rummet',
       'gel': 'Använd en Reparationsgel',
       'go': 'Gå genom den öppna dörren',
-      'next': 'Nästa rum'
+      'next': 'Nästa rum',
+      'belts': 'Skjut på lampan för att vända banden'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Går banden emot dig? Skjut på den stora lampan så vänder alla!',
-        'riders': 'Skjut på en blå brytare! Utgången öppnas en kort stund. Spring runt med bandet!',
+        'riders': 'Skjut på en blå brytare! Vägen till kistan öppnas en kort stund. Spring runt med bandet!',
         'bridge': 'Bron är låst. Slå ut båda maskinerna!',
       },
       'blaze': {

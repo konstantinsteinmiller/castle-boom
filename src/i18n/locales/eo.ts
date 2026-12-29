@@ -285,7 +285,8 @@ export default {
       'clear': 'Detruu la malamikojn en ĉi tiu ĉambro',
       'gel': 'Uzu Riparan Ĝelon',
       'go': 'Iru tra la malfermita pordo',
-      'next': 'Sekva ĉambro'
+      'next': 'Sekva ĉambro',
+      'belts': 'Pafu la lampon por turni la bendojn'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Ĉu la bendoj kuras kontraŭ vi? Pafu la grandan lampon, kaj ĉiuj turniĝos!',
-        'riders': 'Pafu bluan ŝaltilon! La elirejo malfermiĝas por momento. Kuru laŭ la bendo!',
+        'riders': 'Pafu bluan ŝaltilon! La vojo al la kesto malfermiĝas por momento. Kuru laŭ la bendo!',
         'bridge': 'La ponto estas ŝlosita. Detruu ambaŭ maŝinojn!',
       },
       'blaze': {

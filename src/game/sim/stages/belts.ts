@@ -19,25 +19,27 @@ import type { MoveMod, StageFeature } from '../stageFeatures'
  * all work, a belt only adds its own run to his step. A lane runs faster than
  * he walks, so against it there is no getting on; the ring round the lamp is a
  * stroll either way. One big lamp stands in the middle, in sight from every
- * belt, and each shot at it turns its ring and the two lanes on it round. The
- * way in starts against him and the way on with him, so: shoot, ride in, shoot
- * again, ride on.
+ * belt, and each shot at it turns its ring and the lane in round. That lane
+ * starts against him, so: shoot, ride in, round the corner, and out by a lane
+ * that always runs to the door. That is all there is on the way (owner,
+ * 2026-12-29: with three puzzles in a row 30 % of the players never got out).
  *
- * Behind it a second loop, another puzzle (owner, 2026-12-28): the lamp has no
- * say there. It always runs the same way, blue switches ride round on it, and
- * the lane out on its far side runs against him. A shot at any of them turns
- * that lane his way for OPEN_T seconds, and no longer: time enough round the
- * side that runs with him, not round the other. (Or he goes round first and
- * lets a switch come to him.) Nobody already on the lane is carried back.
+ * Off the ring lies a side way with a chest: a second loop the lamp has no say
+ * over. Blue switches ride round on it, and the lane behind it runs against
+ * him. A shot at any of them turns that lane his way for OPEN_T seconds.
+ * Nobody already on the lane is carried back, and from the chest a belt takes
+ * him to the way out.
  *
  * Nobody is held here: he may stand and look as long as he likes, nothing
  * hurts, there is nothing to fall into, and from every spot there is a way on.
  * One who does not see it gets a word from Atlas (HINT_AFTER) and then the lamp
- * turning by itself (TURN_AFTER); at the lane out the same, and it stays open.
+ * turning by itself (TURN_AFTER); at the chest's lane the same (RIDE_AFTER), and
+ * it stays open.
  *
  * On the ring ride parcels with bolts in them: a shot or a step bursts one.
- * Four Rotor Drones fly over it all (`tutorial.ts`): they hold no door, but his
- * eyes; a lamp under the crosshair comes before a drone beside it (`aimFirst`).
+ * Four Rotor Drones come in over it all once he has ridden in (`Enemy.lampCue`):
+ * they hold no door; a lamp under the crosshair comes before a drone beside it
+ * (`aimFirst`).
  */
 
 /** A lane's run (m/s): a walk is 4.7, and a slide a lane long does not pay either. */
@@ -45,6 +47,8 @@ export const LANE_V = 8
 /** The ring's: slow enough that he gets on against it even at a slant (at 3.2
  *  the bot, pushing past the lamp's block, all but stood still). */
 export const RING_V = 1.9
+/** The lane out's: it carries him, and he can still walk back up it to the side way. */
+export const OUT_V = 3
 /** The belts take this long to turn from one way to the other (s)… */
 export const TURN_TIME = 0.6
 /** …and the lamp takes no other shot for this long, so a burst of three turns them once. */
@@ -55,12 +59,14 @@ export const LAMP_R = 0.54 * LAMP_SCALE
 const GRIP = 30
 /** Standing this long before a lane that runs against him (s): Atlas says
  *  how, then the lamp turns by itself. */
-export const HINT_AFTER = 6
-export const TURN_AFTER = 24
+export const HINT_AFTER = 3
+export const TURN_AFTER = 10
+/** …and before the chest's lane this long, till it stays open (s): nobody has to go there. */
+export const RIDE_AFTER = 24
 /** He counts as on a belt this near its floor (m). */
 const ON_DY = 0.4
 const PARCELS = 8
-/** The blue switches on the loop, the lane out's time after a hit (s), and their hit radius (m). */
+/** The blue switches on the loop, their lane's time after a hit (s), and their hit radius (m). */
 export const RIDERS = 3
 export const OPEN_T = 7
 export const RIDER_R = 0.5 * RIDER_SCALE
@@ -118,14 +124,18 @@ export const ringPoint = (legs: readonly Leg[], s: number, out: { x: number; z: 
   }
 }
 
+/** How a lane runs along its own way, for the lamp's `turn` and the switches' `open` (−1 .. 1). */
+const laneWay = (l: BeltHall['lanes'][number], turn: number, open: number): number => l.start * (l.own ? 1 : l.rider ? open : turn)
+const laneV = (l: BeltHall['lanes'][number]): number => (l.own === 'slow' ? OUT_V : LANE_V)
+
 /** The run of the belt under (x, z) for the lamp's way `turn` (−1 .. 1) and the
- *  lane out's (`open`, 1: as it first runs), m/s. */
+ *  chest's lane's (`open`, 1: as it first runs), m/s. */
 export const beltRun = (h: BeltHall, x: number, z: number, turn: number, out: [number, number], open = 1): boolean => {
   const i = Math.floor(x / CELL)
   const j = Math.floor(z / CELL)
   for (const l of h.lanes) {
     if (i < l.i0 || i > l.i1 || j < l.j0 || j > l.j1) continue
-    const v = LANE_V * l.start * (l.rider ? open : turn)
+    const v = laneV(l) * laneWay(l, turn, open)
     out[0] = l.dx * v
     out[1] = l.dz * v
     return true
@@ -169,8 +179,8 @@ interface HallRt {
   parcels: Parcel[]
   riding: RidingParcels
   stacks: Group
-  /** The blue switches on the loop: how far the first has ridden, and the lane
-   *  out's: seconds left (Infinity: for good), its way (1 as built, −1 open). */
+  /** The blue switches on the loop: how far the first has ridden, and their
+   *  lane's: seconds left (Infinity: for good), its way (1 as built, −1 open). */
   riders: BeltRider[]
   posts: Rail[]
   loopLegs: Leg[]
@@ -179,13 +189,18 @@ interface HallRt {
   left: number
   open: number
   toldRide: boolean
+  /** The lane before him waits for the lamp. */
+  calls: boolean
   /** The deck's box (m): x0, z0, x1, z1, its first and last row left out. */
   deck: [number, number, number, number]
   sign: Group | null
 }
 
 /** He is at the blue switches' loop: from the lamp's they are no use, and no aim goes to them. */
-const atLoop = (h: { def: BeltHall }, z: number): boolean => !!h.def.loop && z > (h.def.loop.j0 - 1) * CELL
+const atLoop = (h: { def: BeltHall }, x: number, z: number): boolean => {
+  const q = h.def.loop
+  return !!q && z > (q.j0 - 1) * CELL && x > q.i0 * CELL && x < (q.i1 + 1) * CELL
+}
 
 /** The ladder's sign hangs this high over the belts (m). */
 const SIGN_Y = 3
@@ -193,6 +208,7 @@ const SIGN_Y = 3
 const _run: [number, number] = [0, 0]
 const _at = { x: 0, z: 0, yaw: 0 }
 const _aim = { x: 0, y: 0, z: 0 }
+const _call = { x: 0, y: 0, z: 0 }
 
 export class BeltFeature implements StageFeature {
   private readonly halls: HallRt[]
@@ -265,7 +281,7 @@ export class BeltFeature implements StageFeature {
       host.nav.rails?.push(...posts)
       const h: HallRt = {
         def, y, floor, lamp, lx, ly: block + LAMP_UP, lz, to: 1, turn: 1, rest: 0, flash: 0, stuck: 0, told: false, legs, round, parcels, riding, stacks: pile, deck, sign,
-        riders, posts, loopLegs, loopRound: loopLegs.reduce((n, l) => n + l.len, 0), rode: 0, left: 0, open: 1, toldRide: false
+        riders, posts, loopLegs, loopRound: loopLegs.reduce((n, l) => n + l.len, 0), rode: 0, left: 0, open: 1, toldRide: false, calls: false
       }
       this.pose(h, 0, 0, null)
       return h
@@ -282,7 +298,7 @@ export class BeltFeature implements StageFeature {
     return this.halls[n]?.ly ?? 0
   }
 
-  /** Seconds hall `n`'s lane out still runs his way (Infinity: for good). */
+  /** Seconds hall `n`'s chest lane still runs his way (Infinity: for good). */
   openFor(n = 0): number {
     return this.halls[n]?.left ?? 0
   }
@@ -317,23 +333,24 @@ export class BeltFeature implements StageFeature {
       const against = !!ahead && ahead.start * (ahead.rider ? (h.left > 0 ? -1 : 1) : h.to) < 0
       const ride = !!ahead?.rider
       if (playing) {
-        // (At the lane out his tries count on: it opens for a while each time)
+        // (At the chest's lane his tries count on: it opens for a while each time)
         h.stuck = against ? h.stuck + dt : ride ? h.stuck : 0
         if (h.stuck > HINT_AFTER && !(ride ? h.toldRide : h.told)) {
           if (ride) h.toldRide = true
           else h.told = true
           this.host.say(ride ? 'hint.scrapyard.riders' : 'hint.scrapyard.belts')
         }
-        if (h.stuck > TURN_AFTER) {
+        if (h.stuck > (ride ? RIDE_AFTER : TURN_AFTER)) {
           if (ride) this.unlock(h, Infinity)
           else this.flip(h)
         }
         if (low) this.stepOn(h, p)
+        if (low && h.to < 0 && p.z > h.def.ring.j0 * CELL) this.callDrones(h)
       }
       // (The mean of the way over the step: the belts' marks run as far as he is carried)
       const mean = (way + h.turn) / 2
       const run = h.floor.run
-      h.def.lanes.forEach((l, n) => { run[n] = wrap(run[n]! + LANE_V * dt * l.start * (l.rider ? (wasOpen + h.open) / 2 : mean)) })
+      h.def.lanes.forEach((l, n) => { run[n] = wrap(run[n]! + laneV(l) * dt * laneWay(l, mean, (wasOpen + h.open) / 2)) })
       run[RUN_RING] = wrap(run[RUN_RING]! + RING_V * dt * mean)
       run[RUN_LOOP] = wrap(run[RUN_LOOP]! + RING_V * dt)
       if (h.riders.length) h.rode = (h.rode + RING_V * dt) % h.loopRound
@@ -342,6 +359,7 @@ export class BeltFeature implements StageFeature {
       for (const e of this.host.enemies ?? []) {
         if (e.aloft && e.hold && e.room === here && here === h.def.room && p.y > (e.floor ?? 0) - 0.6) e.hold = false
       }
+      h.calls = against && !ride
       this.pose(h, time, !against ? 0 : ride ? 2 : 1, p)
     }
     const dx = wx - this.pushX
@@ -414,7 +432,7 @@ export class BeltFeature implements StageFeature {
     for (const h of this.halls) {
       if (here !== h.def.room || y > h.y + 2.5) continue
       look(h.lx, h.ly, h.lz, wide)
-      for (let k = 0; k < h.riders.length && atLoop(h, z); k++) {
+      for (let k = 0; k < h.riders.length && atLoop(h, x, z); k++) {
         this.rider(h, k)
         look(_at.x, h.y + RIDER_UP, _at.z, wide)
       }
@@ -446,7 +464,7 @@ export class BeltFeature implements StageFeature {
         _aim.z = tz
       }
       look(h.lx, h.ly, h.lz)
-      for (let k = 0; k < h.riders.length && atLoop(h, z); k++) {
+      for (let k = 0; k < h.riders.length && atLoop(h, x, z); k++) {
         this.rider(h, k)
         look(_at.x, h.y + RIDER_UP, _at.z)
       }
@@ -475,11 +493,37 @@ export class BeltFeature implements StageFeature {
     })
   }
 
-  /** The lane he has still to take: the first whose far end lies ahead of him. */
+  /** What has to be shot now for the way on: the lamp, while the lane in runs
+   *  against him (`StageFeature.call`; the objective, its marker and arrow). */
+  call(): { x: number; y: number; z: number } | null {
+    for (const h of this.halls) {
+      if (!h.calls) continue
+      _call.x = h.lx
+      _call.y = h.ly
+      _call.z = h.lz
+      return _call
+    }
+    return null
+  }
+
+  /** The hall's drones come in, over the belts he has just ridden onto. */
+  private callDrones(h: HallRt): void {
+    let any = false
+    for (const e of this.host.enemies ?? []) {
+      if (!e.lampCue || !e.offstage || e.room !== h.def.room || e.state === 'dead') continue
+      e.offstage = false
+      any = true
+      this.host.fx.sparks(e.x, h.y + 2.4, e.z, '#ff6a6a', 10, 5, 0.18)
+    }
+    if (any) this.host.sfx('beamIn', h.lx, h.lz)
+  }
+
+  /** The lane he has still to take: the lamp's before the ring, the chest's
+   *  while he is at the switches. (The others run his way by themselves.) */
   private laneAhead(h: HallRt, p: ClimbBody): BeltHall['lanes'][number] | null {
     for (const l of h.def.lanes) {
-      const end = l.dx > 0 ? (l.i1 + 1) * CELL : l.dx < 0 ? -l.i0 * CELL : l.dz > 0 ? (l.j1 + 1) * CELL : -l.j0 * CELL
-      if (p.x * l.dx + p.z * l.dz < end) return l
+      if (l.own || p.z > (l.j1 + 1) * CELL) continue
+      if (!l.rider || atLoop(h, p.x, p.z)) return l
     }
     return null
   }
@@ -501,7 +545,7 @@ export class BeltFeature implements StageFeature {
     ringPoint(h.loopLegs, (h.rode + (k * h.loopRound) / h.riders.length) % h.loopRound, _at)
   }
 
-  /** The lane out his way for `t` s (switch `k` hit). */
+  /** The chest's lane his way for `t` s (switch `k` hit). */
   private unlock(h: HallRt, t: number, k = -1): void {
     const { host } = this
     if (h.left < t) h.left = t
@@ -514,7 +558,7 @@ export class BeltFeature implements StageFeature {
     host.fx.sparks(_at.x, h.y + RIDER_UP, _at.z, '#bfe2ff', 14, 6, 0.2)
   }
 
-  /** The lane out's time runs down, ticking at the end; nobody on it is carried back. */
+  /** That lane's time runs down, ticking at the end; nobody on it is carried back. */
   private count(h: HallRt, p: ClimbBody, dt: number): void {
     if (h.left <= 0 || h.left === Infinity) return
     const was = Math.ceil(h.left)
@@ -544,7 +588,8 @@ export class BeltFeature implements StageFeature {
 
   private pose(h: HallRt, time: number, call: number, p: ClimbBody | null): void {
     const w = h.floor.way
-    h.def.lanes.forEach((l, n) => { w[n] = l.start * (l.rider ? h.open : h.turn) })
+    // (The belt home from the chest is amber to one who stands at its far end)
+    h.def.lanes.forEach((l, n) => { w[n] = l.own === 'fast' && p && p.x * l.dx > (l.dx < 0 ? -l.i0 : l.i1 + 1) * CELL - 0.2 ? 2 : laneWay(l, h.turn, h.open) })
     w[RUN_RING] = h.turn
     w[RUN_LOOP] = 1
     h.riding.begin()
@@ -562,7 +607,7 @@ export class BeltFeature implements StageFeature {
     const beat = call === 1 ? 0.5 + 0.5 * Math.sin(time * 4.2) : 0
     head.scale.setScalar(1 + 0.05 * beat + 0.35 * h.flash)
     ring.color.set(call === 1 ? BELT_BACK : BELT_ON).multiplyScalar(0.95 + 0.35 * beat + 2.5 * h.flash)
-    // The blue switches: beating while the lane out waits for one, green while
+    // The blue switches: beating while their lane waits for one, green while
     // it runs his way, blinking faster as its time goes
     const ridden = call === 2 ? 0.5 + 0.5 * Math.sin(time * 4.2) : 0
     const off = h.left > 0 && h.left < TICKS && Math.sin(time * (h.left < 1.2 ? 26 : 14)) < -0.2

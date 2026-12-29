@@ -56,9 +56,9 @@ export const rewardFor = (template: QuestTemplate, level: number, story: boolean
 }
 
 /** The tutorial's map: one up whenever its rooms move (2: the belt hall, #255;
- *  3: twice as big, and the Drone room gone),
+ *  3: twice as big, and the Drone room gone; 4: one lamp, the rest a side way),
  *  so nobody resumes an older run inside a wall (`flow.bootTarget`). */
-export const TUTORIAL_MAP = 3
+export const TUTORIAL_MAP = 4
 
 /** Which map a run of this quest plays on (a save from another one is stale). */
 export const questMap = (q: Pick<Quest, 'template' | 'sector'>): number =>

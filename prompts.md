@@ -1357,3 +1357,5 @@ pasted image.)
 - 04:40 /btw whats the estimated time left?
 - 04:40 analyse please if the conveyor belt puzzle in the tutorial level is annoying or interesting or just a chore for players, you can use https://app.poki.dev/hyperg8/games/9b504ac8-a798-4111-b0e5-a7c569fcec46/game-events/progress-events events from 3.4.0 from that, do a lot of people quit there? also do a playtest there as desktop and mobile to check if that is actually fun or not. open a structured brave report when done.
 - 04:54 reduce draw calls in the Blaze boss room, all spikes can be drawn in one draw call there.
+- 14:09 commit and push, then shorten the conveyor hall as recommended. Also let the tutorial holograms disappear after the lesson was successful, also all special weapon tutorials need to hide the holograms after the objective was achieved the first time and no blue rotor drones spawn anymore.
+- 14:11 yes I mean the lava in the holes in the Blaze Master arena.

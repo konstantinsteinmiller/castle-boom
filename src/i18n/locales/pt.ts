@@ -285,7 +285,8 @@ export default {
       'clear': 'Destrua os inimigos desta sala',
       'gel': 'Use um Gel de Reparo',
       'go': 'Passe pela porta aberta',
-      'next': 'Próxima sala'
+      'next': 'Próxima sala',
+      'belts': 'Atire na lâmpada para inverter as esteiras'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'As esteiras correm contra você? Atire na lâmpada grande e todas invertem!',
-        'riders': 'Atire num interruptor azul! A saída abre por um instante. Corra a favor da esteira!',
+        'riders': 'Atire num interruptor azul! O caminho até o baú abre por um instante. Corra a favor da esteira!',
         'bridge': 'A ponte está travada. Acabe com as duas máquinas!',
       },
       'blaze': {

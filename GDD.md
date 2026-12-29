@@ -550,19 +550,21 @@ throughout.
   attack button to do a stronger attack!"; again when a quick shot bounces off, and later in a fight, three times at
   most. Never again once he has fired one. The drones stay until he is in the next room.
 - **The belt hall, before the treasure room.** 24 m wide, 48 m long. Conveyor belts cover the floor and Flux walks on them as he likes;
-  they only carry him along. Two loops, two puzzles. **The first, the big lamp:** the lane in runs at him faster than he can walk or slide, a slow ring turns round a big
-  lamp in the middle, and a lane leads on. One shot at the lamp turns these belts round: shoot, ride in, shoot
-  again, ride on. **The second, the blue switches:** the lamp has no say here. This loop always runs the same way,
-  three blue switches ride round on it, and the lane out on its far side runs against him. A shot at any switch turns that lane
-  for 7 seconds: long enough to run round with the belt, too short against it. Or he goes round first and waits for
-  a switch to come by. The switches are solid: nobody walks through one, he slips round it. The last three seconds tick and the switches blink; nobody already on the lane is carried back. Amber arrows run against him, green ones carry him on, the loops are pale blue; the lamp glows amber
-  and beats while the lane ahead runs the wrong way, green while it is open. On touch a shot near the lamp finds it, even with a drone locked on.
-  Four Rotor Drones circle over the belts and get in his way: red (a champion), violet (bursts), blue (armoured: a charged
+  they only carry him along. **One puzzle on the way, the big lamp:** the lane in runs at him faster than he can walk or slide, a slow ring turns
+  round a big lamp in the middle. One shot at the lamp turns them round: shoot, ride in, round the corner, and out by a long lane that always runs
+  to the way out, about ten seconds. (Until 3.4.0 there were three puzzles in a row, and 30 % of the players never got out.) The objective card says "Shoot the lamp to
+  turn the belts" and a yellow arrow hangs over the lamp for as long as the way in is shut. After three seconds **Atlas** says: "Belts running against you?
+  Shoot the big lamp, they all turn round!", and after ten the lamp turns by itself.
+  **A side way for whoever likes it, the blue switches:** off the ring lies a second loop the lamp has no say over. It always runs the same way,
+  three blue switches ride round on it, and the lane behind it runs against him. A shot at any switch turns that lane
+  for 7 seconds: long enough to run round with the belt, too short against it. Behind it stands a chest with a Tuned helmet, and a fast belt
+  carries him from there to the way out; nobody gets up that one. The switches are solid: nobody walks through one, he slips round it. The last three seconds tick and the switches blink; nobody already on the lane is carried back.
+  Who stands before that lane hears "Shoot a blue switch! The way to the chest opens for a moment. Hurry round with the belt!" after three seconds, and after 24 it stays open.
+  Amber arrows run against him, green ones carry him on, the loops are pale blue; the lamp glows amber
+  and beats while the lane in runs the wrong way, green while it is open. On touch a shot near the lamp finds it, even with a drone locked on.
+  Four Rotor Drones come in over the belts once he has ridden in, not before, so they never draw his eyes off the lamp: red (a champion), violet (bursts), blue (armoured: a charged
   shot) and green (heals the others). None of them has to fall: the way out never waits for them, and they stay over the belts.
   Parcels with bolts in them ride the ring: shoot or bump into them. Nothing hurts and there is nothing to fall into.
-  After six seconds before a lane that runs against him **Atlas** says: "Belts running against you? Shoot the big
-  lamp, they all turn round!", at the second loop: "Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!"
-  After 24 seconds the lamp turns by itself, and the lane out opens for good.
   A yellow sign points to the other way: a ladder onto a deck along the wall, where a Shield Trooper, a Gear Roller and
   a Shade wait together, with an energy capsule, bolts and two health capsules behind them and a jump down to the way out. The three sleep until he is up there, and the
   door never waits for them.
@@ -593,7 +595,8 @@ throughout.
 2. **Atlas** says what changed, then the weapon: "Relay one lit. Nine to go." …
    "Scrap Burst copied."
 3. A door opens to a small lesson room. The new weapon hangs in the air as a
-   hologram, and blue practice drones line up for it.
+   hologram, and blue practice drones line up for it. The first drone the new weapon takes is the lesson learned: the hologram
+   goes, the other drones fold away and none comes again, on this run or a later one.
 4. Flux calls the drone. We see him from outside for the first time in the mission: he
    walks over, hops on, and is flown away over the walls. "Level cleared".
 5. The results screen.
@@ -1276,7 +1279,8 @@ Nobody loses XP, bolts or gear.
 - **By doing, never by reading.** Icons show the input where it is needed. They stay until the
   player has really done it a few times, and come back if somebody seems stuck.
 - **By example.** In every lesson room a hologram of Flux performs the move on a loop. It fades out when the player
-  comes within about 3 m, and ends for good once the lesson is done.
+  comes within about 3 m, and ends for good once the lesson is done, also after a pause and resume. A room whose teacher has
+  fallen shows none either.
 - **The key grows.** While a lesson asks for a button (dodge, weapon switch, charged shot), its key swells to
   one and a half times its size and back, over and over, so it is seen in the thick of a fight.
 - **Every press is answered.** Gel at full health, an empty weapon slot, too little energy: the button shakes, a sound

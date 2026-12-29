@@ -25,11 +25,11 @@ import { QUICK_HITS_PER_CHARGE } from '@/game/sim/constants'
 vi.mock('@/game/sim/enemies', () => ({
   createEnemy: (kind: string, level: number, x: number, z: number, room: number) => ({
     id: Math.random(), kind, level, x, z, y: 1.5, room, hp: 40, maxHp: 40, state: 'idle', awake: false,
-    boss: false, yaw: 0, def: { aimY: 0, hitR: 0.5 }
+    boss: false, yaw: 0, def: { aimY: 0, hitR: 0.5 }, root: { visible: true }, shadow: { visible: true }
   })
 }))
 
-const { LessonDirector, lessonDone, roomAt, roomClear, droneRow, DRONE_STRAY } = await import('@/game/sim/lessons')
+const { LessonDirector, lessonDone, roomAt, roomClear, droneRow, DRONE_STRAY, WEAPON_FOLD } = await import('@/game/sim/lessons')
 type Host = import('@/game/sim/lessons').LessonHost
 type Tick = import('@/game/sim/lessons').LessonTick
 
@@ -412,6 +412,23 @@ describe('the special-weapon lesson (sleeping drones)', () => {
     expect(d.weaponLive).toBe(false)
   })
 
+  it('is learned with the first drone the weapon takes: the others fold away, and none ever comes again', () => {
+    const { d, host, enemies } = intoQuietRoom()
+    d.weaponFired()
+    run(d, host, 2)
+    // Fired and missed: the drones stay.
+    expect(d.weaponLearned).toBeNull()
+    expect(enemies.every(e => e.state !== 'dead')).toBe(true)
+    enemies[1]!.state = 'dead'
+    run(d, host, WEAPON_FOLD + 0.2)
+    expect(d.weaponLearned).toBe('scrapBurst')
+    expect(enemies.every(e => e.state === 'dead')).toBe(true)
+    expect([enemies[0]!.root.visible, enemies[2]!.root.visible]).toEqual([false, false])
+    run(d, host, 20)
+    expect(enemies).toHaveLength(3)
+    expect(d.weaponLive).toBe(false)
+  })
+
   it('shot down with the buster is not learned: the drones come back in a beat', () => {
     const { d, host, enemies } = intoQuietRoom()
     for (const e of enemies) e.state = 'dead'
@@ -457,7 +474,6 @@ describe('the special-weapon lesson (sleeping drones)', () => {
     enemies[1]!.state = 'dead'
     enemies[2]!.state = 'dead'
     run(d, host, DRONE_STRAY + 0.2)
-    expect(stray.state).not.toBe('dead')
     expect(d.weaponLearned).toBe('scrapBurst')
   })
 

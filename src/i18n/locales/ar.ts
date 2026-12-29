@@ -285,7 +285,8 @@ export default {
       'clear': 'دمّر الأعداء في هذه الغرفة',
       'gel': 'استخدم جل الإصلاح',
       'go': 'ادخل من الباب المفتوح',
-      'next': 'الغرفة التالية'
+      'next': 'الغرفة التالية',
+      'belts': 'أطلق على المصباح لتعكس السيور'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'السيور تسير عكسك؟ أطلق على المصباح الكبير فتنعكس كلها!',
-        'riders': 'أطلق على مفتاح أزرق! يُفتح المخرج للحظات. اركض مع اتجاه الحزام!',
+        'riders': 'أطلق على مفتاح أزرق! يُفتح الطريق إلى الصندوق للحظات. اركض مع اتجاه الحزام!',
         'bridge': 'الجسر مقفل. دمّر الآلتين!',
       },
       'blaze': {

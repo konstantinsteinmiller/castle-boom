@@ -287,7 +287,8 @@ export default {
       'clear': 'Bu odadaki düşmanları yok et',
       'gel': 'Bir Tamir Jeli kullan',
       'go': 'Açık kapıdan geç',
-      'next': 'Sonraki oda'
+      'next': 'Sonraki oda',
+      'belts': 'Bantları döndürmek için lambaya ateş et'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -962,7 +963,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Bantlar sana karşı mı akıyor? Büyük lambaya ateş et, hepsi geri döner!',
-        'riders': 'Mavi bir düğmeyi vur! Çıkış kısa süre açılır. Bandın yönünde koş!',
+        'riders': 'Mavi bir düğmeyi vur! Sandığa giden yol kısa süre açılır. Bandın yönünde koş!',
         'bridge': 'Köprü kilitli. İki makineyi de yok et!',
       },
       'blaze': {

@@ -285,7 +285,8 @@ export default {
       'clear': 'Destrói os inimigos desta sala',
       'gel': 'Usa um Gel de Reparação',
       'go': 'Passa pela porta aberta',
-      'next': 'Sala seguinte'
+      'next': 'Sala seguinte',
+      'belts': 'Dispara na lâmpada para inverter os tapetes'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Os tapetes correm contra ti? Dispara na lâmpada grande e todos invertem!',
-        'riders': 'Dispara contra um interruptor azul! A saída abre por um instante. Corre a favor do tapete!',
+        'riders': 'Dispara contra um interruptor azul! O caminho para o baú abre por um instante. Corre a favor do tapete!',
         'bridge': 'A ponte está bloqueada. Acaba com as duas máquinas!',
       },
       'blaze': {

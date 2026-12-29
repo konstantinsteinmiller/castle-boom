@@ -285,7 +285,8 @@ export default {
       'clear': 'この部屋の敵を倒せ',
       'gel': 'リペアジェルを使え',
       'go': '開いたドアを通れ',
-      'next': '次の部屋へ'
+      'next': '次の部屋へ',
+      'belts': 'ランプを撃ってベルトの向きを変えろ'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'ベルトが逆向き？大きなランプを撃てば、全部向きが変わるよ！',
-        'riders': '青いスイッチを撃って！出口が少しの間だけ開くよ。ベルトの流れに乗って急いで！',
+        'riders': '青いスイッチを撃って！チェストへの道が少しの間だけ開くよ。ベルトの流れに乗って急いで！',
         'bridge': '橋はロックされている。マシンを2体とも倒せ！',
       },
       'blaze': {

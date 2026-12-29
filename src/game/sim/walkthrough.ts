@@ -104,6 +104,8 @@ export type WalkGoalKind =
   | 'plate'
   /** The gap lesson's take-off arrow (walk on over the edge from there). */
   | 'gap'
+  /** The belt hall's lamp, while its belts run against him. */
+  | 'lamp'
   /** The room is done: its door out. */
   | 'door'
   /** Past the last gate: the mission's own objective (the boss shutter). */
@@ -126,7 +128,7 @@ export interface WalkSave extends WalkthroughSave {
 }
 
 /** The objective card's line during the walkthrough (`objective.walk.<id>`). */
-export type WalkObjective = 'charge' | 'crate' | 'block' | 'gap' | 'chest' | 'slide' | 'clear' | 'gel' | 'go' | 'next'
+export type WalkObjective = 'charge' | 'crate' | 'block' | 'gap' | 'chest' | 'slide' | 'clear' | 'gel' | 'go' | 'next' | 'belts'
 
 /** What a held walkthrough door waits on: its room's step, or the gel
  *  corridor's gel (`Walkthrough.needAt`). */
@@ -447,6 +449,8 @@ export interface WalkHost {
   /** The gap lesson's take-off arrow, where the marker stands until the gap
    *  is crossed (optional: a host without it shows no marker in the room). */
   readonly gapTakeoff?: { readonly x: number; readonly z: number } | null
+  /** The belt hall's lamp while it holds the way in, else null. */
+  readonly beltLamp?: { readonly x: number; readonly z: number } | null
   /** false: no lesson is ever waived (each gate's own condition, tested over
    *  minutes). Left out: waived (`LESSON_WAIVE_BY`). */
   waive?: boolean
@@ -553,6 +557,7 @@ export class Walkthrough {
     if (!this.active) return null
     if (this.gel === 'sprung') return 'gel'
     if (this.gel === 'armed') return 'go'
+    if (this.h.beltLamp) return 'belts'
     const g = this.plan.gates[this.gate]!
     const clear = roomEmpty(this.h.enemies, g.room)
     const here = roomAt(this.h.map, this.h.player.x, this.h.player.z)
@@ -1026,6 +1031,7 @@ export class Walkthrough {
       return d ? this.aim(cellCenter(d.i), cellCenter(d.j), 'door') : null
     }
     if (this.gel === 'armed' && gel) return this.aim(gel.spot.x, gel.spot.z, 'plate')
+    if (h.beltLamp) return this.aim(h.beltLamp.x, h.beltLamp.z, 'lamp')
     const inRoom = roomAt(h.map, h.player.x, h.player.z) === g.room
     const clear = roomEmpty(h.enemies, g.room)
     // Long enough in the room: its door out, lesson or not (it opens as he faces it).

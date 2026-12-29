@@ -40,7 +40,9 @@ import { EYE_H, QUICK_HITS_PER_CHARGE } from './constants'
  * 3. THE SPECIAL WEAPON. In the first mission with a copied weapon slotted,
  *    as soon as a room is clear three drones beam in, asleep, in a row at
  *    exactly the spread of the weapon. The glyph is the weapon's key (1) and
- *    three guide lines fan out to them; one press takes all three.
+ *    three guide lines fan out to them; one press takes all three. The first
+ *    of them to fall to it is the lesson learned: whatever still hovers folds
+ *    away, and no other ever comes (owner, 2026-12-29).
  * 4. THE REPAIR GEL. Hurt, a gel carried, nothing fighting: the gel button
  *    pulses and wears its key (H) or a tapping finger, and a small glyph
  *    pours the gel into a heart that fills green. Using one pops the check.
@@ -118,6 +120,9 @@ const WEAPON_AGAIN = 1.5
 /** More taught waves in a row than this shot down with the buster: Flux walks
  *  to the room's lesson board (`sim/boardShow.ts`, #233). */
 export const WEAPON_FAILS_OK = 2
+/** The weapon has taken a drone: the others get this long to fall to it too (s),
+ *  then they fold away. */
+export const WEAPON_FOLD = 0.8
 /** A lesson drone outside the lesson's room this long (s) is beamed back in
  *  front of Flux; with no spot for it, the lesson stops waiting on it. */
 export const DRONE_STRAY = 2
@@ -244,6 +249,9 @@ export class LessonDirector {
   private drones: Enemy[] = []
   private weaponRoom = -1
   private weaponUsed = false
+  /** Drones down as the weapon was last fired, and since when one more is (-1). */
+  private weaponDown = 0
+  private weaponTook = -1
   private weaponTries = 0
   /** Since when a lesson drone has been outside the lesson's room (-1: none). */
   private strayFrom = -1
@@ -421,7 +429,9 @@ export class LessonDirector {
 
   /** A special weapon fired (mission.fireWeapon, 'ok'). */
   weaponFired(): void {
-    if (this.live === 'weapon') this.weaponUsed = true
+    if (this.live !== 'weapon') return
+    this.weaponUsed = true
+    this.weaponDown = this.drones.filter(e => e.state === 'dead').length
   }
 
   /**
@@ -572,9 +582,14 @@ export class LessonDirector {
     // ── 3. The special weapon: a quiet room, a row of sleeping drones ──
     if (this.live === 'weapon') {
       this.leashDrones()
-      const standing = this.drones.filter(e => e.state !== 'dead')
+      let standing = this.drones.filter(e => e.state !== 'dead')
+      const last = this.drones[1] ?? this.drones[0]
+      if (this.weaponUsed && this.weaponTook < 0 && this.drones.length - standing.length > this.weaponDown) this.weaponTook = h.time
+      if (this.weaponTook >= 0 && h.time - this.weaponTook >= WEAPON_FOLD) {
+        for (const e of standing) this.foldAway(e)
+        standing = []
+      }
       if (standing.length === 0) {
-        const last = this.drones[1] ?? this.drones[0]
         if (this.weaponUsed) {
           this.finish('weapon', [last?.x ?? p.x, (last?.y ?? 1) + 0.6, last?.z ?? p.z])
           this.weaponLearned = this.taught?.id ?? this.weaponSlot()?.id ?? null
@@ -667,6 +682,17 @@ export class LessonDirector {
       h.fx.riseRing(spot[0], (e.floor ?? 0) + 0.1, spot[1], PAL.glowCyan, 0.7, 16)
       h.sfx('beamIn', spot[0], spot[1])
     }
+  }
+
+  /** A practice drone goes, its lesson learned: no kill, no bolts. */
+  private foldAway(e: Enemy): void {
+    e.state = 'dead'
+    e.hp = 0
+    e.deathT = 10
+    e.shattered = true
+    e.root.visible = false
+    e.shadow.visible = false
+    this.host.fx.sparks(e.x, e.y + (e.floor ?? 0) + e.def.aimY, e.z, PAL.glowCyan, 8, 4, 0.16)
   }
 
   /** The slot a weapon sits in (1 or 2), if it is slotted. */
@@ -885,6 +911,7 @@ export class LessonDirector {
     h.sfx('beamIn', row[1]![0], row[1]![1])
     h.combat.we = Math.min(h.combat.maxWe, Math.max(h.combat.we, h.weaponCost(w.id) * 3))
     this.weaponUsed = false
+    this.weaponTook = -1
     this.strayFrom = -1
     this.weaponRoom = room.id
     this.live = 'weapon'

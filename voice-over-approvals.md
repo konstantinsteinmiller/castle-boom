@@ -95,7 +95,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.rotor.board` | not yet approved | dc7bca7768 |  |  |
 | `atlas.hint.scrapyard.belts` | not yet approved | 33e0946998 |  |  |
 | `atlas.hint.scrapyard.bridge` | not yet approved | 0456a94566 |  |  |
-| `atlas.hint.scrapyard.riders` | not yet approved | a8849ee44d |  |  |
+| `atlas.hint.scrapyard.riders` | not yet approved | ac0440fa7a |  |  |
 | `atlas.hint.tide.deep` | not yet approved | 0216358f24 |  |  |
 | `atlas.hint.tide.gun` | not yet approved | 3e3d21369f |  |  |
 | `atlas.hint.tide.piranha` | not yet approved | b8e8e5b514 |  |  |
@@ -473,7 +473,7 @@ as extra direction). Hash is the file's content hash: a re-recorded file goes ba
 | `atlas.hint.rotor.board` | not yet approved | 56cdf20838 |  |  |
 | `atlas.hint.scrapyard.belts` | not yet approved | c7b17cd08a |  |  |
 | `atlas.hint.scrapyard.bridge` | not yet approved | d8cf36464d |  |  |
-| `atlas.hint.scrapyard.riders` | not yet approved | aa4a56b614 |  |  |
+| `atlas.hint.scrapyard.riders` | not yet approved | 8ba27b997b |  |  |
 | `atlas.hint.tide.deep` | not yet approved | fd9d5c69c8 |  |  |
 | `atlas.hint.tide.gun` | not yet approved | dc245ba6e9 |  |  |
 | `atlas.hint.tide.piranha` | not yet approved | e5d553349e |  |  |

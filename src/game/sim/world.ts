@@ -298,6 +298,8 @@ export interface Enemy {
   /** An `optional` one on a platform nobody has to climb (the belt hall's deck,
    *  #255): no lock and no fight before Flux is up there or hits it. */
   aloft?: boolean
+  /** Offstage until Flux has ridden into the belt hall (`sim/stages/belts.ts`). */
+  lampCue?: boolean
   /** One of Dr. Vex's spy cams (`sim/tutorialLife.ts`). */
   spyCam?: boolean
   calledDrone?: boolean

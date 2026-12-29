@@ -653,6 +653,8 @@ export interface MissionSnapshot {
   map?: number
   /** Tutorial only; a tutorial snapshot without it predates the walkthrough. */
   walk?: WalkthroughSave
+  /** The lesson moves done in it (`HoloProgress.learned`; 'perfect': the perfect block). */
+  moves?: string[]
   /** Climb and platform stages only: the last checkpoint reached (−1 = the
    *  pad; a resume starts there), the reward ledges already emptied, the
    *  secrets opened and each stage feature's own save (`sim/climb.ts`). */

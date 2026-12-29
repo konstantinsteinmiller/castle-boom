@@ -30,8 +30,8 @@ const VERT = /* glsl */`
 #include <fog_pars_vertex>
 attribute vec4 lay;
 attribute vec2 belt;
-uniform float uRun[5];   // metres run so far: three lanes, the ring, the loop
-uniform float uWay[5];   // the way each runs now, -1 .. 1
+uniform float uRun[6];   // metres run so far: four lanes, the ring, the loop
+uniform float uWay[6];   // the way each runs now, -1 .. 1 (2: its own way, but against him)
 varying vec2 vW;
 varying vec4 vLay;
 varying vec2 vBelt;
@@ -85,7 +85,7 @@ void main() {
   // Ribs, gone where they are finer than a pixel
   float rib = abs(fract(s / 0.375) - 0.5) * 0.375;
   vec3 c = mix(RUBBER, RIB, mix(0.5, tellCover(rib - 0.07, py), clamp(1.6 - py * 14.0, 0.0, 1.0)));
-  vec3 lit = n > 3.5 ? uRide : n > 2.5 ? uRound : way > 0.0 ? uOn : uBack;
+  vec3 lit = n > 4.5 ? uRide : n > 3.5 ? uRound : way > 0.0 && way < 1.5 ? uOn : uBack;
   // As a belt turns round it stands still a blink, and its light dips
   float glow = 0.35 + 0.65 * smoothstep(0.0, 0.55, abs(way));
   lit *= glow;
@@ -109,12 +109,12 @@ void main() {
 }
 `
 
-export const RUN_RING = 3
-export const RUN_LOOP = 4
+export const RUN_RING = 4
+export const RUN_LOOP = 5
 
 export interface BeltFloor {
   mesh: Mesh<BufferGeometry, ShaderMaterial>
-  /** Metres run and way now of up to three lanes, the ring (`RUN_RING`) and the loop (`RUN_LOOP`). */
+  /** Metres run and way now of up to four lanes, the ring (`RUN_RING`) and the loop (`RUN_LOOP`). */
   run: number[]
   way: number[]
 }
@@ -170,8 +170,8 @@ export const buildBeltFloor = (h: BeltHall, y: number): BeltFloor => {
   g.setAttribute('lay', new BufferAttribute(new Float32Array(lay), 4))
   g.setAttribute('belt', new BufferAttribute(new Float32Array(belt), 2))
   g.setIndex(idx)
-  const run = [0, 0, 0, 0, 0]
-  const way = [1, 1, 1, 1, 1]
+  const run = [0, 0, 0, 0, 0, 0]
+  const way = [1, 1, 1, 1, 1, 1]
   const u: Record<string, IUniform> = {
     ...UniformsLib.fog,
     fogColor: { value: new Color() }, fogNear: { value: 1 }, fogFar: { value: 2000 }, fogDensity: { value: 0 },

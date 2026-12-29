@@ -285,7 +285,8 @@ export default {
       'clear': 'Tiêu diệt kẻ địch trong phòng này',
       'gel': 'Dùng Gel Sửa Chữa',
       'go': 'Đi qua cánh cửa đang mở',
-      'next': 'Phòng tiếp theo'
+      'next': 'Phòng tiếp theo',
+      'belts': 'Bắn vào đèn để đảo chiều băng chuyền'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Băng chuyền chạy ngược chiều bạn? Bắn vào đèn lớn, tất cả sẽ đảo chiều!',
-        'riders': 'Bắn vào công tắc xanh! Lối ra mở trong chốc lát. Chạy nhanh theo chiều băng chuyền!',
+        'riders': 'Bắn vào công tắc xanh! Đường đến rương mở trong chốc lát. Chạy nhanh theo chiều băng chuyền!',
         'bridge': 'Cây cầu đang khóa. Hãy hạ cả hai cỗ máy!',
       },
       'blaze': {

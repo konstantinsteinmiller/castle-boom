@@ -285,7 +285,8 @@ export default {
       'clear': 'Bu otaqdakı düşmənləri məhv et',
       'gel': 'Təmir Gelindən istifadə et',
       'go': 'Açıq qapıdan keç',
-      'next': 'Növbəti otaq'
+      'next': 'Növbəti otaq',
+      'belts': 'Lentləri döndərmək üçün lampaya atəş aç'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Lentlər sənə qarşı gedir? Böyük lampaya atəş aç, hamısı geri dönsün!',
-        'riders': 'Mavi açara atəş aç! Çıxış bir anlığa açılır. Lentin istiqamətində qaç!',
+        'riders': 'Mavi açara atəş aç! Sandığa yol bir anlığa açılır. Lentin istiqamətində qaç!',
         'bridge': 'Körpü bağlıdır. Hər iki maşını məhv et!',
       },
       'blaze': {

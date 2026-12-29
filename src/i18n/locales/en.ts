@@ -305,7 +305,8 @@ export default {
       'clear': 'Destroy the enemies in this room',
       'gel': 'Use a Repair Gel',
       'go': 'Go through the open door',
-      'next': 'Next room'
+      'next': 'Next room',
+      'belts': 'Shoot the lamp to turn the belts'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -1084,7 +1085,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Belts running against you? Shoot the big lamp, they all turn round!',
-        'riders': 'Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!',
+        'riders': 'Shoot a blue switch! The way to the chest opens for a moment. Hurry round with the belt!',
         'bridge': 'Bridge locked. Take down both machines!',
       },
       'blaze': {

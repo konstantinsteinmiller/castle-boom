@@ -285,7 +285,8 @@ export default {
       'clear': 'Ødelæg fjenderne i rummet',
       'gel': 'Brug en Reparationsgel',
       'go': 'Gå gennem den åbne dør',
-      'next': 'Næste rum'
+      'next': 'Næste rum',
+      'belts': 'Skyd på lampen for at vende båndene'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Kører båndene imod dig? Skyd på den store lampe, så vender de alle sammen!',
-        'riders': 'Skyd på en blå kontakt! Udgangen åbner et øjeblik. Løb rundt med båndet!',
+        'riders': 'Skyd på en blå kontakt! Vejen til kisten åbner et øjeblik. Løb rundt med båndet!',
         'bridge': 'Broen er låst. Nedlæg begge maskiner!',
       },
       'blaze': {

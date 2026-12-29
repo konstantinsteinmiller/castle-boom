@@ -1,9 +1,9 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Sphere, Vector3, type Object3D } from 'three'
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Sphere, Vector3, type Object3D } from 'three'
 import { CELL, type ForgeSpec } from '../../world/levelGen'
 import { HOUSE_IN, HOUSE_OUT, type TrailRoom } from '../../world/oreTrail'
 import { bbox, merge, openPost, paint, plate, stripUv, xform } from '../kit'
 import { bandBeam, beamAlong, block, stations, thinCourse } from '../beam'
-import { lavaCell, lavaMaterial } from '../lava'
+import { lavaCell } from '../lava'
 import { outlineMat, toonVC } from '../toon'
 
 /**
@@ -197,8 +197,9 @@ const SPOUT_Y = 3.15
 const SPOUT_OUT = 0.5
 
 /** The forge's bed and the spouts of the lava falls, in the map's metres:
- *  what is lit like the room, what glows, and the bed's molten top (`y` the floor). */
-export const forgeParts = (f: ForgeSpec, y: number): { toon: BufferGeometry[]; glow: BufferGeometry[]; lava: BufferGeometry[] } => {
+ *  what is lit like the room, what glows, and all that is molten: the bed's top
+ *  and the falls (`y` the floor, `foot` the melt in the open cells). */
+export const forgeParts = (f: ForgeSpec, y: number, foot: number): { toon: BufferGeometry[]; glow: BufferGeometry[]; lava: BufferGeometry[] } => {
   const toon: BufferGeometry[] = []
   const glow: BufferGeometry[] = []
   const yaw = Math.atan2(f.nx, f.nz)
@@ -224,27 +225,18 @@ export const forgeParts = (f: ForgeSpec, y: number): { toon: BufferGeometry[]; g
     put(glow, xform(paint(stripUv(new BoxGeometry(1.5, 0.36, 0.1)), '#ffb13c'), [0, 0.12, 0.1]))
   }
   const l = r * 2 - 0.6
-  return { toon, glow, lava: [lavaCell(f.x - l / 2, f.z - l / 2, l, y + BED_TOP)] }
+  return { toon, glow, lava: [lavaCell(f.x - l / 2, f.z - l / 2, l, y + BED_TOP), lavaFalls(f, y, foot)] }
 }
 
-let fallMat: MeshBasicMaterial | null = null
-
-/** The lava running down the walls, all falls one mesh: from the lip, out in a
- *  curve and down into the open cell (`y` the floor, `foot` the melt in it). */
-export const buildLavaFalls = (f: ForgeSpec, y: number, foot: number): Mesh => {
-  if (!fallMat) {
-    const map = lavaMaterial().map!.clone()
-    map.needsUpdate = true
-    fallMat = new MeshBasicMaterial({ map, vertexColors: true, toneMapped: false, side: DoubleSide })
-  }
+/** The lava running down the walls, all falls one part: from the lip, out in a
+ *  curve and down into the open cell. Drawn with the pools (`lavaMaterial`). */
+const lavaFalls = (f: ForgeSpec, y: number, foot: number): BufferGeometry => {
   const [cols, rows] = [6, 9]
   const top = y + SPOUT_Y - 0.05
   const pos: number[] = []
   const uv: number[] = []
-  const col: number[] = []
+  const fall: number[] = []
   const idx: number[] = []
-  const edge = new Color('#a8280c')
-  const c = new Color()
   f.falls.forEach((q, n) => {
     const at = pos.length / 3
     const [tx, tz] = [-q.nz, q.nx]
@@ -259,7 +251,7 @@ export const buildLavaFalls = (f: ForgeSpec, y: number, foot: number): Mesh => {
         const belly = 0.16 * (1 - u * u) * (0.4 + 0.6 * v)
         pos.push(q.x + tx * u * w + q.nx * (out + belly), top - drop, q.z + tz * u * w + q.nz * (out + belly))
         uv.push(u * 0.12 + n * 0.37, -drop * 0.09)
-        c.set('#ffffff').lerp(edge, Math.abs(u) ** 3 * 0.85).toArray(col, col.length)
+        fall.push(1, Math.abs(u) ** 3 * 0.85)
       }
     }
     const row = cols + 1
@@ -271,14 +263,8 @@ export const buildLavaFalls = (f: ForgeSpec, y: number, foot: number): Mesh => {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
-  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3))
+  g.setAttribute('fall', new BufferAttribute(new Float32Array(fall), 2))
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length), 3))
   g.setIndex(idx)
-  const m = new Mesh(g, fallMat)
-  m.name = 'lava falls'
-  return m
-}
-
-/** The falls run (`time` in s). */
-export const tickLavaFalls = (time: number): void => {
-  fallMat?.map?.offset.set(0, (time * 0.2) % 1)
+  return g
 }

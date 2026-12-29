@@ -333,7 +333,7 @@
   },
   "de/atlas_hint_scrapyard_riders": {
     "engine": "elevenlabs",
-    "at": "2026-12-28"
+    "at": "2026-12-29"
   },
   "de/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
@@ -1649,7 +1649,7 @@
   },
   "en/atlas_hint_scrapyard_riders": {
     "engine": "elevenlabs",
-    "at": "2026-12-28"
+    "at": "2026-12-29"
   },
   "en/atlas_hint_tide_deep": {
     "engine": "elevenlabs",
@@ -3133,7 +3133,7 @@
   },
   "es/atlas_hint_scrapyard_riders": {
     "engine": "chatterbox",
-    "at": "2026-12-28"
+    "at": "2026-12-29"
   },
   "es/atlas_hint_tide_deep": {
     "engine": "chatterbox",
@@ -4449,7 +4449,7 @@
   },
   "fr/atlas_hint_scrapyard_riders": {
     "engine": "chatterbox",
-    "at": "2026-12-28"
+    "at": "2026-12-29"
   },
   "fr/atlas_hint_tide_deep": {
     "engine": "chatterbox",
@@ -5765,7 +5765,7 @@
   },
   "zh/atlas_hint_scrapyard_riders": {
     "engine": "chatterbox",
-    "at": "2026-12-28"
+    "at": "2026-12-29"
   },
   "zh/atlas_hint_tide_deep": {
     "engine": "chatterbox",

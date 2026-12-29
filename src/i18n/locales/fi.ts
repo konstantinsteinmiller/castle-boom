@@ -285,7 +285,8 @@ export default {
       'clear': 'Tuhoa tämän huoneen viholliset',
       'gel': 'Käytä korjausgeeliä',
       'go': 'Kulje avoimesta ovesta',
-      'next': 'Seuraava huone'
+      'next': 'Seuraava huone',
+      'belts': 'Käännä hihnat ampumalla lamppua'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Kulkevatko hihnat sinua vastaan? Ammu isoa lamppua, niin ne kaikki kääntyvät!',
-        'riders': 'Ammu sinistä kytkintä! Uloskäynti aukeaa hetkeksi. Juokse hihnan suuntaan!',
+        'riders': 'Ammu sinistä kytkintä! Tie arkulle aukeaa hetkeksi. Juokse hihnan suuntaan!',
         'bridge': 'Silta on lukossa. Tuhoa molemmat koneet!',
       },
       'blaze': {

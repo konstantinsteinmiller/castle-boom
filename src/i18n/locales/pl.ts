@@ -285,7 +285,8 @@ export default {
       'clear': 'Zniszcz wrogów w tej sali',
       'gel': 'Użyj żelu naprawczego',
       'go': 'Przejdź przez otwarte drzwi',
-      'next': 'Następne pomieszczenie'
+      'next': 'Następne pomieszczenie',
+      'belts': 'Strzel w lampę, aby odwrócić taśmy'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Taśmy jadą pod prąd? Strzel w wielką lampę, a wszystkie zawrócą!',
-        'riders': 'Strzel w niebieski przełącznik! Wyjście otworzy się na chwilę. Biegnij z taśmą!',
+        'riders': 'Strzel w niebieski przełącznik! Droga do skrzyni otworzy się na chwilę. Biegnij z taśmą!',
         'bridge': 'Most jest zablokowany. Zniszcz obie maszyny!',
       },
       'blaze': {

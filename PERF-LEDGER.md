@@ -1662,4 +1662,6 @@ A second weak run gave no result. Not measured on a real phone.
   leaves 19 behind him: step 164 ms, 5 fps in the room after it, alone 35. Now one search each 0.7 s. All rooms measured again on a quiet PC (Intel UHD with
   ballast, 6x CPU, 2.75x): median 28 -> 31 fps, rooms under 15 fps 13 -> 4 of 214. One run each, so single rooms may be a few fps off.
 - Left alone by the owner's wish: Flux's arm and Atlas.
+- **Kept:** all lava of a room is one draw, the falls down the walls with it (they were a mesh and a material of their own): a vertex attribute tells
+  the shared lava material which corners run down. The Blaze Master's arena: 2 lava draws -> 1.
 - Not measured: a real phone.

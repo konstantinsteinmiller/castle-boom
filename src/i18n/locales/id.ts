@@ -285,7 +285,8 @@ export default {
       'clear': 'Hancurkan musuh di ruangan ini',
       'gel': 'Gunakan Gel Perbaikan',
       'go': 'Masuk lewat pintu yang terbuka',
-      'next': 'Ruangan berikutnya'
+      'next': 'Ruangan berikutnya',
+      'belts': 'Tembak lampu untuk membalik ban berjalan'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Sabuknya melawan arahmu? Tembak lampu besar itu, semuanya berbalik!',
-        'riders': 'Tembak sakelar biru! Jalan keluar terbuka sebentar. Cepat lari searah ban berjalan!',
+        'riders': 'Tembak sakelar biru! Jalan ke peti terbuka sebentar. Cepat lari searah ban berjalan!',
         'bridge': 'Jembatan terkunci. Hancurkan kedua mesin!',
       },
       'blaze': {

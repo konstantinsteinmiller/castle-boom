@@ -285,7 +285,8 @@ export default {
       'clear': '이 방의 적 파괴',
       'gel': '수리 젤 사용',
       'go': '열린 문으로 지나가기',
-      'next': '다음 방'
+      'next': '다음 방',
+      'belts': '램프를 쏴서 벨트 방향을 바꿔라'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': '벨트가 반대로 움직여? 큰 램프를 쏘면 전부 방향이 바뀌어!',
-        'riders': '파란 스위치를 쏴! 출구가 잠깐 열려. 벨트 방향으로 돌아서 서둘러!',
+        'riders': '파란 스위치를 쏴! 상자로 가는 길이 잠깐 열려. 벨트 방향으로 돌아서 서둘러!',
         'bridge': '다리가 잠겨 있어. 기계 두 대를 모두 쓰러뜨려!',
       },
       'blaze': {

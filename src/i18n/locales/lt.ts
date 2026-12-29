@@ -285,7 +285,8 @@ export default {
       'clear': 'Sunaikink priešus šiame kambaryje',
       'gel': 'Panaudok remonto gelį',
       'go': 'Eik pro atviras duris',
-      'next': 'Kitas kambarys'
+      'next': 'Kitas kambarys',
+      'belts': 'Šauk į lempą, kad apsuktum juostas'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Juostos juda prieš tave? Šauk į didžiąją lempą, ir visos apsisuks!',
-        'riders': 'Šauk į mėlyną jungiklį! Išėjimas trumpam atsidaro. Bėk juostos kryptimi!',
+        'riders': 'Šauk į mėlyną jungiklį! Kelias prie skrynios trumpam atsidaro. Bėk juostos kryptimi!',
         'bridge': 'Tiltas užrakintas. Sunaikink abi mašinas!',
       },
       'blaze': {

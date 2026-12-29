@@ -1507,6 +1507,22 @@ describe('never lost in the walkthrough', () => {
     expect(r.walk.objective()).toBe('next')
   })
 
+  // Owner, 2026-12-29: in the belt hall many players never found out what to do.
+  it('in the belt hall names the lamp and points at it, as long as its belts run against him', () => {
+    const r = makeWalk()
+    r.walk.start()
+    passTo(r, 1)
+    enter(r, r.gate(1).room)
+    const before = r.walk.objective()
+    const host = r.host as unknown as { beltLamp: { x: number; z: number } | null }
+    host.beltLamp = { x: 129, z: 42 }
+    expect(r.walk.objective()).toBe('belts')
+    expect(r.walk.goal()).toMatchObject({ x: 129, z: 42, kind: 'lamp' })
+    host.beltLamp = null
+    expect(r.walk.objective()).toBe(before)
+    expect(r.walk.goal()!.kind).not.toBe('lamp')
+  })
+
   it('beams a room\'s straggler back into view after a quiet wait in that room', () => {
     const r = makeWalk()
     const recalled: Enemy[] = []

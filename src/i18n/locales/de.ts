@@ -285,7 +285,8 @@ export default {
       'clear': 'Zerstöre die Gegner in diesem Raum',
       'gel': 'Benutze ein Reparaturgel',
       'go': 'Geh durch die offene Tür',
-      'next': 'Nächster Raum'
+      'next': 'Nächster Raum',
+      'belts': 'Schieß auf die Lampe, dann drehen die Bänder um'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Die Bänder laufen gegen dich? Schieß auf die große Lampe, dann drehen alle um!',
-        'riders': 'Schieß auf einen blauen Schalter! Der Ausgang geht kurz auf. Lauf schnell mit dem Band herum!',
+        'riders': 'Schieß auf einen blauen Schalter! Der Weg zur Kiste geht kurz auf. Lauf schnell mit dem Band herum!',
         'bridge': 'Die Brücke ist gesperrt. Schalte beide Maschinen aus!',
       },
       'blaze': {

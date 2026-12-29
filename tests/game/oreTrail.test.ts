@@ -13,6 +13,7 @@ import { forgeParts, trailFrame } from '@/game/models/stageProps/oreTrail'
 import { OreTrailFeature, WAGON_GAP, WAGON_V } from '@/game/sim/stages/oreTrail'
 import { THEMES } from '@/game/world/themes'
 import type { ClimbBody, ClimbHost } from '@/game/sim/climb'
+import { merge } from '@/game/models/kit'
 import { coplanarPairs } from './coplanar'
 
 const MAPS = [1, 2, 3, 4, 5, 6, 7, 8].map(generateMeltdown)
@@ -205,7 +206,9 @@ describe('what it costs', () => {
         expect(coplanarPairs(parts), `room ${r.room}`).toEqual([])
         expect(parts.reduce((s, g) => s + n(g), 0)).toBeLessThan(1000)
       }
-      const p = forgeParts(m.terrain!.forge!, 0)
+      const p = forgeParts(m.terrain!.forge!, 0, -7.7)
+      // All that is molten in one draw: the bed's top and the falls merge
+      expect(merge(p.lava).attributes.fall!.count).toBeGreaterThan(200)
       expect(coplanarPairs([...p.toon, ...p.glow])).toEqual([])
     }
   })
@@ -216,7 +219,8 @@ describe('what it costs', () => {
     r.go(12)
     expect(r.scene.children.filter(o => o.visible).length).toBeLessThanOrEqual(6)
     expect((r.scene.children[0] as Mesh).geometry.index!.count / 3).toBeLessThan(900)
-    expect(r.cap.children).toHaveLength(1)
+    // The falls are part of the room's lava, no draw of their own
+    expect(r.cap.children).toHaveLength(0)
     r.f.dispose()
     expect(r.scene.children).toHaveLength(0)
   })

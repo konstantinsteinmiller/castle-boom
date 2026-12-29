@@ -285,7 +285,8 @@ export default {
       'clear': 'Pusztítsd el az ellenségeket ebben a teremben',
       'gel': 'Használj egy Javítózselét',
       'go': 'Menj át a nyitott ajtón',
-      'next': 'Következő terem'
+      'next': 'Következő terem',
+      'belts': 'Lődd meg a lámpát, és megfordulnak a szalagok'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Szembe futnak veled a szalagok? Lődd meg a nagy lámpát, és mind megfordul!',
-        'riders': 'Lőj egy kék kapcsolóra! A kijárat egy pillanatra kinyílik. Fuss a szalaggal körbe!',
+        'riders': 'Lőj egy kék kapcsolóra! A ládához vezető út egy pillanatra kinyílik. Fuss a szalaggal körbe!',
         'bridge': 'A híd zárva van. Intézd el mindkét gépet!',
       },
       'blaze': {

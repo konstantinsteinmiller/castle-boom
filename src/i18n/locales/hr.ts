@@ -285,7 +285,8 @@ export default {
       'clear': 'Uništi neprijatelje u ovoj sobi',
       'gel': 'Upotrijebi gel za popravak',
       'go': 'Prođi kroz otvorena vrata',
-      'next': 'Sljedeća soba'
+      'next': 'Sljedeća soba',
+      'belts': 'Pucaj u lampu da okreneš trake'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Trake idu protiv tebe? Pucaj u veliku lampu i sve će se okrenuti!',
-        'riders': 'Pucaj u plavi prekidač! Izlaz se nakratko otvara. Trči u smjeru trake!',
+        'riders': 'Pucaj u plavi prekidač! Put do sanduka nakratko se otvara. Trči u smjeru trake!',
         'bridge': 'Most je zaključan. Uništi oba stroja!',
       },
       'blaze': {

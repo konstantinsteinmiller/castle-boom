@@ -285,7 +285,8 @@ export default {
       'clear': 'Iznīcini ienaidniekus šajā telpā',
       'gel': 'Izmanto remonta gelu',
       'go': 'Ej cauri atvērtajām durvīm',
-      'next': 'Nākamā telpa'
+      'next': 'Nākamā telpa',
+      'belts': 'Šauj uz lampu, lai apgrieztu lentes'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Lentes skrien tev pretī? Šauj uz lielo lampu, un visas apgriezīsies!',
-        'riders': 'Šauj uz zilu slēdzi! Izeja uz brīdi atveras. Skrien lentes virzienā!',
+        'riders': 'Šauj uz zilu slēdzi! Ceļš uz lādi uz brīdi atveras. Skrien lentes virzienā!',
         'bridge': 'Tilts ir aizslēgts. Iznīcini abas mašīnas!',
       },
       'blaze': {

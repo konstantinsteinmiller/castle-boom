@@ -285,7 +285,8 @@ export default {
       'clear': 'Vernietig de vijanden in deze kamer',
       'gel': 'Gebruik een reparatiegel',
       'go': 'Ga door de open deur',
-      'next': 'Volgende kamer'
+      'next': 'Volgende kamer',
+      'belts': 'Schiet op de lamp om de banden om te keren'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Lopen de banden tegen je in? Schiet op de grote lamp, dan draaien ze allemaal om!',
-        'riders': 'Schiet op een blauwe schakelaar! De uitgang gaat even open. Ren snel met de band mee!',
+        'riders': 'Schiet op een blauwe schakelaar! De weg naar de kist gaat even open. Ren snel met de band mee!',
         'bridge': 'De brug zit op slot. Schakel beide machines uit!',
       },
       'blaze': {

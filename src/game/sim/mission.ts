@@ -4885,6 +4885,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       t: this.time,
       done: false,
       walk: this.walk?.save(),
+      moves: [...this.learnedHere, ...(this.holoDone.perfect ? ['perfect'] : [])],
       map: questMap(this.quest!) || undefined,
       climb: this.climb?.save(),
       borrowed: this.borrowed.save(),
@@ -4955,6 +4956,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.time = s.t
     // Which walkthrough doors are earned; `start()` locks the rest after this.
     this.walk?.restore(s.walk)
+    // The moves done before the save: their holograms stay folded away.
+    for (const id of s.moves ?? []) {
+      if (id === 'perfect') this.holoDone.perfect = true
+      else this.learnedHere.add(id as HoloId)
+    }
     // The retry point carries over a reload, and a retry keeps its own.
     this.cpSnap = retryPointOf(s)
     // Vex's stage and health (the Core Descent), after the climb placed Flux.
@@ -6001,6 +6007,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.armHolo.place(this.scene, p.x + fx * 1.7, p.y + EYE_H - 0.1, p.z + fz * 1.7, p.yaw)
     sfx('loot')
     this.releaseDoor(ex.door)
+    // Learned on an earlier run: no lesson, so neither hologram nor drones.
+    if (profile.tips[`train:weapon:${w.id}`]) { this.lightExit(); return }
     // The weapon's hologram in the lesson room, playing away from the door.
     const r = this.map.rooms[ex.room]!
     const d = this.doors[ex.door]!
@@ -6010,7 +6018,6 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const ux = (cx - d.x) / l
     const uz = (cz - d.z) / l
     this.addHolo('weapon', ex.room, cx - uz * 2.4 + ux * 0.5, cz + ux * 2.4 + uz * 0.5, Math.atan2(-uz, ux), w.color, w.id)
-    if (profile.tips[`train:weapon:${w.id}`]) this.lightExit()
   }
 
   /** Why B does not beam out now (`sim/beamGate.ts`), or null when it does. */
@@ -6064,6 +6071,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (this.exitLit || !this.exitPad) return
     const owed = this.weaponOwed
     this.exitLit = true
+    // Learned, or given up on: its hologram goes either way.
+    this.learnedHere.add('weapon')
     // The weapon lesson passed (Event-Analysis 2.8.3): its seconds from the boss's fall.
     if (owed) playtest.weaponLessonDone(this.time - (this.bossFellAt >= 0 ? this.bossFellAt : this.weaponRoomAt >= 0 ? this.weaponRoomAt : this.time))
     // The weapon learned: now the objective is done (it waited, #110).
@@ -6248,7 +6257,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
    */
   private stepChargeHint(playing: boolean, dt: number): void {
     if (!this.setup.tutorial || !this.map.walkSteps || this.charged || !playing || this.chargeHints >= CHARGE_HINTS) return
-    if (this.training.done.has('charge')) return
+    // (Before the belt hall's lamp the word is the lamp's, `hint.scrapyard.belts`)
+    if (this.training.done.has('charge') || this.beltLamp) return
     const here = roomAt(this.map, this.player.x, this.player.z)
     const drones = this.lessons.droneAt
     const among = !!drones && roomAt(this.map, drones.x, drones.z) === here
@@ -6473,6 +6483,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const done = this.holoDone
     done.crateBroken = this.lessons.crateBroken
     done.chestOpen = !!this.walk?.chestOpened
+    // (Its Trooper down: nothing left there to try the perfect block on)
+    const br = this.map.blockRoom
+    if (br && !done.perfect && here === br.room && !this.enemies.some(e => e.room === br.room && e.state !== 'dead')) done.perfect = true
     for (const h of this.holos) {
       const near = h.room >= 0 ? here === h.room : this.gelHoloOn && Math.hypot(p.x - h.x, p.z - h.z) < GEL_HOLO_NEAR
       // (None stands in the round hall's duel: the crate lesson comes after it)
@@ -6500,7 +6513,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     const crate = this.walk?.current?.steps.includes('crate') ? this.lessons.crateAt : null
     if (crate) this.arrow(n++).update(dt, true, crate.x, Math.max(0, floorAt(this.nav, crate.x, crate.z)) + 1.5, crate.z)
+    const lamp = this.beltLamp
+    if (lamp) this.arrow(n++).update(dt, true, lamp.x, lamp.y + 1.1, lamp.z)
     for (let k = n; k < this.targetArrows.length; k++) this.targetArrows[k]!.update(dt, false, 0, 0, 0)
+  }
+
+  /** The belt hall's lamp while its belts run against Flux (`WalkHost.beltLamp`). */
+  get beltLamp(): { x: number; y: number; z: number } | null {
+    return this.map.terrain?.belts ? this.climb?.call() ?? null : null
   }
 
   private arrow(k: number): TargetArrow {

@@ -589,8 +589,8 @@ const ATLAS_HINT_SCRAPYARD: VoiceLine[] = [
     direction: ["A coach's tip, a little cheeky.", 'Ein Trainer-Tipp, ein bisschen frech.']
   }),
   ship('atlas.hint.scrapyard.riders', 'atlas', 'act1', 3.5, {
-    when: ['Wake-Up Call: the belt hall\'s second loop, before the way out that runs against Flux', 'Weckruf: die zweite Schleife der Förderbandhalle, vor dem Ausgang, der gegen Flux läuft'],
-    draft: ['Shoot a blue switch! The way out opens for a moment. Hurry round with the belt!', 'Schieß auf einen blauen Schalter! Der Ausgang geht kurz auf. Lauf schnell mit dem Band herum!'],
+    when: ['Wake-Up Call: the belt hall\'s second loop, before the lane to its chest', 'Weckruf: die zweite Schleife der Förderbandhalle, vor dem Band zu ihrer Kiste'],
+    draft: ['Shoot a blue switch! The way to the chest opens for a moment. Hurry round with the belt!', 'Schieß auf einen blauen Schalter! Der Weg zur Kiste geht kurz auf. Lauf schnell mit dem Band herum!'],
     direction: ["A coach's tip, the last words a push.", 'Ein Trainer-Tipp, am Ende ein Anschub.']
   })
 ]

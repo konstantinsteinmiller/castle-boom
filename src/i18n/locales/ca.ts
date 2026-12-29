@@ -285,7 +285,8 @@ export default {
       'clear': 'Destrueix els enemics d’aquesta sala',
       'gel': 'Fes servir un gel reparador',
       'go': 'Passa per la porta oberta',
-      'next': 'Sala següent'
+      'next': 'Sala següent',
+      'belts': 'Dispara al llum per girar les cintes'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Les cintes van en contra teu? Dispara al llum gros i totes giren!',
-        'riders': 'Dispara a un interruptor blau! La sortida s\'obre un moment. Corre a favor de la cinta!',
+        'riders': 'Dispara a un interruptor blau! El camí al cofre s\'obre un moment. Corre a favor de la cinta!',
         'bridge': 'El pont està bloquejat. Acaba amb les dues màquines!',
       },
       'blaze': {

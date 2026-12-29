@@ -285,7 +285,8 @@ export default {
       'clear': 'Bu xonadagi dushmanlarni yo‘q qiling',
       'gel': 'Taʼmir gelidan foydalaning',
       'go': 'Ochiq eshikdan oʻting',
-      'next': 'Keyingi xona'
+      'next': 'Keyingi xona',
+      'belts': 'Lentalarni burish uchun chiroqqa oting'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Lentalar senga qarshi yuryaptimi? Katta chiroqqa ot, hammasi orqaga buriladi!',
-        'riders': 'Ko‘k tugmani ot! Chiqish bir lahzaga ochiladi. Lenta yo‘nalishida yugur!',
+        'riders': 'Ko‘k tugmani ot! Sandiqqa yo‘l bir lahzaga ochiladi. Lenta yo‘nalishida yugur!',
         'bridge': "Ko'prik qulflangan. Ikkala mashinani ham yo'q qil!",
       },
       'blaze': {

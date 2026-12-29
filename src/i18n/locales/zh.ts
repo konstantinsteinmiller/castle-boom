@@ -285,7 +285,8 @@ export default {
       'clear': '摧毁这个房间里的敌人',
       'gel': '使用修理凝胶',
       'go': '穿过打开的门',
-      'next': '下一个房间'
+      'next': '下一个房间',
+      'belts': '射击大灯，让传送带掉头'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': '传送带逆着你走？射那盏大灯，它们就会全部掉头！',
-        'riders': '射击蓝色开关！出口会打开一小会儿。顺着传送带快跑过去！',
+        'riders': '射击蓝色开关！通往补给箱的路会打开一小会儿。顺着传送带快跑过去！',
         'bridge': '桥被锁住了。打倒那两台机器！',
       },
       'blaze': {

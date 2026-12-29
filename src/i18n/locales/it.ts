@@ -285,7 +285,8 @@ export default {
       'clear': 'Distruggi i nemici in questa stanza',
       'gel': 'Usa un Gel Riparatore',
       'go': 'Passa dalla porta aperta',
-      'next': 'Stanza successiva'
+      'next': 'Stanza successiva',
+      'belts': 'Spara alla lampada per invertire i nastri'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -960,7 +961,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': "I nastri ti vengono contro? Spara alla grande lampada e girano tutti dall'altra parte!",
-        'riders': 'Spara a un interruttore blu! L\'uscita si apre per un attimo. Corri nel verso del nastro!',
+        'riders': 'Spara a un interruttore blu! La via per la cassa si apre per un attimo. Corri nel verso del nastro!',
         'bridge': 'Il ponte è bloccato. Abbatti entrambe le macchine!',
       },
       'blaze': {

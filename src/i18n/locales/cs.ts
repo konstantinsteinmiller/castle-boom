@@ -285,7 +285,8 @@ export default {
       'clear': 'Znič nepřátele v této místnosti',
       'gel': 'Použij opravný gel',
       'go': 'Projdi otevřenými dveřmi',
-      'next': 'Další místnost'
+      'next': 'Další místnost',
+      'belts': 'Střel do lampy a otoč pásy'
     },
     // The tutorial's cliff hall (`DrawbridgeFeature.objective`): its Hardhat and its Guardroid.
     'hall': {
@@ -997,7 +998,7 @@ export default {
       'scrapyard': {
         // The Wake-Up Call's belt hall (#255) and cliff hall (#215)
         'belts': 'Pásy jedou proti tobě? Střel do velké lampy a všechny se otočí!',
-        'riders': 'Střel do modrého spínače! Východ se na chvíli otevře. Běž po směru pásu!',
+        'riders': 'Střel do modrého spínače! Cesta k bedně se na chvíli otevře. Běž po směru pásu!',
         'bridge': 'Most je zamčený. Znič oba stroje!',
       },
       'blaze': {
