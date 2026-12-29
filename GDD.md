@@ -154,6 +154,15 @@ empty: no city, no traffic, no wounded drone. No conveyors along the tutorial's 
 brings beams in), no Shade leaping over the pad, no lesson holograms. The device keeps this for a week, then it is measured again; one that then
 holds 45 fps was only busy, and gets it all back.
 
+**Machines more than a room away.** On every device but a strong one they neither move nor think: from there they could not notice Flux.
+A corridor belongs to the room before its door. In view they stand and breathe; one that was chasing him gives up after 4 s and wakes
+as usual when he is back within a room of it. Never stopped: bosses and mini-bosses, an attack under way, the machine he is locked on
+to, one he hit in the last 6 s, and one in view closer than 14 m.
+
+**Machines a room away or in his room, on weak devices.** One asleep out of sight, 8 m and more past the reach of its eyes, thinks three times a second;
+one in view from 14 m on that only walks or waits, ten times. It is still drawn moving evenly. A machine that attacks, was just hit,
+is locked on, or any boss, always thinks at every step.
+
 **The picture is never drawn
 soft**: every pixel stays one pixel of the display.
 

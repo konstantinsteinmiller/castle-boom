@@ -74,7 +74,7 @@ import { feedDamage } from '../state/damageFeed'
 import type { CombatPlayer, Enemy, PickupKind, Shot } from './world'
 import type { EnemyKind } from '../models/enemies'
 import { CombatSystem, blockCut, type CombatHost } from './combat'
-import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, shadeLeaping, steady } from './enemies'
+import { updateEnemy, syncEnemyVisual, parryWindow, wake, wakeGolem, createEnemy, keepsHome, settle, shove, keepClear, spotWarning, drowse, keepBigOffPlayer, markerOwnerGone, hopperLeapTime, pounce, slowAi, aiStep, AI_SLOW_STEP, NAP_STEP, FAR_HOT, STOP_ROOMS, mayStop, stopStep, napping, farSeen, farStep, farAlpha, farEnd, shadeLeaping, steady } from './enemies'
 import { FIRE_ON_ICE } from './iceGolem'
 import { spawnEncounters, spawnTutorial, roomLeash, FIRST_BULWARK_HP, TUTORIAL_HP_MUL, type EncounterTable } from './spawn'
 import { makeVoltlings, wavesDue } from './voltlings'
@@ -643,6 +643,8 @@ const SCREENS_ALWAYS = perfFlag('screens-legacy')
 /** Baseline arm (`?perf=ai-legacy`): every machine thinks every step, on a
  *  weak device too (2.6.3). */
 const AI_LEGACY = perfFlag('ai-legacy')
+const AI_FAR_LEGACY = perfFlag('ai-far-legacy')
+const AI_ROOMS_LEGACY = perfFlag('ai-rooms-legacy')
 /** No room is backfilled in the first seconds of play (s)… */
 const BACKFILL_HOLD = 8
 /** …and then one every so often (s), unless Flux is at its door. */
@@ -985,6 +987,16 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
   /** Machines nobody sees think at 12 Hz (`enemies.aiStep`): weak devices
    *  since 2.6.4, medium ones too since 2026-12-21. */
   private readonly aiSlow = deviceTier() !== 'strong' && !AI_LEGACY
+  /** …and on weak ones the sleeping far ones at 3 Hz, those seen from afar at
+   *  10 Hz (`enemies.napping`, `farSeen`). */
+  private readonly aiFar = deviceTier() === 'weak' && !AI_LEGACY && !AI_FAR_LEGACY
+  /** Machines more than a room away stand still (`enemies.mayStop`): every tier but the strong one. */
+  private readonly aiStop = deviceTier() !== 'strong' && !AI_LEGACY && !AI_ROOMS_LEGACY
+  /** `roomHops` from the room Flux is in, corridors counted to theirs. */
+  private stopHops: number[] = []
+  private stopRoom = -2
+  /** The running step's length, for the pictures in between (`farAlpha`). */
+  private aiDt = 0
   /** A charged shot let go while Flux could not fire (`CHARGE_KEEP`). */
   private keptRelease: { level: 1 | 2 | 3; perfect: boolean; t: number } | null = null
   private lookSens: number
@@ -1784,6 +1796,17 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const j = Math.floor(z / CELL)
     if (i < 0 || j < 0 || i >= this.map.w || j >= this.map.h) return -1
     return this.map.room[j * this.map.w + i] ?? -1
+  }
+
+  /** The room a spot counts to: a corridor's is the room before its door. */
+  private ownerAt(x: number, z: number): number {
+    return this.level.owner[Math.floor(z / CELL) * this.map.w + Math.floor(x / CELL)] ?? -1
+  }
+
+  /** More than a room away from where `hops` start. */
+  private roomsOff(e: Enemy, hops: readonly number[]): boolean {
+    const o = this.ownerAt(e.x, e.z)
+    return (hops[o >= 0 ? o : e.room] ?? 0) >= STOP_ROOMS
   }
 
   /** Door hops from `from` to every room (Infinity where there is no way). */
@@ -5020,7 +5043,18 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // The Store room's drones keep to their room: Flux gone on, they settle
     // (a bot run: they hung in its doorway, the violet one firing into the
     // Stomper yard's slide lesson). He comes back, they see him again.
-    const slowOn = this.aiSlow
+    const farOn = this.aiFar || (bareTier() && !AI_LEGACY && !AI_FAR_LEGACY)
+    const slowOn = this.aiSlow || farOn
+    this.aiDt = dt
+    let hops: number[] | null = null
+    if (this.aiStop || (bareTier() && !AI_LEGACY && !AI_ROOMS_LEGACY)) {
+      const at = this.ownerAt(p.x, p.z)
+      if (at !== this.stopRoom) {
+        this.stopRoom = at
+        this.stopHops = at < 0 ? [] : this.roomHops(at)
+      }
+      if (at >= 0) hops = this.stopHops
+    }
     const fluxRoom = roomAt(this.map, p.x, p.z)
     for (const e of this.enemies) {
       if (keepsHome(e) && e.awake && fluxRoom !== e.room && e.state === 'engage') {
@@ -5032,7 +5066,23 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       }
       // A weak or medium device: a machine nobody sees, outside Flux's room,
       // thinks at 12 Hz on the time it saved up (`enemies.aiStep`).
-      const edt = slowOn ? aiStep(e, dt, slowAi(e, fluxRoom, roomAt(this.map, e.x, e.z))) : dt
+      // A weak one: at 3 Hz asleep far off, at 10 Hz seen from afar.
+      let edt = dt
+      if (e.flash > 0) e.hotT = FAR_HOT
+      else if (e.hotT) e.hotT = Math.max(0, e.hotT - dt)
+      if (hops && this.roomsOff(e, hops) && mayStop(e, Math.hypot(e.x - p.x, e.z - p.z), e === this.combat.target)) {
+        // A medium or weak one: more than a room away nothing moves or thinks.
+        stopStep(e, dt)
+        edt = 0
+      } else if (slowOn) {
+        const away = farOn ? Math.hypot(e.x - p.x, e.z - p.z) : 0
+        if (farOn && farSeen(e, away, e === this.combat.target)) edt = farStep(e, dt)
+        else {
+          if (e.paceT) farEnd(e, dt)
+          const slow = slowAi(e, fluxRoom, roomAt(this.map, e.x, e.z))
+          edt = aiStep(e, dt, slow, slow && farOn && napping(e, away) ? NAP_STEP : AI_SLOW_STEP)
+        }
+      }
       if (edt > 0) {
         if (e.boss) updateBoss(this, e, edt, this.bossRoom)
         else if (e.challenge) { updateMiniBoss(this, e, edt); if (!e.leap) settle(this, e) }
@@ -5044,7 +5094,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           if (e.awake && (e.gate || e.kind === 'echo')) flushOut(this, e, edt)
         }
         // The climb: a machine keeps to its platform, a drone to Flux's height.
-        if (this.climb && !e.boss && !e.challenge && !e.leap && e.kind !== 'echo') this.climb.tendFoe(e, p.y, dt)
+        if (this.climb && !e.boss && !e.challenge && !e.leap && e.kind !== 'echo') this.climb.tendFoe(e, p.y, edt)
         // Every map, whatever moved it: no part of it in a wall or a block.
         if (!e.boss && !e.leap) keepClear(this, e)
       }
@@ -8737,12 +8787,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (!e.root.visible && e.state !== 'dead') continue
       if (e.boss) syncBossVisual(e, alpha)
       else if (e.challenge) syncMiniBoss(e, alpha, this.time)
-      else syncEnemyVisual(e, alpha, this.time)
+      else syncEnemyVisual(e, e.paceT ? farAlpha(e, alpha, this.aiDt) : alpha, this.time)
       // The climb: the machine's platform lifts it, its shadow and its ring.
       if (e.floor) {
-        e.root.position.y += e.floor
-        e.shadow.position.y += e.floor
-        if (e.ring.visible) e.ring.position.y += e.floor
+        const lift = e.paceT && e.pfloor !== undefined ? e.pfloor + (e.floor - e.pfloor) * farAlpha(e, alpha, this.aiDt) : e.floor
+        e.root.position.y += lift
+        e.shadow.position.y += lift
+        if (e.ring.visible) e.ring.position.y += lift
       }
       // The eye inside a body (a corpse, a sleeping crate): it is not drawn.
       nearCut(e, cam.position.x, cam.position.y, cam.position.z)

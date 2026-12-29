@@ -1367,3 +1367,9 @@ pasted image.)
 - 21:29 for the reduced viewport devices, fill in the background with the same pattern as the loading screens, so it is not black.
 - 21:30 for the reduced viewport devices, fill in the background(css, one time render, no rerender on VUe reactivity change, make it super static to prevent costly rendering time) with the same pattern as the loading screens, so it is not black.
 - 21:52 also dont show the teach holograms for the very weak device tear.
+- 22:21 yes, commit and push, then quick deploy to Poki
+- 22:31 for the very weak device tier, would it help to skip every second paint and only paint at max 30 frames per second?
+- 22:35 no dont add a 30 fps cap, do "The next things to try there are
+    updating distant enemies less often" for very weak and weak device tiers.
+- 23:00 can we make machines more than 1 room away just stop moving and thinking at all? because only machines near the player can actually detect the player. Do that for all medium, weak and very weak device tiers.
+- 23:01 no corridor dont count as a seperate room and belongs to the room before the door.

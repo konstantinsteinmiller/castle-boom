@@ -1680,3 +1680,26 @@ A second weak run gave no result. Not measured on a real phone.
   that waits for its processor.
 - Trap: `?tier=` and the other pins go BEFORE the `#` of the address; behind it nothing reads them.
 - Not measured: a real phone.
+
+## 2026-12-29 — Weak tier: machines far off think less often (kept, `?perf=ai-far-legacy`)
+
+- Before: unseen machines outside Flux's room at 12 Hz (weak and medium). Blaze, 58 machines: 668 of ~850 thoughts a second went to sleeping, hidden ones.
+- Now, weak and weakest only: asleep, hidden and 8 m past its eyes 3 Hz (`napping`); in view from 14 m on, walking or waiting, 10 Hz (`farSeen`), its
+  picture run on between two thoughts. Thoughts of hidden sleepers 668 -> 387 a second (the rest: boss, mini-boss, offstage, sky-shoot drones, at every step).
+- CPU 3x, Intel UHD, phone view, both arms at the same time, Flux at the far edge of six rooms, 4 s each. Machines (`updateEnemy` + `keepClear` + `tendFoe`), ms per second:
+  Blaze, weakest: 101 -> 71 and 96 -> 65; all game steps 368 -> 339 and 345 -> 317; median 10.0 -> 11.9 and 10.1 -> 12.0 fps.
+  Magnet, weak, 23 machines: 57 -> 41, steps 222 -> 206; 28.6 -> 29.5 fps (no difference beyond the noise).
+- No jumps: machines beyond 12 m, 6,800 pictures: at most 1.1x their own speed between two, as before.
+- First try started the naps at 40 m (the same-room sight was in the sum): saved less.
+- Not measured: a real phone.
+
+## 2026-12-29 — Medium, weak, weakest: machines more than a room away stopped (kept, `?perf=ai-rooms-legacy`)
+
+- Rooms are counted over the doors, a corridor to the room before its door (`level.owner`). Rule and exceptions: `enemies.mayStop`.
+- Is the premise true? Four levels, 16 rooms each, four ways to look: machines 2+ rooms off are 17 m and more away when drawn (middle 37-47 m);
+  about 1 in 200 was drawn and within its own sight range. Many were awake, chasing from 4+ rooms away.
+- All machine work, ms per second, CPU 3x, Intel UHD, both arms at once: weakest, Blaze 52 -> 36 and 60 -> 45; medium, Magnet 69 -> 58.
+  All game steps -6, -4 and -4 %.
+- Mean fps, CPU 4x, Blaze, weakest: 11.8 -> 12.3 and 11.1 -> 12.2; with the entry above against neither: 8.2 -> 9.1.
+  At CPU 3x the median jumps between 20 and 30 and says nothing (one round 29 -> 20): use the mean.
+- No jumps (Magnet, Gale, 16,000 pictures). Not measured: a real phone.

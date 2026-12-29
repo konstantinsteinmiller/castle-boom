@@ -1461,6 +1461,12 @@ export const drowse = (w: World, e: Enemy, dt: number): boolean => {
   e.drowseT = (e.drowseT ?? 0) + dt
   // It dozes off between moves, never out of a telegraph, a strike or a stun.
   if (e.drowseT < DROWSE_AFTER || e.state !== 'engage' || seesPlayer(w, e)) return false
+  doze(e)
+  return true
+}
+
+/** Back to sleep where it stands. */
+const doze = (e: Enemy): void => {
   e.awake = false
   enterState(e, 'idle')
   e.drowseT = 0
@@ -1470,7 +1476,6 @@ export const drowse = (w: World, e: Enemy, dt: number): boolean => {
   // A mole sleeps on the floor, never as a buried mine.
   if (e.buried) e.buried = false
   e.ring.visible = false
-  return true
 }
 
 // ─── Crate golem ──────────────────────────────────────────────────────────────
@@ -1885,12 +1890,12 @@ export const slowAi = (e: Enemy, fluxRoom: number, room: number): boolean =>
   && !e.root.visible && fluxRoom >= 0 && room !== fluxRoom
 
 /** The step to think this tick: 0 skips it; otherwise the time saved up. */
-export const aiStep = (e: Enemy, dt: number, slow: boolean): number => {
+export const aiStep = (e: Enemy, dt: number, slow: boolean, step = AI_SLOW_STEP): number => {
   if (slow) {
     // A first slow tick starts anywhere in the period, so a room's machines
     // do not all think on the same step.
-    const acc = (e.aiAcc ?? Math.random() * AI_SLOW_STEP) + dt
-    if (acc < AI_SLOW_STEP) {
+    const acc = (e.aiAcc ?? Math.random() * step) + dt
+    if (acc < step) {
       e.aiAcc = acc
       return 0
     }
@@ -1901,6 +1906,110 @@ export const aiStep = (e: Enemy, dt: number, slow: boolean): number => {
   const d = dt + e.aiAcc
   e.aiAcc = 0
   return d
+}
+
+/**
+ * ─── The weak tier's two further steps (2026-12-29) ─────────────────────────
+ *
+ * Only on weak devices (and the weakest settings, `engine/bareTier.ts`):
+ *
+ * - Asleep, not drawn and far past the reach of its eyes, a machine has
+ *   nothing to decide: three times a second (`napping`). Whatever wakes it
+ *   (a hit, a room-mate, Flux coming near) takes it off that at once.
+ * - Drawn, but FAR_SEEN m and more away and not attacking: ten times a second
+ *   (`farSeen`). The picture runs on between two thoughts (`farAlpha`), a
+ *   tenth of a second behind; the moment it winds up, is hit, is locked on or
+ *   comes near, it goes on from where the player saw it (`farEnd`).
+ */
+export const NAP_STEP = 1 / 3
+export const FAR_STEP = 1 / 10
+export const FAR_SEEN = 14
+/** Past its eyes by this much (m): more than Flux covers in a NAP_STEP. */
+const NAP_CLEAR = 8
+
+/** Hidden and out of Flux's room (`slowAi`), asleep and too far off to notice him. */
+export const napping = (e: Enemy, dist: number): boolean =>
+  !e.awake && e.state === 'idle' && !e.tease && !e.backTo && !e.spot && !e.frozenT && !e.burnT
+  && dist > e.def.aggro + NAP_CLEAR
+
+/** Drawn, far off, and only walking or waiting. */
+export const farSeen = (e: Enemy, dist: number, locked: boolean): boolean =>
+  dist >= FAR_SEEN && !locked && (e.state === 'engage' || e.state === 'idle') && e.root.visible
+  && !e.boss && !e.challenge && !e.golem && !e.iceFoe && !e.sky && !e.offstage && !e.buried
+  && !e.leap && !e.tug && !e.tease && !e.spot && !e.sinking
+  && e.flash <= 0 && e.frozenT <= 0 && e.burnT <= 0
+
+/** The step a far-seen machine thinks this tick (0: none). */
+export const farStep = (e: Enemy, dt: number): number => {
+  const acc = (e.aiAcc ?? 0) + dt
+  // (The first one at once: the picture has nothing to run on yet)
+  if (e.paceT && acc < FAR_STEP - 1e-6) {
+    e.aiAcc = acc
+    return 0
+  }
+  e.aiAcc = 0
+  e.paceT = acc
+  e.pfloor = e.floor
+  return acc
+}
+
+/** How far its picture is from px to x: `alpha` of the running step `dt`. */
+export const farAlpha = (e: Enemy, alpha: number, dt: number): number =>
+  e.paceT ? Math.min(1, ((e.aiAcc ?? 0) + alpha * dt) / FAR_STEP) : alpha
+
+/** Back on every step (`dt`: the last one's length), from where it was last
+ *  drawn: no jump. */
+export const farEnd = (e: Enemy, dt: number): void => {
+  const k = farAlpha(e, 1, dt)
+  e.x = e.px + (e.x - e.px) * k
+  e.y = e.py + (e.y - e.py) * k
+  e.z = e.pz + (e.z - e.pz) * k
+  e.yaw = e.mo.pyaw + angDiff(e.yaw, e.mo.pyaw) * k
+  e.mo.stride = e.mo.pstride + (e.mo.stride - e.mo.pstride) * k
+  if (e.floor !== undefined && e.pfloor !== undefined) e.floor = e.pfloor + (e.floor - e.pfloor) * k
+  e.anim -= e.paceT! * (1 - k)
+  e.paceT = 0
+  e.aiAcc = 0
+}
+
+/**
+ * ─── More than a room away: stopped (owner, 2026-12-29) ─────────────────────
+ *
+ * On every device but a strong one a machine two rooms and more from Flux
+ * neither moves nor thinks (a corridor belongs to the room before its door,
+ * as in `levelMesh.cellOwners`): from there it could not notice him, and one
+ * that chased him gives up after DROWSE_AFTER. In view it stands and breathes.
+ * Not stopped: bosses and mini-bosses, whatever a script moves, a strike, a
+ * stun or a leap under way (it ends first), the machine he is locked on to,
+ * one hit within FAR_HOT s (it fights back), one nearer than FAR_SEEN in view.
+ */
+export const STOP_ROOMS = 2
+export const FAR_HOT = 6
+
+export const mayStop = (e: Enemy, dist: number, locked: boolean): boolean =>
+  (e.state === 'idle' || e.state === 'engage') && !locked
+  && !(e.root.visible && dist < FAR_SEEN)
+  && !e.boss && !e.challenge && !e.offstage && !e.sky && !e.buried && !e.pounce
+  && !e.leap && !e.tug && !e.tease && !e.backTo && !e.spot && !e.sinking
+  && e.flash <= 0 && e.frozenT <= 0 && e.burnT <= 0 && !(e.hotT && e.hotT > 0)
+
+/** One step of a stopped machine. */
+export const stopStep = (e: Enemy, dt: number): void => {
+  if (e.paceT) farEnd(e, dt)
+  e.aiAcc = 0
+  if (e.awake && !e.golem) {
+    e.drowseT = (e.drowseT ?? 0) + dt
+    if (e.drowseT >= DROWSE_AFTER && e.state === 'engage') doze(e)
+  }
+  e.px = e.x
+  e.py = e.y
+  e.pz = e.z
+  e.mo.pyaw = e.yaw
+  if (!e.root.visible) return
+  e.anim += dt
+  // Its legs come to rest; then only the breath is left.
+  if (e.mo.walk > 0 || e.mo.speed > 0) stepMotion(e, dt)
+  else e.mo.pstride = e.mo.stride
 }
 
 export const updateEnemy = (w: World, e: Enemy, dt: number): void => {
@@ -3769,12 +3878,12 @@ export const syncEnemyVisual = (e: Enemy, alpha: number, time: number): void => 
   const z = e.pz + (e.z - e.pz) * alpha
   const y = e.py + (e.y - e.py) * alpha
   e.root.position.set(x, y, z)
-  e.root.rotation.y = e.yaw
+  e.root.rotation.y = e.paceT ? e.mo.pyaw + angDiff(e.yaw, e.mo.pyaw) * alpha : e.yaw
   e.shadow.position.set(x, 0.02, z)
   const sh = e.def.radius * 1.1 * (e.elite ? 1.18 : 1) * Math.max(0.45, 1 - y * 0.15)
   e.shadow.scale.setScalar(sh)
   const r = e.rig
-  const t = e.anim
+  const t = e.paceT ? e.anim - e.paceT * (1 - alpha) : e.anim
   // Hit flash (white emissive pulse) + stun wobble
   r.material.emissive.setScalar(e.flash * 0.85)
   const stunned = e.state === 'stun'

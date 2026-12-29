@@ -314,6 +314,13 @@ export interface Enemy {
   shattered?: boolean
   /** Time saved up while it thinks at the slow rate (`enemies.aiStep`). */
   aiAcc?: number
+  /** The time its last step covered while it is seen from afar and thinks at
+   *  FAR_STEP: the picture runs from px to x over it (`enemies.farStep`). */
+  paceT?: number
+  /** It was hit from afar: this long (s) it is not stopped (`enemies.mayStop`). */
+  hotT?: number
+  /** Its height over the ground at that step's start. */
+  pfloor?: number
   /** Where `keepClear` last found it clear, and when (`world.time`): an
    *  unmoved machine is checked again only KEEP_CLEAR_IDLE s later. */
   clearX?: number

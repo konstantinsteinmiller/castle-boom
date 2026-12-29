@@ -46,6 +46,9 @@ const ctx: unknown = new Proxy(function () {}, {
 
 
 import { setDeviceTier } from '@/game/engine/sceneTier'
+import { mayStop } from '@/game/sim/enemies'
+import type { Enemy } from '@/game/sim/world'
+import { CELL } from '@/game/world/levelGen'
 
 type M = {
   update(dt: number, first: boolean): void; enter(): void
@@ -96,6 +99,31 @@ describe('unseen machines think at 12 Hz', () => {
         const m = (await Mission.create(setupFromQuest(tutorialQuest(), null), createInput())) as unknown as M
         expect(m.aiSlow, tier).toBe(slow)
       }
+    } finally { setDeviceTier(null) }
+  }, 120_000)
+})
+
+describe('machines more than a room away', () => {
+  it.each([['weak', true], ['medium', true], ['strong', false]] as const)('on a %s device stand still: %s', async (tier, still) => {
+    setDeviceTier(tier)
+    try {
+      const m = (await make()) as unknown as M & {
+        enemies: Enemy[]; ownerAt(x: number, z: number): number
+        map: { doors: Array<{ i: number; j: number; from: number }>; cell: ArrayLike<number>; room: ArrayLike<number>; w: number }
+      }
+      // A corridor counts to the room before its door.
+      const lanes = m.map.doors.filter(d => m.map.room[d.j * m.map.w + d.i]! < 0)
+      expect(lanes.length).toBeGreaterThan(3)
+      for (const d of lanes) expect(m.ownerAt((d.i + 0.5) * CELL, (d.j + 0.5) * CELL)).toBe(d.from)
+      const hops = m.roomHops(m.ownerAt(m.player.x, m.player.z))
+      const far = m.enemies.filter(e => (hops[m.ownerAt(e.x, e.z)] ?? 0) >= 2 && e.def.speed > 0 && mayStop(e, 99, false) && !e.golem && !e.hold)
+      expect(far.length).toBeGreaterThan(2)
+      for (const e of far) { e.awake = true; e.state = 'engage' }
+      const at = far.map(e => [e.x, e.z])
+      for (let i = 0; i < 60; i++) m.update(1 / 60, true)
+      const moved = far.filter((e, i) => Math.hypot(e.x - at[i]![0]!, e.z - at[i]![1]!) > 0.05).length
+      if (still) expect(moved).toBe(0)
+      else expect(moved).toBeGreaterThan(0)
     } finally { setDeviceTier(null) }
   }, 120_000)
 })
