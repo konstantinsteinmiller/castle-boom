@@ -8,8 +8,8 @@ import { Group, InstancedMesh, Matrix4, Scene, Vector3, type Mesh } from 'three'
 import { generateMeltdown } from '@/game/world/stages/blaze'
 import { createNav, floorAt, groundAt, moveCircle } from '@/game/world/nav'
 import { CELL, Cell, cellCenter, pitKindOf, type MapData } from '@/game/world/levelGen'
-import { WAGON_DROP, oreTrail, trailAt } from '@/game/world/oreTrail'
-import { forgeParts, trailFrame } from '@/game/models/stageProps/oreTrail'
+import { WAGON_DROP, oreTrail, trailAt, GATE_L } from '@/game/world/oreTrail'
+import { forgeParts, trailFrame, Wagons } from '@/game/models/stageProps/oreTrail'
 import { OreTrailFeature, WAGON_GAP, WAGON_V } from '@/game/sim/stages/oreTrail'
 import { THEMES } from '@/game/world/themes'
 import type { ClimbBody, ClimbHost } from '@/game/sim/climb'
@@ -50,7 +50,13 @@ describe('the trail', () => {
       expect(o.rooms.map(r => r.room)).toEqual(Array.from({ length: arenaOf(m).id + 1 }, (_, k) => k))
       for (const r of o.rooms) {
         const q = m.rooms[r.room]!
+        // (Its last stretch runs on over the passage, as far as the door)
+        const way = m.doors.find(d => d.from === r.room && d.to === r.room + 1)
+        const onWay = (x: number, z: number): boolean => !!way && (way.axis === 'x'
+          ? Math.abs(z - cellCenter(way.j)) < 0.01 && Math.abs(x - cellCenter(way.i)) < CELL * 1.5 + 0.01
+          : Math.abs(x - cellCenter(way.i)) < 0.01 && Math.abs(z - cellCenter(way.j)) < CELL * 1.5 + 0.01)
         for (const [x, , z] of r.pts) {
+          if (onWay(x, z)) continue
           expect(x).toBeGreaterThan(q.x0 * CELL - 0.01)
           expect(x).toBeLessThan((q.x0 + q.w) * CELL + 0.01)
           expect(z).toBeGreaterThan(q.z0 * CELL - 0.01)
@@ -68,6 +74,40 @@ describe('the trail', () => {
       if (d.axis === 'x') expect(z).toBeCloseTo(cellCenter(d.j))
       else expect(x).toBeCloseTo(cellCenter(d.i))
     }
+  })
+
+  it('is one line: every room takes it up where the one before lets go', () => {
+    for (const m of MAPS) {
+      const o = oreTrail(m)!
+      for (const [n, r] of o.rooms.entries()) {
+        const q = o.rooms[n + 1]
+        if (!q) { expect(o.len).toBeCloseTo(r.s0 + r.len); continue }
+        const [a, a1, b, b1] = [r.pts[r.pts.length - 1]!, r.pts[r.pts.length - 2]!, q.pts[0]!, q.pts[1]!]
+        for (const k of [0, 1, 2] as const) expect(b[k], `room ${r.room}`).toBeCloseTo(a[k], 5)
+        expect(q.s0).toBeCloseTo(r.s0 + r.len, 5)
+        // Straight on and level through the door
+        const [u, v] = [[a[0] - a1[0], a[2] - a1[2]], [b1[0] - b[0], b1[2] - b[2]]] as [[number, number], [number, number]]
+        expect((u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)).toBeCloseTo(1, 5)
+        expect(a[1]).toBeCloseTo(a1[1], 5)
+        let s = 0
+        for (let k = 1; k < q.pts.length && s < GATE_L; k++) {
+          s += Math.hypot(q.pts[k]![0] - q.pts[k - 1]![0], q.pts[k]![2] - q.pts[k - 1]![2])
+          if (s < GATE_L) expect(q.pts[k]![1], `room ${q.room}`).toBeCloseTo(a[1], 5)
+        }
+      }
+    }
+  })
+
+  it('a wagon goes out of sight only inside the box on a door', () => {
+    const w = new Wagons(1, 1, new Group())
+    const g = (w as unknown as { sets: { whole: InstancedMesh[] } }).sets.whole[0]!.geometry
+    g.computeBoundingBox()
+    const half = Math.max(g.boundingBox!.max.z, -g.boundingBox!.min.z)
+    for (const m of MAPS.slice(0, 3)) for (const [n, r] of oreTrail(m)!.rooms.entries()) {
+      if (n) { expect(r.from).toBeGreaterThanOrEqual(half); expect(r.from + half).toBeLessThan(GATE_L) }
+      if (n < oreTrail(m)!.rooms.length - 1) { expect(r.len - r.to).toBeGreaterThanOrEqual(half); expect(r.len - r.to + half).toBeLessThan(GATE_L) }
+    }
+    w.dispose()
   })
 
   it('hangs clear of floors, hammers and the climbs\' towers', () => {
@@ -205,6 +245,14 @@ describe('what it costs', () => {
         const parts = trailFrame(r)
         expect(coplanarPairs(parts), `room ${r.room}`).toEqual([])
         expect(parts.reduce((s, g) => s + n(g), 0)).toBeLessThan(1000)
+      }
+      // Nor do the two halves of a box on a door meet in one plane
+      const all = oreTrail(m)!.rooms
+      for (let n = 1; n < all.length; n++) {
+        // (They meet edge to edge: a few millimetres on, rounding is no overlap)
+        const on = all[n]!.mouths.find(q => q.gate === 0)!
+        const next = trailFrame(all[n]!).map(g => g.translate(on.nx * 0.005, 0, on.nz * 0.005))
+        expect(coplanarPairs([...trailFrame(all[n - 1]!), ...next]), `door ${n}`).toEqual([])
       }
       const p = forgeParts(m.terrain!.forge!, 0, -7.7)
       // All that is molten in one draw: the bed's top and the falls merge

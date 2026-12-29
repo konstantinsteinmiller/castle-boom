@@ -1,6 +1,6 @@
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Sphere, Vector3, type Object3D } from 'three'
 import { CELL, type ForgeSpec } from '../../world/levelGen'
-import { HOUSE_IN, HOUSE_OUT, type TrailRoom } from '../../world/oreTrail'
+import { GATE_L, HOUSE_IN, HOUSE_OUT, type TrailRoom } from '../../world/oreTrail'
 import { bbox, merge, openPost, paint, plate, stripUv, xform } from '../kit'
 import { bandBeam, beamAlong, block, stations, thinCourse } from '../beam'
 import { lavaCell } from '../lava'
@@ -31,28 +31,45 @@ const RAIL_TOL = 0.07
 /** A rail along the points: its two sides and its underside. Nobody ever looks
  *  down on the trail (owner, 2026-12-29): no top on it, nor on its wagons. */
 const rail = (pts: ReadonlyArray<readonly [number, number, number]>): BufferGeometry => {
-  const st = stations(thinCourse(pts.map(([x, y, z]) => ({ x, y, z })), RAIL_TOL))
+  const all = pts.map(([x, y, z]) => ({ x, y, z }))
+  // (Its first and last piece as they are: it meets the next room's square)
+  const st = stations([all[0]!, ...thinCourse(all.slice(1, -1), RAIL_TOL), all[all.length - 1]!])
   const [w, c] = [RAIL_W / 2, 0.04]
   return beamAlong(st, 0, st.length - 1, [[w, RAIL_H, 1, 0], [w, c, 1, 0], [w - c, 0, 0, -1], [-w + c, 0, 0, -1], [-w, c, -1, 0], [-w, RAIL_H, -1, 0]], IRON, true)
 }
 
 /** A closed housing on a wall for the rail and its wagons to go through: local
- *  +z into the room, the wall's plane at z = 0, the rail at y = 0. */
-const housing = (): BufferGeometry[] => {
+ *  +z into the room, the wall's plane at z = 0, the rail at y = 0. `gate`: half
+ *  the box on a door, from the door's middle (z = 0, open: the other half goes on
+ *  there), on two runners and, in the passage, a girder across it: its walls end
+ *  `gate` over the rail (null: the half beyond the door, off those walls). */
+const housing = (gate?: number | null): BufferGeometry[] => {
   const [w, top, foot] = [1.9, 0.62, -1.86]
   const h = top - foot
   const y = (top + foot) / 2
+  const front = gate === undefined ? HOUSE_IN : GATE_L - 0.05
   const out: BufferGeometry[] = [
-    xform(block(w, h, HOUSE_IN + HOUSE_OUT, 0.1, RUST, 'y'), [0, y, (HOUSE_IN - HOUSE_OUT) / 2]),
+    gate === undefined
+      ? xform(block(w, h, HOUSE_IN + HOUSE_OUT, 0.1, RUST, 'y'), [0, y, (HOUSE_IN - HOUSE_OUT) / 2])
+      : plate(w - 0.02, h, front, RUST, [0, y, front / 2], 'xXyYZ'),
     // Its frame round the curtain, a warning lamp's hood on top
-    ...[-1, 1].map(s => xform(block(0.24, h + 0.12, 0.26, 0.05, YELLOW, 'y'), [s * (w / 2 - 0.06), y, HOUSE_IN + 0.04])),
-    plate(w - 0.3, 0.26, 0.24, YELLOW, [0, top - 0.1, HOUSE_IN + 0.04], 'yZ'),
-    plate(w - 0.3, 0.2, 0.22, DARK, [0, foot + 0.08, HOUSE_IN + 0.04], 'yYZ')
+    ...[-1, 1].map(s => xform(block(0.24, h + 0.12, 0.26, 0.05, YELLOW, 'y'), [s * (w / 2 - 0.06), y, front + 0.04])),
+    plate(w - 0.3, 0.26, 0.24, YELLOW, [0, top - 0.1, front + 0.04], 'yZ'),
+    plate(w - 0.3, 0.2, 0.22, DARK, [0, foot + 0.08, front + 0.04], 'yYZ')
   ]
+  if (gate !== undefined) for (const s of [-1, 1]) out.push(plate(0.2, 0.14, front - 0.02, YELLOW, [s * 0.62, foot - 0.04, (front - 0.02) / 2], 'xXyZ'))
+  if (gate !== undefined && gate !== null) {
+    // Its girder: let into the walls, or on posts on their tops
+    const [gh, gz] = [0.22, front - 0.5]
+    const under = foot - gh / 2 - 0.08
+    const over = under - gh / 2 - gate
+    out.push(plate(over > 0 ? CELL + 0.56 : CELL + 0.1, gh, 0.3, YELLOW, [0, under, gz], over > 0 ? 'xXyYzZ' : 'yYzZ'))
+    if (over > 0) for (const s of [-1, 1]) out.push(xform(paint(openPost(0.22, over + 0.1, 0.26), DARK), [s * (CELL / 2 + 0.13), gate + over / 2, gz]))
+  }
   const n = 6
   const cw = (w - 0.36) / n
   for (let q = 0; q < n; q++) {
-    out.push(plate(cw + 0.03, h - 0.34, 0.04, q % 2 ? '#14161d' : '#23262f', [(q - (n - 1) / 2) * cw, y - 0.02, HOUSE_IN + 0.05 + (q % 2) * 0.05], q % 2 ? 'xXZ' : 'Z'))
+    out.push(plate(cw + 0.03, h - 0.34, 0.04, q % 2 ? '#14161d' : '#23262f', [(q - (n - 1) / 2) * cw, y - 0.02, front + 0.05 + (q % 2) * 0.05], q % 2 ? 'xXZ' : 'Z'))
   }
   return out
 }
@@ -60,7 +77,7 @@ const housing = (): BufferGeometry[] => {
 /** Everything of the trail that stands still in one room, in the map's metres. */
 export const trailFrame = (r: TrailRoom): BufferGeometry[] => {
   const out: BufferGeometry[] = [rail(r.pts)]
-  for (const m of r.mouths) for (const g of housing()) out.push(xform(g, [m.x, m.y, m.z], [0, Math.atan2(m.nx, m.nz), 0]))
+  for (const m of r.mouths) for (const g of housing(m.gate ? m.gate - m.y : m.gate === 0 ? null : undefined)) out.push(xform(g, [m.x, m.y, m.z], [0, Math.atan2(m.nx, m.nz), 0]))
   for (const b of r.beams) {
     const alongX = Math.abs(b.x1 - b.x0) > Math.abs(b.z1 - b.z0)
     const len = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) + 0.5

@@ -713,7 +713,8 @@ you!"
 **Level.** A platforming level that goes *down*: a ride on an old slag lorry over
 two hills under drone fire, then from the roof of a burning stack, 21 metres up, to
 the arena at its foot. Catwalks over lava, fire vents on a rhythm, rolling barrels,
-forge hammers, a lift through slag. Overhead a rail runs from the first room to the arena, and wagons of
+forge hammers, a lift through slag. Overhead a rail runs from the first room to the arena
+without a break, on over the open passages too and through one closed box on top of each door. Wagons of
 scrap crawl along it, always the way Flux has to go. It ends over the Blaze Master's forge bed, where they tip
 their load into the melt. A hammer stands clear of any ledge Flux jumps down from, and its plate is
 solid while it hangs: nobody passes through one. Eight blue drones circle the roof for a timed

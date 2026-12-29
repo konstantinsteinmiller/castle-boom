@@ -1,4 +1,4 @@
-import { CELL, Cell, cellCenter, crusherX, type MapData } from './levelGen'
+import { CELL, Cell, WALL_H, cellCenter, crusherX, type MapData } from './levelGen'
 import { groundAt } from './nav'
 
 /**
@@ -7,18 +7,23 @@ import { groundAt } from './nav'
  * Master's forge. Worked out from the finished map (doors, floors, hammers), so
  * a mirrored level needs nothing of its own.
  *
- * It goes through the walls in closed housings over the very door Flux takes
- * next: the wagons lead the way, and no wall is open for them, so every room
- * draws its own stretch alone (`sim/stages/oreTrail.ts`).
+ * It never breaks off (owner, 2026-12-29): it runs on over the very doors Flux
+ * takes next, in plain sight along the open slot over each passage, and through
+ * one closed box on top of the door itself. The box hides that the next room is
+ * not drawn while its door is shut: up to the door's middle the trail is the
+ * room's before it, from there on the next one's (`sim/stages/oreTrail.ts`).
  */
 
-/** The rail's underside over the floor at a door (m). */
+/** The rail's underside over the floor at a door (m); a Master's gate has a screen on top. */
 export const RAIL_UP = 6.2
+const RAIL_UP_BOSS = 7.45
 /** A wagon's lowest point under the rail (m), and what it keeps over a floor. */
 export const WAGON_DROP = 1.6
 const CLEAR = 3.4
 /** The hammers' beams (`sim/climb.ts`) reach this high over their walk (m). */
 const HAMMER_TOP = 5.9
+/** A passage's walls end this high over its floor (`climbMesh.ts`, m). */
+const PASS_TOP = WALL_H + 0.8
 /** Bends (m), and how fine the trail is laid (m). */
 const BEND = 1.8
 const STEP = 1
@@ -27,8 +32,19 @@ const ARENA_OVER = 1.25
 /** The housings: how far into the room and out of it they reach (m). */
 export const HOUSE_IN = 0.5
 export const HOUSE_OUT = 1.7
+/** The box on a door: this long on either side of the door's middle (m), and a
+ *  wagon is seen no nearer to the middle than this: whole inside it. */
+export const GATE_L = 1.75
+const GATE_HIDE = 0.84
 
-export interface TrailMouth { x: number; y: number; z: number; /** Into the room. */ nx: number; nz: number }
+export interface TrailMouth {
+  x: number; y: number; z: number
+  /** Into the room. */
+  nx: number; nz: number
+  /** One half of the box on a door, from its middle: the passage walls' tops (m;
+   *  0: the half in the room behind the door, off those walls). */
+  gate?: number
+}
 
 export interface TrailRoom {
   room: number
@@ -37,7 +53,10 @@ export interface TrailRoom {
   len: number
   /** How far along the whole trail it starts (m). */
   s0: number
-  /** Its closed housings on the walls: where it comes in, where it leaves. */
+  /** Its first and last metres a wagon shows at (from `s0`). */
+  from: number
+  to: number
+  /** Its closed housings: where it comes in, where it leaves. */
   mouths: TrailMouth[]
   /** Cross-beams it hangs from: ends on two walls (m), their tops there. */
   beams: Array<{ x0: number; z0: number; x1: number; z1: number; y: number; t0: number; t1: number }>
@@ -52,9 +71,9 @@ export interface OreTrail {
 
 type P2 = [number, number]
 
-/** The doorway from room `a` to room `b`: the middle of a's edge and of b's,
- *  and the way through. */
-const doorway = (map: MapData, a: number, b: number): { out: P2; into: P2; d: P2; y: number } | null => {
+/** The doorway from room `a` to room `b`: the middle of a's edge and of b's
+ *  (the door stands there), the way through, and the rail's height over it. */
+const doorway = (map: MapData, a: number, b: number): { out: P2; into: P2; d: P2; y: number; rail: number } | null => {
   const door = map.doors.find(d => d.from === a && d.to === b && !d.shortcut)
   if (!door) return null
   const d: P2 = door.axis === 'x' ? [door.dir, 0] : [0, door.dir]
@@ -65,10 +84,11 @@ const doorway = (map: MapData, a: number, b: number): { out: P2; into: P2; d: P2
     j -= d[1]
     if (i < 0 || j < 0 || i >= map.w || j >= map.h) return null
   }
+  const y = map.terrain!.floor[door.j * map.w + door.i]!
   return {
     out: [cellCenter(i) + d[0] * CELL / 2, cellCenter(j) + d[1] * CELL / 2],
     into: [cellCenter(door.i) + d[0] * CELL / 2, cellCenter(door.j) + d[1] * CELL / 2],
-    d, y: map.terrain!.floor[door.j * map.w + door.i]!
+    d, y, rail: y + (door.boss ? RAIL_UP_BOSS : RAIL_UP)
   }
 }
 
@@ -155,31 +175,44 @@ const plan = (map: MapData): OreTrail | null => {
       const d = next!.d
       const far: P2 = [d[0] ? (d[0] < 0 ? r.x0 + r.w : r.x0) * CELL : next!.out[0], d[1] ? (d[1] < 0 ? r.z0 + r.h : r.z0) * CELL : next!.out[1]]
       cs = [far, next!.out]
-      y0 = y1 = next!.y + RAIL_UP
+      y0 = y1 = next!.rail
       mouths.push({ x: far[0], y: y0, z: far[1], nx: d[0], nz: d[1] })
     } else if (next) {
       cs = corners(last.into, last.d, next.out, next.d)
-      y0 = last.y + RAIL_UP
-      y1 = next.y + RAIL_UP
+      y0 = last.rail
+      y1 = next.rail
     } else {
       // The forge: straight over its bed and out behind the wall
       const [dx, dz] = [-bed.nx, -bed.nz]
       const wall = Math.abs(dx) ? (dx < 0 ? map.rooms[room]!.x0 : map.rooms[room]!.x0 + map.rooms[room]!.w) * CELL : (dz < 0 ? map.rooms[room]!.z0 : map.rooms[room]!.z0 + map.rooms[room]!.h) * CELL
       const end: P2 = [dx ? wall : bed.x, dz ? wall : bed.z]
       cs = corners(last.into, last.d, end, [dx, dz])
-      // (Between two rooms nobody sees it: it may come out of the wall lower)
-      y0 = y1 = t.wallTop[room]! + ARENA_OVER
+      y0 = last.rail
+      y1 = t.wallTop[room]! + ARENA_OVER
       mouths.push({ x: end[0], y: y1, z: end[1], nx: -dx, nz: -dz })
     }
-    if (last) mouths.push({ x: last.into[0], y: y0, z: last.into[1], nx: last.d[0], nz: last.d[1] })
-    if (next) mouths.push({ x: next.out[0], y: y1, z: next.out[1], nx: -next.d[0], nz: -next.d[1] })
+    if (last) mouths.push({ x: last.into[0], y: y0, z: last.into[1], nx: last.d[0], nz: last.d[1], gate: 0 })
+    // On through the passage to the door, level
+    if (next) {
+      cs.push(next.into)
+      mouths.push({ x: next.into[0], y: y1, z: next.into[1], nx: -next.d[0], nz: -next.d[1], gate: next.y + PASS_TOP })
+    }
     const flat = lay(cs)
     const at: number[] = [0]
     for (let k = 1; k < flat.length; k++) at.push(at[k - 1]! + Math.hypot(flat[k]![0] - flat[k - 1]![0], flat[k]![1] - flat[k - 1]![1]))
     const len = at[at.length - 1]!
-    const ys = hull(at, flat.map((p, k) => (k === 0 ? y0 : k === flat.length - 1 ? y1 : Math.max(need(map, p[0], p[1]), y0 + (y1 - y0) * at[k]! / len))))
-    rooms.push({ room, pts: flat.map((p, k) => [p[0], ys[k]!, p[1]]), len, s0, mouths, beams: beams(map, room, flat, ys) })
-    s0 += len + (next ? Math.hypot(next.into[0] - next.out[0], next.into[1] - next.out[1]) : 0)
+    const b = len - (next ? Math.hypot(next.into[0] - next.out[0], next.into[1] - next.out[1]) : 0)
+    // (Level through the box on the door behind it, too)
+    const k0 = last ? at.findIndex(s => s >= GATE_L) : 0
+    const a = at[k0]!
+    const k1 = at.length - 1 - at.slice().reverse().findIndex(s => s < b + 1e-6)
+    const mid = hull(at.slice(k0, k1 + 1), flat.slice(k0, k1 + 1).map((p, k, q) => (k === 0 ? y0 : k === q.length - 1 ? y1 : Math.max(need(map, p[0], p[1]), y0 + (y1 - y0) * (at[k0 + k]! - a) / (b - a)))))
+    const ys = flat.map((_, k) => (k < k0 ? y0 : k > k1 ? y1 : mid[k - k0]!))
+    rooms.push({
+      room, pts: flat.map((p, k) => [p[0], ys[k]!, p[1]]), len, s0, mouths, beams: beams(map, room, flat, ys),
+      from: last ? GATE_HIDE : -HOUSE_IN - 0.4, to: next ? len - GATE_HIDE : len + HOUSE_IN + 0.4
+    })
+    s0 += len
     last = next
   }
   const end = rooms[rooms.length - 1]!
@@ -261,7 +294,7 @@ const beams = (map: MapData, room: number, p: P2[], y: number[]): TrailRoom['bea
  *  way; false in a wall or past an end. */
 export const trailAt = (r: TrailRoom, s: number, out: { x: number; y: number; z: number; yaw: number }): boolean => {
   let u = s - r.s0
-  if (u < -HOUSE_IN - 0.4 || u > r.len + HOUSE_IN + 0.4) return false
+  if (u < r.from || u > r.to) return false
   // (In its housing: straight on)
   const n = r.pts.length
   let k = 1

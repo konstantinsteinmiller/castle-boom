@@ -1359,3 +1359,6 @@ pasted image.)
 - 04:54 reduce draw calls in the Blaze boss room, all spikes can be drawn in one draw call there.
 - 14:09 commit and push, then shorten the conveyor hall as recommended. Also let the tutorial holograms disappear after the lesson was successful, also all special weapon tutorials need to hide the holograms after the objective was achieved the first time and no blue rotor drones spawn anymore.
 - 14:11 yes I mean the lava in the holes in the Blaze Master arena.
+- 15:25 yes, commit and push
+- 15:33 the wagon track is not fully connected between rooms, at least it does not look realistically with the next room loading and the gap between the 2 entry and edit boxes[Image #80], this defies the purpose of this feature, which is to lead the player to the boss.
+- 15:47 commit and push when the full test suite passes
