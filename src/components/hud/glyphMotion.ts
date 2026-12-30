@@ -1,6 +1,7 @@
 import type { DemoAnim } from './glyphGeometry'
 import { INFINITY, INF_MS, INF_SAMPLES, INF_STREAK_STEP } from './glyphGeometry'
 import { deviceClass } from '@/use/deviceProfile'
+import { restAfter } from '@/use/hintRest'
 
 /**
  * ─── Moving a wordless hint without repainting the HUD ───────────────────────
@@ -42,27 +43,31 @@ export const streakAt = (t: number): number => {
 /**
  * Sets the ∞ glyph in motion: `hand` is a box as large as the glyph (its
  * translate is in per cent, so no size is ever read), `streak` the lit path.
- * Returns what stops it and puts both back to rest.
+ * Returns what stops it and puts both back to rest. A weak device's rides for
+ * whole rounds within five seconds and rests (`use/hintRest.ts`).
  */
 export const rideInfinity = (hand: HTMLElement | SVGElement | null, streak: SVGElement | null): (() => void) => {
   if (!hand || !streak || reducedMotion() || typeof requestAnimationFrame !== 'function') return () => {}
   const t0 = performance.now()
+  const last = Math.floor(restAfter() / INF_MS) * INF_MS
   let raf = 0
   let lit = NaN
+  const rest = (): void => {
+    cancelAnimationFrame(raf)
+    hand.style.transform = ''
+    streak.setAttribute('stroke-dashoffset', String(INFINITY.dashRest))
+  }
   const frame = (now: number): void => {
-    raf = requestAnimationFrame(frame)
     const t = Math.max(0, now - t0)
+    if (t >= last) { rest(); return }
+    raf = requestAnimationFrame(frame)
     const [x, y] = infinityAt(t)
     hand.style.transform = `translate(${((x / INFINITY.w) * 100).toFixed(2)}%, ${((y / INFINITY.h) * 100).toFixed(2)}%)`
     const s = streakAt(t)
     if (s !== lit) { lit = s; streak.setAttribute('stroke-dashoffset', String(s)) }
   }
   raf = requestAnimationFrame(frame)
-  return () => {
-    cancelAnimationFrame(raf)
-    hand.style.transform = ''
-    streak.setAttribute('stroke-dashoffset', String(INFINITY.dashRest))
-  }
+  return rest
 }
 
 // ── The charge demo's film ───────────────────────────────────────────────────

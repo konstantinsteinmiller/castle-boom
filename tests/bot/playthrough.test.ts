@@ -68,6 +68,8 @@ const trace = !!process.env.BOT_TRACE
 /** BOT_ROOMS=1: a line as the bot first enters each room, and at each level-up. */
 const rooms = !!process.env.BOT_ROOMS
 const STEP = Number(process.env.BOT_DT ?? 1 / 60)
+/** BOT_SUB=3: each step in so many updates, as before the one step a picture. */
+const SUB = Number(process.env.BOT_SUB ?? 1)
 
 const seedRandom = (seed: number): void => {
   let a = seed >>> 0
@@ -110,7 +112,7 @@ describe.skipIf(!level)('the bot plays', () => {
     let t = 0
     for (; t < seconds; t += STEP) {
       if (process.env.BOT_GOD) m.combat.hp = m.combat.maxHp
-      m.update(STEP, true)
+      for (let k = 0; k < SUB; k++) m.update(STEP / SUB, k === 0)
       consumeEdges(input)
       if (m.combat.dead && !wasDead) {
         deaths++

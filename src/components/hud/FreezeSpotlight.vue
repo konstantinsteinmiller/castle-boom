@@ -3,24 +3,25 @@
   //- view goes dark and only the one input that matters shows through — its HUD
   //- button (with its key on a desktop) and the mouse / Space glyph (`InputCue`).
   //- Drawn in the marks' pen: flat gold on ink, no glow (owner, 2026-12-25).
+  //- The dark is one still drawing with holes in it; what moves round a hole
+  //- (ripple, turning arcs, arrows) are small boxes of their own over it.
   Transition(name="spot")
-    svg.freeze-spot(v-if="act" :class="{ hit: hud.slideCueHit }" aria-hidden="true" :viewBox="`0 0 ${vw} ${vh}`" preserveAspectRatio="none")
-      defs
-        mask#freeze-spot-mask(maskUnits="userSpaceOnUse" x="0" y="0" :width="vw" :height="vh")
-          rect(x="0" y="0" :width="vw" :height="vh" fill="#fff")
-          circle(v-for="(h, i) in holes" :key="i" :cx="h.x" :cy="h.y" :r="h.r" fill="#000")
-      rect(x="0" y="0" :width="vw" :height="vh" fill="rgba(6, 9, 24, 0.7)" mask="url(#freeze-spot-mask)")
-      g(v-for="(h, i) in holes" :key="`r${i}`" :transform="`translate(${h.x} ${h.y})`")
-        circle.ripple(:r="h.r")
-        circle.ink(:r="h.r")
+    div.freeze-spot(v-if="act" :class="{ hit: hud.slideCueHit }" aria-hidden="true")
+      svg.dark(:viewBox="`0 0 ${vw} ${vh}`" preserveAspectRatio="none")
+        path(:d="shade" fill-rule="evenodd" fill="rgba(6, 9, 24, 0.7)")
+      div.hole(v-for="(h, i) in holes" :key="i" :style="{ transform: `translate(${h.x.toFixed(1)}px, ${h.y.toFixed(1)}px)`, '--half': `${half(h)}px` }")
+        svg.ripple(:viewBox="boxOf(h)")
+          circle(:r="h.r")
+        svg.still(:viewBox="boxOf(h)")
+          circle.ink(:r="h.r")
+          circle.fine(:r="h.r - 9")
         //- Four arcs that turn slowly, a bead of light in each gap
-        g.turn
+        svg.turn(:viewBox="boxOf(h)")
           circle.gold(:r="h.r" pathLength="360")
           circle.bead(v-for="a in 4" :key="a" r="3.4" :transform="`rotate(${a * 90 - 45}) translate(${h.r} 0)`")
-        circle.fine(:r="h.r - 9")
         //- The button's arrows: outside the ring, from the screen's middle
-        g.point(v-for="a in h.arrows" :key="a" :transform="`rotate(${a}) translate(0 ${-h.r - 44})`")
-          CueArrow.arrow(x="-17" y="-19" width="34" height="38")
+        span.point(v-for="a in h.arrows" :key="a" :style="{ transform: `rotate(${a}deg) translateY(${-h.r - 44}px)` }")
+          CueArrow.arrow
 </template>
 
 <script setup lang="ts">
@@ -59,9 +60,24 @@ const pointAt = (h: Hole): void => {
   const mid = Math.round((Math.atan2(vw.value / 2 - h.x, h.y - vh.value / 2) * 180) / Math.PI)
   h.arrows = [mid - 34, mid, mid + 34]
 }
-// Followed every frame: the layout can turn, and a button can move.
+/** Half the box round a hole's marks, its lines included. */
+const half = (h: Hole): number => Math.ceil(h.r + 12)
+const boxOf = (h: Hole): string => `${-half(h)} ${-half(h)} ${half(h) * 2} ${half(h) * 2}`
+/** The dark: the whole view, less a circle for each hole. */
+const shade = computed(() => `M0 0H${vw.value}V${vh.value}H0Z` + holes.value.map(h =>
+  `M${(h.x - h.r).toFixed(1)} ${h.y.toFixed(1)}a${h.r.toFixed(1)} ${h.r.toFixed(1)} 0 1 0 ${(h.r * 2).toFixed(1)} 0a${h.r.toFixed(1)} ${h.r.toFixed(1)} 0 1 0 ${(-h.r * 2).toFixed(1)} 0Z`).join(''))
+const same = (a: Hole[], b: Hole[]): boolean => a.length === b.length && a.every((h, i) =>
+  Math.abs(h.x - b[i]!.x) < 1 && Math.abs(h.y - b[i]!.y) < 1 && Math.abs(h.r - b[i]!.r) < 1)
+// Followed ten times a second: the layout can turn, and a button can move. (In
+// every picture it was measured, compared and drawn anew for nothing.)
+const LOOK_MS = 100
 let raf = 0
+let looked = -Infinity
 const step = (): void => {
+  raf = requestAnimationFrame(step)
+  const now = performance.now()
+  if (now - looked < LOOK_MS) return
+  looked = now
   vw.value = window.innerWidth
   vh.value = window.innerHeight
   const out: Hole[] = []
@@ -77,11 +93,11 @@ const step = (): void => {
   const cue = document.querySelector('.input-cue')
   const box = holeOf([cue, cue?.querySelector('.press') ?? null], 12)
   if (box) out.push({ ...box, y: Math.round(box.y / 8) * 8 })
-  holes.value = out
-  raf = requestAnimationFrame(step)
+  if (!same(out, holes.value)) holes.value = out
 }
 watch(act, a => {
   cancelAnimationFrame(raf)
+  looked = -Infinity
   if (a) step()
 }, { immediate: true })
 onUnmounted(() => cancelAnimationFrame(raf))
@@ -91,14 +107,26 @@ onUnmounted(() => cancelAnimationFrame(raf))
 .freeze-spot
   position: absolute
   inset: 0
-  width: 100%
-  height: 100%
   z-index: 3
   pointer-events: none
+.dark
+  position: absolute
+  inset: 0
+  width: 100%
+  height: 100%
+.hole
+  position: absolute
+  left: 0
+  top: 0
+  > svg
+    position: absolute
+    left: calc(-1 * var(--half))
+    top: calc(-1 * var(--half))
+    width: calc(2 * var(--half))
+    height: calc(2 * var(--half))
+    overflow: visible
 circle
   fill: none
-.freeze-spot mask circle
-  fill: #000
 .ink
   stroke: #141a33
   stroke-width: 12
@@ -121,7 +149,16 @@ circle
   stroke-width: 3
   opacity: 0
   animation: spot-ripple 1.6s ease-out infinite
+.point
+  position: absolute
+  left: 0
+  top: 0
 .arrow
+  position: absolute
+  left: -17px
+  top: -19px
+  width: 34px
+  height: 38px
   overflow: visible
   animation: spot-point 1s ease-in-out infinite
 @keyframes spot-turn

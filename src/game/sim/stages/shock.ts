@@ -79,6 +79,7 @@ export class ShockFeature implements StageFeature {
     this.cue?.update(p, playing)
     const host = this.host
     for (const pn of this.panels) {
+      if (host.farOff?.(pn.x, pn.z)) continue
       const d = pn.def
       const clock = time + d.phase
       const cyc = Math.floor(clock / d.period)

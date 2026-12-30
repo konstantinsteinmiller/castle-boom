@@ -144,7 +144,16 @@ onUnmounted(() => {
     border-color: var(--ui-gold)
     background: tech-fill(var(--ui-gold), 24%)
     color: var(--ui-gold-hi)
-    animation: cl-ring 1.4s ease-in-out infinite
+    // (Its glow is a layer that fades: nothing is painted anew)
+    &::after
+      content: ''
+      position: absolute
+      inset: 0
+      border-radius: 50%
+      pointer-events: none
+      box-shadow: 0 0 10px 2px rgba(255, 216, 74, 0.9)
+      opacity: 0.6
+      animation: cl-ring 1.4s ease-in-out infinite
   &.done
     cursor: default
     border-color: var(--ui-ok)
@@ -161,9 +170,11 @@ onUnmounted(() => {
   background: #4fd19a
   color: #0b2a1c
 @keyframes cl-ring
+  0%, 100%
+    opacity: 0
   50%
-    box-shadow: 0 0 10px rgba(255, 216, 74, 0.9)
+    opacity: 1
 @media (prefers-reduced-motion: reduce)
-  .item.current
+  .item.current::after
     animation: none
 </style>

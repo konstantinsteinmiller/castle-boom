@@ -7,6 +7,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { addHudTicker } from '@/game/state/hud'
 import { COLUMN, COLUMN_FIXED, ZONE_GAP, stackColumn, touchesZone, zones, type Rect, type ZoneId } from './hudLayout'
 import { perfFlag } from '@/use/perfVariants'
+import { deviceClass } from '@/use/deviceProfile'
 
 /**
  * The HUD's one layout (`hudLayout.ts`), applied from the HUD ticker when
@@ -30,9 +31,14 @@ const root = ref<HTMLElement | null>(null)
  * and cooldown buttons change theirs several times a second (2.6 ms a frame
  * on a software-GL profile). Now every device polls, and only a change that
  * touches a zone piece (`touchesZone`) lays out at once.
+ *
+ * 2026-12-30: the end of a fade or a slide reports itself too, so a weak device
+ * polls only every two seconds, for what no report covers.
  * `?perf=hud-legacy`: every frame.
  */
-const LAYOUT_EVERY = perfFlag('hud-legacy') ? 0 : 1 / 4
+const LAYOUT_EVERY = perfFlag('hud-legacy') ? 0 : deviceClass() === 'weak' ? 2 : 1 / 4
+/** …and lays out at most this often (s) however much changes at once. */
+const LAYOUT_LEAST = LAYOUT_EVERY > 1 ? 0.12 : 0
 let since = Infinity
 let dirty = true
 let ro: ResizeObserver | null = null
@@ -48,6 +54,7 @@ const rewatch = (scope: ParentNode): void => {
 /** The push each column piece carries now, px. */
 const pushOf = new WeakMap<HTMLElement, number>()
 let off: (() => void) | null = null
+let quiet: (() => void) | null = null
 
 /** On screen: laid out, not hidden, not faded to nothing (its own or a parent's). */
 const showing = (el: HTMLElement, r: DOMRect): boolean => {
@@ -94,9 +101,15 @@ const layout = (): void => {
   zones.topClear = clear
 }
 
+/** A zone piece (or a box round it) has finished moving or fading. */
+const settled = (e: Event): void => {
+  const el = e.target
+  if (!dirty && el instanceof Element && (el.hasAttribute('data-zone') || el.querySelector('[data-zone]'))) dirty = true
+}
+
 const tick = (dt: number): void => {
   since += dt
-  if (since < LAYOUT_EVERY && !dirty) return
+  if (since < (dirty ? LAYOUT_LEAST : LAYOUT_EVERY)) return
   since = 0
   dirty = false
   layout()
@@ -119,8 +132,15 @@ onMounted(() => {
   })
   mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-zone'] })
   rewatch(scope)
+  scope.addEventListener('transitionend', settled, true)
+  scope.addEventListener('animationend', settled, true)
+  quiet = () => {
+    scope.removeEventListener('transitionend', settled, true)
+    scope.removeEventListener('animationend', settled, true)
+  }
 })
 onUnmounted(() => {
+  quiet?.()
   ro?.disconnect()
   mo?.disconnect()
   ro = null

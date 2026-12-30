@@ -9,7 +9,7 @@ import InputGlyph from '@/components/hud/InputGlyph.vue'
 import ControlHints from '@/components/hud/ControlHints.vue'
 import ControlsPanel from '@/components/hud/ControlsPanel.vue'
 import {
-  FINGERTIP, FINGER_HOLD, HAND, INFINITY, INF_HAND_SCALE, INF_MS, INF_POINTS, INF_SAMPLES, MOUSE_BUTTONS, MOUSE_HOLD, onMouseButton
+  FINGERTIP, FINGER_HOLD, HAND, INFINITY, INF_HAND_SCALE, INF_MS, INF_POINTS, INF_SAMPLES, MOUSE_BUTTONS, MOUSE_HOLD, MOUSE_HOLD_R, MOUSE_PRESS, onMouseButton
 } from '@/components/hud/glyphGeometry'
 import { infinityAt, rideInfinity, streakAt } from '@/components/hud/glyphMotion'
 import { hud } from '@/game/state/hud'
@@ -151,26 +151,26 @@ describe('the hold ring', () => {
     expect(p['hold-edge']!.d).toBe(p['hold-arc']!.d)
     // The tick stands on the ring at twelve, outside it (a stopwatch's crown).
     expect(p['hold-tick']!.d).toBe(`M${cx} ${cy - r - 9}V${cy - r + 1}`)
-    // Only the sweep is animated, so only it is measured in pathLength units.
-    expect(FINGER_HOLD.filter(q => q.len).map(q => q.cls)).toEqual(['hold-ring'])
+    // What fills in motion is a drawing of its own (`SweepRing`), never one of these.
+    expect(FINGER_HOLD.map(q => q.cls)).toEqual(['hold-track', 'hold-edge', 'hold-arc', 'hold-tick-edge', 'hold-tick'])
   })
 
   it.each([['left', 0, 70 + 54], ['right', 1, 70 - 54]] as const)(
     'mouse, %s button: fills from twelve TOWARD the lit side, and stands on that side when still',
     (side, sweep, endX) => {
       const [cx, cy, r] = [70, 58, 54]
-      const p = ring(MOUSE_HOLD[side])
+      const p = ring([...MOUSE_HOLD[side].timer, ...MOUSE_HOLD[side].stand])
       // The old ring always hugged the right half, its only gap over the lit
       // LEFT button: the eye read "right". Now the 3/4 rest pose runs from
       // twelve through the lit side and leaves its gap over the other button.
       expect(p['hold-arc']!.d).toBe(`M${cx} ${cy - r}A${r} ${r} 0 1 ${sweep} ${endX} ${cy}`)
       expect(p['hold-edge']!.d).toBe(p['hold-arc']!.d)
-      // The fill: a whole ring from twelve, first half toward the lit side.
-      expect(p['m-fill']!.d).toBe(`M${cx} ${cy - r}A${r} ${r} 0 1 ${sweep} ${cx} ${cy + r}A${r} ${r} 0 1 ${sweep} ${cx} ${cy - r}`)
-      expect(p['m-fill-edge']!.d).toBe(p['m-fill']!.d)
       expect(p['hold-tick']!.d).toBe(`M${cx} ${cy - r - 9}V${cy - r + 1}`)
-      // Only the fill (and its edge) is animated, in pathLength units.
-      expect(MOUSE_HOLD[side].filter(q => q.len).map(q => q.cls)).toEqual(['m-fill-edge', 'm-fill'])
+      // The fill: a ring from twelve, first half toward the lit side (it is
+      // drawn clockwise, and mirrored for the left button).
+      const w = mount(InputGlyph, { props: { kind: 'mouse', button: side, hold: true } })
+      expect(w.find('.m-fill').classes().includes('mirror')).toBe(side === 'left')
+      expect(MOUSE_HOLD_R).toBe(r)
     })
 
   it('is wider than the finger, which hides only its bottom', () => {
@@ -323,13 +323,13 @@ describe('the mouse says which button, and click or hold', () => {
       // The other face is plain body, and the wheel is never lit.
       expect(w.find(`path[data-button="${other[side]}"]`).classes()).toEqual(['btn'])
       expect(w.find('.wheel').classes()).not.toContain('hot')
-      expect(w.find('svg').attributes('data-lit')).toBe(side)
+      expect(w.find('.glyph').attributes('data-lit')).toBe(side)
     }
   })
 
   it.each(['left', 'right'] as const)('%s: the press ripple starts at that button\'s own centre, off the seam and the wheel', (side) => {
     for (const mode of [{ click: true }, { hold: true }]) {
-      const c = glyph({ button: side, ...mode }).find('circle.m-ripple')
+      const c = glyph({ button: side, ...mode }).find('.m-ripple circle')
       const cx = Number(c.attributes('cx'))
       const cy = Number(c.attributes('cy'))
       expect(onMouseButton(side, cx, cy)).toBe(true)
@@ -349,7 +349,7 @@ describe('the mouse says which button, and click or hold', () => {
 
   it.each(['left', 'right'] as const)('%s click: marks fly off that button\'s outer corner, outside the mouse', (side) => {
     const w = glyph({ button: side, click: true })
-    expect(w.find('path.m-marks').attributes('d')).toBe(MOUSE_BUTTONS[side].marks)
+    expect(w.find('.m-marks path').attributes('d')).toBe(MOUSE_BUTTONS[side].marks)
     const pts = [...MOUSE_BUTTONS[side].marks.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const)
     expect(pts).toHaveLength(6)
     for (const [x, y] of pts) {
@@ -365,22 +365,20 @@ describe('the mouse says which button, and click or hold', () => {
     for (const side of ['left', 'right'] as const) {
       const hold = glyph({ button: side, hold: true })
       const click = glyph({ button: side, click: true })
-      expect(hold.find('svg').classes()).toContain('m-hold')
-      expect(click.find('svg').classes()).toContain('m-click')
-      for (const sel of ['.m-fill', '.m-fill-edge', '.m-glow', '.hold-track', '.hold-tick']) {
+      expect(hold.find('.glyph').classes()).toContain('m-hold')
+      expect(click.find('.glyph').classes()).toContain('m-click')
+      for (const sel of ['.m-fill', '.m-glow', '.hold-track', '.hold-tick']) {
         expect(hold.find(sel).exists(), sel).toBe(true)
         expect(click.find(sel).exists(), sel).toBe(false)
       }
       expect(hold.find('.m-marks').exists()).toBe(false)
       expect(click.find('.m-marks').exists()).toBe(true)
-      // The fill runs toward the lit side.
-      expect(hold.find('path.m-fill').attributes('d')).toBe(MOUSE_HOLD[side].find(p => p.cls === 'm-fill')!.d)
     }
   })
 
   it('moving the captured mouse lights no button: no fill, no ripple, no ring, just the sway', () => {
     const w = glyph({ button: 'none', move: true })
-    expect(w.find('svg').attributes('data-lit')).toBe('none')
+    expect(w.find('.glyph').attributes('data-lit')).toBe('none')
     expect(w.findAll('path.hot')).toHaveLength(0)
     expect(w.findAll('path.btn')).toHaveLength(2)
     for (const sel of ['.m-ripple', '.m-marks', '.m-fill', '.well']) expect(w.find(sel).exists(), sel).toBe(false)
@@ -400,15 +398,19 @@ describe('the mouse says which button, and click or hold', () => {
     // …and the press keyframes only move between the lit yellow and its darker press.
     for (const name of ['m-click', 'm-hold']) {
       const kf = src.match(new RegExp(`@keyframes ${name}\\n((?:  .*\\n)+)`))?.[1] ?? ''
-      expect(kf, name).toMatch(/translateY\(3px\)/)
-      const fills = [...kf.matchAll(/fill: (#[0-9a-f]{6})/gi)].map(m => m[1]!.toLowerCase())
-      expect(new Set(fills), name).toEqual(new Set(['#ffd84a', '#f0ae22']))
+      expect(kf, name).toMatch(/translateY\(2\.68%\)/)
+      expect(kf, name).not.toMatch(/fill/)
     }
-    // Reduced motion: a hold keeps the button down inside the standing ring.
-    const reduced = src.slice(src.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reduced).toMatch(/\.m-hold\n\s+\.hot\n\s+transform: translateY\(3px\)/)
-    expect(reduced).toMatch(/\.hold-edge, \.hold-arc\n\s+display: inline/)
-    expect(reduced).toMatch(/\.m-click\n\s+\.m-ripple/)
+    // (3 of the drawing's 112 units, under the seam line; the darker face fades in over it)
+    expect(Math.abs(2.68 - (MOUSE_PRESS / 112) * 100)).toBeLessThan(0.01)
+    expect(src.match(/\n\.hot-dark\n((?:  .*\n)+)/)?.[1]).toMatch(/fill: #f0ae22/)
+    // At rest (reduced motion, or a weak device after its five seconds) the
+    // plain style shows: a hold keeps the button down inside the standing ring.
+    const hold = src.match(/\n\.m-hold\n((?:  .*\n)+)/)?.[1] ?? ''
+    expect(hold).toMatch(/\.m-press\n\s+transform: translateY\(2\.68%\)/)
+    expect(hold).toMatch(/\.m-dark\n\s+opacity: 1/)
+    expect(hold).not.toMatch(/\.m-stand\n\s+opacity: 0/)
+    expect(src).toMatch(/\n\.m-click\n(?:  .*\n)*?  \.m-ripple\n\s+transform: scale\(0\.9\)\n\s+opacity: 0\.8/)
   })
 
   it('reduced motion stills the mouse\'s press cycles too, at the weight they are set with', () => {
@@ -422,7 +424,7 @@ describe('the mouse says which button, and click or hold', () => {
     const stilled = reduced.match(/\n  \.m-click, \.m-hold\n    ([^\n]+)\n      animation: none/)?.[1]?.split(', ') ?? []
     for (const mode of ['m-click', 'm-hold']) {
       const block = '\n' + (before.match(new RegExp(`\\n\\.${mode}\\n((?:  .*\\n)+)`))?.[1] ?? '')
-      const animated = [...block.matchAll(/\n  ([^\n]+)\n    animation: /g)].flatMap(m => m[1]!.split(', '))
+      const animated = [...block.matchAll(/\n  (\.[^\n]+)\n(?:    (?!animation)[^\n]+\n)*    animation: /g)].flatMap(m => m[1]!.split(', '))
       expect(animated.length, mode).toBeGreaterThan(0)
       for (const sel of animated) expect(stilled, `${mode} ${sel}`).toContain(sel)
     }
@@ -491,7 +493,7 @@ describe('where the coach and the pause menu draw it', () => {
     expect(hint.find('.sway').exists()).toBe(true)
     expect(hint.attributes('aria-label')).toBe(en.tips.lookMouse)
     // Looking lights no button.
-    expect(hint.find('svg').attributes('data-lit')).toBe('none')
+    expect(hint.find('.glyph').attributes('data-lit')).toBe('none')
   })
 
   it('the coach\'s mouse cards: fire clicks left, charge holds left, block HOLDS right, parry clicks right', () => {
@@ -499,7 +501,7 @@ describe('where the coach and the pause menu draw it', () => {
     hud.pointerFree = false
     const card = (id: 'fire' | 'charge' | 'block' | 'parry') => {
       hud.hints = [{ id, family: 'mouse', count: 0, goal: 2, flash: 0, done: false }]
-      return mount(ControlHints, { global: { plugins: [i18n()] } }).find(`.hint.${id}.mouse svg`)
+      return mount(ControlHints, { global: { plugins: [i18n()] } }).find(`.hint.${id}.mouse .glyph`)
     }
     const expectGlyph = (svg: ReturnType<typeof card>, side: 'left' | 'right', mode: 'm-click' | 'm-hold') => {
       expect(svg.attributes('data-lit')).toBe(side)
@@ -512,17 +514,17 @@ describe('where the coach and the pause menu draw it', () => {
     // the ring fills — the card read as "click right" without it.
     const block = card('block')
     expectGlyph(block, 'right', 'm-hold')
-    expect(block.find('path.m-fill').exists()).toBe(true)
+    expect(block.find('.m-fill').exists()).toBe(true)
     // A parry is one timed press, on the beat of the card's closing ring.
     const parry = card('parry')
     expectGlyph(parry, 'right', 'm-click')
-    expect(parry.find('path.m-fill').exists()).toBe(false)
+    expect(parry.find('.m-fill').exists()).toBe(false)
     const src = readFileSync(resolve(__dirname, '../../src/components/hud/ControlHints.vue'), 'utf8').replace(/\r\n/g, '\n')
     expect(src).toMatch(/\.parry \.glyph-box\n\s+--m-click-dur: 1\.1s\n\s+--m-click-delay: -0\.495s/)
     // The capture glyph (before the mouse is captured) is a left click.
     hud.pointerFree = true
     hud.hints = []
-    const capture = mount(ControlHints, { global: { plugins: [i18n()] } }).find('.capture svg')
+    const capture = mount(ControlHints, { global: { plugins: [i18n()] } }).find('.capture .glyph')
     expectGlyph(capture, 'left', 'm-click')
     hud.pointerFree = false
   })
@@ -530,7 +532,7 @@ describe('where the coach and the pause menu draw it', () => {
   it('the pause legend: block is a right-button hold, fire a left click, charge a left hold', () => {
     device.value = 'mouse'
     const keys = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    const row = (k: string) => keys.find(`[data-row="${k}"] svg`)
+    const row = (k: string) => keys.find(`[data-row="${k}"] .glyph`)
     expect(row('block').attributes('data-lit')).toBe('right')
     expect(row('block').classes()).toContain('m-hold')
     expect(row('fire').attributes('data-lit')).toBe('left')
@@ -541,7 +543,7 @@ describe('where the coach and the pause menu draw it', () => {
     // The parry: the same right button, clicked once on the beat.
     expect(row('parry').attributes('data-lit')).toBe('right')
     expect(row('parry').classes()).toContain('m-click')
-    expect(row('parry').find('path.m-fill').exists()).toBe(false)
+    expect(row('parry').find('.m-fill').exists()).toBe(false)
   })
 
   it('the pause legend writes each action\'s verb beside its icon, as the coach never does', () => {

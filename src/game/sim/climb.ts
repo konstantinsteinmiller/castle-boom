@@ -181,6 +181,10 @@ export interface ClimbHost {
    *  rhythm (the rail's wave flyers). Optional: a host without it gets
    *  none. */
   fireEnemyShot?(e: Enemy, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, dmg: number): void
+  /** More than a room away from Flux on a device that saves: nothing there
+   *  moves (`Mission.farOff`). Its clocks are the mission's, so it goes on in
+   *  the right place when he comes. Absent: everything always moves. */
+  farOff?(x: number, z: number): boolean
   /** Atlas says a line: a stage's `hint.<id>` (a tip on the danger ahead)
    *  or `secret.<id>` (a nudge toward a secret), once a mission each. */
   say(line: AtlasLine): void
@@ -685,10 +689,11 @@ export class ClimbRun {
   }
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
-    for (const lf of this.lifts) this.stepLift(lf, dt, time, p)
-    for (const cr of this.crushers) this.stepCrusher(cr, time, p, playing)
-    for (const ln of this.lanes) this.stepLane(ln, time)
-    for (const b of this.balls) if (b.active) this.stepBall(b, dt, p, playing)
+    const h = this.host
+    for (const lf of this.lifts) if (lf.platIdx === p.plat || !h.farOff?.((lf.def.ax + lf.def.bx) / 2, (lf.def.az + lf.def.bz) / 2)) this.stepLift(lf, dt, time, p)
+    for (const cr of this.crushers) if (!h.farOff?.(cr.x, cr.z)) this.stepCrusher(cr, time, p, playing)
+    for (const ln of this.lanes) if (!h.farOff?.(ln.def.x, ln.def.z)) this.stepLane(ln, time)
+    for (const b of this.balls) if (b.active && !h.farOff?.(b.x, b.z)) this.stepBall(b, dt, p, playing)
     for (const f of this.features) f.update(dt, time, p, playing)
     for (const c of this.cues) c.update(p, playing)
     for (const r of this.rewards) {

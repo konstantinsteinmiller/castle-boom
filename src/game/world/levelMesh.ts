@@ -546,6 +546,8 @@ export const buildWallPlug = (theme: Theme, axis: 'x' | 'z', n: 1 | -1, h = WALL
  *  (`SKY_FAR`) must clear it; both reach well past the tallest landmark top
  *  (the tether, 225 m up in the far ring) seen from any corner of the level. */
 export const SKY_R = 900
+/** Drawn after every solid thing, before the see-through ones. */
+export const SKY_ORDER = 10
 /** The mission camera's far plane: just past the sky dome. */
 export const SKY_FAR = SKY_R + 100
 
@@ -568,7 +570,11 @@ export const buildSky = (theme: Theme): Mesh => {
   g.setAttribute('color', new Float32BufferAttribute(col, 3))
   const m = new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: false })
   const mesh = new Mesh(g, m)
-  mesh.renderOrder = -10
+  // Last of the solid things: only where nothing stands before it is it painted
+  // (it was painted first, under everything: a sixth of a picture's fill on a
+  // weak phone, 2026-12-30). It writes no depth, and nothing solid that writes
+  // none either may be drawn before it (`tests/bot/oneStep.test.ts`).
+  mesh.renderOrder = SKY_ORDER
   mesh.frustumCulled = false
   return mesh
 }

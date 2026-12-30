@@ -46,7 +46,7 @@ import type { Input } from '../engine/input'
 import { consumeEdges, touchFirst } from '../engine/input'
 import { generateMap, type MapData, type SecretSpec, CELL, WALL_H, pitKindOf, roofAt } from '../world/levelGen'
 import { raiseSpiderHall } from '../world/spiderHall'
-import { createBuildSlicer, createSlicer, type Slice } from '../engine/slicer'
+import { createBuildSlicer, createFrameSlicer, createSlicer, type Slice } from '../engine/slicer'
 import { botHook } from '../bot/hook'
 import { fightHook } from '../dev/hook'
 import { createNav, moveCircle, slipCorner, isSolidAt, hasLineOfSight, seesFoe, floorAt, findPath, type Nav, type Slab } from '../world/nav'
@@ -720,8 +720,24 @@ export const flatEye = (left: number): number => {
  *  so the track never reads as a clean sine. */
 const rideBump = (t: number): number => Math.abs(Math.sin(t)) * 0.7 + Math.abs(Math.sin(t * 1.618 + 1)) * 0.3
 
+/** The longest step anything that must move finely takes (s): Flux, the shots,
+ *  a strike under way. Everything else takes a slow frame's time at once. */
+const FINE_STEP = 1 / 30
+/** Into how many fine steps a step of `dt` is cut. */
+export const slicesOf = (dt: number): number => Math.max(1, Math.ceil(dt / FINE_STEP - 0.05))
+/** A machine in the middle of something a long step would jump over: a strike, a leap. */
+export const strikes = (e: Enemy): boolean =>
+  e.boss ? e.state === 'act' : e.challenge ? e.state !== 'idle' && e.state !== 'dead' : e.state === 'act' || !!e.leap || !!e.pounce
+const ONESTEP_LEGACY = perfFlag('onestep-legacy')
+/** The stage's machinery moves in every room (`farOff`). */
+const GEAR_LEGACY = perfFlag('gear-legacy')
+const WIDE_LEGACY = perfFlag('wide-legacy')
+
 export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, TrainHost, ArenaHost {
   readonly slowSteps = true
+  oneStep = !ONESTEP_LEGACY
+  /** The last step's fine slices (`slicesOf`): the shots' picture runs on the last one. */
+  private slices = 1
   scene = new Scene()
   camera = new PerspectiveCamera(70, 1, 0.05, SKY_FAR)
   vmScene = new Scene()
@@ -1803,6 +1819,26 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     return this.level.owner[Math.floor(z / CELL) * this.map.w + Math.floor(x / CELL)] ?? -1
   }
 
+  /** Where nothing moves now: the rooms' distance from Flux's own (`mayStop`,
+   *  `farOff`), counted anew when he changes room. */
+  private findStops(): void {
+    this.stopping = false
+    if (!this.aiStop && !(bareTier() && !AI_LEGACY && !AI_ROOMS_LEGACY)) return
+    const at = this.ownerAt(this.player.x, this.player.z)
+    if (at !== this.stopRoom) {
+      this.stopRoom = at
+      this.stopHops = at < 0 ? [] : this.roomHops(at)
+    }
+    this.stopping = at >= 0
+  }
+  private stopping = false
+
+  /** The stage's machinery there stands still: more than a room away
+   *  (owner, 2026-12-30), as the machines do. */
+  farOff(x: number, z: number): boolean {
+    return this.stopping && !GEAR_LEGACY && (this.stopHops[this.ownerAt(x, z)] ?? 0) >= STOP_ROOMS
+  }
+
   /** More than a room away from where `hops` start. */
   private roomsOff(e: Enemy, hops: readonly number[]): boolean {
     const o = this.ownerAt(e.x, e.z)
@@ -1944,7 +1980,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       try {
         // A weak device builds in 1 ms slices (2 elsewhere): more, shorter
         // breaks in its frames instead of fewer long ones.
-        await this.level.fill?.([room], createSlicer(BACKFILL_LEGACY ? 3 : near <= 1 ? 2 : backfillSliceMs()))
+        // One turn a picture; only a room he already stands in is made in one go.
+        await this.level.fill?.([room], BACKFILL_LEGACY ? createSlicer(3) : near <= 0 ? createSlicer(2) : createFrameSlicer(near <= 1 ? 4 : backfillSliceMs()))
         // Its programs first, beside the game; then the draws that upload it.
         const built = this.level.rooms[room]
         if (built && !this.disposed) await compileAhead(getRenderer(), built, this.camera, this.scene, () => this.disposed)
@@ -5011,9 +5048,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       return
     }
     // Hit-stop: the world slows to a crawl for a few frames on crits/parries.
-    const dt = this.hitStop > 0 ? rawDt * 0.08 : rawDt
+    // (A long step is slowed for the hit-stop's own share of it only)
+    const n = this.slices = slicesOf(rawDt)
+    const dt = this.hitStop <= 0 ? rawDt : n === 1 ? rawDt * 0.08 : Math.min(this.hitStop, rawDt) * 0.08 + Math.max(0, rawDt - this.hitStop)
     this.hitStop = Math.max(0, this.hitStop - rawDt)
+    const t0 = this.time
+    const h = dt / n
     this.time += dt
+    const now = this.time
     this.phaseT += dt
     if (hud.phase === 'play') {
       const i = this.input
@@ -5024,7 +5066,11 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     p.pz = p.z
     p.py = p.y
     // The tower moves first: this step's lift motion is what carries a rider.
-    this.climb?.update(dt, this.time, p, hud.phase === 'play' && !flow.modal)
+    this.findStops()
+    // Under his feet (or in the air over it) it moves in his own fine steps;
+    // anywhere else once.
+    const along = n > 1 && !!this.climb && hud.phase === 'play' && (p.plat >= 0 || !p.ground || this.climb.locksMove())
+    if (!along) this.climb?.update(dt, now, p, hud.phase === 'play' && !flow.modal)
     if (hud.phase === 'play') this.noteFooting(dt)
 
     // The boss card goes the step the Master can be hurt (`BOSS_INTRO_T`).
@@ -5033,7 +5079,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.stepBeamIn(dt, first)
     } else if (hud.phase === 'play') {
       if (this.chargeShow) this.stepChargeShow(dt)
-      this.updatePlayer(dt, first)
+      for (let i = 0; i < n && hud.phase === 'play'; i++) {
+        this.time = n > 1 ? t0 + h * (i + 1) : now
+        if (along) this.climb!.update(h, this.time, p, !flow.modal)
+        this.updatePlayer(h, first && i === 0, i === 0 ? dt : 0)
+      }
+      this.time = now
     } else if (hud.phase === 'dead') {
       this.stepDead(dt, rawDt)
     } else if (hud.phase === 'beamOut') {
@@ -5046,15 +5097,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const farOn = this.aiFar || (bareTier() && !AI_LEGACY && !AI_FAR_LEGACY)
     const slowOn = this.aiSlow || farOn
     this.aiDt = dt
-    let hops: number[] | null = null
-    if (this.aiStop || (bareTier() && !AI_LEGACY && !AI_ROOMS_LEGACY)) {
-      const at = this.ownerAt(p.x, p.z)
-      if (at !== this.stopRoom) {
-        this.stopRoom = at
-        this.stopHops = at < 0 ? [] : this.roomHops(at)
-      }
-      if (at >= 0) hops = this.stopHops
-    }
+    const hops = this.stopping ? this.stopHops : null
     const fluxRoom = roomAt(this.map, p.x, p.z)
     for (const e of this.enemies) {
       if (keepsHome(e) && e.awake && fluxRoom !== e.room && e.state === 'engage') {
@@ -5083,21 +5126,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
           edt = aiStep(e, dt, slow, slow && farOn && napping(e, away) ? NAP_STEP : AI_SLOW_STEP)
         }
       }
-      if (edt > 0) {
-        if (e.boss) updateBoss(this, e, edt, this.bossRoom)
-        else if (e.challenge) { updateMiniBoss(this, e, edt); if (!e.leap) settle(this, e) }
-        else {
-          // Left far behind: back to sleep, off the A* and the long sight rays (#161).
-          drowse(this, e, edt)
-          updateEnemy(this, e, edt)
-          // The gate's boss and the Twin Masters: nobody waits behind a pillar
-          if (e.awake && (e.gate || e.kind === 'echo')) flushOut(this, e, edt)
-        }
-        // The climb: a machine keeps to its platform, a drone to Flux's height.
-        if (this.climb && !e.boss && !e.challenge && !e.leap && e.kind !== 'echo') this.climb.tendFoe(e, p.y, edt)
-        // Every map, whatever moved it: no part of it in a wall or a block.
-        if (!e.boss && !e.leap) keepClear(this, e)
-      }
+      if (edt > 0) this.moveFoe(e, edt, dt)
       // Status effects from special weapons
       if (e.state !== 'dead') {
         if (e.burnT > 0) {
@@ -5118,13 +5147,13 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         }
       }
     }
-    this.crimson?.update(dt, hud.phase === 'play' && !flow.modal)
+    this.fine(dt, h => this.crimson?.update(h, hud.phase === 'play' && !flow.modal))
     // The big bodies held off Flux last, once everything has moved.
     keepBigOffPlayer(this, this.enemies)
     // The arena's anti-cheese: a boss that cannot reach Flux enrages.
     const boss = this.boss
     if (this.arena && boss && this.bossStarted && boss.state !== 'dead' && hud.phase === 'play' && !this.descent?.falling) this.arena.update(dt, boss)
-    this.core?.update(this.time, dt)
+    if (this.core) this.fine(dt, h => this.core?.update(this.time, h))
     if (this.descent && boss) {
       const live = this.bossStarted && boss.state !== 'dead' && hud.phase === 'play'
       this.descent.update(dt, boss, live, hud.phase === 'play' && !flow.modal)
@@ -5167,7 +5196,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       if (q === 3) this.fireBorrowed()
       else this.fireWeapon((q - 1) as 0 | 1)
     }
-    this.system.update(dt)
+    this.fine(dt, h => this.system.update(h))
     this.foresight?.step(this, dt, hud.phase === 'play' && !flow.modal)
     if (this.foresight?.meter.changed) profile.world.skill = this.foresight.meter.save()
     if (this.foresight?.style.changed) profile.world.style = this.foresight.style.save()
@@ -5269,7 +5298,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     const tt = this.trapTick
     tt.playing = lt.playing
     tt.combat = this.fighting
-    this.traps.update(dt, tt)
+    this.fine(dt, h => this.traps.update(h, tt))
     this.updateBorrowed(dt, lt.playing)
     this.updateTrail(dt, lt.playing)
     this.tickAtlas(dt, lt.playing)
@@ -5322,6 +5351,51 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       this.handleTaps()
       consumeEdges(this.input)
     }
+  }
+
+  /** `f` over the step `dt` in the fine slices of this one, the clock with it. */
+  private fine(dt: number, f: (h: number) => void): void {
+    const n = this.slices
+    if (n === 1) { f(dt); return }
+    const now = this.time
+    const h = dt / n
+    for (let i = 1; i <= n; i++) {
+      this.time = now - h * (n - i)
+      f(h)
+    }
+    this.time = now
+  }
+
+  /** One machine's step of `edt`; in the middle of a strike a long one in fine slices. */
+  private moveFoe(e: Enemy, edt: number, dt: number): void {
+    if (this.slices === 1 || edt > dt + 1e-6 || !strikes(e)) { this.stepFoe(e, edt); return }
+    const { x, y, z, yaw } = e
+    const stride = e.mo.stride
+    this.fine(edt, h => this.stepFoe(e, h))
+    // Its picture runs over the whole step, not its last slice
+    // (unless it was put somewhere else: nothing to run over)
+    if (Math.hypot(e.x - e.px, e.y - e.py, e.z - e.pz) < 1e-9 && Math.hypot(e.x - x, e.z - z) > 3) return
+    e.px = x
+    e.py = y
+    e.pz = z
+    e.mo.pyaw = yaw
+    e.mo.pstride = stride
+  }
+
+  private stepFoe(e: Enemy, edt: number): void {
+    if (e.boss) updateBoss(this, e, edt, this.bossRoom)
+    else if (e.challenge) { updateMiniBoss(this, e, edt); if (!e.leap) settle(this, e) }
+    else {
+      // Left far behind: back to sleep, off the A* and the long sight rays (#161).
+      drowse(this, e, edt)
+      updateEnemy(this, e, edt)
+      // The gate's boss and the Twin Masters: nobody waits behind a pillar
+      if (e.awake && (e.gate || e.kind === 'echo')) flushOut(this, e, edt)
+    }
+    // The climb: a machine keeps to its platform, a drone to Flux's height.
+    if (this.climb && !e.boss && !e.challenge && !e.leap && e.kind !== 'echo') this.climb.tendFoe(e, this.player.y, edt)
+    // Every map, whatever moved it: no part of it in a wall or a block.
+    if (!e.boss && !e.leap) keepClear(this, e)
   }
 
   // ─── Freeze-frames (`sim/freezeCam.ts`) ──────────────────────────────────
@@ -7214,7 +7288,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     this.coach.use('interact')
   }
 
-  private updatePlayer(dt: number, first: boolean): void {
+  /** Flux, one (fine) step. `aim`: the whole step's time on the first of them, when he looks for his target. */
+  private updatePlayer(dt: number, first: boolean, aim = dt): void {
     const p = this.player
     const c = this.combat
     const inp = this.input
@@ -7241,11 +7316,12 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     if (!hud.combat && st.regen > 0) c.hp = Math.min(c.maxHp, c.hp + c.maxHp * st.regen * dt)
 
     // ── Targeting ──
-    this.updateTargeting(dt)
+    if (aim > 0) this.updateTargeting(aim)
 
     // ── Block ──
-    if (inp.blockPressed) {
-      c.blockPressedAt = this.time
+    if (inp.blockPressed && aim > 0) {
+      // (In a long step a blow lands at its end: the press counts to there)
+      c.blockPressedAt = this.time + aim - dt
       c.riposteT = 0
       this.walk?.noteBlock()
     }
@@ -8215,7 +8291,9 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     // The sky levels (Sky Docks, Rotor, Neon) see far and draw what they see
     // in full; every other map draws the rooms beyond the next door, and the
     // rooms seen over the walls, as shells (#perf-Analysis 2026-12-19).
-    const wide = !!this.map.terrain?.clouds || SIGHT_LEGACY
+    // (On the weakest settings they too: from the pad of the Sky Docks the
+    // whole level was drawn with every crate in it, 2026-12-30.)
+    const wide = (!!this.map.terrain?.clouds && (WIDE_LEGACY || !bareTier())) || SIGHT_LEGACY
     // On a round room's floor (`roundRoom.ts`) its walls hide everything but
     // what shows through its doors: not the city and its traffic, no room over
     // the walls, not its own walls' backs (owner, 2026-12-26).
@@ -8804,7 +8882,8 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
     }
     this.shadows?.sync(alpha, this.time)
     this.crimson?.sync(alpha, dt, this.time)
-    this.system.sync(alpha)
+    // (The shots flew the last step in fine slices: the picture runs on the last)
+    this.system.sync(Math.max(0, 1 - (1 - alpha) * this.slices))
 
     this.syncViewmodel(dt)
     this.vmRoot.visible = !cine && !(intro && this.beamPose.arm <= 0)

@@ -85,12 +85,16 @@ const ms = computed(() => (act.value ? celebrationMs(act.value) : 0))
 const RISE = 0.3
 const el = ref<HTMLElement | null>(null)
 let off: (() => void) | null = null
+/** Its width, read once for each act. */
+let of: HTMLElement | null = null
+let width = 0
 onMounted(() => {
   off = addHudTicker(() => {
     const b = el.value
     if (!b) return
+    if (b !== of) { of = b; width = b.offsetWidth }
     const c = zones.rects.compass
-    const top = c ? `${(c.y + c.h + ZONE_GAP + b.offsetWidth * RISE).toFixed(0)}px` : ''
+    const top = c ? `${(c.y + c.h + ZONE_GAP + width * RISE).toFixed(0)}px` : ''
     if (b.style.top !== top) b.style.top = top
   })
 })

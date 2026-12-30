@@ -1373,3 +1373,13 @@ pasted image.)
     updating distant enemies less often" for very weak and weak device tiers.
 - 23:00 can we make machines more than 1 room away just stop moving and thinking at all? because only machines near the player can actually detect the player. Do that for all medium, weak and very weak device tiers.
 - 23:01 no corridor dont count as a seperate room and belongs to the room before the door.
+- 23:43 yes, commit and push, then quick deploy to Poki
+- 23:48 please instrumentalise a build with code to track where a very weak device spends its time and what leads to fps drops, give suggestions that would improve the fps without hurting gameplay or screen sharpness (best to least improvement). open a brave report with detailed instructions and explanations which code is using compute cycles on the cpu or long gpu tasks.
+
+## 2026-12-30
+
+- 00:23 /btw whats the estimated time left?
+- 02:17 yes, do apply all fixes, record the music as .ogg files, so medium, weak and very weak devices can just load the file once and not waste frame time to synthesize them again. Do the same for sounds. make HUD animations never create layout shifts, use a spreadsheet hand painted with art-desk if needed. on very weak and weak phones limit the time to max 5 seconds for animations like the infinite sign hand and other HUD animations that stay on periodically.
+- 02:19 try to only do one game logic step per frame painted, to reduce the doubled or trippled game logic execution, which serves no purpose.
+- 02:47 redo the tutorial messurements on the instrumentalised build after all improvements are done and update the report file:///C:/Users/konst/Documents/__p/mega-droid/reports/weak-phone-trace-3.4.3.html and give comparison numbers of how much it really improved.
+- 03:30 commit and push when the full test suite passes,deploy quick to poki also.

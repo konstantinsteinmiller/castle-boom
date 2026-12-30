@@ -135,7 +135,7 @@ onUnmounted(() => off?.())
   // gold for a level), so the kind reads from the plate as well as the words.
   +tech-plate(color-mix(in srgb, currentColor 88%, var(--ui-cyan)), tech-fill(var(--ui-cyan), 22%), 0.6em, var(--ui-edge), false)
 .toast-enter-active, .toast-leave-active
-  transition: all 0.25s
+  transition: opacity 0.25s, transform 0.25s
 .toast-enter-from
   opacity: 0
   transform: translateY(-10px) scale(0.9)

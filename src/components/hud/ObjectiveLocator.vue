@@ -46,6 +46,7 @@ const place = (): void => {
   if (!m || !L || L.alpha <= 0.001 || hud.phase !== 'play') {
     if (shown) {
       el.style.opacity = '0'
+      el.classList.remove('on')
       shown = false
     }
     return
@@ -106,6 +107,7 @@ const place = (): void => {
     el.classList.toggle('pin', pinned)
   }
   spin.style.transform = `translate(-50%, -100%) rotate(${angle.toFixed(3)}rad)`
+  if (!shown) el.classList.add('on')
   shown = true
 }
 
@@ -129,6 +131,8 @@ onUnmounted(() => { off?.() })
   position: relative
   width: clamp(36px, 7.6vmin, 56px)
   height: clamp(33px, 6.9vmin, 51px)
+// (Only while it shows: it is always there, faded out.)
+.on .bob
   animation: loc-bob 0.9s ease-in-out infinite alternate
 .halo
   position: absolute
@@ -139,7 +143,8 @@ onUnmounted(() => { off?.() })
   border-radius: 50%
   transform: translate(-50%, -50%)
   background: radial-gradient(circle, rgba(255, 216, 74, 0.5), rgba(255, 216, 74, 0) 65%)
-  animation: loc-halo 1.1s ease-out infinite
+  .on &
+    animation: loc-halo 1.1s ease-out infinite
 .tri
   position: absolute
   inset: 0

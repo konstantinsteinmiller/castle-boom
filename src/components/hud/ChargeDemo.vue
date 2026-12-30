@@ -144,6 +144,7 @@ import {
   MOUSE_PRESS, chargeDemo, type DemoAim, type DemoDevice
 } from './glyphGeometry'
 import { FilmPlayer, reducedMotion, type Film } from './glyphMotion'
+import { restAfter } from '@/use/hintRest'
 
 /**
  * The charge lesson's wordless demo (see `glyphGeometry.ts`, "The charge
@@ -225,8 +226,18 @@ const vFilm: ObjectDirective<Element, Film> = {
   },
   unmounted: (el) => { film.drop(el); tap.drop(el) }
 }
+/** How long the film has run (s): a weak device's rests on the still after five
+ *  seconds (`use/hintRest.ts`), until it comes up anew or the player has held. */
+let ran = 0
+const FILM_FOR = restAfter() / 1000
+const setRest = (on: boolean): void => { root.value?.classList.toggle('rest', on) }
 /** A (re)mounted drawing starts its film from the top. */
-const rewind = (): void => { if (!still) (props.clip ? tap : film).rewind() }
+const rewind = (): void => {
+  ran = 0
+  setRest(false)
+  if (!still) (props.clip ? tap : film).rewind()
+}
+watch(() => props.idle, (idle) => { if (!idle && ran >= FILM_FOR) rewind() })
 watch(() => props.clip, () => nextTick(rewind))
 
 // ── Live: the player's own hold ──
@@ -259,7 +270,10 @@ const tick = (dt: number): void => {
     }
   }
   if (!info || !on) {
-    if (!still && !props.idle) (props.clip ? tap : film).step(dt)
+    if (still || props.idle || ran >= FILM_FOR) return
+    ran += dt
+    if (ran >= FILM_FOR) setRest(true)
+    else (props.clip ? tap : film).step(dt)
     return
   }
   const lv = info.level
@@ -287,6 +301,8 @@ onUnmounted(() => off?.())
   position: relative
   width: 100%
   height: 100%
+  // What its film lays out stays inside it.
+  contain: layout size
 .cd
   display: block
   width: 100%
@@ -299,11 +315,12 @@ onUnmounted(() => off?.())
 // own hold, and for reduced motion.
 .cd-still
   display: none
-.live
+.live, .rest
   .cd-loop, .cd-clip
     display: none
   .cd-still
     display: block
+.live
   .cd-trail
     display: none
 
@@ -467,17 +484,10 @@ onUnmounted(() => off?.())
   stroke-dasharray: 1 9
   opacity: 0.8
 
-// Reduced motion: the still pose, its glow and shot breathing slowly — no
-// motion, only light.
+// Reduced motion: the still pose, and nothing moves.
 @media (prefers-reduced-motion: reduce)
   .cd-loop, .cd-clip
     display: none
   .cd-still
     display: block
-  .charge-demo:not(.live)
-    .cd-still .cd-glow, .cd-still .cd-halo
-      animation: cd-breathe 3.2s ease-in-out infinite
-@keyframes cd-breathe
-  50%
-    opacity: 0.25
 </style>

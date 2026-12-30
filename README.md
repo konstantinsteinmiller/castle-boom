@@ -100,7 +100,9 @@ reloads the page.
   are the app icons.
 - **Synthesized audio.** Around 40 chiptune SFX recipes and a procedural
   composer, one original track per sector. All of it runs on one shared
-  AudioContext, so the ad, pause and mute gates cover everything.
+  AudioContext, so the ad, pause and mute gates cover everything. Medium and
+  weak devices play recordings of the same songs and sounds instead
+  (`pnpm audio:record`).
 - **Drop-in overrides.** A file named after a sound, a music track or a level
   texture replaces the procedural version at build time, with no code change.
   See [`sound-todo.md`](./sound-todo.md) and [`art-todo.md`](./art-todo.md).

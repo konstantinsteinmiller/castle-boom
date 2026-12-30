@@ -1,5 +1,5 @@
 <template lang="pug">
-  div.scene-root(:class="{ 'small-pf': playfieldStyle && !margins, 'framed-pf': margins, 'weak-fx': CALM_HUD }")
+  div.scene-root(ref="sceneRoot" :class="{ 'small-pf': playfieldStyle && !margins, 'framed-pf': margins, 'weak-fx': CALM_HUD }")
     //- Behind a smaller picture: painted once, never again (`v-once`).
     div.pf-backdrop(v-once aria-hidden="true")
     div.canvas-host(ref="canvasHost" :class="{ framed: margins }" :style="playfieldStyle")
@@ -48,6 +48,7 @@ import KeyCap from '@/components/hud/KeyCap.vue'
 import { loadMissionHud, loadMissionOverlays, loadGameModals, loadEndingLayer, loadDebriefLayer } from '@/game/lazy'
 import { app } from '@/game/engine/app'
 import { deviceClass } from '@/use/deviceProfile'
+import { restEndless } from '@/use/hintRest'
 import { pictureShare } from '@/game/engine/paceWatch'
 import { smallPlayfieldEnabled, measureInsets, pictureMargins, playfieldOffset, type PlayfieldInsets } from '@/game/engine/smallPlayfield'
 import {
@@ -89,6 +90,10 @@ import { cine, holdToSkip, openGate, skipCutscene } from '@/game/story/cine'
 registerGameCheats()
 
 const canvasHost = ref<HTMLElement | null>(null)
+const sceneRoot = ref<HTMLElement | null>(null)
+let stopResting: (() => void) | null = null
+onMounted(() => { stopResting = restEndless(sceneRoot.value) })
+onUnmounted(() => stopResting?.())
 const surface = ref<HTMLElement | null>(null)
 const optionsOpen = ref(false)
 
@@ -609,25 +614,13 @@ onUnmounted(() => {
 // decoration that runs the whole mission, so a weak device shows them at
 // rest. Warnings (low health, the clock's hurry, the target blink, the gel
 // and bolt nudges) and teaching cues (demo finger, press and hold glyphs,
-// the compass turn nudge, control hints) keep moving: they tell the player
-// something.
+// the compass turn nudge, control hints) move for five seconds and rest then
+// (`use/hintRest.ts`): they tell the player something.
 .scene-root.weak-fx
-  .training-frame .vignette,
-  .locator .bob,
-  .locator .halo,
-  .checklist .item.current,
-  .atlas-say .bubble.gold,
-  .loot-card.up,
+  .training-frame .vignette::after,
+  .checklist .item.current::after,
+  .loot-card.up::after,
   .ctx-btn,
   .exit-skip .game-icon
     animation: none !important
-  // The press glyphs move on twos, like a drawn film: about twelve pictures a
-  // second are painted, not every frame's.
-  .glyph
-    .press, .hold-press, .hot
-      animation-timing-function: steps(5)
-    .ripple, .hold-ring, .m-ripple, .m-fill, .m-fill-edge
-      animation-timing-function: steps(12)
-    .m-glow, .m-marks
-      animation-timing-function: steps(6)
 </style>

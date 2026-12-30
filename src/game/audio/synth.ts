@@ -2,6 +2,7 @@ import { registerOneShotSource } from '@/use/useAssets'
 import { audio, canPlay, noise, pulse, midiHz, duckMusic } from './engine'
 import { setSfxPlayer, type SfxName } from './sfx'
 import { SFX_FILES } from '../assets/overrides'
+import { REC_GAIN, loadRecordedSounds, recordedSound, type RecordedSound } from './recordings'
 
 /**
  * ─── Chiptune SFX ────────────────────────────────────────────────────────────
@@ -9,7 +10,8 @@ import { SFX_FILES } from '../assets/overrides'
  * Every sound effect is a tiny recipe on three voices — a pulse wave (12.5 /
  * 25 / 50 % duty), a triangle, and noise through a filter — the palette of the
  * 8-bit era. Recipes are pitched sweeps, arpeggios and bursts; nothing is
- * sampled, so the whole SFX set costs zero bytes of download.
+ * sampled. A device that is not a strong one plays them from one recorded file
+ * instead (`recordings.ts`): a recipe is up to twenty nodes, a recording two.
  *
  * Every source is registered with `registerOneShotSource`, so an ad or a
  * platform mute hard-stops in-flight sounds (the suspend gate alone would only
@@ -183,7 +185,8 @@ const MUFFLED_HZ = 850
 export const muffleHz = (muffle: number): number =>
   OPEN_HZ * Math.pow(MUFFLED_HZ / OPEN_HZ, Math.max(0, Math.min(1, muffle)))
 
-const RECIPES: Record<SfxName, (pan: number, g: number) => void> = {
+/** (Exported for `tools/audio-record.mjs`, which plays each one once into a file.) */
+export const RECIPES: Record<SfxName, (pan: number, g: number) => void> = {
   // ── Buster ──
   shoot: (p, g) => {
     tone({ wave: 'p25', f0: 1500, f1: 520, dur: 0.07, vol: 0.28 * g, pan: p })
@@ -549,6 +552,7 @@ const SFX_PARALLEL = 3
  * its sound plays from the synth recipe, so nothing waits on it.
  */
 export const loadSfxOverrides = (): void => {
+  void loadRecordedSounds()
   if (filesRequested || SFX_FILES.size === 0) return
   filesRequested = true
   const Offline = window.OfflineAudioContext
@@ -592,6 +596,22 @@ const playFile = (buf: AudioBuffer, pan: number, gain: number): void => {
   registerOneShotSource(src)
 }
 
+/** A recipe's own recording: at the recipe's level, a part of the one file. */
+const playRecorded = (r: RecordedSound, pan: number, gain: number): void => {
+  const a = audio()
+  if (!a) return
+  const dest = out(pan)
+  if (!dest) return
+  const src = a.ctx.createBufferSource()
+  src.buffer = r.buf
+  src.playbackRate.value = pitch
+  const g = a.ctx.createGain()
+  g.gain.value = REC_GAIN * gain
+  src.connect(g).connect(dest)
+  src.start(0, r.at, r.dur)
+  registerOneShotSource(src)
+}
+
 const play = (name: SfxName, pan: number, gain: number, muffle = 0): void => {
   if (!canPlay()) return
   const a = audio()
@@ -625,7 +645,9 @@ const play = (name: SfxName, pan: number, gain: number, muffle = 0): void => {
   }
   try {
     const file = fileBuffers.get(name)
+    const rec = file ? null : recordedSound(name)
     if (file) playFile(file, pan, g)
+    else if (rec) playRecorded(rec, pan, g)
     else RECIPES[name]?.(pan, g)
   } catch { /* a voice failed to start — never fatal */ } finally {
     route = null

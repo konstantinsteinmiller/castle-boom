@@ -12,7 +12,7 @@
         span.label {{ t(hud.bossName) }}
       div.bb-bar
         div.track
-          div.fill(:style="{ width: segPct + '%' }")
+          div.fill(:style="{ transform: `translateX(${segPct - 100}%)` }")
           //- A multi-part boss: where each part's share ends.
           span.mark(v-for="m in hud.bossMarks" :key="m" :style="{ left: (m * 100) + '%' }")
 </template>
@@ -110,9 +110,7 @@ const segPct = computed(() => (Math.ceil(Math.min(1, Math.max(0, hud.bossHp01)) 
     pointer-events: none
 .fill
   position: absolute
-  left: 0
-  top: 0
-  bottom: 0
+  inset: 0
   background: linear-gradient(180deg, #f4e0ff 0%, #f4e0ff 30%, #b45cff 31%, #7a2ee0 100%)
 .mark
   position: absolute

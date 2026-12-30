@@ -156,9 +156,9 @@ describe('the row sets', () => {
       expect(w.get('[data-row="parry"] .action .label').text()).toBe(en.pause.label.parry)
     }
     const keys = legend('mouse')
-    expect(keys.get('[data-row="parry"] svg.glyph').attributes('data-lit')).toBe('right')
-    expect(keys.get('[data-row="parry"] svg.glyph').classes()).toContain('m-click')
-    expect(keys.get('[data-row="block"] svg.glyph').classes()).toContain('m-hold')
+    expect(keys.get('[data-row="parry"] .glyph').attributes('data-lit')).toBe('right')
+    expect(keys.get('[data-row="parry"] .glyph').classes()).toContain('m-click')
+    expect(keys.get('[data-row="block"] .glyph').classes()).toContain('m-hold')
     // The click lands as the ring closes (the coach's parry timing).
     expect(read('src/components/hud/ControlsPanel.vue')).toMatch(
       /\.row\[data-row="parry"\] \.input\n\s+--m-click-dur: 1\.1s\n\s+--m-click-delay: -0\.495s/)
@@ -230,8 +230,8 @@ describe('motion', () => {
     expect(touch.find('[data-row="charge"] .hold-press').exists()).toBe(true)
     expect(touch.find('[data-row="move"] .inf-ride').exists()).toBe(true)
     const keys = legend('mouse')
-    expect(keys.get('[data-row="fire"] svg.glyph').classes()).toContain('m-click')
-    expect(keys.get('[data-row="charge"] svg.glyph').classes()).toContain('m-hold')
+    expect(keys.get('[data-row="fire"] .glyph').classes()).toContain('m-click')
+    expect(keys.get('[data-row="charge"] .glyph').classes()).toContain('m-hold')
     // Nothing in the legend pauses them: the pause menu is where they play.
     expect(css).not.toMatch(/animation-play-state|pauseAnimations/)
   })

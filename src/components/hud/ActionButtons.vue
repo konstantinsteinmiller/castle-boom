@@ -632,8 +632,7 @@ watch(() => hud.borrowed.teach, (on, was) => {
     box-shadow: 0 0 0 10px rgba(160, 190, 255, 0)
 @keyframes low-bolt
   50%
-    transform: scale(1.15)
-    filter: brightness(1.3)
+    transform: scale(1.18)
 // The Repair Gel: dark glass, the gel inside it (clipped from the top as it
 // drains), the flask glyph over both, pips above for the gels carried.
 .tank
@@ -669,8 +668,16 @@ watch(() => hud.borrowed.teach, (on, was) => {
   // Hurt with a gel carried: it glows; under half it breathes.
   &:not(.empty):not(.stocked)
     box-shadow: 0 0 14px rgba(141, 255, 122, 0.6), inset 0 0 0.9em rgba(77, 255, 176, 0.35), inset 0 0.12em 0 rgba(255, 255, 255, 0.14)
-  &.want:not(.lesson)
-    animation: gel-want 1.1s ease-in-out infinite
+  // (A layer that fades, not a growing shadow: nothing is painted anew.)
+  &.want:not(.lesson)::after
+    content: ''
+    position: absolute
+    inset: 0
+    border-radius: 50%
+    pointer-events: none
+    box-shadow: 0 0 26px 3px rgba(141, 255, 122, 0.95)
+    opacity: 0.6
+    animation: glow-breathe 1.1s ease-in-out infinite
   &.drain .gel-fill
     animation: gel-drain 0.8s ease-in-out
   &.drain-last .gel-fill
@@ -915,13 +922,17 @@ watch(() => hud.borrowed.teach, (on, was) => {
   transform: scale(0.9)
   filter: brightness(1.25)
 // The player's turn: the ring breathes until they press it.
-.act.demo-try
-  animation: demo-try 1.1s ease-in-out infinite
-@keyframes demo-try
-  50%
-    box-shadow: 0 0 0 7px #ffd84a, 0 0 34px rgba(255, 216, 74, 1), inset 0 -5px 0 rgba(0, 0, 0, 0.18)
+.act.demo-try::after
+  content: ''
+  position: absolute
+  inset: 0
+  border-radius: 50%
+  pointer-events: none
+  box-shadow: 0 0 0 7px #ffd84a, 0 0 34px rgba(255, 216, 74, 1)
+  opacity: 0.6
+  animation: glow-breathe 1.1s ease-in-out infinite
 @media (prefers-reduced-motion: reduce)
-  .act.demo-try
+  .act.demo-try::after
     animation: none
 // The slide lesson's held leap: the button bounces, three arrows at it.
 .act.slide.cue, .act.block.cue, .act.fire.cue
@@ -1086,9 +1097,11 @@ watch(() => hud.borrowed.teach, (on, was) => {
 @keyframes lesson-breathe
   50%
     transform: scale(1.35)
-@keyframes gel-want
+@keyframes glow-breathe
+  0%, 100%
+    opacity: 0
   50%
-    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 26px rgba(141, 255, 122, 0.95), inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.35)
+    opacity: 1
 // Drains from the top, then the next gel slides up into the flask.
 @keyframes gel-drain
   0%
@@ -1124,7 +1137,7 @@ watch(() => hud.borrowed.teach, (on, was) => {
     transform: scale(1.4)
     opacity: 0
 @media (prefers-reduced-motion: reduce)
-  .tank.want:not(.lesson), .tank.pop, .tank.denied, .gel-ring, .tank.lesson :deep(.game-icon)
+  .tank.want:not(.lesson)::after, .tank.pop, .tank.denied, .gel-ring, .tank.lesson :deep(.game-icon)
     animation: none
   .weapon.w2.got, .weapon.denied, .b-teach, .borrow-enter-active
     animation: none

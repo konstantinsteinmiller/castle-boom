@@ -182,6 +182,7 @@ export class NeonFeature implements StageFeature {
     if (this.t.blackout) this.blackout(time, p)
     for (const b of this.bridges) b.left = Math.max(0, b.left - dt)
     for (const f of this.flyers) {
+      if (this.host.farOff?.(f.x, f.z)) continue
       flyAt(f.def, time, f)
       f.flash = Math.max(0, f.flash - dt)
       // Its plate always toward him, so it reads as a target from either side.

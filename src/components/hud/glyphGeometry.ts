@@ -112,16 +112,14 @@ export interface GlyphPath {
   /** Class, in draw order. */
   cls: string
   d: string
-  /** `pathLength`, for the one path whose dash is animated. */
-  len?: number
 }
 
 /** A whole ring from twelve o'clock, clockwise. */
 const ringPath = (cx: number, cy: number, r: number): string =>
   `M${cx} ${cy - r}A${r} ${r} 0 1 1 ${cx} ${cy + r}A${r} ${r} 0 1 1 ${cx} ${cy - r}`
 
-/** The faint track, the 3/4 arc (a navy edge under the cyan), the sweep that
- *  fills in motion, and the tick sitting on the ring at twelve. */
+/** The faint track, the 3/4 arc (a navy edge under the cyan) and the tick
+ *  sitting on the ring at twelve. (What fills in motion is `SweepRing.vue`.) */
 const holdRing = (cx: number, cy: number, r: number): GlyphPath[] => {
   const arc = `M${cx} ${cy - r}A${r} ${r} 0 1 1 ${cx - r} ${cy}`
   const tick = `M${cx} ${cy - r - 9}V${cy - r + 1}`
@@ -129,7 +127,6 @@ const holdRing = (cx: number, cy: number, r: number): GlyphPath[] => {
     { cls: 'hold-track', d: ringPath(cx, cy, r) },
     { cls: 'hold-edge', d: arc },
     { cls: 'hold-arc', d: arc },
-    { cls: 'hold-ring', d: ringPath(cx, cy, r), len: 100 },
     { cls: 'hold-tick-edge', d: tick },
     { cls: 'hold-tick', d: tick }
   ]
@@ -197,31 +194,33 @@ const ringToward = (cx: number, cy: number, r: number, side: MouseSide): string 
 }
 
 /**
- * The mouse's hold: a faint track with a stopwatch tick at twelve; a fill
- * (`m-fill`, on a navy edge) that sweeps from twelve toward the lit side
- * while the button stays down; and, for reduced motion, the fill standing
- * three quarters round on that same side — its gap over the button NOT
- * pressed.
+ * The mouse's hold: a faint track with a stopwatch tick at twelve (`timer`);
+ * a fill that sweeps from twelve toward the lit side while the button stays
+ * down (`SweepRing.vue`); and at rest, the fill standing three quarters round
+ * on that same side (`stand`) — its gap over the button NOT pressed.
  */
-const mouseHold = (side: MouseSide): GlyphPath[] => {
+export interface MouseHold { timer: GlyphPath[]; stand: GlyphPath[] }
+export const MOUSE_HOLD_R = 54
+const mouseHold = (side: MouseSide): MouseHold => {
   const { x: cx, y: cy } = MOUSE_MID
-  const r = 54
+  const r = MOUSE_HOLD_R
   const s = side === 'left' ? -1 : 1
   const arc = `M${cx} ${cy - r}A${r} ${r} 0 1 ${side === 'left' ? 0 : 1} ${cx - s * r} ${cy}`
   const tick = `M${cx} ${cy - r - 9}V${cy - r + 1}`
-  const fill = ringToward(cx, cy, r, side)
-  return [
-    { cls: 'hold-track', d: ringPath(cx, cy, r) },
-    { cls: 'hold-edge', d: arc },
-    { cls: 'hold-arc', d: arc },
-    { cls: 'm-fill-edge', d: fill, len: 100 },
-    { cls: 'm-fill', d: fill, len: 100 },
-    { cls: 'hold-tick-edge', d: tick },
-    { cls: 'hold-tick', d: tick }
-  ]
+  return {
+    timer: [
+      { cls: 'hold-track', d: ringPath(cx, cy, r) },
+      { cls: 'hold-tick-edge', d: tick },
+      { cls: 'hold-tick', d: tick }
+    ],
+    stand: [
+      { cls: 'hold-edge', d: arc },
+      { cls: 'hold-arc', d: arc }
+    ]
+  }
 }
 /** Round the whole mouse, clear of its body, per lit side. */
-export const MOUSE_HOLD: Record<MouseSide, GlyphPath[]> = { left: mouseHold('left'), right: mouseHold('right') }
+export const MOUSE_HOLD: Record<MouseSide, MouseHold> = { left: mouseHold('left'), right: mouseHold('right') }
 
 /** Is (px, py) on a button's face? (Tests: the ripple starts on the lit one.) */
 export const onMouseButton = (side: MouseSide, px: number, py: number): boolean => {

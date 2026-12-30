@@ -1703,3 +1703,33 @@ A second weak run gave no result. Not measured on a real phone.
 - Mean fps, CPU 4x, Blaze, weakest: 11.8 -> 12.3 and 11.1 -> 12.2; with the entry above against neither: 8.2 -> 9.1.
   At CPU 3x the median jumps between 20 and 30 and says nothing (one round 29 -> 20): use the mean.
 - No jumps (Magnet, Gale, 16,000 pictures). Not measured: a real phone.
+
+## 2026-12-30 — Where a very weak phone spends its time (measured only, nothing changed; 3.4.3)
+
+- Tool: `pnpm build:trace` + `pnpm trace:serve`, `tools/perf-trace/` (`trace.mjs`, `ab.mjs`, `gpu.mjs`, `audio.mjs`). Report: `reports/weak-phone-trace-3.4.3.html`.
+- Model: production build, Intel UHD, 800x390 at 2.81x, `?device=weak&tier=bare`, quiet PC, CPU 12x (4-8 fps) and 4x (37-53 fps), each scene twice.
+- The spiral: 4x -> 12x is a processor 3 times slower, but Blaze's logic per frame grows 5.3 -> 45.6 ms (0.8 -> 2.6 steps a frame).
+- Switched off, main-thread time per frame at 12x, %, six rounds (tutorial / Blaze / Blaze boss / Gale; - = not tested):
+  HUD animations paused -9 / -53 / -7 / -21 (at 4x -28 / -18 / -9 / -20); stage machinery - / -17 / -15 / -2; music notes +1 / -13 / -10 / -;
+  display work once a frame -14 / -4 / -4 / -8; HUD sizes remembered -3 / -12 / +5 / -; plain far rooms Gale -2;
+  all together -24 / -57 / -43 / -30 (7.7 -> 10.0, 8.8 -> 21.2, 7.7 -> 14.0, 8.6 -> 12.6 fps); control 0 / -7 / -2 / +9.
+- Graphics chip 1.9-2.5 ms a frame: walls and floors ~60 %, sky 0.33 ms. Sky drawn last: 0.05-0.08 ms, whole chip time -12 to -23 %.
+- Audio thread, ms per second, unthrottled: 111; no echo 38; no music 31. No shader links in play, GC ~0.5 %.
+- Traps: (1) the same runs on a busy PC (60-93 % load) gave up to 14x lower fps and a false -30 % for the plain far rooms: check the load before each run.
+  (2) Under the CPU brake the profiler books the brake as "(program)": profile at 1x. (3) At 4x on a quiet PC there is one logic step a frame, so savings in the logic do not show.
+- Not measured: a real phone; Volt, Tide, Rotor, Neon, Fortress.
+
+## 2026-12-30 — The eight fixes of the weak-phone report, and one game step a picture (kept)
+
+- What: HUD hints move without page layout and rest after 5 s on weak phones; stage machinery more than a room away rests (`?perf=gear-legacy`);
+  music and sounds from recordings below the strong tier (`?perf=synth-legacy`); one logic step a picture (`?perf=onestep-legacy`);
+  remembered HUD sizes; rooms built in smaller bites; sky drawn last; far rooms as shells on the weakest settings (`?perf=wide-legacy`).
+- Tool: `tools/perf-trace/compare.mjs`, instrumented 3.4.3 against the new build, in turns, each run on a PC under 25 % load.
+- Tutorial, very weak phone, middle of 5 old and 4 new runs (cut short, to be completed): 2.9 -> 4.7 fps; picture 345 -> 213 ms; logic 127 -> 66 ms
+  (3 steps -> 1); script per second -33 %; layout -11 %; pictures over 250 ms 112 -> 62 a minute; game clock 0.29 -> 0.47 of real time.
+- Fair with long steps? Blaze played by the bot, 5 seeds each at 10 fps: one step of 0.1 s against three short ones, all ten won, no deaths, 260-312 s.
+- Traps: (1) a fixed 12x brake is not a fixed phone: the PC's clock had fallen since the first report and the same build gave 1.3 fps instead of 4.5.
+  `compare.mjs` now times a fixed calculation and sets the brake from it; absolute numbers of different sessions do not compare, pairs do.
+  (2) Under the hardest brake one page of the new build crashed once. Not seen again in later runs; both builds then stood still for 6 s and more
+  at a time, two pages (old and new) got no graphics context, and Windows had logged graphics driver timeouts (LiveKernelEvent 141): cause not proven.
+- Not measured yet: the faster phone, the other scenes with the final build, a real phone.

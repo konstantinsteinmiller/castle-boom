@@ -29,6 +29,20 @@ as the fallback for anything missing, so files can arrive one at a time.
 - All audio routes through the game's volume, mute, pause and ad gates
   automatically.
 
+## Recordings — `public/audio/rec/`
+
+Medium, weak and very weak devices do not synthesize: they play recordings of
+the same songs and recipes (owner, 2026-12-30), each file loaded once
+(`src/game/audio/recordings.ts`). `sounds.ogg` holds every synthesized sound and
+the two jingles in a row; `<song>.ogg` is one pass of a song.
+
+- **After changing a song or a recipe:** `pnpm audio:record`. It renders
+  everything offline at the synth's own level, checks the files against the
+  render and writes the table of places and hashes; a test fails until then.
+- **Not a drop-in folder.** A file in `music/` or `sfx/` still replaces a sound
+  on every device, and wins over its recording.
+- A browser that cannot read Ogg Vorbis (Safari before iOS 18.4) keeps the synth.
+
 ## Music — `public/audio/music/`
 
 | File | Plays | Notes |
@@ -140,4 +154,4 @@ as the fallback for anything missing, so files can arrive one at a time.
 | `bootUp.mp3` | Flux's HUD boots (rising boot chime, then the health bar's tick-fill, ~0.8 s) |
 
 **Stays synthesized:** the buster **charge hum**. It is re-pitched every frame
-while the button is held, so a sample cannot stand in for it.
+while the button is held, so a sample cannot stand in for it (one voice, on every device).

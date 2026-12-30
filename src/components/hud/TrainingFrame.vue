@@ -33,10 +33,20 @@ const show = computed(() => hud.phase === 'play' && !!hud.trainId && hud.trainPh
   position: absolute
   inset: 0
   box-shadow: inset 0 0 clamp(40px, 9vmin, 90px) rgba(255, 196, 40, 0.42)
-  animation: tf-glow 3.2s ease-in-out infinite
+  // The breath is a second glow over the first, faded in and out: a shadow
+  // that grows is painted anew, over the whole screen, in every picture.
+  &::after
+    content: ''
+    position: absolute
+    inset: 0
+    box-shadow: inset 0 0 clamp(50px, 11vmin, 110px) rgba(255, 196, 40, 0.3)
+    opacity: 0.4
+    animation: tf-glow 3.2s ease-in-out infinite
 @keyframes tf-glow
+  0%, 100%
+    opacity: 0
   50%
-    box-shadow: inset 0 0 clamp(50px, 11vmin, 110px) rgba(255, 196, 40, 0.55)
+    opacity: 1
 .label
   position: absolute
   left: 50%
@@ -65,6 +75,6 @@ const show = computed(() => hud.phase === 'play' && !!hud.trainId && hud.trainPh
 .tf-enter-from, .tf-leave-to
   opacity: 0
 @media (prefers-reduced-motion: reduce)
-  .vignette
+  .vignette::after
     animation: none
 </style>

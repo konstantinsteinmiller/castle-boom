@@ -5,16 +5,21 @@
     aria-live="polite"
   )
     //- Weapon lesson: guide lines fan out from the buster to each drone.
-    svg.guides(v-show="lesson.id === 'weapon' && !lesson.done" aria-hidden="true")
-      g(v-for="i in 3" :key="i" :ref="(el) => setGuide(i - 1, el)")
-        line.guide.ink(x1="0" y1="0" x2="0" y2="0")
-        line.guide(x1="0" y1="0" x2="0" y2="0" :style="{ stroke: lesson.color }")
-        g
-          g.aim
+    //- (Boxes that are only shifted and turned: a line's length is how far its
+    //- window is pushed along it, `placeGuide`.)
+    div.guides(v-show="lesson.id === 'weapon' && !lesson.done" aria-hidden="true" :style="{ '--gc': lesson.color }")
+      div.guide(v-for="i in 3" :key="i" :ref="(el) => setGuide(i - 1, el)")
+        div.g-line
+          div.g-window
+            div.g-back
+              div.g-dash
+        div.g-aim
+          svg.aim(viewBox="-32 -32 64 64")
             circle.ink(r="26" pathLength="90")
-            circle(r="26" pathLength="90" :style="{ stroke: lesson.color }")
-          path.tick.ink(:d="AIM_TICKS")
-          path.tick(:d="AIM_TICKS" :style="{ stroke: lesson.color }")
+            circle(r="26" pathLength="90")
+          svg.tick(viewBox="-32 -32 64 64")
+            path.ink(:d="AIM_TICKS")
+            path(:d="AIM_TICKS")
     //- The glyph, pinned to the lesson's subject (moved every frame).
     div.card(
       ref="cardEl"
@@ -43,9 +48,12 @@
             span.gh-gel
               GameIcon(name="flask")
             span.gh-flow
+              span.gh-stream
             span.gh-heart
               GameIcon.gh-empty(name="heart")
-              GameIcon.gh-full(name="heart")
+              span.gh-fill
+                span.gh-full
+                  GameIcon(name="heart")
           span.orb(v-else :style="{ '--wc': lesson.color }")
       GameIcon.check(v-else name="check")
     //- Subject off screen, player in its room: the lesson's own glyph in a
@@ -148,11 +156,13 @@ const cardEl = ref<HTMLElement | null>(null)
 const edgeEl = ref<HTMLElement | null>(null)
 /** The reticle's four ticks, pointing in. */
 const AIM_TICKS = 'M0 -19V-11M19 0H11M0 19V11M-19 0H-11'
-const guides: Array<SVGGElement | null> = [null, null, null]
+const guides: Array<HTMLElement | null> = [null, null, null]
 // (Typed here, not in the template: a pug template is compiled apart from
 // the script and is never stripped of TypeScript — a cast there is a syntax
 // error in the browser that vue-tsc happily accepts.)
-const setGuide = (i: number, el: unknown) => { guides[i] = el as SVGGElement | null }
+const setGuide = (i: number, el: unknown) => { guides[i] = el as HTMLElement | null }
+/** As long as a guide line can get (px): the box its dashes are painted in. */
+const GUIDE_MAX = 2000
 const anchors = new Float32Array(9)
 const pt = { x: 0, y: 0, visible: false }
 const low = { x: 0, y: 0, visible: false }
@@ -199,6 +209,20 @@ const showEdge = (on: boolean): void => {
   el.style.display = on ? '' : 'none'
 }
 
+/** Where a HUD button is, read four times a second (they do not wander). */
+let rectFor = ''
+let rectAt = -Infinity
+let rect: DOMRect | null = null
+const rectOf = (sel: string): DOMRect | null => {
+  const now = performance.now()
+  if (sel !== rectFor || now - rectAt > 250) {
+    rectFor = sel
+    rectAt = now
+    rect = document.querySelector<HTMLElement>(sel)?.getBoundingClientRect() ?? null
+  }
+  return rect
+}
+
 const place = (): void => {
   const m = currentMission()
   const card = cardEl.value
@@ -208,13 +232,12 @@ const place = (): void => {
     // The gel's subject is its button: the card stands just above it (and
     // above its pips), right-aligned to it, so it never leaves the screen.
     showEdge(false)
-    const btn = document.querySelector<HTMLElement>('[data-lesson="gel"]')
-    if (!btn) { showCard(false); return }
+    const r = rectOf('[data-lesson="gel"]')
+    if (!r) { showCard(false); return }
     // Wherever the layout put it (docked under the health bar on a phone, by
     // slide and block on a tablet): a button on the left gets a left-aligned
     // card, one near the top a card under it (playtest 2026-12-14: the hand
     // pulsed mid-screen, off the button). The Flame Wave lesson's model.
-    const r = btn.getBoundingClientRect()
     const onLeft = r.left + r.width / 2 < hudView.w / 2
     const below = r.top < hudView.h * 0.4
     const gap = Math.max(18, r.height * 0.34)
@@ -251,9 +274,8 @@ const place = (): void => {
   const touchWeapon = hud.lesson.id === 'weapon' && hud.device === 'touch' && !hud.lesson.done
   if (touchWeapon) {
     // The finger taps the weapon button itself, wherever the layout put it.
-    const btn = document.querySelector<HTMLElement>(`[data-lesson="weapon-${hud.lesson.slot}"]`)
-    if (btn) {
-      const r = btn.getBoundingClientRect()
+    const r = rectOf(`[data-lesson="weapon-${hud.lesson.slot}"]`)
+    if (r) {
       card.style.transform = `translate3d(${r.left + r.width / 2}px, ${r.top - 8}px, 0) translate(-50%, -100%)`
       showCard(true)
     }
@@ -320,14 +342,14 @@ const place = (): void => {
       const kx = (pt.x - mx) / long
       const ky = (pt.y - my) / long
       const to = Math.max(0, long - 38)
-      for (let q = 0; q < 2; q++) {
-        const line = g.children[q]!
-        line.setAttribute('x1', (mx + kx * Math.min(from, to)).toFixed(1))
-        line.setAttribute('y1', (my + ky * Math.min(from, to)).toFixed(1))
-        line.setAttribute('x2', (mx + kx * to).toFixed(1))
-        line.setAttribute('y2', (my + ky * to).toFixed(1))
-      }
-      g.children[2]!.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`)
+      const start = Math.min(from, to)
+      const cut = (GUIDE_MAX - Math.min(GUIDE_MAX, to - start)).toFixed(1)
+      const line = g.children[0] as HTMLElement
+      const window = line.firstElementChild as HTMLElement
+      line.style.transform = `translate(${(mx + kx * start).toFixed(1)}px, ${(my + ky * start).toFixed(1)}px) rotate(${Math.atan2(ky, kx).toFixed(4)}rad)`
+      window.style.transform = `translateX(-${cut}px)`
+      ;(window.firstElementChild as HTMLElement).style.transform = `translateX(${cut}px)`
+      ;(g.children[1] as HTMLElement).style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`
       g.style.opacity = '1'
     }
   }
@@ -361,28 +383,45 @@ onUnmounted(() => {
 .guides
   position: absolute
   inset: 0
-  width: 100%
-  height: 100%
-  overflow: visible
-.guides > g
+  overflow: hidden
+.guide
+  position: absolute
+  inset: 0
   opacity: 0
   transition: opacity 0.2s
 // Dashes running to each target, and a reticle on it: flat colour with an ink
 // edge, as the marks on the floor (`fx/floorTell.ts`).
-.guide
-  stroke-width: 4
-  stroke-dasharray: 13 13
+.g-line
+  position: absolute
+  left: 0
+  top: -4px
+  width: 2000px
+  height: 8px
+  transform-origin: 0 50%
+.g-window, .g-back
+  position: absolute
+  inset: 0
+  overflow: hidden
+.g-dash
+  position: absolute
+  inset: 0 0 0 -26px
+  background: repeating-linear-gradient(90deg, transparent 0 2px, var(--gc) 2px 15px, transparent 15px 26px) center / 100% 4px no-repeat, repeating-linear-gradient(90deg, #141a33 0 17px, transparent 17px 26px)
   animation: guide-flow 0.7s linear infinite
-  &.ink
-    stroke: #141a33
-    stroke-width: 8
-    stroke-dasharray: 17 9
-    stroke-dashoffset: 2
-    animation-name: guide-flow-ink
+.g-aim
+  position: absolute
+  left: 0
+  top: 0
+  svg
+    position: absolute
+    left: -32px
+    top: -32px
+    width: 64px
+    height: 64px
 .aim
   animation: aim-turn 6s linear infinite
   circle
     fill: none
+    stroke: var(--gc)
     stroke-width: 4.5
     stroke-dasharray: 23 7
     &.ink
@@ -391,13 +430,15 @@ onUnmounted(() => {
       stroke-dasharray: 25 5
       stroke-dashoffset: 1
 .tick
-  fill: none
-  stroke-width: 4
   animation: aim-pulse 1.1s ease-in-out infinite
-  &.ink
-    stroke: #141a33
-    stroke-width: 8
-    stroke-linecap: square
+  path
+    fill: none
+    stroke: var(--gc)
+    stroke-width: 4
+    &.ink
+      stroke: #141a33
+      stroke-width: 8
+      stroke-linecap: square
 .card
   position: absolute
   left: 0
@@ -463,8 +504,12 @@ onUnmounted(() => {
   height: 7px
   border-radius: 4px
   border: 2px solid #141a33
+  position: relative
+  overflow: hidden
+.gh-stream
+  position: absolute
+  inset: 0 0 0 -18px
   background: repeating-linear-gradient(90deg, #8dff7a 0 5px, #e6ffdc 5px 9px)
-  background-size: 18px 100%
   animation: gh-flow 0.5s linear infinite
 .gh-heart
   position: relative
@@ -476,10 +521,20 @@ onUnmounted(() => {
     inset: 0
 .gh-empty
   color: #5a2630
-.gh-full
-  color: #8dff7a
-  clip-path: inset(50% 0 0 0)
+// The green rises: its window slides up while the heart in it slides down by
+// as much. At rest it stands half full.
+.gh-fill
+  position: absolute
+  inset: 0
+  overflow: hidden
+  transform: translateY(50%)
   animation: gh-fill 1.6s ease-in-out infinite
+.gh-full
+  position: absolute
+  inset: 0
+  color: #8dff7a
+  transform: translateY(-50%)
+  animation: gh-full 1.6s ease-in-out infinite
 .orb
   width: clamp(26px, 4.6vmin, 34px)
   height: clamp(26px, 4.6vmin, 34px)
@@ -561,10 +616,7 @@ onUnmounted(() => {
     transform: scale(0)
 @keyframes guide-flow
   to
-    stroke-dashoffset: -26
-@keyframes guide-flow-ink
-  to
-    stroke-dashoffset: -24
+    transform: translateX(26px)
 @keyframes aim-turn
   to
     transform: rotate(360deg)
@@ -581,13 +633,18 @@ onUnmounted(() => {
     transform: rotate(-24deg)
 @keyframes gh-flow
   to
-    background-position: 18px 0
+    transform: translateX(18px)
 @keyframes gh-fill
   0%, 15%
-    clip-path: inset(95% 0 0 0)
+    transform: translateY(95%)
   75%, 100%
-    clip-path: inset(0 0 0 0)
+    transform: translateY(0)
+@keyframes gh-full
+  0%, 15%
+    transform: translateY(-95%)
+  75%, 100%
+    transform: translateY(0)
 @media (prefers-reduced-motion: reduce)
-  .glyph-box, .guide, .aim, .tick, .check, .edge :deep(.glyph), .gh-gel, .gh-flow, .gh-full
+  .glyph-box, .g-dash, .aim, .tick, .check, .edge :deep(.glyph), .gh-gel, .gh-stream, .gh-fill, .gh-full
     animation: none
 </style>

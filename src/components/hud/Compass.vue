@@ -2,16 +2,13 @@
   div.compass(v-if="(hud.phase === 'play' || hud.introCine) && hud.compass.length" aria-hidden="true" data-zone="compass")
     div.strip(ref="strip")
       span.tick(v-for="i in 9" :key="i" :style="{ left: ((i - 1) / 8) * 100 + '%' }")
-      span.mark(
-        v-for="(m, i) in hud.compass"
-        :key="i"
-        :class="[m.kind, { edge: Math.abs(m.bearing) > HALF, left: m.bearing < 0, first: i === 0 }]"
-        :style="{ left: pos(m.bearing) + '%' }"
-      )
-        span.pin
-        //- Behind: an arrow off the strip's end says which way to turn.
-        span.turn(v-if="Math.abs(m.bearing) > HALF && i === 0")
-        span.dist(v-if="labels[i]") {{ Math.round(m.dist) }}
+      //- Each pin rides on a box as wide as the strip: its place is a shift.
+      span.ride(v-for="(m, i) in hud.compass" :key="i" :style="{ transform: `translateX(${pos(m.bearing).toFixed(2)}%)` }")
+        span.mark(:class="[m.kind, { edge: Math.abs(m.bearing) > HALF, left: m.bearing < 0, first: i === 0 }]")
+          span.pin
+          //- Behind: an arrow off the strip's end says which way to turn.
+          span.turn(v-if="Math.abs(m.bearing) > HALF && i === 0")
+          span.dist(v-if="labels[i]") {{ Math.round(m.dist) }}
     //- How far the boss room is: the level track (LevelProgress.vue).
     LevelProgress
 </template>
@@ -66,8 +63,13 @@ onUnmounted(() => window.removeEventListener('resize', measure))
   width: 2px
   margin-left: -1px
   background: rgba(255, 255, 255, 0.25)
+.ride
+  position: absolute
+  inset: 0
+  will-change: transform
 .mark
   position: absolute
+  left: 0
   top: 50%
   transform: translate(-50%, -50%)
   display: flex

@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync
 import { execFileSync } from 'node:child_process'
 import { scanVoiceFiles } from './tools/voice/hash.mjs'
 import { fightsPlugin } from './tools/fights/plugin.mjs'
+import { perfTracePlugin } from './tools/perf-trace/plugin.mjs'
 
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
 
@@ -331,6 +332,10 @@ export default defineConfig(({ mode, command }) => {
 
   // Initialize plugins array
   const plugins = []
+
+  // `pnpm build:trace` only: timers round every call of the frame loop.
+  const perfTrace = process.env.PERF_TRACE === '1' && command === 'build'
+  if (perfTrace) plugins.push(perfTracePlugin() as Plugin)
 
   // Drop-in art/audio overrides (see `assetOverridesPlugin`).
   plugins.push(assetOverridesPlugin(env.VITE_APP_CRAZY_WEB === 'true' ? CRAZY_SKIPPED_VOICE_LANGS : []))

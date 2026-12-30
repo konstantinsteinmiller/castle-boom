@@ -61,6 +61,7 @@ watch(() => props.hint?.flash, (f) => {
   border-radius: 50%
   border: 4px solid #ffffff
   box-shadow: 0 0 0 2px #141a33, inset 0 0 0 2px #141a33
+  transform: scale(0.72)
   animation: coach-close 1.1s ease-in infinite
 .urgent .pulse
   inset: -22%

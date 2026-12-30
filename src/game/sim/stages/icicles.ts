@@ -148,7 +148,7 @@ export class Icicles implements StageFeature {
 
   update(_dt: number, time: number, p: ClimbBody, playing: boolean): void {
     this.cue?.update(p, playing)
-    for (const c of this.icicles) this.step(c, time, p, playing)
+    for (const c of this.icicles) if (!this.host.farOff?.(c.x, c.z)) this.step(c, time, p, playing)
   }
 
   private step(c: IcicleRt, time: number, p: ClimbBody, playing: boolean): void {

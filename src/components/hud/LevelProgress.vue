@@ -3,8 +3,9 @@
   //- to the boss room shortens; the boss's face waits at the end.
   div.level-track(v-if="shown" aria-hidden="true" data-zone="level-track")
     div.lane
-      span.done(:style="{ width: at }")
-      img.flux(:src="FLUX_HEAD" alt="" draggable="false" :style="{ left: at }")
+      span.done(:style="{ transform: `scaleX(${at})` }")
+      span.walk(:style="{ transform: `translateX(${at * 100}%)` }")
+        img.flux(:src="FLUX_HEAD" alt="" draggable="false")
     //- The tutorial's spy cams (Event-Analysis 2.1.3): an eye each, lit red once
     //- caught. ON the track, never under it: the locked machine's name has the
     //- row below, and an eye before its number read as "Lv. -1".
@@ -33,7 +34,7 @@ import { levelTrackShown } from './levelTrack'
 const FLUX_HEAD = `${import.meta.env.BASE_URL}images/logo/mega-droid-emblem-256.webp`
 const boss = computed(() => hud.missionBoss as BossId)
 const shown = computed(levelTrackShown)
-const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100).toFixed(1)}%`)
+const at = computed(() => Math.round(Math.max(0, Math.min(1, hud.levelProgress)) * 1000) / 1000)
 </script>
 
 <style scoped lang="sass">
@@ -59,20 +60,26 @@ const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100)
   box-shadow: 0 1px 0 rgba(20, 26, 51, 0.8)
 .done
   position: absolute
-  inset: 0 auto 0 0
+  inset: 0
+  transform-origin: 0 50%
   border-radius: inherit
   background: linear-gradient(90deg, rgba(127, 244, 255, 0.35), #7ff4ff)
   box-shadow: 0 0 6px rgba(127, 244, 255, 0.6)
-  transition: width 0.4s linear
+  transition: transform 0.4s linear
+// As wide as the lane, so its share of the way is its shift in per cent.
+.walk
+  position: absolute
+  inset: 0
+  transition: transform 0.4s linear
 .flux
   position: absolute
+  left: 0
   top: 50%
   width: var(--head)
   height: var(--head)
   object-fit: contain
   transform: translate(-50%, -50%)
   filter: drop-shadow(0 1px 0 #141a33) drop-shadow(0 0 3px rgba(127, 244, 255, 0.6))
-  transition: left 0.4s linear
 .goal
   flex: none
 .cams
@@ -96,6 +103,6 @@ const at = computed(() => `${(Math.max(0, Math.min(1, hud.levelProgress)) * 100)
     circle
       fill: #ff3048
 @media (prefers-reduced-motion: reduce)
-  .done, .flux
+  .done, .walk
     transition: none
 </style>

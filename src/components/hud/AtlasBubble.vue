@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { playfieldOffset } from '@/game/engine/smallPlayfield'
 import { hud, hudLive, addHudTicker, hudView } from '@/game/state/hud'
@@ -36,6 +36,22 @@ const paramsOf = (key: string): Record<string, string> => {
 }
 const el = ref<HTMLElement | null>(null)
 const docked = ref(true)
+/** The bubble's size, kept by the browser's own report: asking for it in every
+ *  picture makes the page lay itself out there and then. Read off it once,
+ *  when a new line has just come up. */
+let bw = 0
+let bh = 0
+const sizer = typeof ResizeObserver === 'function'
+  ? new ResizeObserver((entries) => {
+    const box = entries[0]?.borderBoxSize?.[0]
+    if (box) { bw = box.inlineSize; bh = box.blockSize }
+  })
+  : null
+watch(el, (b, prev) => {
+  bw = 0
+  if (prev) sizer?.unobserve(prev)
+  if (b) sizer?.observe(b)
+}, { flush: 'post' })
 let off: (() => void) | null = null
 
 onMounted(() => {
@@ -44,6 +60,7 @@ onMounted(() => {
   off = addHudTicker(() => {
     const b = el.value
     if (!b) return
+    if (!sizer || !bw) { bw = b.offsetWidth; bh = b.offsetHeight }
     const w = hudView.w
     const h = hudView.h
     const x0 = playfieldOffset.left
@@ -59,12 +76,12 @@ onMounted(() => {
     // Beside Atlas (to its right), or at the dock.
     const want = inView
       // (Shares of the 3D picture, which may stand inside the screen's edges)
-      ? { x: x0 + hudLive.atlasX * (w - 2 * x0) + Math.min(w, h) * 0.085, y: y0 + hudLive.atlasY * (h - 2 * y0) - b.offsetHeight / 2 }
+      ? { x: x0 + hudLive.atlasX * (w - 2 * x0) + Math.min(w, h) * 0.085, y: y0 + hudLive.atlasY * (h - 2 * y0) - bh / 2 }
       : dock
     // Never over a card, a toast, the bars or the boss bar: the nearest free
     // spot, or nowhere for now (the line waits under the cards).
     const obstacles = BUBBLE_AVOID.flatMap(id => (r[id] ? [r[id]!] : []))
-    const at = placeBubble(want, { w: b.offsetWidth, h: b.offsetHeight }, obstacles, { w, h }, [dock])
+    const at = placeBubble(want, { w: bw, h: bh }, obstacles, { w, h }, [dock])
     b.style.visibility = at ? '' : 'hidden'
     if (!at) return
     // Moved off Atlas's side, the tail would point at nothing.
@@ -75,6 +92,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   off?.()
+  sizer?.disconnect()
   setAtlasTextLookup(null)
 })
 </script>
@@ -107,7 +125,7 @@ onUnmounted(() => {
   &.gold
     --plate-edge: var(--ui-gold)
     --plate-fill: #{tech-fill(var(--ui-gold), 26%)}
-    animation: gold-glow 1.3s ease-in-out infinite
+    filter: drop-shadow(0 0 0.5em rgba(255, 205, 0, 0.75))
   will-change: transform
 .text
   display: inline-block
@@ -133,10 +151,4 @@ onUnmounted(() => {
     opacity: 1
   100%
     transform: scale(1)
-@keyframes gold-glow
-  50%
-    filter: drop-shadow(0 0 0.7em rgba(255, 205, 0, 0.9))
-@media (prefers-reduced-motion: reduce)
-  .bubble.gold
-    animation: none
 </style>

@@ -315,6 +315,7 @@ export class BeltFeature implements StageFeature {
     let [wx, wz] = [0, 0]
     this.partedOff = false
     for (const h of this.halls) {
+      if (this.host.farOff?.((h.deck[0] + h.deck[2]) / 2, (h.deck[1] + h.deck[3]) / 2)) continue
       const way = h.turn
       h.turn += Math.max(-2 * dt / TURN_TIME, Math.min(2 * dt / TURN_TIME, h.to - h.turn))
       h.rest = Math.max(0, h.rest - dt)

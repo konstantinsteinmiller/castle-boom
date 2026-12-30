@@ -25,49 +25,71 @@
     rect(v-else x="34" y="30" width="56" height="7" rx="3.5" class="spacebar")
 
   //- ── Mouse: the button to press lit and pushed in — a click, or a hold ──
-  svg.glyph(v-else-if="kind === 'mouse'" :viewBox="keyCap ? `10 0 ${keyCap.vw} 112` : '0 0 140 112'" aria-hidden="true" :class="`m-${mouseMode}`" :data-lit="lit ?? 'none'")
-    g(v-if="drag || move")
-      path.chev(d="M6 56 L18 44 M6 56 L18 68" class="arrow l")
-      path.chev(d="M134 56 L122 44 M134 56 L122 68" class="arrow r")
-    //- hold: a glow and a timer ring round the mouse, filling from twelve
-    //- toward the lit side while the button stays down
-    g(v-if="mouseMode === 'hold' && lit")
-      defs
-        radialGradient(:id="glowId")
-          stop(offset="0.5" stop-color="#7ff4ff" stop-opacity="0")
-          stop(offset="0.78" stop-color="#7ff4ff" stop-opacity="0.9")
-          stop(offset="1" stop-color="#7ff4ff" stop-opacity="0")
-      circle.m-glow(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" r="62" :fill="`url(#${glowId})`")
-      path(v-for="p in MOUSE_HOLD[lit]" :key="p.cls" :class="p.cls" :d="p.d" :pathLength="p.len")
-    g(:class="{ sway: drag || move }")
-      rect.body(v-bind="MOUSE_BODY")
-      //- the lit button's well: a dark rim shows round its top when it sinks
-      path.well(v-if="lit" :d="MOUSE_BUTTONS[lit].d")
-      path(v-for="s in MOUSE_SIDES" :key="s" :d="MOUSE_BUTTONS[s].d" :class="s === lit ? 'hot' : 'btn'" :data-button="s")
-      line(x1="70" y1="12" x2="70" y2="52" class="seam")
-      line(x1="41" y1="52" x2="99" y2="52" class="seam")
-      rect(x="67.5" y="22" width="5" height="13" rx="2.5" class="wheel")
-      //- the press: a ripple from the lit button's own centre
-      circle.m-ripple(v-if="lit && (mouseMode === 'click' || mouseMode === 'hold')" :cx="MOUSE_BUTTONS[lit].cx" :cy="MOUSE_BUTTONS[lit].cy" r="12")
-    //- a click: marks thrown off the lit button's outer corner
-    path.m-marks(v-if="lit && mouseMode === 'click'" :d="MOUSE_BUTTONS[lit].marks")
-    //- the button's key, a cap at the lower right: E for the left, Shift
-    //- for the right (a trackpad, a school Chromebook with no mouse)
-    //- a slash first: either works, never both together
-    path.or(v-if="keyCap" d="M131 52 L119 96")
-    g.m-key(v-if="keyCap" transform="translate(134 38)")
-      path(:d="capD(0, 8, keyCap.w, 64)" class="lip")
-      path(:d="capD(0, 0, keyCap.w, 64)" class="cap")
-      path(:d="tickD(0, 0, keyCap.w, 64)" class="tick")
-      text(:x="keyCap.w / 2" y="44" class="label key-big" :class="{ small: keyCap.text.length > 1 }") {{ keyCap.text }}
+  //- Every part that moves is a drawing of its own over the others (`.lay`),
+  //- so moving it lays out and repaints nothing.
+  div.glyph.stack(v-else-if="kind === 'mouse'" :style="boxStyle" aria-hidden="true" :class="`m-${mouseMode}`" :data-lit="lit ?? 'none'")
+    div.fit
+      template(v-if="drag || move")
+        svg.lay.arrow.l(:viewBox="viewBox")
+          path.chev(d="M6 56 L18 44 M6 56 L18 68")
+        svg.lay.arrow.r(:viewBox="viewBox")
+          path.chev(d="M134 56 L122 44 M134 56 L122 68")
+      //- hold: a glow and a timer ring round the mouse, filling from twelve
+      //- toward the lit side while the button stays down
+      template(v-if="mouseMode === 'hold' && lit")
+        svg.lay.m-glow(:viewBox="viewBox")
+          defs
+            radialGradient(:id="glowId")
+              stop(offset="0.5" stop-color="#7ff4ff" stop-opacity="0")
+              stop(offset="0.78" stop-color="#7ff4ff" stop-opacity="0.9")
+              stop(offset="1" stop-color="#7ff4ff" stop-opacity="0")
+          circle(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" r="62" :fill="`url(#${glowId})`")
+        svg.lay(:viewBox="viewBox")
+          path(v-for="p in MOUSE_HOLD[lit].timer" :key="p.cls" :class="p.cls" :d="p.d")
+        svg.lay.m-stand(:viewBox="viewBox")
+          path(v-for="p in MOUSE_HOLD[lit].stand" :key="p.cls" :class="p.cls" :d="p.d")
+        SweepRing.m-fill(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" :r="MOUSE_HOLD_R" :view="view" color="#7ff4ff" :width="7" edge="#141a33" :edge-width="11" :mirror="lit === 'left'")
+      div.lay(:class="{ sway: drag || move }")
+        svg.lay(:viewBox="viewBox")
+          rect.body(v-bind="MOUSE_BODY")
+          //- the lit button's well: a dark rim shows round its top when it sinks
+          path.well(v-if="lit" :d="MOUSE_BUTTONS[lit].d")
+          path.btn(v-for="s in MOUSE_SIDES.filter(q => q !== lit)" :key="s" :d="MOUSE_BUTTONS[s].d" :data-button="s")
+        svg.lay.m-press(v-if="lit" :viewBox="viewBox")
+          path.hot(:d="MOUSE_BUTTONS[lit].d" :data-button="lit")
+        //- pressed, it darkens: the same face over it, faded in
+        svg.lay.m-press.m-dark(v-if="lit && mouseMode !== 'lit'" :viewBox="viewBox")
+          path.hot-dark(:d="MOUSE_BUTTONS[lit].d")
+        svg.lay(:viewBox="viewBox")
+          line(x1="70" y1="12" x2="70" y2="52" class="seam")
+          line(x1="41" y1="52" x2="99" y2="52" class="seam")
+          rect(x="67.5" y="22" width="5" height="13" rx="2.5" class="wheel")
+        //- the press: a ripple from the lit button's own centre
+        svg.lay.m-ripple(v-if="lit && (mouseMode === 'click' || mouseMode === 'hold')" :viewBox="viewBox" :style="{ transformOrigin: at(MOUSE_BUTTONS[lit].cx, MOUSE_BUTTONS[lit].cy) }")
+          circle(:cx="MOUSE_BUTTONS[lit].cx" :cy="MOUSE_BUTTONS[lit].cy" r="12")
+      //- a click: marks thrown off the lit button's outer corner
+      svg.lay.m-marks(v-if="lit && mouseMode === 'click'" :viewBox="viewBox")
+        path(:d="MOUSE_BUTTONS[lit].marks")
+      //- the button's key, a cap at the lower right: E for the left, Shift
+      //- for the right (a trackpad, a school Chromebook with no mouse)
+      //- a slash first: either works, never both together
+      svg.lay(v-if="keyCap" :viewBox="viewBox")
+        path.or(d="M131 52 L119 96")
+        g.m-key(transform="translate(134 38)")
+          path(:d="capD(0, 8, keyCap.w, 64)" class="lip")
+          path(:d="capD(0, 0, keyCap.w, 64)" class="cap")
+          path(:d="tickD(0, 0, keyCap.w, 64)" class="tick")
+          text(:x="keyCap.w / 2" y="44" class="label key-big" :class="{ small: keyCap.text.length > 1 }") {{ keyCap.text }}
 
   //- ── Ghost joystick with a circling thumb ──
-  svg.glyph(v-else-if="kind === 'joystick'" viewBox="0 0 120 120" aria-hidden="true")
-    circle(cx="60" cy="60" r="50" class="stick-base")
-    circle(cx="60" cy="60" r="50" class="stick-rim")
-    g.knob
-      circle(cx="60" cy="60" r="20" class="stick-knob")
-      circle(cx="54" cy="54" r="6" class="stick-shine")
+  div.glyph.stack(v-else-if="kind === 'joystick'" :style="boxStyle" aria-hidden="true")
+    div.fit
+      svg.lay(:viewBox="viewBox")
+        circle(cx="60" cy="60" r="50" class="stick-base")
+        circle(cx="60" cy="60" r="50" class="stick-rim")
+      svg.lay.knob(:viewBox="viewBox")
+        circle(cx="60" cy="60" r="20" class="stick-knob")
+        circle(cx="54" cy="54" r="6" class="stick-shine")
 
   //- ── A finger tracing an ∞: drag to move (touch) ──
   //- Three drawings over each other: the hand is a layer of its own, so its
@@ -89,20 +111,26 @@
             rect(x="62" y="10" width="16" height="10" rx="5" class="nail")
 
   //- ── A finger: tap or hold (dragging is the ∞'s) ──
-  svg.glyph(v-else viewBox="0 0 140 130" aria-hidden="true")
-    g(v-if="mode === 'tap'")
-      circle.ripple(cx="70" cy="18" r="12")
-      circle.ripple.late(cx="70" cy="18" r="12")
-    //- hold: the timer ring round the fingertip (behind the hand), 3/4 full
-    g(v-if="mode === 'hold'")
-      path(v-for="p in FINGER_HOLD" :key="p.cls" :class="p.cls" :d="p.d" :pathLength="p.len")
-    g(:class="{ press: mode === 'tap', 'hold-press': mode === 'hold' }")
-      //- outline pass (thick, dark) then fill pass: overlapping parts read as one hand
-      g.hand-outline
-        rect(v-for="(r, i) in HAND" :key="`o${i}`" v-bind="r")
-      g.hand-fill
-        rect(v-for="(r, i) in HAND" :key="`f${i}`" v-bind="r")
-      rect(x="62" y="10" width="16" height="10" rx="5" class="nail")
+  div.glyph.stack(v-else :style="boxStyle" aria-hidden="true")
+    div.fit
+      template(v-if="mode === 'tap'")
+        svg.lay.ripple(:viewBox="viewBox" :style="{ transformOrigin: at(70, 18) }")
+          circle(cx="70" cy="18" r="12")
+        svg.lay.ripple.late(:viewBox="viewBox" :style="{ transformOrigin: at(70, 18) }")
+          circle(cx="70" cy="18" r="12")
+      //- hold: the timer ring round the fingertip (behind the hand), 3/4 full,
+      //- and the fill that sweeps round it
+      template(v-else)
+        svg.lay(:viewBox="viewBox")
+          path(v-for="p in FINGER_HOLD" :key="p.cls" :class="p.cls" :d="p.d")
+        SweepRing.hold-ring(:cx="70" :cy="16" :r="28" :view="view" color="#ffffff" :width="3")
+      svg.lay(:viewBox="viewBox" :class="mode === 'tap' ? 'press' : 'hold-press'")
+        //- outline pass (thick, dark) then fill pass: overlapping parts read as one hand
+        g.hand-outline
+          rect(v-for="(r, i) in HAND" :key="`o${i}`" v-bind="r")
+        g.hand-fill
+          rect(v-for="(r, i) in HAND" :key="`f${i}`" v-bind="r")
+        rect(x="62" y="10" width="16" height="10" rx="5" class="nail")
 </template>
 
 <script setup lang="ts">
@@ -112,6 +140,8 @@
  * finger tracing an ∞ (drag to move), and a finger that taps or holds.
  * Pure SVG + CSS, in the HUD's toon style (white fill,
  * navy outline, yellow = "press this"). Key LETTERS are drawn; words never are.
+ * Whatever moves is a drawing of its own that is only shifted, turned, scaled
+ * or faded: no glyph lays out or repaints anything while it plays.
  *
  * Every glyph must read in a single frozen frame (a screenshot, a player who
  * glances once, reduced motion): motion adds to the meaning, never carries
@@ -129,8 +159,9 @@ import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { actionKeyLabel, keyLabel } from '@/game/engine/keyLabels'
 import { boundCode, shownAltCode } from '@/game/engine/keyBindings'
 import { rideInfinity } from './glyphMotion'
+import SweepRing from './SweepRing.vue'
 import {
-  FINGER_HOLD, HAND, INFINITY, MOUSE_BODY, MOUSE_BUTTONS, MOUSE_HOLD, MOUSE_MID, MOUSE_SIDES, type MouseSide
+  FINGER_HOLD, HAND, INFINITY, MOUSE_BODY, MOUSE_BUTTONS, MOUSE_HOLD, MOUSE_HOLD_R, MOUSE_MID, MOUSE_SIDES, type MouseSide
 } from './glyphGeometry'
 
 const props = withDefaults(defineProps<{
@@ -206,6 +237,20 @@ const keyCap = computed(() => {
 })
 /** What the mouse glyph acts out. */
 const mouseMode = computed(() => props.move ? 'move' : props.drag ? 'drag' : props.hold ? 'hold' : props.click ? 'click' : 'lit')
+/** The box a layered glyph is drawn in (x, y, width, height). */
+const view = computed((): readonly [number, number, number, number] => {
+  if (props.kind === 'mouse') return keyCap.value ? [10, 0, keyCap.value.vw, 112] : [0, 0, 140, 112]
+  return props.kind === 'joystick' ? [0, 0, 120, 120] : [0, 0, 140, 130]
+})
+const viewBox = computed(() => view.value.join(' '))
+/** Its proportions, for the fit into whatever box holds it, and how far a
+ *  step of the drawing's own units goes in per cent of it. */
+const boxStyle = computed(() => ({ '--vw': view.value[2], '--vh': view.value[3] }))
+/** A point of the drawing, as a transform origin. */
+const at = (x: number, y: number): string => {
+  const [vx, vy, w, h] = view.value
+  return `${(((x - vx) / w) * 100).toFixed(2)}% ${(((y - vy) / h) * 100).toFixed(2)}%`
+}
 /** The hold glow's gradient, one per glyph on screen. */
 const glowId = `mglow-${useId()}`
 /** The ∞'s moving parts (`glyphMotion.ts`). */
@@ -224,6 +269,24 @@ onUnmounted(() => stopRide?.())
 <style scoped lang="sass">
 .glyph
   display: block
+  width: 100%
+  height: 100%
+  overflow: visible
+// Drawings over each other, in a box of the glyph's own proportions as large
+// as the place it is given allows (what an SVG does by itself).
+.stack
+  display: grid
+  place-items: center
+  aspect-ratio: var(--vw) / var(--vh)
+  container-type: size
+.fit
+  position: relative
+  width: 100%
+  width: min(100cqw, 100cqh * var(--vw) / var(--vh))
+  aspect-ratio: var(--vw) / var(--vh)
+.lay
+  position: absolute
+  inset: 0
   width: 100%
   height: 100%
   overflow: visible
@@ -289,14 +352,17 @@ onUnmounted(() => stopRide?.())
   fill: #a8f5ff
   stroke: #070d1c
   stroke-width: 2
+.hot-dark
+  fill: #f0ae22
+  stroke: #070d1c
+  stroke-width: 3
+  stroke-linejoin: round
 // The press: a navy ring out of the lit button's centre, inside its face.
 .m-ripple
   fill: none
   stroke: #141a33
   stroke-width: 3
   opacity: 0
-  transform-box: fill-box
-  transform-origin: center
 // A click: three marks off the lit button's outer corner.
 .m-marks
   fill: none
@@ -304,49 +370,49 @@ onUnmounted(() => stopRide?.())
   stroke-width: 5
   stroke-linecap: round
   filter: drop-shadow(0 2px 0 #141a33)
+.m-dark
   opacity: 0
-// A hold's fill (navy edge, cyan) and the glow behind the mouse.
-.m-fill-edge, .m-fill
-  fill: none
-  stroke-linecap: round
-  stroke-dasharray: 100
-  stroke-dashoffset: 100
-.m-fill-edge
-  stroke: #141a33
-  stroke-width: 11
-.m-fill
-  stroke: #7ff4ff
-  stroke-width: 7
-.m-glow
-  opacity: 0
+// ── Every glyph's plain style is its pose AT REST, one that still reads: what
+// reduced motion shows, and what is left when a weak device's five seconds are
+// over (`use/hintRest.ts`). The keyframes set all of it while they run. ──
 // One short press and release, on a 1.2 s beat (a parry card retimes it with
 // --m-click-dur / --m-click-delay to land as its ring closes).
 .m-click
   --m-beat: var(--m-click-dur, 1.2s) var(--m-click-delay, 0s)
-  .hot
+  .m-press
     animation: m-click var(--m-beat) ease-in-out infinite
+  .m-dark
+    animation: m-click var(--m-beat) ease-in-out infinite, m-click-dark var(--m-beat) ease-in-out infinite
   .m-ripple
+    transform: scale(0.9)
+    opacity: 0.8
     animation: m-ripple-click var(--m-beat) ease-out infinite
   .m-marks
     animation: m-marks-click var(--m-beat) ease-out infinite
 // Held: pressed at 12 %, down while the ring fills to 78 % and the glow
-// builds, full to 84 %, let go by 90 %.
+// builds, full to 84 %, let go by 90 %. At rest the button is down inside a
+// ring standing three quarters round on its side, softly lit.
 .m-hold
-  .hot
+  --sweep: 2.4s
+  .m-press
+    transform: translateY(2.68%)
     animation: m-hold 2.4s ease-in-out infinite
+  .m-dark
+    opacity: 1
+    animation: m-hold 2.4s ease-in-out infinite, m-hold-dark 2.4s ease-in-out infinite
   .m-ripple
     animation: m-ripple-hold 2.4s ease-out infinite
-  .m-fill-edge, .m-fill
-    animation: m-fill 2.4s linear infinite
   .m-glow
+    opacity: 0.45
     animation: m-glow 2.4s ease-in infinite
-  // The standing three quarters is the reduced-motion pose only.
-  .hold-edge, .hold-arc
-    display: none
+  .m-stand
+    animation: m-away 2.4s linear infinite
 // Dragging to look: the button stays down while the mouse sways.
-.m-drag .hot
-  transform: translateY(3px)
-  fill: #f0ae22
+.m-drag
+  .m-press
+    transform: translateY(2.68%)
+  .m-dark
+    opacity: 1
 // Arrows (drag)
 .arrow
   fill: none
@@ -357,7 +423,7 @@ onUnmounted(() => stopRide?.())
   filter: drop-shadow(0 2px 0 #141a33)
   animation: arrow-nudge 1.2s ease-in-out infinite
   &.r
-    animation-delay: 0.6s
+    animation-delay: -0.6s
 // Joystick
 .stick-base
   fill: rgba(255, 255, 255, 0.14)
@@ -374,7 +440,6 @@ onUnmounted(() => stopRide?.())
   fill: #ffffff
 .knob
   animation: knob-circle 2.2s linear infinite
-  transform-origin: 60px 60px
 // ∞: a soft guide, and a bright streak that ends at the fingertip
 .inf-halo, .inf-guide, .inf-streak
   fill: none
@@ -421,24 +486,27 @@ onUnmounted(() => stopRide?.())
 .sway
   animation: sway 1.4s ease-in-out infinite
 .press
+  transform-origin: 50% 46%
   animation: press 1.2s ease-in-out infinite
-  transform-origin: 70px 60px
 // A hold presses down while the ring fills, and lets go as it completes.
 .hold-press
+  transform-origin: 50% 46%
   animation: hold-press 1.6s ease-in-out infinite
-  transform-origin: 70px 60px
+.hold-ring
+  --sweep: 1.6s
 .ripple
   fill: none
   stroke: #ffffff
   stroke-width: 4
-  transform-box: fill-box
-  transform-origin: center
+  transform: scale(1.7)
+  opacity: 0.7
   animation: ripple 1.2s ease-out infinite
   &.late
-    animation-delay: 0.6s
+    opacity: 0
+    animation-delay: -0.6s
 // Hold: a timer ring standing 3/4 full (static: it is what a still frame
 // shows), with the fill sweeping round it in motion.
-.hold-track, .hold-edge, .hold-arc, .hold-ring, .hold-tick-edge, .hold-tick
+.hold-track, .hold-edge, .hold-arc, .hold-tick-edge, .hold-tick
   fill: none
   stroke-linecap: round
 .hold-track
@@ -451,12 +519,6 @@ onUnmounted(() => stopRide?.())
 .hold-arc
   stroke: #7ff4ff
   stroke-width: 7
-.hold-ring
-  stroke: #ffffff
-  stroke-width: 3
-  stroke-dasharray: 100
-  stroke-dashoffset: 100
-  animation: hold-fill 1.6s linear infinite
 .hold-tick-edge
   stroke: #141a33
   stroke-width: 8
@@ -466,10 +528,13 @@ onUnmounted(() => stopRide?.())
 @keyframes m-click
   0%, 24%, 50%, 100%
     transform: translateY(0)
-    fill: #ffd84a
   30%, 42%
-    transform: translateY(3px)
-    fill: #f0ae22
+    transform: translateY(2.68%)
+@keyframes m-click-dark
+  0%, 24%, 50%, 100%
+    opacity: 0
+  30%, 42%
+    opacity: 1
 @keyframes m-ripple-click
   0%, 24%
     transform: scale(0.3)
@@ -490,10 +555,16 @@ onUnmounted(() => stopRide?.())
 @keyframes m-hold
   0%, 6%, 90%, 100%
     transform: translateY(0)
-    fill: #ffd84a
   12%, 84%
-    transform: translateY(3px)
-    fill: #f0ae22
+    transform: translateY(2.68%)
+@keyframes m-hold-dark
+  0%, 6%, 90%, 100%
+    opacity: 0
+  12%, 84%
+    opacity: 1
+@keyframes m-away
+  from, to
+    opacity: 0
 @keyframes m-ripple-hold
   0%, 10%
     transform: scale(0.3)
@@ -503,19 +574,6 @@ onUnmounted(() => stopRide?.())
     opacity: 1
   36%, 100%
     transform: scale(1.1)
-    opacity: 0
-@keyframes m-fill
-  0%, 12%
-    stroke-dashoffset: 100
-    opacity: 0
-  13%
-    stroke-dashoffset: 99
-    opacity: 1
-  78%, 84%
-    stroke-dashoffset: 0
-    opacity: 1
-  90%, 100%
-    stroke-dashoffset: 0
     opacity: 0
 @keyframes m-glow
   0%, 12%
@@ -533,30 +591,31 @@ onUnmounted(() => stopRide?.())
     opacity: 0.35
 @keyframes knob-circle
   0%
-    transform: translate(16px, 0)
+    transform: translate(13.3%, 0)
   25%
-    transform: translate(0, -16px)
+    transform: translate(0, -13.3%)
   50%
-    transform: translate(-16px, 0)
+    transform: translate(-13.3%, 0)
   75%
-    transform: translate(0, 16px)
+    transform: translate(0, 13.3%)
   100%
-    transform: translate(16px, 0)
+    transform: translate(13.3%, 0)
 @keyframes sway
   0%, 100%
-    transform: translateX(-16px)
+    transform: translateX(-11.4%)
   50%
-    transform: translateX(16px)
+    transform: translateX(11.4%)
 @keyframes press
   0%, 100%
     transform: translateY(0) scale(1)
   40%
-    transform: translateY(5px) scale(0.96)
+    transform: translateY(3.85%) scale(0.96)
+// Pressed at 12 %, let go at 88 %: the clock of the ring that fills round it.
 @keyframes hold-press
   0%, 88%, 100%
     transform: translateY(0) scale(1)
-  10%, 78%
-    transform: translateY(5px) scale(0.96)
+  12%, 78%
+    transform: translateY(3.85%) scale(0.96)
 @keyframes ripple
   from
     transform: scale(0.4)
@@ -564,50 +623,14 @@ onUnmounted(() => stopRide?.())
   to
     transform: scale(2.2)
     opacity: 0
-// Pressed at 10 %, full at 78 %, let go and fade: the same clock as hold-press.
-@keyframes hold-fill
-  0%, 10%
-    stroke-dashoffset: 100
-    opacity: 1
-  78%
-    stroke-dashoffset: 0
-    opacity: 1
-  90%, 100%
-    stroke-dashoffset: 0
-    opacity: 0
-// Reduced motion: still poses that still read. The finger rests on the ∞
-// with its streak behind it, the hold ring stands at 3/4, a tap keeps one
-// ripple round the fingertip. The mouse: a click keeps its ripple and marks
-// on the lit button; a hold keeps that button down inside a ring standing
-// three quarters round on its side, softly lit. (The ∞ rests by script:
-// `rideInfinity` never starts.)
+// Reduced motion: every glyph stands in its pose at rest (above). The ∞ rests
+// by script: `rideInfinity` never starts.
 @media (prefers-reduced-motion: reduce)
-  .sway, .press, .hold-press, .knob, .ripple, .arrow, .hot, .hold-ring, .m-ripple, .m-marks, .m-fill-edge, .m-fill, .m-glow
+  .sway, .press, .hold-press, .knob, .ripple, .arrow
     animation: none
   // The mouse's press cycles are set under .m-click / .m-hold, which outrank
   // the flat rule above: still them at the same weight.
   .m-click, .m-hold
-    .hot, .m-ripple, .m-marks, .m-fill-edge, .m-fill, .m-glow
+    .m-press, .m-dark, .m-ripple, .m-marks, .m-glow, .m-stand
       animation: none
-  .ripple
-    transform: scale(1.7)
-    opacity: 0.7
-    &.late
-      display: none
-  .m-click
-    .m-ripple
-      transform: scale(0.9)
-      opacity: 0.8
-    .m-marks
-      opacity: 1
-  .m-hold
-    .hot
-      transform: translateY(3px)
-      fill: #f0ae22
-    .hold-edge, .hold-arc
-      display: inline
-    .m-fill-edge, .m-fill
-      display: none
-    .m-glow
-      opacity: 0.45
 </style>

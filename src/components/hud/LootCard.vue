@@ -93,7 +93,14 @@ onUnmounted(() => {
   pointer-events: auto
   cursor: pointer
   -webkit-tap-highlight-color: transparent
-  &.up
+  &.up::after
+    content: ''
+    position: absolute
+    inset: 4px
+    z-index: -2
+    pointer-events: none
+    box-shadow: 0 0 36px 4px var(--rc)
+    opacity: 0.6
     animation: lc-glow 1.2s ease-in-out infinite
 .lc-equip
   display: block
@@ -129,9 +136,11 @@ onUnmounted(() => {
     opacity: 1
     transform: translate(-50%, 0) scale(1)
 @keyframes lc-glow
+  0%, 100%
+    opacity: 0
   50%
-    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 36px var(--rc)
+    opacity: 1
 @media (prefers-reduced-motion: reduce)
-  .loot-card.up, .loot-enter-active
+  .loot-card.up::after, .loot-enter-active
     animation: none
 </style>

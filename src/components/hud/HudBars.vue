@@ -6,15 +6,16 @@
           GameIcon(name="heart")
         div.track
           div.ghost(ref="ghostEl")
-          div.fill(:style="{ height: (holdPct ?? hpPct) + '%' }")
+          //- (Under the yellow: only what is still missing shows green)
           div.refill(ref="refillEl")
+          div.fill(:style="{ transform: `translateY(${100 - (holdPct ?? hpPct)}%)` }")
       div.bar.we(:title="labels.we" :style="{ '--we': weColor }")
         span.cap
           GameIcon(name="bolt")
         div.track
-          div.fill(:style="{ height: wePct + '%' }")
+          div.fill(:style="{ transform: `translateY(${100 - wePct}%)` }")
     div.power(aria-hidden="true")
-      div.power-fill(:style="{ width: powerPct + '%' }" :class="{ cracked: powerPct < 20 }")
+      div.power-fill(:style="{ transform: `translateX(${powerPct - 100}%)` }" :class="{ cracked: powerPct < 20 }")
     //- On touch the Repair Gel button docks here, under the health it
     //- repairs (`ActionButtons` teleports it in): clear of the fire knob.
     div#hud-gel-slot.gel-slot
@@ -38,7 +39,8 @@ import { HpGhost, KICK_GAP, claimFirstHit, rateGate } from './hpCues'
 /**
  * The classic vertical energy bars: 28 segments each, health in yellow and
  * weapon energy in the equipped weapon's colour, drawn as ONE fill element over
- * a repeating segment mask (no per-segment DOM). A thin Power bar (block /
+ * a repeating segment mask (no per-segment DOM). Every fill is as large as its
+ * well and slides in behind it: a changing bar lays out nothing. A thin Power bar (block /
  * slide stamina) runs underneath.
  *
  * Each bar wears its glyph on a cap at the top, a heart on health and a bolt on
@@ -130,16 +132,16 @@ watch(() => hud.gelUse, (n, prev) => {
   }
   // The green climb over the missing segments, one at a time, once the orb
   // lands; then the yellow takes the bar back under it and the green fades.
-  const band = `${100 - from}%`
-  refill.style.bottom = `${from}%`
+  const low = `translateY(${100 - from}%)`
+  const full = 'translateY(0%)'
   running.push(refill.animate([
-    { height: '0%', opacity: 1 },
-    { height: band, opacity: 1 }
+    { transform: low, opacity: 1 },
+    { transform: full, opacity: 1 }
   ], { duration: steps * TICK, delay: FLOW * 0.8, easing: `steps(${steps}, end)`, fill: 'forwards' }))
   doneTimer = window.setTimeout(() => {
     doneTimer = null
     for (const a of running) a.cancel()
-    running = [refill.animate([{ height: band, opacity: 1 }, { height: band, opacity: 0 }], { duration: 280 })]
+    running = [refill.animate([{ transform: full, opacity: 1 }, { transform: full, opacity: 0 }], { duration: 280 })]
     holdPct.value = null
   }, FLOW * 0.8 + steps * TICK)
 })
@@ -247,7 +249,7 @@ onMounted(() => {
     if (!el) return
     if (at < 0) el.style.opacity = '0'
     else {
-      el.style.height = `${at}%`
+      el.style.transform = `translateY(${(100 - at).toFixed(1)}%)`
       el.style.opacity = '1'
     }
   })
@@ -347,20 +349,15 @@ onUnmounted(() => offTicker?.())
     pointer-events: none
 .fill
   position: absolute
-  left: 0
-  right: 0
-  bottom: 0
-  transition: height 0.12s linear
+  inset: 0
+  transition: transform 0.12s linear
 .hp .fill
   background: linear-gradient(90deg, #fff9c8 0%, #fff9c8 30%, #ffe14a 31%, #f0a800 100%)
 // The damage ghost: the chunk just lost, standing light over the fill's top
 // until it drains (HpGhost). Under the fill, so only the lost part shows.
 .ghost
   position: absolute
-  left: 0
-  right: 0
-  bottom: 0
-  height: 0
+  inset: 0
   opacity: 0
   background: linear-gradient(90deg, #ffffff 0%, #ffffff 30%, #ffd6dc 31%, #ff9aa8 100%)
 .hp.low .fill
@@ -369,8 +366,19 @@ onUnmounted(() => offTicker?.())
 // the fill flares a lighter red (white washed it out to pink), on the
 // vignette's 0.9 s lub-dub. The frame breathes with them, a red glow and a
 // small swell on the same beat: the warning and the bar read as one.
+// (The glow is a layer of its own that fades: a growing shadow is painted anew
+// in every picture. It stays lit when a weak device's five seconds are over.)
 .hp.beat
   animation: breathe 0.9s ease-out infinite
+  &::after
+    content: ''
+    position: absolute
+    inset: 0
+    z-index: -2
+    pointer-events: none
+    box-shadow: 0 0 12px 3px rgba(255, 51, 71, 0.85)
+    opacity: 0.7
+    animation: glow-beat 0.9s ease-out infinite
   .cap
     animation: pump 0.9s ease-out infinite
   .fill::before
@@ -386,10 +394,7 @@ onUnmounted(() => offTicker?.())
 // mask above draws over it too).
 .refill
   position: absolute
-  left: 0
-  right: 0
-  bottom: 0
-  height: 0
+  inset: 0
   opacity: 0
   background: linear-gradient(90deg, #f0ffe8 0%, #f0ffe8 30%, #8dff7a 31%, #2fbf5a 100%)
   box-shadow: 0 0 8px rgba(141, 255, 122, 0.8)
@@ -434,7 +439,7 @@ onUnmounted(() => offTicker?.())
 .power-fill
   height: 100%
   background: linear-gradient(#bff3ff, #3cc8ff)
-  transition: width 0.1s linear
+  transition: transform 0.1s linear
   &.cracked
     background: linear-gradient(#ffd0c0, #ff6a3d)
 @keyframes pump
@@ -449,16 +454,21 @@ onUnmounted(() => offTicker?.())
 @keyframes breathe
   0%, 60%, 100%
     transform: scale(1)
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 0 0 rgba(255, 51, 71, 0)
   12%
     transform: scale(1.05)
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 12px 3px rgba(255, 51, 71, 0.85)
   26%
     transform: scale(1.01)
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 6px 1px rgba(255, 51, 71, 0.35)
   38%
     transform: scale(1.035)
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 10px 2px rgba(255, 51, 71, 0.65)
+@keyframes glow-beat
+  0%, 60%, 100%
+    opacity: 0
+  12%
+    opacity: 1
+  26%
+    opacity: 0.4
+  38%
+    opacity: 0.75
 @keyframes flare
   0%, 60%, 100%
     opacity: 0
@@ -470,8 +480,6 @@ onUnmounted(() => offTicker?.())
     opacity: 0.36
 // Red and still: the tint alone carries the warning (and a steady glow).
 @media (prefers-reduced-motion: reduce)
-  .hp.beat, .hp.beat .cap, .hp.beat .fill::before, .hp.refilling .cap
+  .hp.beat, .hp.beat::after, .hp.beat .cap, .hp.beat .fill::before, .hp.refilling .cap
     animation: none
-  .hp.beat
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 8px 2px rgba(255, 51, 71, 0.6)
 </style>

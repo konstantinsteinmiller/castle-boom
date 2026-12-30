@@ -354,7 +354,7 @@ describe('ChargeDemo on screen', () => {
     expect(still.dataset.state).toBe('rest')
   })
 
-  it('reduced motion: the still pose — pressed, rings well on, a big shot aimed at the target — breathing slowly', () => {
+  it('reduced motion: the still pose — pressed, rings well on, a big shot aimed at the target — and nothing moves', () => {
     const w = mount(ChargeDemo, { props: { device: 'touch' } })
     const still = w.find('svg.cd-still')
     expect(still.find('circle.cd-dimple').exists()).toBe(true)
@@ -366,16 +366,13 @@ describe('ChargeDemo on screen', () => {
     expect(m.classes()).toContain('down')
     expect(m.attributes('transform')).toBe('translate(0 3)')
     // The stylesheet: the film and the clip hide, the still shows; its rest
-    // pose has the inner ring full and the outer three quarters; only light moves.
+    // pose has the inner ring full and the outer three quarters.
     const src = readFileSync(resolve(__dirname, '../../src/components/hud/ChargeDemo.vue'), 'utf8').replace(/\r\n/g, '\n')
     const reduced = src.slice(src.indexOf('@media (prefers-reduced-motion: reduce)'))
     expect(reduced).toMatch(/\.cd-loop, \.cd-clip\n\s+display: none/)
     expect(reduced).toMatch(/\.cd-still\n\s+display: block/)
-    expect(reduced).toMatch(/animation: cd-breathe 3\.2s/)
+    expect(src).not.toMatch(/animation:/)
     expect(src).toMatch(/--l1: 0\n\s+--l2: 25\n/)
-    const breathe = src.match(/@keyframes cd-breathe\n((?:  .*\n)+)/)?.[1] ?? ''
-    expect(breathe).toMatch(/opacity/)
-    expect(breathe).not.toMatch(/transform/)
   })
 })
 

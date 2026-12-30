@@ -147,7 +147,7 @@ export class VentFeature implements StageFeature {
   }
 
   update(dt: number, time: number, p: ClimbBody, playing: boolean): void {
-    for (const rt of this.vents) this.step(rt, dt, time, p, playing)
+    for (const rt of this.vents) if (!this.host.farOff?.(rt.cx, rt.cz)) this.step(rt, dt, time, p, playing)
     for (const b of this.banks) b.tick(time)
   }
 

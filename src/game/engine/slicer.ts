@@ -65,11 +65,16 @@ export const createSlicer = (budgetMs = 12): Slice => gate(() => budgetMs)
  *  turns while nobody would feel them (`setSliceRoom`, `setSlicePace`). */
 export const createBuildSlicer = (budgetMs = 12): Slice => gate(() => budgetMs > roomMs ? budgetMs : roomMs)
 
-const gate = (budget: () => number): Slice => {
+/** The gate for what is built while the player plays: one turn of `budgetMs`
+ *  in each picture and no more. (`scheduler.yield` comes back at once, before
+ *  the next picture: up to seven turns ran inside one frame, 2026-12-30.) */
+export const createFrameSlicer = (budgetMs: number): Slice => gate(() => budgetMs, () => afterPaint(250))
+
+const gate = (budget: () => number, wait: () => Promise<void> = yieldToBrowser): Slice => {
   let start = performance.now()
   return () => {
     if (performance.now() - start < budget()) return
-    return yieldToBrowser().then(() => { start = performance.now() })
+    return wait().then(() => { start = performance.now() })
   }
 }
 

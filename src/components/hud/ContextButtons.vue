@@ -124,7 +124,7 @@ const beamOut = (e: Event) => {
   50%
     transform: translateY(-3px)
 .ctx-pop-enter-active, .ctx-pop-leave-active
-  transition: all 0.2s
+  transition: opacity 0.2s, transform 0.2s
 .ctx-pop-enter-from, .ctx-pop-leave-to
   opacity: 0
   transform: scale(0.8)

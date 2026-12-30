@@ -134,7 +134,7 @@ export class FrostThrowers implements StageFeature {
         this.host.fx.emit(s)
       }
     }
-    for (const n of this.nozzles) this.stepNozzle(n, time, p, playing)
+    for (const n of this.nozzles) if (!this.host.farOff?.(n.fx, n.fz)) this.stepNozzle(n, time, p, playing)
   }
 
   private stepNozzle(n: NozzleRt, time: number, p: ClimbBody, playing: boolean): void {

@@ -45,6 +45,21 @@ const pt = { x: 0, y: 0, visible: false }
 const avoid: Array<Rect | undefined> = []
 let off: (() => void) | null = null
 
+/** The size of what has been shown before (its look and its text; a number by
+ *  how many digits it has, they are all as wide): a hit must not make the page
+ *  lay itself out in the middle of a picture. Forgotten when the screen turns. */
+const sizes = new Map<string, { w: number; h: number }>()
+const forget = (): void => { sizes.clear() }
+const sizeOf = (el: HTMLElement, text: string, cls: string): { w: number; h: number } => {
+  const key = `${cls}|${/^\d+$/.test(text) ? text.length : text}`
+  let s = sizes.get(key)
+  if (!s) {
+    s = { w: el.offsetWidth, h: el.offsetHeight }
+    if (s.w > 0 && sizes.size < 200) sizes.set(key, s)
+  }
+  return s
+}
+
 const spawn = (x: number, y: number, z: number, text: string, cls: string, life: number, scale: number, color = ''): void => {
   let it = items.find(i => !i.active)
   if (!it) {
@@ -65,11 +80,13 @@ const spawn = (x: number, y: number, z: number, text: string, cls: string, life:
   it.el.className = `ft ${cls}`
   it.el.style.color = color
   it.el.style.display = 'block'
-  it.w = it.el.offsetWidth
-  it.h = it.el.offsetHeight
+  const box = sizeOf(it.el, text, cls)
+  it.w = box.w
+  it.h = box.h
 }
 
 onMounted(() => {
+  window.addEventListener('resize', forget)
   for (let i = 0; i < POOL; i++) {
     const el = document.createElement('span')
     el.className = 'ft'
@@ -141,6 +158,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   off?.()
+  window.removeEventListener('resize', forget)
   resetCelebrations()
 })
 </script>

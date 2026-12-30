@@ -3,7 +3,7 @@ import { Scene } from 'three'
 import { AMBUSH_AT, CRASH_AT, CRASH_LEN, ENCORE_SHIP_IN, SHIP_AT, TutorialOpening } from '@/game/sim/tutorialOpening'
 import { setBareTier } from '@/game/engine/bareTier'
 import { noteIntroPace, setDeviceTier, setSlowIntro, SLOW_INTRO_FPS, tutorialShipOn } from '@/game/engine/sceneTier'
-import { COVERED_SLICE_MS, createBuildSlicer, createSlicer, setSlicePace, setSliceRoom, SLOW_SLICE_MAX } from '@/game/engine/slicer'
+import { COVERED_SLICE_MS, createBuildSlicer, createFrameSlicer, createSlicer, setSlicePace, setSliceRoom, SLOW_SLICE_MAX } from '@/game/engine/slicer'
 
 /**
  * The first seconds on a slow device (Poki recordings, 2026-12-26): no warship
@@ -146,5 +146,25 @@ describe('the build under a loading screen', () => {
     expect(build()).toBeUndefined()
     now = SLOW_SLICE_MAX
     expect(build()).toBeInstanceOf(Promise)
+  })
+
+  it('a room built while he plays gets one turn a picture, not several in a row', async () => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    let paint: (() => void) | null = null
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => { paint = f; return 1 })
+    const slice = createFrameSlicer(4)
+    now = 3
+    expect(slice()).toBeUndefined()
+    now = 4
+    let on = false
+    void (slice() as Promise<void>).then(() => { on = true })
+    await new Promise(r => setTimeout(r, 30))
+    expect(on).toBe(false)
+    paint!()
+    await new Promise(r => setTimeout(r, 30))
+    expect(on).toBe(true)
+    expect(slice()).toBeUndefined()
+    vi.unstubAllGlobals()
   })
 })

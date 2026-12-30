@@ -405,6 +405,8 @@ watch(() => hud.hints, (hints) => {
   border-radius: 50%
   background: radial-gradient(circle, rgba(255, 216, 74, 0.75) 0%, rgba(255, 170, 40, 0.4) 45%, rgba(255, 170, 40, 0) 70%)
   box-shadow: 0 0 0 5px #ffd84a, 0 0 34px 10px rgba(255, 196, 60, 0.85)
+  // (At rest: a steady, softer glow.)
+  opacity: 0.6
   animation: alarm-aura 1.1s ease-out infinite
   z-index: -1
 @keyframes alarm-grow
@@ -520,11 +522,9 @@ watch(() => hud.hints, (hints) => {
   85%
     transform: scale(1)
     opacity: 1
-    border-color: #ffffff
   100%
     transform: scale(0.95)
     opacity: 0
-    border-color: #7ff4ff
 @media (prefers-reduced-motion: reduce)
   .ok .glyph-box, .approve, .floor, .parry-ring, .check, .capture-ring, .urgent-halo, .card.urgent .glyph-box, .hint.alarm .glyph-box, .alarm-aura, .keys-alarm
     animation: none

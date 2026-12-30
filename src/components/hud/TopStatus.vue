@@ -3,7 +3,8 @@
     div.lvl(:aria-label="t('hud.level', { n: hud.level })")
       span.lv-num {{ hud.level }}
       div.xp
-        div.xp-fill(:style="{ width: Math.min(100, hud.xp01 * 100) + '%' }")
+        div.xp-well
+          div.xp-fill(:style="{ transform: `translateX(${Math.min(100, hud.xp01 * 100) - 100}%)` }")
     div.bolts(:aria-label="t('hud.bolts')" @pointerdown="registerQaAdTap()")
       span.bolt-icon
         GameIcon(name="nut")
@@ -92,11 +93,15 @@ const onMute = (): void => {
   height: clamp(10px, 2.2vmin, 13px)
   +tech-track(#3fe6c6, 0.3rem, var(--ui-edge))
   border-left: 0
+.xp-well
+  height: 100%
+  overflow: hidden
+  +tech-track-fill(0.3rem, var(--ui-edge))
+// Slides in behind its well: nothing is laid out or repainted.
 .xp-fill
   height: 100%
   background: linear-gradient(90deg, #3fe6c6, #9dff5a)
-  transition: width 0.3s ease-out
-  +tech-track-fill(0.3rem, var(--ui-edge))
+  transition: transform 0.3s ease-out
 .bolts
   // Takes taps for the hidden QA ad trigger (useQaAdTrigger), so a tap here
   // never turns the view either.

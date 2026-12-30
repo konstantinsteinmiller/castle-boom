@@ -22,6 +22,8 @@ dist-purity-cg
 /dist-playgama/
 # `pnpm build:gamesnacks` — the GameSnacks upload (src/platforms/gamesnacks/release.ts)
 /dist-gamesnacks/
+# `pnpm build:trace` — the build with timers in it (tools/perf-trace)
+/dist-trace/
 
 node_modules
 .DS_Store

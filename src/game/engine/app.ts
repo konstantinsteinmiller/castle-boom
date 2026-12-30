@@ -38,6 +38,9 @@ export interface GameMode {
   resize?(w: number, h: number): void
   /** Plays the same at 30 steps a second (`paceWatch.ts`). */
   readonly slowSteps?: boolean
+  /** Takes a slow frame's whole time in one step (it cuts up by itself what
+   *  must move finely): `update` runs at most once a picture. */
+  readonly oneStep?: boolean
   /** The loop stops (true: a pause, a modal, an ad, a hidden tab) or runs
    *  again (false). Told before the last frame drawn while stopped. */
   held?(on: boolean): void
@@ -55,6 +58,10 @@ const MAX_STEPS = 5
 const SLOW_STEP = 1 / 30
 const SLOW_MAX_STEPS = 3
 
+/** Where the picture stands in the last update: `rest` (steps) after its end
+ *  less one step, as ever, however many steps' time (`n`) it took at once. */
+export const pictureShareOf = (rest: number, n: number): number => 1 - (1 - rest) / n
+
 let ladderReady = false
 
 class GameApp {
@@ -65,6 +72,8 @@ class GameApp {
   private wants = false
   private suspended = false
   private covered = false
+  /** How many steps' time the last `update` took in one go (`oneStep`). */
+  private lastSteps = 1
   private container: HTMLElement | null = null
   private ro: ResizeObserver | null = null
   /** Rolling frame stats for the perf meter. */
@@ -195,17 +204,29 @@ class GameApp {
     const slow = mode.slowSteps === true && logicHz() === 30
     const step = slow ? SLOW_STEP : STEP
     const most = slow ? SLOW_MAX_STEPS : MAX_STEPS
-    while (this.acc >= step && n < most) {
-      mode.update(step, n === 0)
-      this.acc -= step
-      n++
+    if (mode.oneStep) {
+      // What nobody sees between two pictures is worked out once, not two or
+      // three times over (owner, 2026-12-30).
+      n = Math.min(most, Math.floor(this.acc / step + 1e-9))
+      if (n > 0) {
+        mode.update(n * step, true)
+        this.acc = Math.max(0, this.acc - n * step)
+        this.lastSteps = n
+      }
+    } else {
+      while (this.acc >= step && n < most) {
+        mode.update(step, n === 0)
+        this.acc -= step
+        n++
+      }
+      this.lastSteps = 1
     }
     phaseEnd('step')
     if (n === most) this.acc = 0
     if (this.covered) { frameEnd(); return }
     phaseStart('draw')
     if (COUNT_DRAWS) getRenderer().info.reset()
-    mode.render(this.acc / step, dt)
+    mode.render(pictureShareOf(this.acc / step, this.lastSteps), dt)
     if (COUNT_DRAWS) {
       const i = getRenderer().info.render
       const w = window as unknown as Record<string, unknown>

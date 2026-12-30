@@ -259,11 +259,9 @@ const ariaOf = (r: Row): string => {
   85%
     transform: scale(1)
     opacity: 1
-    border-color: #ffffff
   100%
     transform: scale(0.95)
     opacity: 0
-    border-color: #7ff4ff
 // Reduced motion: the glyphs take their still poses (InputGlyph), and the
 // parry ring stands closed round the press.
 @media (prefers-reduced-motion: reduce)
