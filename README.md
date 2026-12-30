@@ -26,7 +26,14 @@ The game starts right in a battle. There is no menu.
 
 - `dev/stage.html`: every character with every one of its moves.
 - `dev/battle.html?n=3&tier=weak`: any castle, on any tier.
-- `?tier=weak|medium|strong` pins how much is drawn, in the game too.
+- `?tier=weak|medium|strong` pins how much is drawn, in the game too. `weak` also has
+  smaller castles, big bricks and thin figures (`node tools/lean-cast/make.mjs` makes
+  those anew when a figure has changed). `dev/battle.html?...&small=0|1` picks the
+  castle's size on its own, `&bricks=fine` the former bricks and figures.
+- On localhost (nowhere else) the game shows its frame rate, triangles and draw calls;
+  a click on them lists what they are made of, and how much of it nobody sees.
+- `VITE_APP_SHADOWS=true` (in `.env` too): the sun throws shadows, on strong devices only.
+  `?shadows=on|off` shows either.
 - `VITE_APP_NEW_CASTLE_MODELS=true` (in `.env`, which is not in git): castles of hewn
   stone, oak and iron in the style of the figures (`src/game/battle/kitPainted.ts`).
   Anything else: the plain one-coloured blocks. `?castles=painted|plain` shows either.

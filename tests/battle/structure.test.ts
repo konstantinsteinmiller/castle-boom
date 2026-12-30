@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Structure, U } from '@/game/battle/structure'
+import { Structure, U, capHeight } from '@/game/battle/structure'
 import { Chunk } from '@/game/battle/chunks'
 import { throwAt, flightTime, GRAVITY_CHECK } from './helpers'
-import { castleOf } from '@/game/battle/building'
+import { castleOf, fortOf } from '@/game/battle/building'
 import { FORT_STEPS, castlePlan, fortPlan, strengthAt } from '@/game/data/castles'
 
 const tower = (h: number) => new Structure([[h]], 100)
@@ -144,5 +144,48 @@ describe('a throw', () => {
     expect(a.x + v.x * t).toBeCloseTo(b.x)
     expect(a.y + v.y * t - 0.5 * GRAVITY_CHECK * t * t).toBeCloseTo(b.y)
     expect(a.z + v.z * t).toBeCloseTo(b.z)
+  })
+})
+
+describe('roofs', () => {
+  const KINDS = ['roof', 'cone', 'dome', 'gable'] as const
+  const roofed = (kind: typeof KINDS[number], h = 3) => new Structure([[h]], 100, 0, 0, 1, [], [[0, 0, kind]])
+
+  it.each(KINDS)('a ball meets a %s, and passes over and beside it', (kind) => {
+    const s = roofed(kind), foot = 3 * U
+    for (const y of [0.5, 1.5, 3, capHeight(kind) - 1.5]) expect(s.strike(0, foot + y, 30, 0, foot + y, -30)?.cell, `${y} up`).toBe(s.caps[0])
+    expect(s.strike(0, foot + capHeight(kind) + 0.6, 30, 0, foot + capHeight(kind) + 0.6, -30)).toBeNull()
+    expect(s.strike(3.7, foot + 1, 30, 3.7, foot + 1, -30)).toBeNull()
+    // Beside the point, where the slope has left the corner free
+    expect(s.strike(2.4, foot + capHeight(kind) - 1, 30, 2.4, foot + capHeight(kind) - 1, -30)).toBeNull()
+  })
+
+  it('a square hit takes it off, the tower stands', () => {
+    const s = roofed('cone')
+    const at = s.strike(0, 3 * U + 3, 30, 0, 3 * U + 3, -30)!
+    const hit = s.blast(at.x, at.y, at.z, 80, 3.6).find(h => h.cell.cap)!
+    expect(hit.killed).toBe(true)
+    expect(s.standing).toBe(3)
+    expect(s.share).toBe(1)
+    expect(s.strike(0, 3 * U + 3, 30, 0, 3 * U + 3, -30)).toBeNull()
+  })
+
+  it('it comes down with its tower, alone where its storey was shot away, and whole till it lands', () => {
+    const s = roofed('cone', 5)
+    s.hurt(s.get(0, 0, 0)!, 1e3)
+    expect(s.loosen().map(p => p.length)).toEqual([5])
+    const t = roofed('dome')
+    t.hurt(t.get(0, 0, 2)!, 1e3)
+    const pieces = t.loosen()
+    expect(pieces).toEqual([[t.caps[0]]])
+    const c = new Chunk(t, pieces[0]!, null, 0.5)
+    let landed = null
+    for (let n = 0; n < 200 && !landed; n++) landed = c.step(1 / 60)[0] ?? null
+    expect(landed!.onto).toBe(t.get(0, 0, 1))
+  })
+
+  it('every roof of every castle and fort is there to be hit', () => {
+    for (let n = 1; n <= 40; n++) { const p = castlePlan(n); expect(castleOf(p).caps, `castle ${n}`).toHaveLength(p.roofs.length) }
+    for (let n = 0; n <= FORT_STEPS; n++) { const p = fortPlan(n); expect(fortOf(p, 60).caps).toHaveLength(p.roofs.length) }
   })
 })

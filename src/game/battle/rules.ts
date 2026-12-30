@@ -25,3 +25,5 @@ export const FREEZE = 3.2
 export const NERVE = 2
 /** What a storey that lands on another takes from it (share of a whole frame). */
 export const LANDS = 0.34
+/** A roof that lands is lighter: this much of that. */
+export const ROOF_LANDS = 0.5

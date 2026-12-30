@@ -443,6 +443,19 @@ describe('where the lessons and the controls panel draw it', () => {
     expect(fire.classes()).toContain('m-click')
   })
 
+  it('the space bar beside the mouse is drawn, inside its key and inside the glyph, and the card holds the glyph', () => {
+    const w = lesson('mouse', 'fire'), key = w.find('.m-key')
+    expect(key.find('text').exists()).toBe(false)
+    const bar = key.find('.spacebar'), [x, wide] = ['x', 'width'].map(a => Number(bar.attributes(a)))
+    const right = Math.max(...[...key.find('.cap').attributes('d')!.matchAll(/H([\d.]+)/g)].map(m => Number(m[1])))
+    expect(x).toBeGreaterThan(10)
+    expect(x! + wide!).toBeLessThan(right - 10)
+    const [vx, , vw] = w.find('.m-press').attributes('viewBox')!.split(' ').map(Number)
+    expect(134 + right).toBeLessThanOrEqual(vx! + vw!)
+    // (jsdom lays nothing out: a grid row without a floor of 0 grows with the glyph, and the key stuck out of the card.)
+    expect(readFileSync(resolve('src/components/battle/BattleLesson.vue'), 'utf8')).toMatch(/grid-template: minmax\(0, 1fr\) \/ minmax\(0, 1fr\)/)
+  })
+
   it('a lesson shows no word, but says one to who cannot see it', () => {
     for (const id of ['aim', 'fire', 'guard'] as const) {
       const w = lesson('touch', id)

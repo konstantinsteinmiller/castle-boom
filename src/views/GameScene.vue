@@ -6,10 +6,12 @@
     BattleHud(v-if="flow.screen === 'battle'" @pause="openPause")
     GameModals(:options-open="optionsOpen" @options="optionsOpen = true" @close-options="optionsOpen = false")
     BattleLoading
+    RenderStats(v-if="local")
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import RenderStats from '@/components/atoms/RenderStats.vue'
 import HudWarm from '@/components/battle/HudWarm.vue'
 import BattleHud from '@/components/battle/BattleHud.vue'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
@@ -30,6 +32,7 @@ import { isGamePaused, isAdShowing, isVisibilityHidden, isPlatformPaused } from 
 import { isAnyModalOpen } from '@/use/useModalState'
 import { isBattleLive, isCrazyGameplayLive, isGameplayLive, syncGameplayLifecycle, type GameplayLiveInputs } from '@/use/useGameplayLifecycle'
 import { startGameMusic } from '@/use/useSound'
+import { isLocalhost } from '@/utils/isLocalhost'
 import { armNavigationGuard, disarmNavigationGuard } from '@/use/useBrowserGuard'
 
 /**
@@ -40,6 +43,8 @@ import { armNavigationGuard, disarmNavigationGuard } from '@/use/useBrowserGuard
  */
 registerGameCheats()
 
+/** Frame rate, triangles and draw calls: a developer's own machine only. */
+const local = isLocalhost()
 const canvasHost = ref<HTMLElement | null>(null)
 const sceneRoot = ref<HTMLElement | null>(null)
 const surface = ref<HTMLElement | null>(null)

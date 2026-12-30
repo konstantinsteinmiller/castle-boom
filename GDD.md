@@ -103,6 +103,10 @@ broken. The workshop opens after every battle:
 
 - Twelve castles are drawn by hand, each a shape of its own; the rest grow from
   their number, always the same castle for the same number.
+- **Weak devices** get a small version of each: seven columns and at most 80 modules
+  from the second castle to the last, built of big bricks, with three defenders and the
+  king. Its frames are up to twice as strong and its few shots hit as hard together, so
+  the battles last about as long. It pays the same. Castle 1 has the same shape everywhere.
 - **Three levels**, switched in the options and in the workshop, any time:
 
 | | Defenders | Shots at once | Their shots | Coins |

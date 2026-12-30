@@ -3,6 +3,7 @@ import {
   RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3
 } from 'three'
 import { mulberry32, type Rng } from '../world/rng'
+import { inView, type Sight } from './sight'
 import type { LandId } from '../data/castles'
 
 /**
@@ -57,12 +58,23 @@ export const LANDS: Record<LandId, LandLook> = {
   }
 }
 
+/** A rock or a tree in the soup: its triangles, and the ball round it. */
+interface Lump { tree: boolean; from: number; to: number; x: number; y: number; z: number; r: number; seen: boolean }
+
 class Soup {
   private readonly pos: number[] = []
   private readonly col: number[] = []
   tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb = ca, cc = ca): void {
     this.pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
     this.col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b)
+  }
+  get triangles(): number { return this.pos.length / 9 }
+  /** All that was added since triangle `from`, as one thing. */
+  lump(from: number, tree: boolean): Lump {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+    for (let n = from * 9; n < this.pos.length; n++) { const k = n % 3, v = this.pos[n]!; lo[k] = Math.min(lo[k]!, v); hi[k] = Math.max(hi[k]!, v) }
+    const mid = lo.map((v, k) => (v + hi[k]!) / 2)
+    return { tree, from, to: this.triangles, x: mid[0]!, y: mid[1]!, z: mid[2]!, r: Math.hypot(...hi.map((v, k) => v - mid[k]!)), seen: true }
   }
   build(): BufferGeometry {
     const geo = new BufferGeometry()
@@ -244,6 +256,9 @@ export class Land {
   readonly fog: Fog
   private readonly water: ShaderMaterial
   private readonly made: { dispose(): void }[] = []
+  private readonly lumps: Lump[]
+  private readonly near: BufferGeometry
+  private drawn = 0
 
   constructor(id: LandId, seed: number, rich: boolean, castleHalf: number, fortHalf = 8) {
     // Round the fort with room to spare; a bigger fort makes it wider, not deeper
@@ -317,7 +332,8 @@ export class Land {
     this.made.push(w, this.water)
 
     // Stones and trees, one draw
-    const near = new Soup()
+    const near = new Soup(), lumps: Lump[] = []
+    const lump = (tree: boolean): void => { lumps.push(near.lump(lumps[lumps.length - 1]?.to ?? 0, tree)) }
     const rock = new Color(look.rock), cap = new Color(look.cap)
     const ring = Math.round(26 * (0.5 + 0.5 * wide / YARD_R))
     for (let k = 0; k < ring; k++) {
@@ -326,9 +342,11 @@ export class Land {
       const z = YARD_Z + Math.sin(a) * YARD_R
       const r = Math.sin(a) < -0.55 ? 1.3 + rng() * 0.7 : 2.1 + rng() * 1.5
       boulder(near, rng, Math.cos(a) * (wide + rng() * 1.6), z, r, 0.75 + rng() * 0.4, rock, cap)
+      lump(false)
     }
     for (const [x, z, r] of [[-9, 5.5, 3.1], [-12.5, 8, 2.2], [9.5, 6, 3.4], [13.5, 9.5, 2.3], [-castleHalf - 6, 3, 2.8], [castleHalf + 7, 1, 3.3], [-6.5, 9, 1.2], [7, 11, 1]] as const) {
       boulder(near, rng, x, z, r, 0.7, rock, cap)
+      lump(false)
     }
     for (let k = 0; k < (rich ? 64 : 30); k++) {
       const x = (rng() - 0.5) * 190, z = -60 + rng() * 170
@@ -336,12 +354,19 @@ export class Land {
       if (Math.abs(x) < 7 && z < RIVER_Z) continue
       if (Math.abs(z - RIVER_Z) < 8.5 || Math.hypot(x * YARD_R / wide, z - YARD_Z) < YARD_R + 6 || (Math.abs(x) < 24 && z > YARD_Z)) continue
       tree(near, rng, x, z, 3.2 + rng() * 3.4, look)
+      lump(true)
     }
     const nearGeo = near.build()
+    nearGeo.setIndex(new BufferAttribute(new Uint16Array(near.triangles * 3), 1))
+    this.lumps = lumps
+    this.near = nearGeo
+    this.fill(false)
     const paint = new MeshLambertMaterial({ vertexColors: true })
     const nearMesh = new Mesh(nearGeo, paint)
     nearMesh.castShadow = nearMesh.receiveShadow = true
     nearMesh.name = 'stones'
+    nearMesh.onBeforeShadow = () => { nearGeo.setDrawRange(0, Infinity) }
+    nearMesh.onAfterShadow = () => { nearGeo.setDrawRange(0, this.drawn) }
     this.root.add(nearMesh)
 
     const far = new Soup()
@@ -359,6 +384,35 @@ export class Land {
     const dome = sky(look, rng)
     this.root.add(dome)
     this.made.push(dome.geometry, dome.material as MeshBasicMaterial, (dome.material as MeshBasicMaterial).map!)
+  }
+
+  /** Before every picture: the rocks and trees in view first in the list, and only they are drawn (all of them for the shadows). */
+  cull(sight: Sight | null, shadows: boolean): void {
+    let stale = false
+    for (const l of this.lumps) {
+      const seen = !sight || inView(sight, l.x, l.y, l.z, l.r)
+      if (seen !== l.seen) { l.seen = seen; stale = true }
+    }
+    if (stale || shadows !== this.shadows) this.fill(shadows)
+  }
+
+  private shadows = false
+  private fill(shadows: boolean): void {
+    this.shadows = shadows
+    const index = this.near.getIndex()!, count = { rocks: 0, trees: 0, r: 0, t: 0 }
+    let k = 0
+    const put = (l: Lump): void => { for (let n = l.from * 3; n < l.to * 3; n++) index.array[k++] = n }
+    for (const tree of [false, true]) {
+      for (const l of this.lumps) if (l.seen && l.tree === tree) { put(l); if (tree) { count.trees++; count.t += l.to - l.from } else { count.rocks++; count.r += l.to - l.from } }
+    }
+    this.drawn = k
+    if (shadows) for (const l of this.lumps) if (!l.seen) put(l)
+    index.needsUpdate = true
+    this.near.setDrawRange(0, this.drawn)
+    // (For the list of what is drawn)
+    this.near.userData.split = [['Rocks', count.r, count.rocks], ['Trees', count.t, count.trees]]
+    const all = (tree: boolean): number => this.lumps.reduce((n, l) => n + (l.tree === tree ? l.to - l.from : 0), 0)
+    this.near.userData.shadows = [['Rocks', all(false), 0], ['Trees', all(true), 0]]
   }
 
   update(time: number): void { this.water.uniforms.uTime!.value = time }

@@ -100,7 +100,7 @@ export const TRUNNION = 1.58
 const MUZZLE = 3.4
 
 export class Cannon {
-  readonly root = new Group()
+  readonly root = Object.assign(new Group(), { userData: { cannon: true } })
   private readonly turn = new Group()
   private readonly tip = new Group()
   private readonly axle: Mesh
@@ -173,7 +173,7 @@ export const RELOAD = 1.7
  * its fork the moment it is ready again.
  */
 export class Swivel {
-  readonly root = new Group()
+  readonly root = Object.assign(new Group(), { userData: { cannon: true } })
   private readonly turn = new Group()
   private readonly tip = new Group()
   private back = 0

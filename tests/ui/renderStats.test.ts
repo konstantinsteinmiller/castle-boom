@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-// The debug readout (cheats on, localhost only): the game's own frame rate,
+// The debug readout (on every localhost, nowhere else): the game's own frame rate,
 // triangles and draw calls, straight from the renderer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { mount, shallowMount, type VueWrapper } from '@vue/test-utils'
 
 const info = { render: { calls: 0, triangles: 0 }, reset() { this.render.calls = this.render.triangles = 0 } }
 vi.mock('@/game/engine/renderer', () => ({ hasRenderer: () => true, getRenderer: () => ({ info }) }))
-vi.mock('@/components/modals/CheatModal.vue', () => ({ default: { template: '<div/>' } }))
+vi.mock('@/game/engine/app', () => ({ app: { attach() {}, detach() {}, setMode() {}, setWanted() {}, setSuspended() {} } }))
+// (Their painted pictures are nothing jsdom can load)
+vi.mock('@/components/battle/BattleHud.vue', () => ({ default: { template: '<div/>' } }))
+vi.mock('@/components/battle/HudWarm.vue', () => ({ default: { template: '<div/>' } }))
+vi.mock('@/components/battle/BattleLoading.vue', () => ({ default: { template: '<div/>' } }))
+vi.mock('@/game/boot', () => ({ adoptBootMode: async () => null, currentBattle: () => null }))
 vi.mock('vue-i18n', async (orig) => ({ ...(await orig<object>()), useI18n: () => ({ t: (k: string) => k }) }))
 
 let frames: FrameRequestCallback[] = []
@@ -40,18 +45,22 @@ describe('render stats', () => {
     info.render.calls = 9999
     w = mount(RenderStats)
     await run(30, 20, 84, 128862)
-    expect(w.text()).toBe('50 fps128,862 tris84 calls')
+    expect(w.text()).toBe('50 fps128,862 tris84 calls▸')
     await run(60, 20, 0, 0)
-    expect(w.text()).toBe('– fps128,862 tris84 calls')
+    expect(w.text()).toBe('– fps128,862 tris84 calls▸')
+    // A click opens what they are made of, and it stays open for the next visit
+    await w.find('.line').trigger('click')
+    expect(w.find('.kinds').exists()).toBe(true)
+    expect(localStorage.getItem('drawList')).toBe('true')
+    await w.find('.line').trigger('click')
+    expect(w.find('.kinds').exists()).toBe(false)
+    expect(localStorage.getItem('drawList')).toBeNull()
   })
 
-  it.each([['localhost', true, true], ['localhost', false, false], ['games.poki.com', true, false]])('%s, cheats %s: shown %s', async (hostname, on, shown) => {
+  it.each([['localhost', true], ['127.0.0.1', true], ['games.poki.com', false], ['localhost.example.com', false]])('%s: shown %s, cheats or not', async (hostname, shown) => {
     vi.stubGlobal('location', { ...window.location, hostname, search: '', hash: '' })
-    vi.resetModules()
-    const { isCheat } = await import('@/use/useCheats')
-    isCheat.value = on
-    const { default: CheatLayer } = await import('@/components/organisms/CheatLayer.vue')
-    w = mount(CheatLayer)
-    expect(w.find('.render-stats').exists()).toBe(shown)
+    const { default: GameScene } = await import('@/views/GameScene.vue')
+    w = shallowMount(GameScene)
+    expect(w.findComponent({ name: 'RenderStats' }).exists()).toBe(shown)
   })
 })

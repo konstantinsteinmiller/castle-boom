@@ -1,5 +1,6 @@
 import { Chunk } from '@/game/battle/chunks'
-import { FALLS_AT, NERVE, SHOTS } from '@/game/battle/rules'
+import { collide } from '@/game/battle/collide'
+import { FALLS_AT, LANDS, NERVE, ROOF_LANDS, SHOTS } from '@/game/battle/rules'
 import type { Cell } from '@/game/battle/structure'
 import { castleOf } from '@/game/battle/building'
 import type { CastlePlan } from '@/game/data/castles'
@@ -22,7 +23,10 @@ export const playOut = (plan: CastlePlan, levels: Levels, skill: number, seed: n
       const over = s.overloaded()
       for (const c of over) s.remove(c, 'gone')
       if (!pieces.length && !over.length) return
-      for (const p of pieces) for (let t = 0; t < 400 && !p.done; t++) for (const b of p.step(1 / 40)) if (b.onto) s.hurt(b.onto, plan.hp * 0.34)
+      for (let t = 0; t < 400 && pieces.some(p => !p.done); t++) {
+        for (const p of pieces) if (!p.done) for (const b of p.step(1 / 40)) if (b.onto) s.hurt(b.onto, plan.hp * LANDS * (b.cell.cap ? ROOF_LANDS : 1))
+        collide(pieces)
+      }
     }
   }
   while (volleys < 60) {

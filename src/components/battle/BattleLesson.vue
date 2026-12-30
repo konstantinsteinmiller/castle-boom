@@ -65,6 +65,8 @@ watch(flash, () => {
   bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(74px, 17vmin, 128px))
   translate: -50% 0
   display: grid
+  // (The card's own room and no more: a mouse with its key beside it is wide.)
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr)
   place-items: center
   box-sizing: border-box
   width: clamp(130px, 34vmin, 210px)

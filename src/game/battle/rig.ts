@@ -61,7 +61,7 @@ export const readFigure = (buf: ArrayBuffer): Figure => {
     const a = j.accessors[n]!, v = j.bufferViews[a.bufferView]!
     const at = bin + (v.byteOffset ?? 0) + (a.byteOffset ?? 0)
     const count = a.count * sizes[a.type]
-    const make = { 5126: Float32Array, 5123: Uint16Array, 5121: Uint8Array, 5125: Uint32Array }[a.componentType as 5126]
+    const make = { 5126: Float32Array, 5123: Uint16Array, 5121: Uint8Array, 5120: Int8Array, 5125: Uint32Array }[a.componentType as 5126]
     const bytes = count * make.BYTES_PER_ELEMENT
     return new BufferAttribute(new make(buf.slice(at, at + bytes)), sizes[a.type], a.normalized ?? false)
   }

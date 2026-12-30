@@ -8,6 +8,15 @@
   2 runs each). The first drawing of a kind of plate or outlined letter stalled the picture for 617 and 661 ms in the
   opening flight; with `HudWarm.vue` that is spent while the loader is up. Price: the battle starts about 0.8 s later on a first
   visit. Left: about 0.2 s as the aiming begins.
+- **Shadows on strong devices only, and only with `VITE_APP_SHADOWS=true`** (2026-12-30; one picture incl. the wait for the
+  graphics chip, median, arms in turns on one frozen frame, 844x390 at 2x, 4x CPU throttle). Medium: castle 1 5.8 -> 4.5 ms,
+  castle 9 4.3 -> 3.7 ms, 51 -> 29 and 93 -> 57 draws. This is where the time is.
+- **Unseen parts are not drawn** (`sight.ts`: out of view, or the back of a closed wall): 25 to 38 % fewer triangles at the start of
+  a battle on strong and medium, 17 to 27 % on weak. On a fast chip no gain in time (weak castle 9: 2.8 against 2.9 ms; choosing costs 0.05 to 0.12 ms at 4x
+  throttle). On a slow one (Chrome's software renderer, castle 9, two runs): weak 75 -> 64 and 63 -> 49 ms. Kept for those.
+  Pictures with and without differ by at most 15 of 129,600 pixels through four whole battles. Not tried on a real phone.
+- **Cannons as instances: not done.** With no cannon drawn at all (18 draws less) castle 9 gains 0.2 of 2.9 ms, and nothing on the
+  software renderer: that is the most instancing could win. Castle, bricks, balls and fire are instanced already.
 - **The cannonball's colour buffer** is made with the mesh, and `drawOnce` (`boot.ts`) draws all that is hidden once
   while loading: no new shader and no long task from the first shot on (before: two programs made in the first volley).
 
@@ -1806,4 +1815,15 @@ A second weak run gave no result. Not measured on a real phone.
 - Strong tier: 134k-333k triangles a castle, before 162k-295k. The stones are painted on the one sheet (1024), not modelled; only some stand proud.
 - Fireball: one long quad before, now a head and up to 36 / 72 / 120 small flames (weak / medium / strong) in the same draw. 21 flames in the air on
   weak, taken out and put back in turn: 3.0 against 3.0 ms.
+- Not measured: a real phone.
+
+## 2026-12-30 — Small castles of big bricks for weak devices (kept)
+
+- Castle 9, fort step 4, `tier=weak`, start of the battle: 82,688 -> 23,060 triangles, 60 -> 44 draws. Characters 30,356 -> 5,570, walls and trims 35,348 -> 5,116.
+- After three volleys: 107,166 -> 32,344 triangles, 71 -> 44 draws (not the same moment: each castle breaks its own way).
+- Chrome's software renderer, 844x390, old and new at the same time side by side, two pairs: 77.3 / 78.0 -> 45.9 / 48.6 ms a picture.
+- Intel UHD at 2x, 4x CPU brake, in turns: 4.0 / 5.1 / 5.4 -> 3.1 / 3.2 / 3.1 ms. A first single pair said 3.8 -> 6.0: one run on this chip proves nothing.
+- Figures: 2,360-2,940 -> 1,090-1,120 triangles, 996 -> 245 kB for all four. Faces are left alone; thinned with the rest they vanish. `Prune` throws hands and crowns away.
+- Difficulty (paper player, 20 castles): a small castle with the full one's numbers falls in 7 volleys instead of 13 and hardly hurts. Hence twice the strength and the bite.
+- Windows and loops on every other block, on every device: they were 18-23 % (stone castles) and 31-50 % (brick castles) of all wall and roof triangles.
 - Not measured: a real phone.

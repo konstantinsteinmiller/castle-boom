@@ -2,7 +2,8 @@ import {
   Color, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3
 } from 'three'
 import type { GameMode } from '../engine/app'
-import type { DeviceTier } from '../engine/sceneTier'
+import { shadowsOn, type DeviceTier } from '../engine/sceneTier'
+import { Sight, unseen } from './sight'
 import type { Slice } from '../engine/slicer'
 import { getRenderer } from '../engine/renderer'
 import { sfx } from '../audio/sfx'
@@ -11,9 +12,11 @@ import { FORT_COLOR, fortPlan, type CastlePlan, type FortPlan, type ShooterKind 
 import { VOLLEY, statOf, strengthOf, type Levels } from '../data/upgrades'
 import { barrelFor, flightTime, throwAt } from './ballistics'
 import { makeBanner } from './banner'
-import { Building, Kit, castleOf, fortLook, lookOf, type AnyPart } from './building'
+import { Building, Kit, castleOf, fortLook, fortOf, lookOf, type AnyPart } from './building'
+import { isBig } from './kit'
 import { Cannon, Swivel, TRUNNION, ballGeometry, ballMaterial } from './cannon'
-import { Chunk, GRAVITY } from './chunks'
+import { Chunk, GRAVITY, type Crumble } from './chunks'
+import { collide } from './collide'
 import { Debris } from './debris'
 import { Director, lens, mix, smooth, type Shot } from './director'
 import { Fx } from './fx'
@@ -23,7 +26,7 @@ import { EMBER, FROST, Magic } from './magic'
 import { BITE_R, Marks } from './marks'
 import { MOVES, type Move } from './moves'
 import { Rig, type Figure } from './rig'
-import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, SHOTS, WAVE, WIND_UP, WITHIN } from './rules'
+import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, ROOF_LANDS, SHOTS, WAVE, WIND_UP, WITHIN } from './rules'
 import { Structure, U, type Cell } from './structure'
 
 /**
@@ -92,6 +95,10 @@ interface Threat { s: Shooter; at: number; col: number; fired: boolean; n: numbe
 
 const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3()
 const mat = new Matrix4(), quat = new Quaternion(), one = new Vector3()
+
+/** Falling pieces that meet so fast (m/s) throw dust; so fast, one of them breaks. */
+const KNOCKS = 1.6
+const BREAKS = 7
 
 export class BattleMode implements GameMode {
   readonly scene = new Scene()
@@ -173,7 +180,7 @@ export class BattleMode implements GameMode {
   constructor(readonly plan: CastlePlan, levels: Levels, private readonly o: BattleOptions) {
     this.castle = castleOf(plan)
     this.keep = fortPlan(levels.fort)
-    this.fort = new Structure(this.keep.heights, 100, 0, FORT_Z, -1)
+    this.fort = fortOf(this.keep, FORT_Z)
     this.midL = this.fort.wide / 2 - 1
     this.power = statOf('powder', levels.powder)
     this.reach = statOf('shell', levels.shell)
@@ -188,14 +195,15 @@ export class BattleMode implements GameMode {
     const rich = o.tier === 'strong', weak = o.tier === 'weak'
     const look = lookOf(plan), mine = fortLook(this.keep)
     const need = new Map<AnyPart, number>([['brick', rich ? 1600 : weak ? 350 : 900]])
-    Building.need(this.castle, look, need)
-    Building.need(this.fort, mine, need)
+    Building.need(this.castle, look, need, weak)
+    Building.need(this.fort, mine, need, weak)
     await slice()
     this.kit = new Kit(need, makeBanner(plan.color), weak)
     await slice()
     progress(0.25)
-    this.debris = new Debris(rich ? 3000 : weak ? 650 : 1500, () => [this.castle, this.fort])
-    const thrift = rich ? 0.62 : weak ? 0.16 : 0.36
+    this.debris = new Debris(rich ? 3000 : weak ? 650 : 1500, () => [this.castle, this.fort], weak)
+    // (Big bricks: fewer to a wall, so a larger share of them flies.)
+    const thrift = rich ? 0.62 : isBig(weak) ? 0.34 : weak ? 0.16 : 0.36
     this.wall = new Building(this.kit, this.castle, look, this.debris, thrift)
     await slice()
     this.home = new Building(this.kit, this.fort, mine, this.debris, weak ? 0.4 : 0.8)
@@ -219,9 +227,9 @@ export class BattleMode implements GameMode {
     this.sun = new DirectionalLight(l.sun, l.sunPower)
     this.sun.position.set(-50, 70, 84)
     this.sun.target.position.set(0, 0, 22)
-    if (!weak) {
+    if (shadowsOn(o.tier)) {
       this.sun.castShadow = true
-      this.sun.shadow.mapSize.setScalar(rich ? 2048 : 1024)
+      this.sun.shadow.mapSize.setScalar(2048)
       Object.assign(this.sun.shadow.camera, { left: -62, right: 62, top: 66, bottom: -52, near: 10, far: 220 })
       this.sun.shadow.normalBias = 0.12
     }
@@ -257,13 +265,15 @@ export class BattleMode implements GameMode {
     this.aimAtRest()
     this.director.go(this.aimShot, 0)
     this.director.update(0, 1)
+    // (All of it once, so that it is on the graphics chip before the first picture)
+    this.kit.cull(null, this.sun.castShadow)
     await slice()
     progress(1)
   }
 
   enter(): void {
     const r = getRenderer()
-    r.shadowMap.enabled = this.o.tier !== 'weak'
+    r.shadowMap.enabled = shadowsOn(this.o.tier)
     Object.assign(hud, {
       castle: this.plan.n, color: this.plan.color, castle01: 1, fort01: 1, fort: this.fortMax, fortMax: this.fortMax, balls: VOLLEY,
       guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, ended: ''
@@ -299,6 +309,7 @@ export class BattleMode implements GameMode {
     this.slowUntil = this.real + forReal
   }
 
+  private readonly sight = new Sight()
   render(_alpha: number, dt: number): void {
     const real = Math.min(0.1, dt)
     if (real > 0) {
@@ -320,6 +331,9 @@ export class BattleMode implements GameMode {
     this.fx.draw(this.camera)
     this.land.update(this.real)
     this.drawMarks()
+    const sight = unseen.skip ? this.sight.from(this.camera) : null
+    this.kit.cull(sight, this.sun.castShadow)
+    this.land.cull(sight, this.sun.castShadow)
     const r = getRenderer()
     r.info.reset()
     r.clear()
@@ -639,7 +653,7 @@ export class BattleMode implements GameMode {
       if (b.mine) {
         const s = this.inTheWay(ox, oy, oz, b)
         const hit = s ? null : this.castle.strike(ox, oy, oz, b.x, b.y, b.z)
-        if (s) { this.strikeFolk(s, b); gone = true } else if (hit) { this.strikeWall(hit.x, hit.y, hit.z); gone = true } else if (b.y < 0.4 || b.z < -70 || b.t > b.life) {
+        if (s) { this.strikeFolk(s, b); gone = true } else if (hit) { this.strikeWall(hit.x, hit.y, hit.z, hit.cell); gone = true } else if (b.y < 0.4 || b.z < -70 || b.t > b.life) {
           if (b.y < 1) { this.fx.dust(b.x, 0.6, b.z, this.land.look.groundLight, 1.6); sfx('thud', this.pan(b.x, b.z), 0.7); this.director.kick(0.15) }
           gone = true
         }
@@ -688,13 +702,13 @@ export class BattleMode implements GameMode {
     sfx('wail', this.pan(s.rig.root.position.x, 0), 0.8)
   }
 
-  private strikeWall(x: number, y: number, z: number): void {
+  private strikeWall(x: number, y: number, z: number, at?: Cell): void {
     this.hits.push(new Vector3(x, y, z))
     let broke = 0
     for (const h of this.castle.blast(x, y, z, this.power, this.reach)) {
       if (h.killed) { broke++; this.wall.shatter(h.cell, x, y, z - 1, 13) } else if (h.cell.cracked) this.wall.crack(h.cell, x, y, z, this.reach * 0.75, 11)
     }
-    this.fx.impact(x, y, z, 1, this.plan.color, 1)
+    this.fx.impact(x, y, z, 1, at?.cap ? this.plan.style.roof : this.plan.color, 1)
     this.director.kick(0.42 + broke * 0.05)
     sfx('wallHit', this.pan(x, z), 1)
     haptic('impact')
@@ -754,9 +768,17 @@ export class BattleMode implements GameMode {
       sfx('crumble', this.pan(x, z), 0.8)
       this.give({ x, z: z + 2 })
     }
+    const falls = this.chunks.map(k => ({ k, down: k.step(dt) as Crumble[] }))
+    // Two that meet in the air: dust and stones where they touch, and at speed a module of the lighter one breaks out
+    for (const hit of collide(this.chunks)) {
+      if (hit.speed < KNOCKS) continue
+      this.fx.dust(hit.x, hit.y, hit.z, this.plan.color, Math.min(1.4, 0.4 + hit.speed * 0.08))
+      if (this.clock - this.lastCrumble > 0.07) { this.lastCrumble = this.clock; sfx('crumble', this.pan(hit.x, hit.z), Math.min(0.8, hit.speed * 0.08)) }
+      const [k, c] = hit.a.mass < hit.b.mass ? [hit.a, hit.ca] : [hit.b, hit.cb]
+      if (hit.speed > BREAKS && k.cells.includes(c) && k.spares(c)) falls.find(f => f.k === k)!.down.push(k.lose(c))
+    }
     for (let n = this.chunks.length - 1; n >= 0; n--) {
-      const k = this.chunks[n]!
-      const down = k.step(dt)
+      const { k, down } = falls[n]!
       for (const b of down) {
         v1.set(b.vx * 0.55, Math.max(-14, b.vy * 0.3), b.vz * 0.55)
         this.wall.shatter(b.cell, b.x, b.y - 2.4, b.z, 5, k.matrix, v1)
@@ -766,7 +788,7 @@ export class BattleMode implements GameMode {
         if (b.onto) {
           changed = true
           // What a storey lands on takes a share of the blow
-          const hit = this.castle.hurt(b.onto, this.plan.hp * LANDS)
+          const hit = this.castle.hurt(b.onto, this.plan.hp * LANDS * (b.cell.cap ? ROOF_LANDS : 1))
           if (hit.killed) this.wall.shatter(b.onto, b.x, b.y, b.z, 6); else this.wall.crack(b.onto, b.x, b.y - 1, b.z, 2.2, 5)
         }
       }
@@ -1134,6 +1156,11 @@ export class BattleMode implements GameMode {
 
   private mid(col: number): boolean { return col === this.midL || col === this.midL + 1 }
 
+  /** The fort's roofs whose tower is gone go too. */
+  private unroof(x: number, y: number, z: number, push: number): void {
+    for (const c of this.fort.bare()) { this.fort.remove(c, 'gone'); this.home.shatter(c, x, y, z, push) }
+  }
+
   /** As much of the towers is broken as the bar says: first the one that was hit. */
   private wear(col: number, x: number, y: number, z: number): void {
     const towers = this.fort.cells.filter(c => !this.mid(c.i))
@@ -1147,6 +1174,7 @@ export class BattleMode implements GameMode {
       this.home.shatter(c, x, y, z - 1, 11)
       gone++
     }
+    this.unroof(x, y, z - 1, 11)
     this.debris.wake()
   }
 
@@ -1269,6 +1297,7 @@ export class BattleMode implements GameMode {
     all.forEach((c, n) => this.after(0.1 + n * 0.14, () => {
       this.fort.remove(c, 'gone')
       this.home.shatter(c, this.fort.cx(c), this.fort.cy(c) - 2, this.fort.cz(c), 9)
+      this.unroof(this.fort.cx(c), this.fort.cy(c), this.fort.cz(c), 9)
       this.fx.dust(this.fort.cx(c), this.fort.cy(c), this.fort.cz(c), FORT_COLOR, 1.6)
       this.director.kick(0.3)
       sfx('crumble', 0, 0.8)

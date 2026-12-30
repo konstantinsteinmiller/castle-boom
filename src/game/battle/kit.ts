@@ -2,7 +2,8 @@ import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFil
 import { getRenderer } from '../engine/renderer'
 import { mulberry32 } from '../world/rng'
 import { room } from './rooms'
-import { PAINTED, ROLE_PARS, ROLE_VERTEX, STONES, paintSheet } from './kitPainted'
+import { BIG } from './kitBig'
+import { BIG_STONES, PAINTED, ROLE_PARS, ROLE_VERTEX, STONES, paintSheet } from './kitPainted'
 import { LEDGE, PLAIN, S, Shape, THICK, WOOD, grey as g, sheet as at, type Patch, type RGB } from './shape'
 import { U } from './structure'
 
@@ -23,10 +24,12 @@ import { U } from './structure'
 /**
  * Which blocks the castles are made of. `VITE_APP_NEW_CASTLE_MODELS=true`: the ones
  * painted like the figures (`kitPainted.ts`); else the plain ones below. For a look
- * at the other: `?castles=painted` or `?castles=plain`.
+ * at the other: `?castles=painted` or `?castles=plain`. `?bricks=fine`: a weak device's
+ * castle without the big bricks.
  */
-const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('castles')
-export const models = { painted: asked ? asked === 'painted' : import.meta.env.VITE_APP_NEW_CASTLE_MODELS === 'true' }
+const query = typeof location === 'undefined' ? null : new URLSearchParams(location.search)
+const asked = query?.get('castles')
+export const models = { painted: asked ? asked === 'painted' : import.meta.env.VITE_APP_NEW_CASTLE_MODELS === 'true', big: query?.get('bricks') !== 'fine' }
 
 const BRICK: Patch = at(8, 8, 496, 434)
 const STONE: Patch = at(520, 8, 496, 434)
@@ -50,8 +53,10 @@ export const BRICKS: readonly { x: number; y: number; w: number; h: number; ledg
   for (let n = 0; n < 3; n++) out.push({ x: -U / 2 + (n + 0.5) * BRICK_W, y: 3.75, w: BRICK_W, h: 0.5, ledge: true })
   return out
 })()
+/** A weak device's painted castle is built of big bricks (`kitBig.ts`). */
+export const isBig = (lean: boolean): boolean => lean && models.painted && models.big
 /** The stones a wall of today's kit breaks into. */
-export const bricksOf = (): typeof BRICKS => models.painted ? STONES : BRICKS
+export const bricksOf = (lean = false): typeof BRICKS => isBig(lean) ? BIG_STONES : models.painted ? STONES : BRICKS
 
 /** The wall itself: its front on the sheet, a dark back, and thin ends that show once a neighbour is gone.
  *  `low`: a side's, its foot a hair higher, for front and side meet in the corners. */
@@ -309,10 +314,9 @@ const plaster = (low: boolean): Shape => {
   return s
 }
 /** Rough stone, for the castles that mean it; `iron`: two bands with rivets, where it is hardest to break. */
-const rock = (low: boolean, iron: boolean): Shape => {
+const rock = (low: boolean, iron: boolean, blind = false): Shape => {
   const s = ledge(stoneFace(low), low)
-  s.box(0, 1.75, 0.13, 0.26, 1.7, 0.05, g(0.08), 'b')
-  s.box(0, 2.05, 0.135, 0.8, 0.26, 0.05, g(0.08), 'b')
+  if (!blind) s.box(0, 1.75, 0.13, 0.26, 1.7, 0.05, g(0.08), 'b').box(0, 2.05, 0.135, 0.8, 0.26, 0.05, g(0.08), 'b')
   if (!iron) { s.box(0, 0.78, 0.2, 0.9, 0.2, 0.3, g(0.6), 'b'); return s }
   const d = low ? 0.03 : 0
   const dark: RGB = [0.27, 0.27, 0.34], lit: RGB = [0.62, 0.62, 0.74]
@@ -407,6 +411,9 @@ export const PARTS = {
   rockSide: () => rock(true, false),
   iron: () => rock(false, true),
   ironSide: () => rock(true, true),
+  /** Iron bands, and no loop to shoot from. */
+  blind: () => rock(false, true, true),
+  blindSide: () => rock(true, true, true),
   gate: () => ledge(gate(), false),
   stone: () => ledge(stoneFace(), false),
   stoneSide: () => ledge(stoneFace(true), true),
@@ -446,18 +453,19 @@ export const PARTS = {
 } as const
 export type PartId = keyof typeof PARTS
 /** The walls with the most trim on them: 250 triangles each, of which a weak device draws the fronts. */
-const FRAMED: ReadonlySet<PartId> = new Set(['plaster', 'plasterSide', 'iron', 'ironSide'])
+const FRAMED: ReadonlySet<PartId> = new Set(['plaster', 'plasterSide', 'iron', 'ironSide', 'blind', 'blindSide'])
 
 const made = new Map<string, BufferGeometry>()
 export const part = (id: PartId, lean = false): BufferGeometry => {
   const { painted } = models
-  // (The painted kit has trim on nearly everything.)
+  // (The painted kit has parts of its own for weak devices.)
   lean &&= painted || FRAMED.has(id)
-  const key = (painted ? '+' : '') + (lean ? id + '-' : id)
+  const key = (painted ? '+' : '') + (isBig(lean) ? 'big ' : '') + (lean ? id + '-' : id)
   let geo = made.get(key)
   if (!geo) {
     Shape.lean = lean
-    try { geo = (painted && id in PAINTED ? PAINTED[id as keyof typeof PAINTED] : PARTS[id])().build(painted) } finally { Shape.lean = false }
+    const make = isBig(lean) && id in BIG ? BIG[id as keyof typeof BIG] : painted && id in PAINTED ? PAINTED[id as keyof typeof PAINTED] : PARTS[id]
+    try { geo = make().build(painted) } finally { Shape.lean = false }
     made.set(key, geo)
   }
   return geo
@@ -499,18 +507,18 @@ const bricks = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   c.restore()
 }
 
-const mats: { plain?: MeshLambertMaterial; painted?: MeshLambertMaterial } = {}
+const mats: { plain?: MeshLambertMaterial; painted?: MeshLambertMaterial; big?: MeshLambertMaterial } = {}
 /** The one material of everything built (and of every brick that flies). */
-export const kitMaterial = (): MeshLambertMaterial => {
+export const kitMaterial = (lean = false): MeshLambertMaterial => {
   const { painted } = models
-  const had = painted ? mats.painted : mats.plain
+  const kind = isBig(lean) ? 'big' : painted ? 'painted' : 'plain', had = mats[kind]
   if (had) return had
   const cv = document.createElement('canvas')
   cv.width = cv.height = S
   const c = cv.getContext('2d')!
   c.fillStyle = '#fff'
   c.fillRect(0, 0, S, S)
-  if (painted) paintSheet(c)
+  if (painted) paintSheet(c, kind === 'big')
   else {
     bricks(c, 8, 8, 496, 434, 11, 0.62)
     bricks(c, 520, 8, 496, 434, 23, 1)
@@ -529,7 +537,7 @@ export const kitMaterial = (): MeshLambertMaterial => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + ROLE_PARS).replace('#include <color_vertex>', ROLE_VERTEX)
     }
     mat.customProgramCacheKey = () => 'castle-painted'
-    mats.painted = mat
-  } else mats.plain = mat
+  }
+  mats[kind] = mat
   return mat
 }

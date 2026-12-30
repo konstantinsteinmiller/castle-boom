@@ -122,6 +122,29 @@ const HAND: readonly Sketch[] = [
   }
 ]
 
+/**
+ * The same ideas for weak devices: seven columns, about as many modules as the first castle has
+ * (it is the same one there), from the first to the last. What grows is their strength.
+ */
+const SMALL: readonly Sketch[] = ([
+  HAND[0]!,
+  { rows: ['2323232', '7755577', '0800080'], gaps: span(2, 4, 1, 3), roofs: [[1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
+  { rows: ['2222334', '2345678', '0003489'], roofs: [[6, 2, 'cone'], [0, 1, 'cone']], king: [4, 1] },
+  { rows: ['4232324', '3068603', '5333335'], roofs: [[0, 0, 'cone'], [6, 0, 'cone'], [0, 2, 'cone'], [6, 2, 'cone']], king: [3, 1] },
+  { rows: ['3203023', '3755573', '3877783'], gaps: [...span(2, 4, 1, 3), ...span(2, 4, 2, 5)], roofs: [[1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
+  { rows: ['2222222', '2444442', '2468642'], roofs: [[3, 2, 'dome'], [1, 1, 'dome'], [5, 1, 'dome']], king: [3, 1] },
+  { rows: ['0435340', '6000006', '7576757'], roofs: [[0, 2, 'cone'], [2, 2, 'cone'], [4, 2, 'cone'], [6, 2, 'cone']], king: [3, 0] },
+  { rows: ['3023203', '7557557', '8006008'], gaps: [...span(1, 2, 1, 3), ...span(4, 5, 1, 3)], roofs: [[0, 2, 'cone'], [6, 2, 'cone'], [3, 2, 'dome']], king: [3, 1] },
+  { rows: ['2323232', '0557550', '363b363'], gaps: [...span(2, 2, 1, 3), ...span(4, 4, 1, 3)], roofs: [[3, 2, 'cone'], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
+  { rows: ['2832382', '2546452', '0357530'], roofs: [[1, 0, 'cone'], [5, 0, 'cone'], [3, 1, 'gable'], [3, 2, 'dome']], king: [2, 1] },
+  { rows: ['3323233', '9533359', '0334330'], roofs: [[0, 1, 'cone'], [6, 1, 'cone'], [3, 2, 'dome']], king: [3, 1] },
+  { rows: ['2232322', '3446443', '3548453'], roofs: [[3, 2, 'cone'], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] }
+] satisfies Omit<Sketch, 'style'>[]).map((s, n) => ({ ...s, style: HAND[n]!.style }))
+/** No small castle nobody drew has more modules. */
+const SMALL_MOST = 80
+/** Fewer modules, each this much stronger in the end; fewer shots, together as hard as all of them (`tests/battle/balance`). */
+const SMALL_HOLDS = 2, SMALL_BITES = 2
+
 const read = (row: string): number[] => [...row].map(c => parseInt(c, 36))
 const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)]!
 
@@ -136,13 +159,13 @@ const FORMS: readonly ((side: number, back: number, lean: number) => number)[] =
 ]
 
 /** A castle nobody drew, two sides alike but for a few storeys. */
-const grown = (n: number): Sketch => {
+const grown = (n: number, small = false): Sketch => {
   const rng = mulberry32(0xca57 + n * 7919)
   const form = (n * 5 + 1) % FORMS.length
-  const wide = form === 5 || rng() < 0.3 ? 9 : 11
-  const deep = 4
+  const wide = small ? 7 : form === 5 || rng() < 0.3 ? 9 : 11
+  const deep = small ? 3 : 4
   const mid = (wide - 1) / 2
-  const peak = Math.min(15, 11 + Math.floor((n - 12) / 4) + randInt(rng, 0, 1))
+  const peak = small ? 8 + n % 2 : Math.min(15, 11 + Math.floor((n - 12) / 4) + randInt(rng, 0, 1))
   const rows: number[][] = []
   for (let j = 0; j < deep; j++) {
     const row = new Array<number>(wide).fill(0)
@@ -156,23 +179,28 @@ const grown = (n: number): Sketch => {
     rows.push(row)
   }
   rows[0]![mid] = 3
+  // (Storeys off the middling ones until there are few enough: the towers stay tall)
+  for (let round = 0; small && rows.flat().reduce((a, h) => a + h, 0) > SMALL_MOST; round++) {
+    const top = Math.max(...rows.flat()), least = round < 6 ? 2 : 1
+    for (const row of rows) for (let i = 0; i < wide; i++) if (row[i]! > least && (row[i]! < top - 1 || round > 8)) row[i]!--
+  }
   const gaps: Gap[] = []
   if (form === 1) {
     // The bridge between the twins, over an open yard
-    for (const [j, up] of [[1, 3], [2, 5]] as const) {
+    for (const [j, up] of small ? [[1, 3]] as const : [[1, 3], [2, 5]] as const) {
       const side = Math.min(rows[j]![mid - 2]!, rows[j]![mid + 2]!)
       const k = Math.min(up, side - 2)
       if (k < 2) continue
       for (let i = mid - 1; i <= mid + 1; i++) { rows[j]![i] = k + 2; gaps.push([i, j, k]) }
     }
-    for (let i = mid - 1; i <= mid + 1; i++) rows[3]![i] = 0
+    for (let i = mid - 1; i <= mid + 1; i++) rows[deep - 1]![i] = 0
   }
   // Roofs on the highest of the back rows, never two side by side
   const roofs: RoofSpot[] = []
   const kinds = [pick(rng, ['cone', 'roof', 'dome', 'gable'] as const), pick(rng, ['cone', 'gable'] as const)]
-  const tall = rows.flatMap((r, j) => r.map((h, i) => ({ i, j, h }))).filter(c => c.j >= 1 && c.h > 5 && !gaps.some(g => g[0] === c.i && g[1] === c.j)).sort((a, b) => b.h - a.h || a.i - b.i)
+  const tall = rows.flatMap((r, j) => r.map((h, i) => ({ i, j, h }))).filter(c => c.j >= 1 && c.h > (small ? 4 : 5) && !gaps.some(g => g[0] === c.i && g[1] === c.j)).sort((a, b) => b.h - a.h || a.i - b.i)
   for (const c of tall) {
-    if (roofs.length >= 5) break
+    if (roofs.length >= (small ? 3 : 5)) break
     if (roofs.some(r => Math.abs(r[0] - c.i) + Math.abs(r[1] - c.j) < 2)) continue
     roofs.push([c.i, c.j, kinds[roofs.length ? 1 : 0]!])
   }
@@ -189,6 +217,8 @@ const grown = (n: number): Sketch => {
 export const MOST_SHOOTERS = 11
 export const shootersAt = (n: number, d: Difficulties): number =>
   Math.min(d === 'hard' ? MOST_SHOOTERS : d === 'medium' ? 10 : 7, d === 'hard' ? n + 2 : d === 'medium' ? n + 1 : 2 + Math.floor(n / 2))
+/** On weak devices: with the king, four stand on a castle. */
+export const FEW_SHOOTERS = 3
 /** How many of their shots come at the same time: slowly more on medium, fast on hard. */
 export const MOST_TOGETHER = 8
 export const togetherAt = (n: number, d: Difficulties): number =>
@@ -221,8 +251,9 @@ const postsFor = (n: number, heights: number[][], gaps: readonly Gap[], roofs: r
   return out
 }
 /** Ice comes with the third castle; after that a third of them have it. */
-const kindAt = (n: number, k: number): ShooterKind => {
+const kindAt = (n: number, k: number, few = false): ShooterKind => {
   if (n < 3) return k % 2 ? 'fire' : 'cannon'
+  if (few) return (['cannon', 'fire', 'ice'] as const)[(k + n) % 3]!
   return (['cannon', 'fire', 'ice', 'cannon', 'fire', 'cannon', 'ice', 'fire'] as const)[(k + (n > 3 ? n : 0)) % 8]!
 }
 
@@ -232,26 +263,34 @@ const BITE: Record<Difficulties, number> = { easy: 0.75, medium: 1, hard: 1.15 }
 /** Harder pays better. */
 export const PAYS: Record<Difficulties, number> = { easy: 1, medium: 1.1, hard: 1.35 }
 
-/** `lost`: how often this castle has already won; it hits softer each time. */
-export const castlePlan = (n: number, lost = 0, difficulty: Difficulties = 'medium'): CastlePlan => {
-  const sketch = HAND[n - 1] ?? grown(n)
-  const heights = sketch.rows.map(read)
+const readAll = (s: Sketch): number[][] => s.rows.map(read)
+const modulesOf = (s: Sketch): number =>
+  readAll(s).flat().reduce((a, h) => a + h, 0) - (s.gaps ?? []).reduce((a, g) => a + g[2], 0)
+
+/**
+ * `lost`: how often this castle has already won; it hits softer each time.
+ * `small`: for a weak device, fewer modules and shooters. It pays the same.
+ */
+export const castlePlan = (n: number, lost = 0, difficulty: Difficulties = 'medium', small = false): CastlePlan => {
+  const full = HAND[n - 1] ?? grown(n)
+  const sketch = small ? SMALL[n - 1] ?? grown(n, true) : full
+  const heights = readAll(sketch)
   const gaps = sketch.gaps ?? []
-  const modules = heights.reduce((a, r) => a + r.reduce((x, h) => x + h, 0), 0) - gaps.reduce((a, g) => a + g[2], 0)
-  const posts = postsFor(n, heights, gaps, sketch.roofs, sketch.king, shootersAt(n, difficulty))
+  const count = shootersAt(n, difficulty)
+  const posts = postsFor(n, heights, gaps, sketch.roofs, sketch.king, small ? Math.min(FEW_SHOOTERS, count) : count)
   return {
     n, difficulty, heights, gaps, roofs: sketch.roofs, king: sketch.king, style: sketch.style,
-    shooters: posts.map(([i, j], k) => ({ kind: kindAt(n, k), i, j })),
+    shooters: posts.map(([i, j], k) => ({ kind: kindAt(n, k, small), i, j })),
     gate: sketch.gate ?? (heights[0]!.length - 1) / 2,
     color: COLORS[(n - 1) % COLORS.length]!,
     land: LANDS[Math.floor((n - 1) / 2) % LANDS.length]!,
-    hp: Math.round(46 * Math.pow(1.088, n - 1)),
+    hp: Math.round(46 * Math.pow(1.088, n - 1) * (small ? Math.min(SMALL_HOLDS, 1 + (n - 1) * 0.12) : 1)),
     girt: n < 4 ? 0 : Math.min(2.2, 0.35 + (n - 4) * 0.14),
     together: togetherAt(n, difficulty),
     // Many shooters hurt more than two, but not as many times as much. The first two castles forgive a beginner's aim.
-    bite: Math.round(100 * Math.pow(1.085, n - 1) * Math.pow(2 / Math.max(2, posts.length), 0.7) * BITE[difficulty]
+    bite: Math.round(100 * Math.pow(1.085, n - 1) * Math.pow(2 / Math.max(2, count), 0.7) * (small ? (1 + (SMALL_BITES - 1) * Math.min(1, (n - 1) / 8)) * count / Math.max(1, posts.length) : 1) * BITE[difficulty]
       * (n === 1 ? 0.6 : n === 2 ? 0.8 : 1) * Math.max(LEAST, Math.pow(MERCY, lost))) / 10,
-    coins: Math.round((60 + modules * 0.5) * Math.pow(1.145, n - 1))
+    coins: Math.round((60 + modulesOf(full) * 0.5) * Math.pow(1.145, n - 1))
   }
 }
 

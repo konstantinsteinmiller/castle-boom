@@ -1,10 +1,10 @@
 /** A bench for the eye (dev server only): `stage.html?view=castle|fort|wide&n=6` or `?view=cast&who=gunner&move=gunnerFire`. */
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { getRenderer } from '@/game/engine/renderer'
-import { Building, Kit, castleOf, fortLook, lookOf, type AnyPart } from '@/game/battle/building'
+import { Building, Kit, castleOf, fortLook, fortOf, lookOf, type AnyPart } from '@/game/battle/building'
 import { kitMaterial, part, type PartId } from '@/game/battle/kit'
-import { Structure } from '@/game/battle/structure'
 import { Debris } from '@/game/battle/debris'
+import { Sight } from '@/game/battle/sight'
 import { FORT_Z, Land } from '@/game/battle/land'
 import { castlePlan, fortPlan } from '@/game/data/castles'
 import { makeBanner } from '@/game/battle/banner'
@@ -13,6 +13,8 @@ import { MOVES, type MoveId } from '@/game/battle/moves'
 
 const q = new URLSearchParams(location.search)
 const view = q.get('view') ?? 'castle'
+/** `&lean=1`: as a weak device has it. */
+const lean = q.has('lean')
 const r = getRenderer()
 document.body.append(r.domElement)
 r.domElement.style.cssText = 'width:100%;height:100%;display:block'
@@ -23,13 +25,15 @@ r.setSize(w, h, false)
 const scene = new Scene()
 const cam = new PerspectiveCamera(Number(q.get('fov') ?? 45), w / h, 0.5, 900)
 
+let kitNow: Kit | null = null
+
 const run = async () => {
   if (view === 'cast') {
     scene.background = new Color('#8fa0b8')
     scene.add(new HemisphereLight('#dfeaff', '#8a78a8', 1.7))
     const sun = new DirectionalLight('#fff0d8', 2.2); sun.position.set(-3, 6, 5); scene.add(sun)
     const who = q.get('who') ?? 'gunner'
-    const fig = readFigure(await (await fetch(`/src/assets/models/cast-${who}.glb`)).arrayBuffer())
+    const fig = readFigure(await (await fetch(`/src/assets/models/${lean ? 'lean/' : ''}cast-${who}.glb`)).arrayBuffer())
     const id = (q.get('move') ?? 'gunnerIdle') as MoveId
     const n = Number(q.get('n') ?? 8)
     const yaw = Number(q.get('yaw') ?? 0.5)
@@ -52,7 +56,7 @@ const run = async () => {
     const sun = new DirectionalLight('#fff0d8', 2.6); sun.position.set(-4, 7, 9); sun.castShadow = true; scene.add(sun)
     const ids = (q.get('ids') ?? '').split(',') as PartId[], cols = Number(q.get('cols') ?? 4)
     ids.forEach((id, n) => {
-      const m = new Mesh(part(id), kitMaterial())
+      const m = new Mesh(part(id, lean), kitMaterial(lean))
       m.position.set((n % cols - (cols - 1) / 2) * 5, -Math.floor(n / cols) * Number(q.get('row') ?? 5), 0)
       m.rotation.y = Number(q.get('yaw') ?? 0.35)
       scene.add(m)
@@ -62,11 +66,11 @@ const run = async () => {
   } else {
     const plan = castlePlan(Number(q.get('n') ?? 6))
     const s = castleOf(plan), home = fortPlan(Number(q.get('fort') ?? 0))
-    const f = new Structure(home.heights, 100, 0, FORT_Z, -1)
+    const f = fortOf(home, FORT_Z)
     const look = lookOf(plan), mine = fortLook(home)
     const need = new Map<AnyPart, number>([['brick', 1500]])
     Building.need(s, look, need); Building.need(f, mine, need)
-    const kit = new Kit(need, makeBanner(plan.color))
+    const kit = kitNow = new Kit(need, makeBanner(plan.color))
     const debris = new Debris(3000, () => [s, f])
     const b = new Building(kit, s, look, debris, 0.6)
     new Building(kit, f, mine, debris, 0.6)
@@ -99,6 +103,7 @@ const run = async () => {
   scene.add(new AmbientLight('#fff', 0))
   cam.updateProjectionMatrix()
   const t0 = performance.now()
+  kitNow?.cull(new Sight().from(cam), true)
   r.info.reset(); r.clear(); r.render(scene, cam)
   document.title = 'ready'
   console.log('drawn', (performance.now() - t0).toFixed(0), 'ms', r.info.render.calls, 'calls', r.info.render.triangles, 'triangles')

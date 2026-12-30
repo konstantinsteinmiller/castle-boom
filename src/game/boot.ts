@@ -2,7 +2,7 @@ import type { InstancedMesh, Material, Mesh, Object3D } from 'three'
 import { PCFShadowMap } from 'three'
 import { app, type GameMode } from './engine/app'
 import { getRenderer } from './engine/renderer'
-import { deviceTier, noteBuilt } from './engine/sceneTier'
+import { deviceTier, noteBuilt, shadowsOn } from './engine/sceneTier'
 import { afterPaint, createBuildSlicer, yieldToBrowser, type Slice } from './engine/slicer'
 import { installSynth, loadSfxOverrides } from './audio/synth'
 import { BattleMode, type Figures } from './battle/mode'
@@ -19,6 +19,10 @@ import gunnerUrl from '@/assets/models/cast-gunner.glb?url'
 import cannoneerUrl from '@/assets/models/cast-cannoneer.glb?url'
 import mageUrl from '@/assets/models/cast-mage.glb?url'
 import kingUrl from '@/assets/models/cast-king.glb?url'
+import leanGunner from '@/assets/models/lean/cast-gunner.glb?url'
+import leanCannoneer from '@/assets/models/lean/cast-cannoneer.glb?url'
+import leanMage from '@/assets/models/lean/cast-mage.glb?url'
+import leanKing from '@/assets/models/lean/cast-king.glb?url'
 
 /**
  * ─── Boot priming ────────────────────────────────────────────────────────────
@@ -37,17 +41,18 @@ import kingUrl from '@/assets/models/cast-king.glb?url'
 
 // ─── The cast ────────────────────────────────────────────────────────────────
 
-let cast: Promise<Figures> | null = null
+const cast: { full: Promise<Figures> | null; lean: Promise<Figures> | null } = { full: null, lean: null }
+const URLS = { full: [gunnerUrl, cannoneerUrl, mageUrl, kingUrl], lean: [leanGunner, leanCannoneer, leanMage, leanKing] }
 const fetchFigure = async (url: string): Promise<ArrayBuffer> => {
   const r = await fetch(url)
   if (!r.ok) throw new Error(`${url}: ${r.status}`)
   return r.arrayBuffer()
 }
-/** The four sculpts, fetched once; a failed fetch is asked for again next time. */
-const loadCast = (): Promise<Figures> => (cast ??= (async () => {
-  const [gunner, cannoneer, mage, king] = await Promise.all([gunnerUrl, cannoneerUrl, mageUrl, kingUrl].map(u => fetchFigure(u).catch(() => fetchFigure(u))))
+/** The four sculpts (weak devices: thinned ones, a fifth of the size), fetched once; a failed fetch is asked for again next time. */
+const loadCast = (kind: 'full' | 'lean'): Promise<Figures> => (cast[kind] ??= (async () => {
+  const [gunner, cannoneer, mage, king] = await Promise.all(URLS[kind].map(u => fetchFigure(u).catch(() => fetchFigure(u))))
   return { gunner: readFigure(gunner!), cannoneer: readFigure(cannoneer!), mage: readFigure(mage!), king: readFigure(king!) }
-})().catch((e) => { cast = null; throw e }))
+})().catch((e) => { cast[kind] = null; throw e }))
 
 // ─── Shaders ─────────────────────────────────────────────────────────────────
 
@@ -136,11 +141,11 @@ const calmMotion = (): boolean => {
 }
 
 registerBattleFactory(async (castle, quick, onProgress) => {
-  const figures = await loadCast()
+  const tier = deviceTier(), weak = tier === 'weak'
+  const figures = await loadCast(weak ? 'lean' : 'full')
   onProgress?.(0.1)
-  const tier = deviceTier()
   const slice = createBuildSlicer(12)
-  const mode = new BattleMode(castlePlan(castle, profile.stats.lostHere, useUser().userDifficulty.value), profile.upgrades, { tier, calm: calmMotion(), quick })
+  const mode = new BattleMode(castlePlan(castle, profile.stats.lostHere, useUser().userDifficulty.value, weak), profile.upgrades, { tier, calm: calmMotion(), quick })
   mode.onEnd = battleDecided
   mode.onResult = (r) => { void finishBattle(r) }
   mode.onEnter = () => { noteBuilt(tier); battleBegun(castle) }
@@ -148,7 +153,7 @@ registerBattleFactory(async (castle, quick, onProgress) => {
   mode.resize(app.width, app.height)
   const r = getRenderer()
   r.shadowMap.type = PCFShadowMap
-  r.shadowMap.enabled = tier !== 'weak'
+  r.shadowMap.enabled = shadowsOn(tier)
   await precompile(mode, slice, (p) => onProgress?.(0.65 + p * 0.33))
   onProgress?.(1)
   return mode
@@ -163,7 +168,7 @@ let primed: Promise<void> | null = null
 export const primeGame = (onProgress: (p01: number) => void): Promise<void> => {
   if (primed) return primed
   primed = (async () => {
-    void loadCast().catch(() => { /* the build asks again */ })
+    void loadCast(deviceTier() === 'weak' ? 'lean' : 'full').catch(() => { /* the build asks again */ })
     await afterPaint()
     // Milestones as User Timing marks (`scripts/boot-timeline.mjs` reads them).
     performance.mark('boot:prime-start')

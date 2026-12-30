@@ -44,7 +44,7 @@ export class Debris {
   thud = 0
   thudX = 0
 
-  constructor(readonly max: number, private readonly walls: () => readonly Structure[]) {
+  constructor(readonly max: number, private readonly walls: () => readonly Structure[], lean = false) {
     this.p = new Float32Array(max * 3)
     this.v = new Float32Array(max * 3)
     this.s = new Float32Array(max * 3)
@@ -52,7 +52,7 @@ export class Debris {
     this.w = new Float32Array(max * 3)
     this.st = new Uint8Array(max)
     this.born = new Float32Array(max)
-    this.mesh = new InstancedMesh(part('brick'), kitMaterial(), max)
+    this.mesh = new InstancedMesh(part('brick', lean), kitMaterial(lean), max)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
     this.mesh.castShadow = this.mesh.receiveShadow = true
@@ -165,6 +165,16 @@ export class Debris {
             x = ox; z = oz
             v[a]! *= -0.3; v[a + 2]! *= -0.3
           }
+          break
+        }
+        // Off a roof it bounces and slides
+        for (const wall of walls) {
+          const cap = wall.capAt(x, y, z)
+          if (!cap || wall.capAt(ox, oy, oz)) continue
+          const dx = ox - wall.cx(cap), dz = oz - wall.cz(cap), d = Math.max(0.1, Math.hypot(dx, dz))
+          x = ox; y = oy; z = oz
+          v[a] = v[a]! * 0.3 + dx / d * 3.4; v[a + 2] = v[a + 2]! * 0.3 + dz / d * 3.4
+          v[a + 1] = Math.abs(v[a + 1]!) * 0.18
           break
         }
       }

@@ -70,7 +70,9 @@
           path(:d="capD(0, 8, keyCap.w, 64)" class="lip")
           path(:d="capD(0, 0, keyCap.w, 64)" class="cap")
           path(:d="tickD(0, 0, keyCap.w, 64)" class="tick")
-          text(:x="keyCap.w / 2" y="44" class="label key-big" :class="{ small: keyCap.text.length > 1 }") {{ keyCap.text }}
+          //- (the space bar's sign is a speck as a letter: drawn, as on its own key)
+          rect.spacebar(v-if="keyCap.bar" :x="keyCap.w / 2 - 25" y="36" width="50" height="8" rx="4")
+          text(v-else :x="keyCap.w / 2" y="44" class="label key-big" :class="{ small: keyCap.text.length > 1 }") {{ keyCap.text }}
 
   //- ── Ghost joystick with a circling thumb ──
   div.glyph.stack(v-else-if="kind === 'joystick'" :style="boxStyle" aria-hidden="true")
@@ -218,10 +220,11 @@ const keyCap = computed(() => {
   if (props.kind !== 'mouse' || props.noKey || props.drag || !lit.value) return null
   const code = boundCode(lit.value === 'left' ? 'Space' : 'ShiftLeft')
   const text = code.startsWith('Shift') ? 'Shift' : keyLabel(code)
-  const w = text.length > 1 ? 22 + text.length * 16 : 66
+  const bar = code === 'Space'
+  const w = bar ? 88 : text.length > 1 ? 22 + text.length * 16 : 66
   // The mouse's hold ring reaches x 124; the cap stands right of it, as big
   // as a key glyph's, and the glyph widens to hold it.
-  return { text, w, vw: 134 + w + 3 - 10 }
+  return { text, bar, w, vw: 134 + w + 3 - 10 }
 })
 /** What the mouse glyph acts out. */
 const mouseMode = computed(() => props.move ? 'move' : props.drag ? 'drag' : props.hold ? 'hold' : props.click ? 'click' : 'lit')

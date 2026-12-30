@@ -101,5 +101,15 @@ export const sampleFrame = (ms: number): boolean => {
   return false
 }
 
+/**
+ * Whether the sun throws shadows: `VITE_APP_SHADOWS=true`, and then on strong devices
+ * only (they draw nearly every triangle a second time). `?shadows=on|off` shows either
+ * on a strong one.
+ */
+export const shadowsOn = (t: DeviceTier): boolean => {
+  const asked = param('shadows')
+  return t === 'strong' && (asked ? asked === 'on' : import.meta.env.VITE_APP_SHADOWS === 'true')
+}
+
 /** Test seam. */
 export const setDeviceTier = (v: DeviceTier | null): void => { tier = v; settled = false; before = null; builtAs = null; samples.length = 0; sampled = 0 }

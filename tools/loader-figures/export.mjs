@@ -31,7 +31,11 @@ const load = f => vite.ssrLoadModule(f)
 const { readFigure, Rig } = await load('/src/game/battle/rig.ts')
 const { MOVES } = await load('/src/game/battle/moves.ts')
 const { Cannon } = await load('/src/game/battle/cannon.ts')
-const { part } = await load('/src/game/battle/kit.ts')
+const { models, part } = await load('/src/game/battle/kit.ts')
+const { STONES, stoneOf } = await load('/src/game/battle/kitPainted.ts')
+const { Shape } = await load('/src/game/battle/shape.ts')
+// (The castle in the style of the figures, whatever this machine's flag says.)
+models.painted = true
 const { Color, Matrix4, Vector3 } = await load('three')
 
 // ── What there is to draw: corners (each with its one bone), and the bones' matrices in every pose ──
@@ -78,7 +82,7 @@ const person = (who, moments, place = new Matrix4()) => {
   // Where every bone's joint is as built, and the bone it hangs on.
   m.joints = fig.bones.map((_, i) => new Vector3().setFromMatrixPosition(jointsOf(fig)[i]))
   m.parents = fig.bones.map(x => x.parent)
-  for (const { geo } of fig.parts) {
+  for (const geo of fig.parts) {
     const { skinIndex, skinWeight } = geo.attributes, v = new Vector3()
     const start = m.B.length
     add(m, geo, (i) => {
@@ -123,20 +127,79 @@ const gunner = () => {
   return m
 }
 
-/** A red keep of the castle's own parts: two storeys, battlements, its pennant in the wind. */
+/** The stone as it looks on the battlefield: under the sheet's paint and the evening sun it is darker and browner than its tint. */
+const wallOf = (c) => { const s = stoneOf(c.clone()); return s.setRGB(s.r * 0.62, s.g * 0.46, s.b * 0.42) }
+/**
+ * A part of the painted kit in the colours its shader gives it (`ROLE_VERTEX`). Where the game has the
+ * sheet's painted stones there are stones here, each a hewn block: there is no picture in the loader.
+ */
+const dressed = (id, red) => {
+  const geo = part(id, true).clone(), { position, color, aRole } = geo.attributes
+  const stone = wallOf(red), idx = []
+  const tints = [new Color(1, 1, 1), stone, red]
+  for (let i = 0; i < position.count; i++) {
+    const role = aRole.getX(i), t = tints[role < 0.5 ? 0 : role < 1.5 ? 1 : 2]
+    color.setXYZ(i, color.getX(i) * t.r, color.getY(i) * t.g, color.getZ(i) * t.b)
+  }
+  const at = [new Vector3(), new Vector3(), new Vector3()]
+  for (let i = 0; i < geo.index.count; i += 3) {
+    const tri = [0, 1, 2].map(k => geo.index.getX(i + k))
+    if (aRole.getX(tri[0]) === 1) continue
+    // (Rivets are less than a pixel here.)
+    at.forEach((p, k) => p.fromBufferAttribute(position, tri[k]))
+    if (at[1].sub(at[0]).cross(at[2].sub(at[0])).length() / 2 > 0.01) idx.push(...tri)
+  }
+  geo.setIndex(idx)
+  return geo
+}
+/** One storey's stones, or a parapet's one row, over their dark joints. `clear`: half as wide an opening keeps free of them. */
+const stones = (red, seed, { row = false, clear = 0, sill = 0, z = 0 } = {}) => {
+  const s = new Shape(), stone = wallOf(red), t = v => [stone.r * v, stone.g * v, stone.b * v]
+  // (Only the gate's stones have ends and a foot: of the others that is a pixel.)
+  const ends = seed === 0, lo = row ? -0.02 : 0, hi = row ? 0.78 : 3.5
+  s.quad([-2, lo, z], [2, lo, z], [2, hi, z], [-2, hi, z], t(0.2))
+  STONES.forEach((b, k) => {
+    if (b.ledge || (row && b.y > 0.9)) return
+    let x0 = b.x - b.w / 2 + 0.06, x1 = b.x + b.w / 2 - 0.06
+    // (Cut back to the opening's edge rather than left out)
+    if (clear && b.y > sill && b.y < 2.5) { if (b.x < 0) x1 = Math.min(x1, -clear); else x0 = Math.max(x0, clear) }
+    if (x1 - x0 < 0.25) return
+    const y0 = row ? lo + 0.06 : b.y - b.h / 2 + 0.05, y1 = row ? hi - 0.02 : b.y + b.h / 2 - 0.05, e = 0.1
+    const v = 0.84 + 0.1 * ((k * 7 + seed * 5) % 4), d = z + 0.09
+    // Its face, a light upper edge, on the front a dark lower one
+    const f = ends ? e : 0, low = ends ? y0 + e : y0
+    s.quad([x0 + f, low, d], [x1 - f, low, d], [x1 - f, y1 - e, d], [x0 + f, y1 - e, d], t(v * 1.02))
+    s.quad([x0 + f, y1 - e, d], [x1 - f, y1 - e, d], [x1, y1, z + 0.01], [x0, y1, z + 0.01], t(v * 1.55))
+    if (!ends) return
+    s.quad([x0, y0, z + 0.01], [x1, y0, z + 0.01], [x1 - e, y0 + e, d], [x0 + e, y0 + e, d], t(v * 0.5))
+    s.quad([x0, y0, z + 0.01], [x0 + e, y0 + e, d], [x0 + e, y1 - e, d], [x0, y1, z + 0.01], t(v * 1.2))
+    s.quad([x1 - e, y0 + e, d], [x1, y0, z + 0.01], [x1, y1, z + 0.01], [x1 - e, y1 - e, d], t(v * 0.72))
+  })
+  return s.build()
+}
+
+/** A red keep of the castle's own painted parts: two storeys of hewn stone, the gate with its horns, battlements, a torn flag in the wind. */
 const keep = () => {
   const m = empty(), red = new Color('#f0384f'), U = 4
   const side = (d, y, out = U / 2) => new Matrix4().makeRotationY(d * Math.PI / 2).multiply(new Matrix4().makeTranslation(0, y, out))
+  const put = (id, at, bone = 0) => add(m, dressed(id, red), bone, at)
   for (let d = 0; d < 4; d++) {
     const s = d % 2 ? 'Side' : ''
-    add(m, part(d ? `face${s}` : 'gate'), 0, side(d, 0), red)
-    add(m, part(`window${s}`), 0, side(d, U), red)
-    add(m, part(`top${s}`), 0, side(d, 2 * U), red)
-    for (const y of [0, U]) add(m, part('ledgeCorner'), 0, side(d, y).multiply(new Matrix4().makeTranslation(U / 2, 0, 0)), red)
-    add(m, part('topCorner'), 0, side(d, 2 * U).multiply(new Matrix4().makeTranslation(U / 2, 0, 0)), red)
+    // (Windows where one sees them: over the gate, and high on the side it shows.)
+    const lit = d === 0 || d === 1
+    if (!d) put('gate', side(d, 0)); else add(m, cornice(red), 0, side(d, 0))
+    if (lit) put(`window${s}`, side(d, U))
+    put(`top${s}`, side(d, 2 * U))
+    add(m, stones(red, d, d ? {} : { clear: 1.72 }), 0, side(d, 0))
+    add(m, stones(red, d + 4, lit ? { clear: 0.75, sill: 0.9 } : {}), 0, side(d, U))
+    add(m, stones(red, d + 8, { row: true, z: 0.3 }), 0, side(d, 2 * U))
+    for (const y of [0, U]) put('ledgeCorner', side(d, y).multiply(new Matrix4().makeTranslation(U / 2, 0, 0)))
+    put('topCorner', side(d, 2 * U).multiply(new Matrix4().makeTranslation(U / 2, 0, 0)))
   }
-  add(m, part('floor'), 0, new Matrix4().makeTranslation(0, 2 * U, 0), red)
-  add(m, part('pennant'), 1, side(3, 2 * U - 1.0, U / 2 + 0.1).multiply(new Matrix4()), red)
+  put('floor', new Matrix4().makeTranslation(0, 2 * U, 0))
+  // The horns over the gate are bone, and what a lean gate leaves out
+  add(m, horns(), 0, side(0, 0))
+  put('pennant', side(3, 2 * U - 0.7, U / 2 + 0.1), 1)
   m.joints = [new Vector3(), new Vector3(-U / 2, 2 * U - 1, 0)]
   m.parents = [-1, 0]
   m.pull = [0, 1, 2].map((k) => {
@@ -144,6 +207,29 @@ const keep = () => {
     return [rock, rock.clone().multiply(new Matrix4().makeTranslation(-U / 2, y, 0)).multiply(new Matrix4().makeRotationZ(-0.1 - 0.1 * Math.cos(k * ONCE))).multiply(new Matrix4().makeTranslation(U / 2, -y, 0))]
   })
   return m
+}
+/** The cornice of a storey that has nothing else. */
+const cornice = (red) => {
+  const s = new Shape(), stone = wallOf(red), t = v => [stone.r * v, stone.g * v, stone.b * v]
+  s.quad([-2, 3.5, 0], [2, 3.5, 0], [2, 3.67, 0.26], [-2, 3.67, 0.26], t(0.4))
+  s.quad([-2, 3.67, 0.26], [2, 3.67, 0.26], [2, 3.9, 0.26], [-2, 3.9, 0.26], t(0.9))
+  s.quad([-2, 3.9, 0.26], [2, 3.9, 0.26], [2, 4, 0], [-2, 4, 0], t(1.3))
+  return s.build()
+}
+const horns = () => {
+  const s = new Shape(), bone = v => [0.72 * v, 0.6 * v, 0.35 * v]
+  for (const e of [-1, 1]) {
+    // Three pieces, thinner and steeper, to a point
+    const line = [[0.3, 3.0, 0.24], [0.85, 3.08, 0.21], [1.3, 3.42, 0.14], [1.42, 3.95, 0.02]]
+    for (let k = 0; k < 3; k++) {
+      const [ax, ay, ar] = line[k], [bx, by, br] = line[k + 1], z = 0.52, dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l
+      const p = (x, y, r, q) => [e * (x + nx * r * q), y + ny * r * q, z + (q ? 0 : r)]
+      const face = (a, b, c, d, v) => e > 0 ? s.quad(a, b, c, d, bone(v)) : s.quad(b, a, d, c, bone(v))
+      face(p(ax, ay, ar, -1), p(bx, by, br, -1), p(bx, by, br, 0), p(ax, ay, ar, 0), 0.75 + 0.1 * k)
+      face(p(ax, ay, ar, 0), p(bx, by, br, 0), p(bx, by, br, 1), p(ax, ay, ar, 1), 1.15 + 0.1 * k)
+    }
+  }
+  return s.build()
 }
 
 const ONCE = Math.PI * 2 / 3
@@ -155,7 +241,7 @@ const HURT = [['flinch', 0.1], ['flinch', 0.34], ['downed', 0.4]]
 /** `tall`: how high it stands in the picture (metres), from its lowest point to its highest; `tris`: at most. */
 const FIGURES = {
   hero: { make: gunner, tall: 1.27, turn: HIS, tris: 2360, middle: true },
-  keep: { make: keep, tall: 1.66, turn: -0.5, tris: 1100 },
+  keep: { make: keep, tall: 1.66, turn: -0.5, tris: 1500 },
   mage: { make: () => person('mage', [['mageIdle', 0], ['mageIdle', 0.6], ['mageIdle', 1.2], ...HURT]), tall: 1.42, turn: TOWARDS, tris: 1330 },
   cannoneer: { make: () => person('cannoneer', [['cannoneerIdle', 0], ['cannoneerIdle', 0.6], ['cannoneerIdle', 1.2], ...HURT]), tall: 1.45, turn: TOWARDS, tris: 1330 },
   king: { make: () => person('king', [['kingIdle', 0], ['kingIdle', 0.7], ['kingIdle', 1.4], ...HURT]), tall: 1.62, turn: TOWARDS, tris: 1330 }

@@ -3,16 +3,13 @@
     Transition(name="cheat-toast")
       div.cheat-toast(v-if="cheatUi.toast" :key="cheatUi.toastAt" role="status") {{ t(cheatUi.toast) }}
     CheatModal(v-if="cheatUi.open")
-    RenderStats(v-if="local && isCheat")
 </template>
 
 <script setup lang="ts">
 import { onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CheatModal from '@/components/modals/CheatModal.vue'
-import RenderStats from '@/components/atoms/RenderStats.vue'
-import { cheatUi, isCheat } from '@/use/useCheats'
-import { isLocalhost } from '@/utils/isLocalhost'
+import { cheatUi } from '@/use/useCheats'
 
 /**
  * The cheat UI (#Cheat1): the toast that confirms a typed "cmonc", and the
@@ -21,8 +18,6 @@ import { isLocalhost } from '@/utils/isLocalhost'
  * the obfuscator breaks dynamic imports (tests/meta/lazyImports.test.ts).
  */
 const { t } = useI18n()
-/** Frame rate, triangles and draw calls: a developer's own machine only. */
-const local = isLocalhost()
 
 let timer: ReturnType<typeof setTimeout> | null = null
 watch(() => cheatUi.toastAt, () => {

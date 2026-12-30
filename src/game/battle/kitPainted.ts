@@ -20,11 +20,11 @@ import { U } from './structure'
  */
 
 /** (STONE under the painted sheet, TRIM where the stone is a plain plane: as dark as the painting is on the whole.) */
-const OWN = 0, STONE = 1, TRIM = 1.25, CLOTH = 2
-const OAK: RGB = [0.2, 0.092, 0.042], OAK_LIGHT: RGB = [0.34, 0.175, 0.082], OAK_DARK: RGB = [0.098, 0.043, 0.022]
-const IRON: RGB = [0.115, 0.135, 0.19], STEEL: RGB = [0.42, 0.47, 0.58]
-const CREAM: RGB = [0.74, 0.6, 0.39], BONE: RGB = [0.72, 0.6, 0.35], GOLD: RGB = [0.86, 0.46, 0.07], NIGHT: RGB = [0.022, 0.013, 0.016], GLOW: RGB = [0.62, 0.27, 0.05]
-const by = (c: RGB, v: number): RGB => [c[0] * v, c[1] * v, c[2] * v]
+export const OWN = 0, STONE = 1, TRIM = 1.25, CLOTH = 2
+export const OAK: RGB = [0.2, 0.092, 0.042], OAK_LIGHT: RGB = [0.34, 0.175, 0.082], OAK_DARK: RGB = [0.098, 0.043, 0.022]
+export const IRON: RGB = [0.115, 0.135, 0.19], STEEL: RGB = [0.42, 0.47, 0.58]
+export const CREAM: RGB = [0.74, 0.6, 0.39], BONE: RGB = [0.72, 0.6, 0.35], GOLD: RGB = [0.86, 0.46, 0.07], NIGHT: RGB = [0.022, 0.013, 0.016], GLOW: RGB = [0.62, 0.27, 0.05]
+export const by = (c: RGB, v: number): RGB => [c[0] * v, c[1] * v, c[2] * v]
 const H = U / 2
 
 /** The stone of a castle: its colour, taken back into a warm grey. The same sum as the shader's. */
@@ -61,25 +61,29 @@ interface Brick { x: number; y: number; w: number; h: number; ledge: boolean }
 /** Four rows of big stones, no two rows alike; the painting and the loose stones agree. */
 const LINES = [[1.45, 1.05, 1.5], [0.75, 1.4, 1.1, 0.75], [1.2, 1.6, 1.2], [0.95, 0.9, 1.35, 0.8]] as const
 const TALL = [0.95, 0.84, 0.9, 0.81] as const
-export const STONES: readonly Brick[] = (() => {
+const lay = (lines: readonly (readonly number[])[], tall: readonly number[], ledges: number): readonly Brick[] => {
   const out: Brick[] = []
   let y = 0
-  LINES.forEach((line, r) => {
-    const h = TALL[r]!
+  lines.forEach((line, r) => {
+    const h = tall[r]!
     let x = -H
     for (const w of line) { out.push({ x: x + w / 2, y: y + h / 2, w, h, ledge: false }); x += w }
     y += h
   })
-  for (let n = 0; n < 3; n++) out.push({ x: -H + (n + 0.5) * U / 3, y: 3.75, w: U / 3, h: 0.5, ledge: true })
+  for (let n = 0; n < ledges; n++) out.push({ x: -H + (n + 0.5) * U / ledges, y: 3.75, w: U / ledges, h: 0.5, ledge: true })
   return out
-})()
+}
+export const STONES = lay(LINES, TALL, 3)
+/** Two rows of very big ones: the walls of weak devices (`kitBig.ts`). */
+export const BIG_STONES = lay([[2.15, 1.85], [1.2, 1.7, 1.1]], [1.8, 1.7], 2)
 
-const HEWN: Patch = at(8, 8, 496, 434)
-const ROUGH: Patch = at(520, 8, 496, 434)
+export const HEWN: Patch = at(8, 8, 496, 434)
+export const ROUGH: Patch = at(520, 8, 496, 434)
 /** One row of the hewn stones, for a parapet. */
 const ROW: Patch = at(10, 221, 492, 102)
-const DAUB: Patch = at(8, 452, 496, 434)
-const PLANKS: Patch = at(520, 452, 496, 434)
+const BIG_ROW: Patch = at(10, 12, 492, 200)
+export const DAUB: Patch = at(8, 452, 496, 434)
+export const PLANKS: Patch = at(520, 452, 496, 434)
 
 // ─── Forms ───────────────────────────────────────────────────────────────────
 
@@ -91,7 +95,7 @@ interface SlabLook { turn?: number; b?: number; taper?: number; seed?: number; f
  * A chunk laid on a wall: its foot at z, its face d out and smaller by a bevel all
  * round. `taper`: how much wider its top is than its foot. `seed`: hewn askew.
  */
-const slab = (s: Shape, x: number, y: number, z: number, w: number, h: number, d: number, col: RGB, { turn = 0, b = Math.min(0.09, w * 0.28, h * 0.28), taper = 0, seed = 0, foot = 0.84 }: SlabLook = {}): void => {
+export const slab = (s: Shape, x: number, y: number, z: number, w: number, h: number, d: number, col: RGB, { turn = 0, b = Math.min(0.09, w * 0.28, h * 0.28), taper = 0, seed = 0, foot = 0.84 }: SlabLook = {}): void => {
   const c = Math.cos(turn), n = Math.sin(turn), rng = seed ? mulberry32(seed) : null
   const jag = [0, 1, 2, 3].map(() => rng ? [(rng() - 0.5) * 0.16 * Math.min(w, h), (rng() - 0.5) * 0.16 * Math.min(w, h)] as const : [0, 0] as const)
   const p = (k: number, front: boolean): RGB => {
@@ -110,7 +114,7 @@ const slab = (s: Shape, x: number, y: number, z: number, w: number, h: number, d
   }
 }
 /** A block that stands free and leans in or out: four sides and its top. */
-const block = (s: Shape, x: number, y0: number, z: number, w0: number, d0: number, y1: number, w1: number, d1: number, col: RGB, lo = 0.72, hi = 1.04, top = 1.24, skip = ''): void => {
+export const block = (s: Shape, x: number, y0: number, z: number, w0: number, d0: number, y1: number, w1: number, d1: number, col: RGB, lo = 0.72, hi = 1.04, top = 1.24, skip = ''): void => {
   const p = (a: number, e: number, t: boolean): RGB => [x + a * (t ? w1 : w0) / 2, t ? y1 : y0, z + e * (t ? d1 : d0) / 2]
   const side = (id: string, a: RGB, b: RGB, c: RGB, d: RGB, v: number): void => { if (!skip.includes(id)) s.quad(a, b, c, d, by(col, lo * v), by(col, hi * v)) }
   side('f', p(-1, 1, false), p(1, 1, false), p(1, 1, true), p(-1, 1, true), 1)
@@ -144,10 +148,11 @@ const shield = (s: Shape, x: number, y: number, z: number, r: number): void => {
 // ─── Walls ───────────────────────────────────────────────────────────────────
 
 /** The wall itself, as in the plain kit: its painted front, a dark back, thin ends. */
-const wall = (patch: Patch, low: boolean, seed: number, clear = 0, own: RGB | null = null): Shape => {
-  const s = new Shape(), top = 3.5, e = 0.03
+export const wall = (patch: Patch, low: boolean, seed: number, clear = 0, own: RGB | null = null): Shape => {
+  // (A side's cornice ends lower: its wall reaches down to the one beneath, or one looks in between the storeys.)
+  const s = new Shape(), top = 3.5, e = 0.03, y0 = low ? -0.06 : 0
   s.role = own ? OWN : STONE
-  s.quad([-H, 0, 0], [H, 0, 0], [H, top, 0], [-H, top, 0], own ? by(own, 0.78) : g(0.8), own ? by(own, 1.06) : g(1.1), patch)
+  s.quad([-H, y0, 0], [H, y0, 0], [H, top, 0], [-H, top, 0], own ? by(own, 0.78) : g(0.8), own ? by(own, 1.06) : g(1.1), patch)
   s.role = TRIM
   s.quad([H, 0, -THICK], [-H, 0, -THICK], [-H, U, -THICK], [H, U, -THICK], g(0.18), g(0.26))
   s.quad([H - e, 0, 0], [H - e, 0, -THICK], [H - e, top, -THICK], [H - e, top, 0], g(0.45))
@@ -166,10 +171,11 @@ const wall = (patch: Patch, low: boolean, seed: number, clear = 0, own: RGB | nu
   return s
 }
 /** What ends a storey: a cornice, light on its upper edge, dark beneath, on corbels. */
-const ledge = (s: Shape, low: boolean, own: RGB | null = null, corbels = true): Shape => {
+export const ledge = (s: Shape, low: boolean, own: RGB | null = null, corbels = true): Shape => {
   const y0 = 3.5 - (low ? 0.02 : 0), y3 = 4 - (low ? 0.06 : 0), y1 = y0 + 0.17, y2 = y3 - 0.1, z = LEDGE, c = own ?? g(1)
   s.role = own ? OWN : TRIM
-  s.quad([-H, y0, 0.02], [H, y0, 0.02], [H, y1, z], [-H, y1, z], by(c, 0.3), by(c, 0.42))
+  // (From the wall's own face: no slit to look through from below)
+  s.quad([-H, y0, 0], [H, y0, 0], [H, y1, z], [-H, y1, z], by(c, 0.3), by(c, 0.42))
   s.quad([-H, y1, z], [H, y1, z], [H, y2, z], [-H, y2, z], by(c, 0.74), by(c, 0.98))
   s.quad([-H, y2, z], [H, y2, z], [H, y3, z - 0.1], [-H, y3, z - 0.1], by(c, 1.3))
   s.quad([-H, y3, z - 0.1], [H, y3, z - 0.1], [H, y3, -THICK], [-H, y3, -THICK], by(c, 0.92))
@@ -247,9 +253,9 @@ const plaster = (low: boolean): Shape => {
   return s
 }
 /** Rough stone; `iron`: belted and studded like a dwarf's bracer, where it is hardest to break. */
-const rock = (low: boolean, iron: boolean): Shape => {
+const rock = (low: boolean, iron: boolean, blind = false): Shape => {
   const s = ledge(wall(ROUGH, low, low ? 52 : 47, 0.62), low, iron ? IRON : null, !iron), d = low ? 0.03 : 0
-  loop(s, iron ? 2.2 : 1.85, iron ? 0.92 : 0.94)
+  if (!blind) loop(s, iron ? 2.2 : 1.85, iron ? 0.92 : 0.94)
   if (!iron) return s
   s.role = OWN
   // Oak behind it, a belt of iron over it, a light line where the belt turns up
@@ -316,7 +322,7 @@ const port = (): Shape => {
 // ─── What stands on a wall ───────────────────────────────────────────────────
 
 const OUT = 0.34
-const parapet = (s: Shape, d: number, own = false): void => {
+export const parapet = (s: Shape, d: number, own = false): void => {
   const c = own ? OAK : g(1)
   s.role = own ? OWN : TRIM
   const z = (OUT - 0.3) / 2, t = (OUT + 0.3) / 2
@@ -327,11 +333,11 @@ const parapet = (s: Shape, d: number, own = false): void => {
   s.quad([H, -0.02 - d, z - t], [-H, -0.02 - d, z - t], [-H, 0.0 - d, z - t], [H, 0.0 - d, z - t], by(c, 0.5))
 }
 /** The wall of a battlement, its stones as painted as the wall's below. */
-const breast = (s: Shape, d: number, z: number, deep: number): void => {
+export const breast = (s: Shape, d: number, z: number, deep: number): void => {
   const y0 = -0.02 - d, y1 = 0.78 - d, f = z + deep / 2, b = z - deep / 2
   s.role = STONE
-  s.quad([-H, y0, f], [H, y0, f], [H, y1, f], [-H, y1, f], g(0.94), g(1.14), ROW)
-  s.quad([H, y0, b], [-H, y0, b], [-H, y1, b], [H, y1, b], g(0.6), g(0.84), ROW)
+  s.quad([-H, y0, f], [H, y0, f], [H, y1, f], [-H, y1, f], g(0.94), g(1.14), Shape.lean ? BIG_ROW : ROW)
+  s.quad([H, y0, b], [-H, y0, b], [-H, y1, b], [H, y1, b], g(0.6), g(0.84), Shape.lean ? BIG_ROW : ROW)
   s.role = TRIM
   s.quad([-H, y1, f], [H, y1, f], [H, y1, b], [-H, y1, b], g(1.26))
 }
@@ -612,6 +618,8 @@ export const PAINTED = {
   rockSide: () => rock(true, false),
   iron: () => rock(false, true),
   ironSide: () => rock(true, true),
+  blind: () => rock(false, true, true),
+  blindSide: () => rock(true, true, true),
   gate,
   stone: () => ledge(wall(ROUGH, false, 77), false),
   stoneSide: () => ledge(wall(ROUGH, true, 78), true),
@@ -647,11 +655,11 @@ const poly = (c: CanvasRenderingContext2D, p: readonly Pt[], fill: string): void
 }
 const value = (v: number): string => { const l = Math.max(0, Math.min(255, Math.round(255 * v))); return `rgb(${l},${Math.round(l * 0.985)},${Math.round(l * 0.97)})` }
 /** Hewn stones: corners knocked off, a face of two or three planes, light above, dark below, the joints nearly black. */
-const stones = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, rough: number): void => {
+const stones = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, rough: number, big: boolean): void => {
   const rng = mulberry32(seed), px = w / U
   c.fillStyle = 'rgb(84,62,70)'
   c.fillRect(x, y, w, h)
-  for (const b of STONES) {
+  for (const b of big ? BIG_STONES : STONES) {
     if (b.ledge) continue
     const l = x + (b.x - b.w / 2 + H) * px + 3.5, r = x + (b.x + b.w / 2 + H) * px - 3.5, t = y + h - (b.y + b.h / 2) * px + 3.5, u = y + h - (b.y - b.h / 2) * px - 3.5
     const cut = (): number => 5 + rng() * (9 + 10 * rough), j = (): number => (rng() - 0.5) * 5 * rough
@@ -711,7 +719,7 @@ const planks = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
     for (let q = 0; q < 3; q++) { const gx = l + 12 + rng() * (r - l - 28), gy = y + rng() * h * 0.6, gl = h * (0.2 + rng() * 0.3); poly(c, [[gx, gy], [gx + 6, gy + gl * 0.5], [gx + 1, gy + gl]], `rgba(${INK},0.4)`) }
   }
 }
-export const paintSheet = (c: CanvasRenderingContext2D): void => {
+export const paintSheet = (c: CanvasRenderingContext2D, big = false): void => {
   const into = (x: number, y: number, draw: () => void): void => {
     c.save()
     // (Drawn a little larger than its place: the smaller sizes of the sheet blend across the edge.)
@@ -720,8 +728,8 @@ export const paintSheet = (c: CanvasRenderingContext2D): void => {
     draw()
     c.restore()
   }
-  into(8, 8, () => stones(c, 8, 8, 496, 434, 11, 0.45))
-  into(520, 8, () => stones(c, 520, 8, 496, 434, 23, 1))
+  into(8, 8, () => stones(c, 8, 8, 496, 434, 11, 0.45, big))
+  into(520, 8, () => stones(c, 520, 8, 496, 434, 23, 1, big))
   into(8, 452, () => daub(c, 8, 452, 496, 434))
   into(520, 452, () => planks(c, 520, 452, 496, 434))
 }

@@ -8,13 +8,13 @@ import { payFor } from '@/game/data/pay'
 import { UPGRADES, noLevels, upgradePrice } from '@/game/data/upgrades'
 import { playOut } from './play'
 
-const career = (skill: number, castles: number, d: Difficulties = 'medium') => {
+const career = (skill: number, castles: number, d: Difficulties = 'medium', small = false) => {
   const lv = noLevels()
   let coins = 0, played = 0
   const out: { tries: number; volleys: number; fort01: number }[] = []
   for (let n = 1; n <= castles; n++) {
     for (let tries = 1; ; tries++) {
-      const p = castlePlan(n, tries - 1, d)
+      const p = castlePlan(n, tries - 1, d, small)
       const r = playOut(p, lv, skill, ++played * 31 + n)
       coins += payFor({ difficulty: d, won: r.won, castle: n, broken: Math.min(1, r.broken) }, lv)
       for (;;) {

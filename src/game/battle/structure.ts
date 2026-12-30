@@ -13,8 +13,12 @@
  *    of its storeys are joined to columns that stand (`HANG`);
  *  - a weakened frame with too much above it creaks, and then gives way
  *    (`overloaded`), so a castle goes on falling after the last ball;
- *  - what nothing holds comes loose in whole pieces (`loosen`).
+ *  - what nothing holds comes loose in whole pieces (`loosen`);
+ *  - a roof (`caps`) sits on a column's last storey: balls meet its own shape, it is shot
+ *    off by itself, and it comes down with the storey under it. It carries nothing and
+ *    does not count as a part of the castle that stands.
  */
+import type { RoofKind } from '../data/castles'
 
 /** One module's edge (world units; a man is about 3.2 tall). */
 export const U = 4
@@ -33,6 +37,8 @@ export interface Cell {
   state: 'stands' | 'falls' | 'gone'
   /** When a creaking frame gives way (battle clock, s); 0: it does not creak. */
   creak: number
+  /** A roof on top of a column, no storey: `k` is the first one it has not. */
+  readonly cap?: RoofKind
 }
 
 export interface Hit { cell: Cell; damage: number; killed: boolean }
@@ -43,10 +49,35 @@ export const HANG = 1.6
 const BEARS_BROKEN = 1.5
 const BEARS_WHOLE = 18
 
+/** A roof's strength, of the storey's it sits on: a ball that hits it squarely mostly takes it off. */
+const CAP_HP = 0.7
+/** How far a ball's middle stays off the shingles. */
+const PAD = 0.25
+/** The outline of each roof: half its width at heights over its foot. */
+const OUTLINE: Record<RoofKind, readonly (readonly [number, number])[]> = {
+  roof: [[0, 2.6], [1.2, 2.5], [2.5, 2.5], [2.55, 3.3], [7.2, 0.05]],
+  cone: [[0, 2.05], [1.8, 2.05], [1.86, 2.85], [3.7, 1.55], [7.3, 0.05]],
+  dome: [[0, 1.95], [1.46, 2.05], [2.2, 2.5], [3.1, 2.55], [3.9, 2.1], [4.7, 1.25], [5.4, 0.5], [6.1, 0.05]],
+  gable: [[0, 2.2], [0.9, 2.2], [0.95, 2.55], [4.45, 0.05]]
+}
+/** Half a roof's width at a height over its foot (0: there is nothing). */
+export const capWidth = (kind: RoofKind, y: number): number => {
+  const line = OUTLINE[kind]
+  if (y < 0) return 0
+  for (let n = 1; n < line.length; n++) {
+    const [y1, w1] = line[n]!, [y0, w0] = line[n - 1]!
+    if (y <= y1) return w0 + (w1 - w0) * (y - y0) / (y1 - y0)
+  }
+  return 0
+}
+export const capHeight = (kind: RoofKind): number => OUTLINE[kind][OUTLINE[kind].length - 1]![0]
+
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 
 export class Structure {
   readonly cells: Cell[] = []
+  /** The roofs, numbered on from the storeys. */
+  readonly caps: Cell[] = []
   readonly total: number
   readonly levels: number
   private readonly grid: (Cell | null)[]
@@ -61,7 +92,9 @@ export class Structure {
     readonly z = 0,
     readonly face: 1 | -1 = 1,
     /** Columns that begin only at a storey: bridges. */
-    gaps: readonly (readonly [number, number, number])[] = []
+    gaps: readonly (readonly [number, number, number])[] = [],
+    /** Columns with a roof on. */
+    roofs: readonly (readonly [number, number, RoofKind])[] = []
   ) {
     this.wide = Math.max(...heights.map(r => r.length))
     this.deep = heights.length
@@ -79,6 +112,12 @@ export class Structure {
       }
     }
     this.total = this.cells.length
+    for (const [i, j, cap] of roofs) {
+      const on = this.topOf(i, j)
+      if (!on) continue
+      const max = on.max * CAP_HP
+      this.caps.push({ id: this.total + this.caps.length, i, j, k: on.k + 1, hp: max, max, cracked: false, state: 'stands', creak: 0, cap })
+    }
   }
 
   readonly wide: number
@@ -104,6 +143,36 @@ export class Structure {
       Math.floor((x - this.x) / U + this.wide / 2),
       Math.floor((this.z - z) * this.face / U),
       Math.floor(y / U))
+  }
+
+  /** How far a point is from a roof's shape (0: in it). */
+  private off(c: Cell, x: number, y: number, z: number): number {
+    const dx = Math.abs(x - this.cx(c)), dz = Math.abs(z - this.cz(c)), h = y - c.k * U
+    const high = capHeight(c.cap!), dy = Math.max(0, -h, h - high)
+    const w = capWidth(c.cap!, Math.max(0, Math.min(high, h)))
+    // Round ones are round, the balcony is square, and a house is as deep all the way up
+    const out = c.cap === 'gable' ? Math.hypot(Math.max(0, dx - w), Math.max(0, dz - 2))
+      : c.cap === 'roof' ? Math.hypot(Math.max(0, dx - w), Math.max(0, dz - w))
+        : Math.max(0, Math.hypot(dx, dz) - w)
+    return Math.hypot(out, dy)
+  }
+
+  /** The roof standing at a point of the world, or null. */
+  capAt(x: number, y: number, z: number, pad = 0): Cell | null {
+    for (const c of this.caps) {
+      if (c.state === 'stands' && y > c.k * U - pad && Math.abs(x - this.cx(c)) < U && Math.abs(z - this.cz(c)) < U && this.off(c, x, y, z) <= pad) return c
+    }
+    return null
+  }
+
+  /** The roof on a storey, or null. */
+  capOn(c: Cell): Cell | null {
+    return this.caps.find(o => o.state === 'stands' && o.i === c.i && o.j === c.j && o.k === c.k + 1) ?? null
+  }
+
+  /** Roofs with nothing under them any more. */
+  bare(): Cell[] {
+    return this.caps.filter(c => c.state === 'stands' && !this.get(c.i, c.j, c.k - 1))
   }
 
   /** Storeys standing in a column, from the ground up to the first gap. */
@@ -150,6 +219,12 @@ export class Structure {
       const damage = power * (d < 0.01 ? 1 : 0.7 * near)
       if (damage < 1) continue
       out.push(this.hurt(c, damage))
+    }
+    for (const c of this.caps) {
+      if (c.state !== 'stands') continue
+      const d = this.off(c, x, y, z)
+      const damage = d >= radius ? 0 : power * (d <= PAD ? 1 : 0.7 * (1 - d / radius))
+      if (damage >= 1) out.push(this.hurt(c, damage))
     }
     return out
   }
@@ -241,11 +316,17 @@ export class Structure {
       out.push(piece)
     }
     for (const p of out) for (const c of p) this.remove(c, 'falls')
+    // A roof goes down with its storey; where that was shot away, all alone
+    for (const cap of this.bare()) {
+      const piece = out.find(p => p.some(c => c.i === cap.i && c.j === cap.j && c.k === cap.k - 1))
+      if (piece) piece.push(cap); else out.push([cap])
+      this.remove(cap, 'falls')
+    }
     return out
   }
 
   /**
-   * The first module on the way from a to b, and where the way enters it.
+   * The first module or roof on the way from a to b, and where the way enters it.
    * Steps finely enough that no corner is jumped (a ball moves ~1 unit a step).
    */
   strike(ax: number, ay: number, az: number, bx: number, by: number, bz: number): { cell: Cell; x: number; y: number; z: number } | null {
@@ -254,7 +335,7 @@ export class Structure {
     for (let s = 0; s <= n; s++) {
       const t = s / n
       const x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t
-      const cell = this.cellAt(x, y, z)
+      const cell = this.cellAt(x, y, z) ?? this.capAt(x, y, z, PAD)
       if (cell) return { cell, x, y, z }
     }
     return null

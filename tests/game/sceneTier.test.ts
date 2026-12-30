@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({ weak: false, apple: false }))
 vi.mock('@/use/deviceProfile', () => ({ deviceClass: () => (h.weak ? 'weak' : 'normal'), isAppleTouch: () => h.apple }))
-import { deviceTier, noteBuilt, sampleFrame, setDeviceTier, tierVerdict } from '@/game/engine/sceneTier'
+import { deviceTier, noteBuilt, sampleFrame, setDeviceTier, shadowsOn, tierVerdict } from '@/game/engine/sceneTier'
 
 const play = (fps: number, seconds = 4.2): boolean => {
   let now = false
@@ -16,6 +16,29 @@ const play = (fps: number, seconds = 4.2): boolean => {
 }
 beforeEach(() => { localStorage.clear(); h.weak = h.apple = false; setDeviceTier(null) })
 afterEach(() => { vi.useRealTimers(); setDeviceTier(null) })
+
+describe('shadows', () => {
+  afterEach(() => { vi.unstubAllEnvs(); history.replaceState(null, '', '/') })
+
+  it('only with VITE_APP_SHADOWS=true, and then only on strong devices', () => {
+    for (const [flag, on] of [['true', true], ['false', false], ['', false]] as const) {
+      vi.stubEnv('VITE_APP_SHADOWS', flag)
+      expect(shadowsOn('strong'), `flag "${flag}"`).toBe(on)
+      expect(shadowsOn('medium')).toBe(false)
+      expect(shadowsOn('weak')).toBe(false)
+    }
+  })
+
+  it('?shadows= asks for either, but never on a lesser device', () => {
+    vi.stubEnv('VITE_APP_SHADOWS', 'false')
+    history.replaceState(null, '', '/?shadows=on')
+    expect(shadowsOn('strong')).toBe(true)
+    expect(shadowsOn('medium')).toBe(false)
+    vi.stubEnv('VITE_APP_SHADOWS', 'true')
+    history.replaceState(null, '', '/?shadows=off')
+    expect(shadowsOn('strong')).toBe(false)
+  })
+})
 
 describe('the tier of a device', () => {
   it('its own word first', () => {

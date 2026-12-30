@@ -6,10 +6,10 @@ import { Matrix4, type BufferGeometry, type InstancedMesh, type Mesh } from 'thr
 vi.mock('@/game/engine/renderer', async () => (await import('./headless')).fakeRenderer())
 import { fakeCanvas } from './headless'
 import { coplanarPairs } from '../game/coplanar'
-import { Building, Kit, castleOf, fortLook, lookOf, type AnyPart, type Look } from '@/game/battle/building'
+import { Building, Kit, castleOf, fortLook, fortOf, lookOf, type AnyPart, type Look } from '@/game/battle/building'
 import { FORT_STEPS, castlePlan, fortPlan } from '@/game/data/castles'
 import { Debris } from '@/game/battle/debris'
-import { PARTS, models, type PartId } from '@/game/battle/kit'
+import { PARTS, isBig, models, type PartId } from '@/game/battle/kit'
 import { Land } from '@/game/battle/land'
 import { Structure, U } from '@/game/battle/structure'
 
@@ -29,12 +29,13 @@ const instances = (m: InstancedMesh): BufferGeometry[] => {
   }
   return out
 }
-const build = (s: Structure, look: Look) => {
+const build = (s: Structure, look: Look, lean = false) => {
   const need = new Map<AnyPart, number>([['brick', 10]])
-  Building.need(s, look, need)
+  Building.need(s, look, need, lean)
   need.delete('banner')
-  const kit = new Kit(need, null)
-  new Building(kit, s, look, new Debris(20, () => [s]), 0.5)
+  const kit = new Kit(need, null, lean)
+  new Building(kit, s, look, new Debris(20, () => [s], lean), 0.5)
+  kit.cull()
   const parts: { id: string; g: BufferGeometry }[] = []
   for (const id of Object.keys(PARTS) as PartId[]) {
     const pool = kit.pool(id)
@@ -57,7 +58,7 @@ describe.each([['plain', false], ['painted', true]] as const)('no faces in one p
   beforeAll(() => { models.painted = painted })
 
   it('a small castle, storeys and steps', () => {
-    const parts = build(new Structure([[2, 3, 2], [3, 4, 3]], 100), { color: '#ee4a5a', roofs: [[1, 0, 'roof']], seed: 1 })
+    const parts = build(new Structure([[2, 3, 2], [3, 4, 3]], 100, 0, 0, 1, [], [[1, 0, 'roof']]), { color: '#ee4a5a', seed: 1 })
     expect(parts.length).toBeGreaterThan(60)
     expect(report(parts)).toEqual([])
   })
@@ -70,7 +71,18 @@ describe.each([['plain', false], ['painted', true]] as const)('no faces in one p
 
   it.each([0, 3, FORT_STEPS])('the fort, step %i', (step) => {
     const p = fortPlan(step)
-    expect(report(build(new Structure(p.heights, 100, 0, 0, -1), fortLook(p)))).toEqual([])
+    expect(report(build(fortOf(p, 0), fortLook(p)))).toEqual([])
+  }, 30_000)
+
+  // As weak devices have them
+  it.each(Array.from({ length: 18 }, (_, n) => n + 1))('small castle %i', (n) => {
+    const p = castlePlan(n, 0, 'medium', true)
+    expect(report(build(castleOf(p), lookOf(p), true))).toEqual([])
+  }, 30_000)
+  it('the fort on weak devices', () => {
+    expect(isBig(true)).toBe(painted)
+    const p = fortPlan(FORT_STEPS)
+    expect(report(build(fortOf(p, 0), fortLook(p), true))).toEqual([])
   }, 30_000)
 
   it.each(['ballGeometry', 'gun'])('%s', async (what) => {
