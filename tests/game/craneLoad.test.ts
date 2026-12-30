@@ -103,6 +103,16 @@ describe('a room crane\'s hanging crate', () => {
     }
   })
 
+  it('stands still while its room is hidden, but never in the middle of a delivery', () => {
+    const c = new RoomCrane(makeHost(), spot('crate'), THEMES.scrapyard)
+    const room = c['crane'].root.parent!
+    expect(c.resting).toBe(false)
+    room.visible = false
+    expect(c.resting).toBe(true)
+    c.dropLoad(8, 6, 0, () => {})
+    expect(c.resting).toBe(false)
+  })
+
   it('a crane with nothing on its hook has nothing to hit', () => {
     const c = new RoomCrane(makeHost(), spot('none'), THEMES.scrapyard)
     expect(c.loadAt()).toBeNull()

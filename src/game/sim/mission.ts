@@ -3,7 +3,7 @@ import { Foresight, aimYaw } from './foresight'
 import { SKILL_START, pauseMul } from './skill'
 import { ngHpMul, ngTempo, ngFollowUp } from './ngPlus'
 import { bossTempoMul, nextBossTempo, tempoExempt } from './bossTempo'
-import { planDecor } from '../world/decor'
+import { craneless, planDecor } from '../world/decor'
 import { breakDecor, decorTargets, decorHit, DECOR_BOLTS, type DecorDrop, type DecorTarget } from './decorBreak'
 import { RoomCrane, CRANE_G, SHOW_TRAVEL } from './roomCrane'
 import { RepairCrews } from './repairDrones'
@@ -631,6 +631,8 @@ const LIFT_CULL_LEGACY = perfFlag('lift-legacy')
 /** Baseline arm (`?perf=backfill-legacy`): the staged level's rooms built
  *  from the landing on, back to back, each uploaded in one render (2.6.2). */
 const BACKFILL_LEGACY = perfFlag('backfill-legacy')
+/** Baseline arm (`?perf=bites-legacy`): several turns of the build inside one picture, as until 3.4.3. */
+const BITES_LEGACY = perfFlag('bites-legacy')
 /** Baseline arm (`?perf=arena-legacy`): the city, the rooms round it and its
  *  own outside drawn from inside a round room too (3.1.1). */
 const ARENA_LEGACY = perfFlag('arena-legacy')
@@ -1981,7 +1983,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         // A weak device builds in 1 ms slices (2 elsewhere): more, shorter
         // breaks in its frames instead of fewer long ones.
         // One turn a picture; only a room he already stands in is made in one go.
-        await this.level.fill?.([room], BACKFILL_LEGACY ? createSlicer(3) : near <= 0 ? createSlicer(2) : createFrameSlicer(near <= 1 ? 4 : backfillSliceMs()))
+        await this.level.fill?.([room], BACKFILL_LEGACY ? createSlicer(3) : near <= 0 ? createSlicer(2) : BITES_LEGACY ? createSlicer(near <= 1 ? 2 : backfillSliceMs()) : createFrameSlicer(near <= 1 ? 4 : backfillSliceMs()))
         // Its programs first, beside the game; then the draws that upload it.
         const built = this.level.rooms[room]
         if (built && !this.disposed) await compileAhead(getRenderer(), built, this.camera, this.scene, () => this.disposed)
@@ -5162,7 +5164,7 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
       const live = this.bossStarted && boss.state !== 'dead' && hud.phase === 'play' && boss.hp <= boss.maxHp * 0.5
       this.crane.update(dt, boss, live, hud.phase === 'play' && !flow.modal)
     }
-    for (const c of this.roomCranes) c.update(dt, this.time)
+    for (const c of this.roomCranes) if (!c.resting) c.update(dt, this.time)
     this.stepCraneSupply(dt)
     this.stepGolemDrop(dt)
     this.stepChestLift(dt)
@@ -7139,6 +7141,14 @@ export class Mission implements GameMode, CombatHost, ObjectiveHost, ExitHost, T
         e.dormant = false
         e.golem.unfold = 1
       }
+    }
+    // No cranes at all (a weak device, `craneless`): what they would bring stands
+    // on the floor from the start (owner, 2026-12-30).
+    if (this.setup.tutorial && craneless(this.setup.sector)) {
+      if (show) this.standSupply(show.to[0], floorAt(this.nav, ...show.to), show.to[1])
+      this.craneShow = null
+      const g = this.walk?.plan.gates.find(o => o.steps.includes('crate'))
+      if (g) this.lessons.layCrate(g.room, g.door)
     }
   }
 

@@ -1725,11 +1725,43 @@ A second weak run gave no result. Not measured on a real phone.
   music and sounds from recordings below the strong tier (`?perf=synth-legacy`); one logic step a picture (`?perf=onestep-legacy`);
   remembered HUD sizes; rooms built in smaller bites; sky drawn last; far rooms as shells on the weakest settings (`?perf=wide-legacy`).
 - Tool: `tools/perf-trace/compare.mjs`, instrumented 3.4.3 against the new build, in turns, each run on a PC under 25 % load.
-- Tutorial, very weak phone, middle of 5 old and 4 new runs (cut short, to be completed): 2.9 -> 4.7 fps; picture 345 -> 213 ms; logic 127 -> 66 ms
-  (3 steps -> 1); script per second -33 %; layout -11 %; pictures over 250 ms 112 -> 62 a minute; game clock 0.29 -> 0.47 of real time.
+- Tutorial, very weak phone, average of 8 old and 7 new runs: 4.4 -> 6.9 fps (+56 %); frame 271 -> 168 ms; logic 100 -> 52 ms (2.9 steps -> 1);
+  layouts a frame 1.30 -> 0.85; pictures over 250 ms 91 -> 50 a minute; game clock 0.41 -> 0.57 of real time. Single runs 2.0-8.7 and 3.6-12.5 fps.
+- Blaze, very weak phone, 4 and 4: 8.8 -> 12.8 fps (+45 %); frame 116 -> 79 ms; logic 43 -> 21 ms; layouts 1.23 -> 0.50; over 250 ms 20 -> 20 a minute.
+- Tutorial, faster phone, 6 and 7: 47.5 -> 46.5 fps, frame 21.6 -> 21.6 ms: no difference (one step a picture there before, too).
+- Sound thread, Blaze, unbraked, ms per second: 108 -> 14.
 - Fair with long steps? Blaze played by the bot, 5 seeds each at 10 fps: one step of 0.1 s against three short ones, all ten won, no deaths, 260-312 s.
 - Traps: (1) a fixed 12x brake is not a fixed phone: the PC's clock had fallen since the first report and the same build gave 1.3 fps instead of 4.5.
   `compare.mjs` now times a fixed calculation and sets the brake from it; absolute numbers of different sessions do not compare, pairs do.
   (2) Under the hardest brake one page of the new build crashed once. Not seen again in later runs; both builds then stood still for 6 s and more
   at a time, two pages (old and new) got no graphics context, and Windows had logged graphics driver timeouts (LiveKernelEvent 141): cause not proven.
-- Not measured yet: the faster phone, the other scenes with the final build, a real phone.
+  (3) Lesson freeze-frames stand the world still for a different while in each run: a first Blaze series said +98 %. `compare.mjs` now ends them at once.
+- Not measured: boss, Magnet, Gale and the graphics chip with the final build; each fix on its own; a real phone.
+
+## 2026-12-30 — Five more ideas for weak phones, and the room building on its own (cranes kept, the rest null)
+
+- Tools: `ab.mjs` (switch on and off within one page, with a control), `stale.mjs` (missing rooms), `fill.mjs` (room building), `compare.mjs`.
+- **Kept: no cranes in the tutorial on weak and very weak devices** (`?perf=cranes-legacy` brings them back). Game code a frame, crane rooms: very weak
+  -16 +-4 / -11 +-5 / -5 +-3 % (control +2 / 0 / +2), weak -14 +-4 % (control -1); whole tour -9 +-2 % (control +3 +-4). Draws 66.5 -> 60.6 in those rooms.
+  Drawing them is the cost, moving them is not: still but drawn +1 +-3 / -3 +-3 %, hidden but moving -10 +-3 %. They were already drawn from their own room
+  or next door only.
+- Two pages against each other, with and without cranes: 4x 42.7 -> 50.7 fps (3 pairs, no overlap), but parts that have nothing to do with cranes were
+  15-30 % quicker too, so not the cranes' number; 12x 8.0 -> 7.6 fps (5 pairs, single runs 4.8-16.4): no answer.
+- **Null: resting cranes nobody sees** (stays in, harmless; saves nothing measurable).
+- **Null: no wagons on Blaze's hanging tracks:** -14 +-5 / -8 +-4 % with a control of -12 / -6; weak -13 +-6, control -11 +-8.
+- **Null, by ceiling (share of a frame, tutorial / Blaze):** guiding trail 0.3 / 0.6 %; target lock 0.7 / 1.3 %; Atlas 0.2 / 0.4 %; hints 0.5 / 0.8 %.
+- **Dropped: visible rooms every 2.1 s:** costs 1.3 / 2.1 % of a frame; a room would be missing in 13.2 / 29.2 % of the pictures.
+- **Smaller bites, measured on their own** (`?perf=bites-legacy`), 13 rooms, 3 pairs, every run agrees. Very weak: frame 67 -> 143 ms while building in large
+  bites, 76 -> 82 in small; p95 228 -> 139; all rooms 4.7 -> 39.3 s; longest pause 239 -> 366 ms. Faster: 18 -> 36 against 18 -> 18 ms; p95 83 -> 22; 0.9 -> 3.5 s; 89 -> 67 ms.
+- Trap: `compare.mjs ... stand` builds no room at all (the first drones count as a fight, which holds the building back). Its +44 % fps was noise.
+  Check the count of waiting rooms before and after, not only the frame rate.
+- Not measured: a real phone; the longest pause over stretches of equal length.
+
+## 2026-12-30 — A sky dome of 200 triangles on weak and very weak devices (kept, owner's wish; no time saved)
+
+- 720 -> 200 triangles (`?perf=sky-legacy`: the full one): 10 sides instead of 24, no rows where the colour no longer changes (below -22.5 degrees).
+- Same picture: old and new swapped in one page, 15 directions in the tutorial and in Gale, every pixel: at most 2 of 255 apart; all 11 levels' colours by calculation and test.
+- The limit: 160 triangles (8 sides) show faint corners overhead, 140 (fewer rows) are 6 of 255 off, 120 (6 sides) look angular, 80 are 20 off with bands.
+- One picture, very weak phone: tutorial 9,549 -> 9,029 triangles (-5 %), Gale 2,398 -> 1,878 (-22 %). Weak devices also draw the city, not touched.
+- Time: null. Graphics chip 1.268 -> 1.258 ms (tutorial), 1.220 -> 1.217 ms (Gale), against a copy of the old dome; 500 pictures each. The sky's cost is its pixels.
+- Trap: the first picture after a wait reads 0.15 ms dearer; compare with a control in the same place of the round.

@@ -11,7 +11,8 @@ import { bandBeam, block } from '../models/beam'
 import { mulberry32 } from './rng'
 import { wallPipe, wallPipeY } from './wallPipe'
 import { noSlice, type Slice } from '../engine/slicer'
-import { liteDecor } from '../engine/sceneTier'
+import { deviceTier, liteDecor } from '../engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
 import { trimFits } from '../engine/trimWatch'
 import { showTrimRange, postBall, postGeo, trimPick, trimRange, wallRails, wallTrim, type TrimRange } from './wallTrim'
 
@@ -551,16 +552,36 @@ export const SKY_ORDER = 10
 /** The mission camera's far plane: just past the sky dome. */
 export const SKY_FAR = SKY_R + 100
 
+/** Baseline arm (`?perf=sky-legacy`): the full dome on weak devices too. */
+const SKY_LEGACY = perfFlag('sky-legacy')
+/** A weak device's dome (owner, 2026-12-30): this many sides, and rows only
+ *  where the colour changes (under -22.5 degrees it is the fog's alone). 200
+ *  triangles instead of 720, no pixel more than 2 of 255 off in any level; at
+ *  8 sides corners show overhead, with fewer rows bands do. */
+const LEAN_SKY_SIDES = 10
+const LEAN_SKY_ROWS = [90, 78.75, 67.5, 56.25, 45, 33.75, 22.5, 11.25, 0, -11.25, -22.5, -90].map(d => d * Math.PI / 180)
+
 export const buildSky = (theme: Theme): Mesh => {
-  const g = new SphereGeometry(SKY_R, 24, 16)
+  const lean = deviceTier() === 'weak' && !SKY_LEGACY
+  const g = lean ? new SphereGeometry(SKY_R, LEAN_SKY_SIDES, LEAN_SKY_ROWS.length - 1) : new SphereGeometry(SKY_R, 24, 16)
   const top = new Color(theme.skyTop)
   const bot = new Color(theme.skyBottom)
   const fog = new Color(theme.fog)
   const pos = g.attributes.position!
   const col = new Float32Array(pos.count * 3)
   const c = new Color()
+  // A flat side stands nearer in its middle, so a row is seen a little higher
+  // there than at its corners: it takes the colour from between the two.
+  const flat = (1 + Math.cos(Math.PI / LEAN_SKY_SIDES)) / 2
   for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) / SKY_R
+    let y = pos.getY(i) / SKY_R
+    if (lean) {
+      const row = LEAN_SKY_ROWS[Math.floor(i / (LEAN_SKY_SIDES + 1))]!
+      const a = i % (LEAN_SKY_SIDES + 1) / LEAN_SKY_SIDES * Math.PI * 2
+      const r = Math.cos(row) * SKY_R
+      pos.setXYZ(i, -Math.cos(a) * r, Math.sin(row) * SKY_R, Math.sin(a) * r)
+      y = Math.sin(Math.atan2(Math.sin(row), Math.cos(row) * flat))
+    }
     if (y > 0) c.copy(bot).lerp(top, Math.pow(y, 0.6))
     else c.copy(bot).lerp(fog, Math.min(1, -y * 4))
     col[i * 3] = c.r

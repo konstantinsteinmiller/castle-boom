@@ -6,7 +6,8 @@ import { mulberry32 } from './rng'
 import { DECOR, SECTOR_DECOR, type DecorKind } from '../models/decorProps'
 import type { SectorId } from './themes'
 import { RAIL_POST_H, hiddenTops } from '../models/gantryCrane'
-import { liteDecor } from '../engine/sceneTier'
+import { deviceTier, liteDecor } from '../engine/sceneTier'
+import { perfFlag } from '@/use/perfVariants'
 import { trimFits } from '../engine/trimWatch'
 import { trimPick } from './wallTrim'
 
@@ -338,6 +339,13 @@ const reservedFaces = (map: MapData): Set<string> => {
   return out
 }
 
+/** Baseline arm (`?perf=cranes-legacy`): the tutorial's cranes on weak devices too. */
+const CRANES_LEGACY = perfFlag('cranes-legacy')
+/** No room cranes in the tutorial on weak and very weak devices (owner,
+ *  2026-12-30): they only bring crates, and what the way on needs stands on the
+ *  floor there from the start (`Mission.setupDressing`). */
+export const craneless = (sector: SectorId): boolean => sector === 'scrapyard' && !CRANES_LEGACY && deviceTier() === 'weak'
+
 const planCache = new WeakMap<MapData, Map<SectorId, DecorPlan>>()
 
 /** A level's set dressing plan (deterministic for its map and level). The
@@ -353,11 +361,12 @@ export const planDecor = (map: MapData, sector: SectorId): DecorPlan => {
 const planDecorUncached = (map: MapData, sector: SectorId): DecorPlan => {
   const t: Terrain | undefined = map.terrain
   if (!t) return { props: [], cranes: [] }
-  const plan = planDecorFull(map, sector, t)
+  const full = planDecorFull(map, sector, t)
+  const plan = craneless(sector) ? { ...full, cranes: [] } : full
   if (!liteDecor()) return plan
   // Lighter scenes (`engine/sceneTier.ts`): no props on the floor, and some of
   // the walls' above 25 fps (`wallTrim.ts`), in the mesh and the sim alike. The
-  // cranes stay: one holds the tutorial's golem.
+  // cranes stay, but for the tutorial's on a weak device (`craneless`).
   return { ...plan, props: trimFits() ? plan.props.filter(p => p.face).filter((_, n) => trimPick(n)) : [] }
 }
 

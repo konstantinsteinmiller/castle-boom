@@ -367,6 +367,12 @@ export class RoomCrane {
     this.host.sfx('trapHiss', x, z)
   }
 
+  /** Nothing under way (no delivery, no refill, not at its feeder) and its room
+   *  hidden: it stands still, nobody can see it. */
+  get resting(): boolean {
+    return !this.job && this.refillT <= 0 && this.feedT < 0 && this.crane.root.parent?.visible === false
+  }
+
   update(dt: number, time: number): void {
     const c = this.crane
     if (this.refillT > 0) {

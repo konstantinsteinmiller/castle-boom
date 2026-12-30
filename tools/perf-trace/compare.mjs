@@ -1,4 +1,4 @@
-// node tools/perf-trace/compare.mjs <out> "<hash>" <tour|boss|bot> <pairs> <cpu slow-down> [seconds]
+// node tools/perf-trace/compare.mjs <out> "<hash>" <tour|boss|bot|stand> <pairs> <cpu slow-down> [seconds]
 // Two trace builds against each other, in turns (old, new, new, old, …), each run
 // in a browser of its own with the same script and the same dice. OLD and NEW are
 // the two servers' ports (serve.mjs in the folder that holds the dist-trace).
@@ -15,6 +15,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { SPOTS } from './spots.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright-core')
 const [, , out, hash, how, pairs = '2', slow = '12', sec = '14'] = process.argv
+// The same build twice, told apart by a flag: QOLD='perf=bites-legacy' OLD=2096.
+const FLAG = { old: process.env.QOLD ? '&' + process.env.QOLD : '', new: process.env.QNEW ? '&' + process.env.QNEW : '' }
 const PORT = { old: process.env.OLD ?? 2097, new: process.env.NEW ?? 2096 }
 /** What the very weak phone needs for the calculation (ms). */
 const PHONE = Number(process.env.PHONE ?? 45)
@@ -36,7 +38,7 @@ const one = async (which) => {
       Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
     })
     await p.addInitScript(SPOTS)
-    await p.goto(`http://localhost:${PORT[which]}/?device=weak&tier=bare${hash}`, { waitUntil: 'commit' })
+    await p.goto(`http://localhost:${PORT[which]}/?device=weak&tier=bare${FLAG[which]}${hash}`, { waitUntil: 'commit' })
     await p.waitForLoadState('domcontentloaded')
     if (!(await p.title()).includes('Mega Droid')) throw new Error('not the game on this port')
     await p.waitForFunction(() => window.__trailer?.phase?.() === 'play' || document.querySelector('.controls-intro .actions button'), null, { timeout: 45000, polling: 250 })
@@ -48,7 +50,14 @@ const one = async (which) => {
       const T = window.__trailer
       T.prepare?.()
       const m = T.m()
+      // `stand`: he stays where he starts and looks round, while the rooms ahead are built.
+      if (how === 'stand') { m.hitPlayer = () => 'miss'; const t0 = performance.now(); const turn = () => { m.player.yaw = Math.sin((performance.now() - t0) / 1500) * 0.7; setTimeout(turn, 50) }; turn(); return }
       m.hitPlayer = () => 'miss'
+      // Freeze-frames end at once: the world stands still in them, each run a
+      // different while, and such frames cost next to nothing.
+      if (m.freeze.shot) m.freeze.shot = { ...m.freeze.shot, dur: 0.01 }
+      const start = m.freeze.start.bind(m.freeze)
+      m.freeze.start = (shot) => start({ ...shot, dur: 0.01 })
       const spots = window.__spots(how === 'boss')
       let k = -1
       const t0 = performance.now()
@@ -82,9 +91,12 @@ const one = async (which) => {
     await p.waitForTimeout(2500)
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]))
     await p.evaluate(() => { window.__pt.gpuEvery = 0; window.__pt.reset(); window.__clock0 = [window.__trailer.m().time, performance.now()] })
+    const pend = () => p.evaluate(() => window.__trailer.m().level.pending?.size ?? 0)
+    const pend0 = await pend()
     const a = await met()
     await p.waitForTimeout(Number(sec) * 1000)
     const z = await met()
+    const pend1 = await pend()
     const braked = await speed()
     const r = await p.evaluate(() => { const r = window.__pt.report(); r.clock = (window.__trailer.m().time - window.__clock0[0]) / ((performance.now() - window.__clock0[1]) / 1000); return r })
     const n = r.frames.length, dts = r.frames.map(f => f.dt).sort((x, y) => x - y)
@@ -95,6 +107,8 @@ const one = async (which) => {
     return {
       which, busy, own, rate, braked, n, fps: n / r.seconds, frame: r.seconds * 1000 / n, p95: dts[Math.floor(n * 0.95)], longest: dts.at(-1), over250: dts.filter(d => d > 250).length / r.seconds * 60,
       cpu: ms('TaskDuration'), script: ms('ScriptDuration'), layout: ms('LayoutDuration') + ms('RecalcStyleDuration'), layouts: (z.LayoutCount - a.LayoutCount) / n,
+      pend0, pend1, over100: dts.filter(d => d > 100).length / r.seconds * 60, block: r.slow.reduce((q, f) => q + f.block, 0) / r.seconds,
+      build: r.slow.flatMap(f => f.scripts).filter(c => /slicer|mission|levelMesh|level|backfill/i.test(c.who + c.src)).map(c => c.ms).sort((x, y) => y - x).slice(0, 5),
       clock: r.clock, draws: r.frames.reduce((q, f) => q + f.draws, 0) / n, tris: r.frames.reduce((q, f) => q + f.tris, 0) / n,
       logic: span(/ > mode\.update$/).ms / n, logicCalls: span(/ > mode\.update$/).n / n, render: span(/ > mode\.render$/).ms / n,
       spans: r.spans.map(s => [s.name, s.ms / n, s.n / n])
@@ -110,4 +124,4 @@ if (!rows.some(r => r.which === 'old') || !rows.some(r => r.which === 'new')) pr
 const mean = (w, k) => { const v = rows.filter(r => r.which === w).map(r => r[k]); return v.reduce((x, y) => x + y, 0) / v.length }
 const sd = (w, k) => { const v = rows.filter(r => r.which === w).map(r => r[k]), m = mean(w, k); return Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, v.length - 1)) }
 console.log(out.split(/[\\/]/).pop(), `${slow}x`)
-for (const k of ['fps', 'frame', 'p95', 'cpu', 'script', 'layout', 'layouts', 'logic', 'logicCalls', 'render', 'clock', 'draws', 'tris', 'over250']) console.log(k.padEnd(10), mean('old', k).toFixed(2).padStart(9), '±', sd('old', k).toFixed(2), ' → ', mean('new', k).toFixed(2).padStart(9), '±', sd('new', k).toFixed(2), `(${(100 * (mean('new', k) / mean('old', k) - 1)).toFixed(0)} %)`)
+for (const k of ['fps', 'frame', 'p95', 'cpu', 'script', 'layout', 'layouts', 'logic', 'logicCalls', 'render', 'clock', 'draws', 'tris', 'over250', 'over100', 'longest', 'block', 'pend0', 'pend1']) console.log(k.padEnd(10), mean('old', k).toFixed(2).padStart(9), '±', sd('old', k).toFixed(2), ' → ', mean('new', k).toFixed(2).padStart(9), '±', sd('new', k).toFixed(2), `(${(100 * (mean('new', k) / mean('old', k) - 1)).toFixed(0)} %)`)

@@ -530,6 +530,9 @@ throughout.
   drones beam in instead. On the weakest settings the wounded drone and the Shade below stay away too.
 - **The first crane.** As Flux steps into the room after the pad, the crane swings its crate across his view
   and sets it down on the far side: a supply crate with a health capsule in it.
+  On weak and very weak devices the tutorial has no cranes at all. This crate and the crate lesson's stand on the
+  floor from the start, and the crate golem waits on its feet in its hall. What only the cranes bring falls away
+  there: a hurt Flux's supply crates and the duel's.
 - **After the ambush.** The Shade leaps over Flux from behind, lands, looks back
   for a second and jumps away over the door. The door opens and the scrap pup runs in,
   sits, then leads.
