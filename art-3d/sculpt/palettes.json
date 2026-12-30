@@ -1,0 +1,126 @@
+{
+ "pivots": {
+  "hero-m": {
+   "lids": [
+    0,
+    0.148,
+    0.066
+   ],
+   "browL": [
+    -0.052,
+    0.155,
+    0.11
+   ],
+   "browR": [
+    0.052,
+    0.155,
+    0.11
+   ],
+   "mouth": [
+    0,
+    0.0505,
+    0.104
+   ],
+   "hairF": [
+    0,
+    0.31,
+    0.03
+   ],
+   "hairB": [
+    0,
+    0.14,
+    -0.13
+   ]
+  }
+ },
+ "palette": {
+  "cast:gunner": {
+   "skin": "#e6ab84",
+   "blush": "#d8866a",
+   "lid": "#cb9270",
+   "mouth": "#7c4433",
+   "gold": "#e8b53c",
+   "leather": "#7d4e33",
+   "wood": "#7a4f30",
+   "belt": "#5f3d2c",
+   "boot": "#6d4530",
+   "hair": "#6b3f22",
+   "brow": "#4a2a18",
+   "metal": "#f0b93a",
+   "trim": "#c98a24",
+   "headCol": "#2f7fe0",
+   "top": "#e9e4d8",
+   "bottom": "#e9e4d8",
+   "cape": "#2a63c4",
+   "shin": "#4a2f22",
+   "hand": "#7d4e33",
+   "fore": "#e9e4d8",
+   "glow": "#ffb347"
+  },
+  "cast:cannoneer": {
+   "skin": "#e6ab84",
+   "blush": "#d8866a",
+   "lid": "#cb9270",
+   "mouth": "#7c4433",
+   "gold": "#e8b53c",
+   "leather": "#7d4e33",
+   "wood": "#7a4f30",
+   "belt": "#5f3d2c",
+   "boot": "#6d4530",
+   "hair": "#3a2418",
+   "brow": "#2f1d13",
+   "metal": "#efb63a",
+   "trim": "#b97a20",
+   "headCol": "#e23a3a",
+   "top": "#4b5a78",
+   "bottom": "#434f6b",
+   "cape": "#b32a34",
+   "shin": "#4a2f22",
+   "hand": "#5f3d2c",
+   "fore": "#4b5a78",
+   "glow": "#ffb347"
+  },
+  "cast:mage": {
+   "skin": "#f0bd98",
+   "blush": "#d8866a",
+   "lid": "#cb9270",
+   "mouth": "#7c4433",
+   "gold": "#e8b53c",
+   "leather": "#7d4e33",
+   "wood": "#7a4f30",
+   "belt": "#5f3d2c",
+   "boot": "#6d4530",
+   "hair": "#d2481c",
+   "brow": "#8a2f14",
+   "top": "#f1e6d2",
+   "trim": "#e3a52e",
+   "bottom": "#c23a34",
+   "cape": "#f1e6d2",
+   "hand": "#f0bd98",
+   "fore": "#f1e6d2",
+   "glow": "#ff7a2c",
+   "ribbon": "#e3a52e"
+  },
+  "cast:king": {
+   "skin": "#e6ab84",
+   "blush": "#d8866a",
+   "lid": "#cb9270",
+   "mouth": "#7c4433",
+   "gold": "#e8b53c",
+   "leather": "#7d4e33",
+   "wood": "#7a4f30",
+   "belt": "#5f3d2c",
+   "boot": "#6d4530",
+   "hair": "#e6e0d4",
+   "beard": "#e6e0d4",
+   "brow": "#cfc8ba",
+   "top": "#b92b36",
+   "trim": "#e8b53c",
+   "bottom": "#4a2430",
+   "cape": "#a51f2c",
+   "hand": "#e6ab84",
+   "fore": "#b92b36",
+   "metal": "#e8b53c"
+  }
+ }
+}

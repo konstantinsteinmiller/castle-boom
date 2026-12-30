@@ -25,7 +25,7 @@ const flatten = (obj: Record<string, unknown>, prefix = '', out: Record<string, 
 }
 
 /** The copy that talks about controls. */
-const CONTROLS = /^(tips|lesson|walk|pause|ui|hud|options|objective|coach|hubLesson|combat|interact|train|help)\./
+const CONTROLS = /^(lesson|pause|ui|hud|battle|options)\./
 /** Arrows, key names and lone capital letters (A, I and O are words in some
  *  languages) — outside the `{placeholders}` that carry the real keys. */
 const ARROWS = /[←→↑↓]/
@@ -35,18 +35,10 @@ const LONE_LETTER = /(^|[^\p{L}\p{N}])[B-HJ-NP-Z](?=$|[^\p{L}\p{N}])/u
 const ALLOWED: Record<string, string> = {
   // The pause hint prints P (pause is not on Esc: that is the browser's fullscreen exit).
   'pause.keys.more': 'P',
-  'options.keyboard.press': 'Esc',
-  // The space bar's own name, used only while the slide is still on Space.
-  'tips.spaceKey': '*',
-  'pause.keys.space': '*',
-  // A verb ("Enter" the boss room), not a key.
-  'interact.bossDoor': '*'
+  'options.keyboard.press': 'Esc'
 }
-/** Words that only look like keys: Czech "U" (at), Uzbek "U" (it), Danish /
- *  Norwegian "Alt" (everything). */
-const WORDS: Record<string, string[]> = {
-  cs: ['pause.touch.use'], uz: ['pause.abandonAsk'], da: ['hubLesson.deploy'], nb: ['hubLesson.deploy']
-}
+/** Words that only look like keys: Czech "K" (to), Croatian "U" (into). */
+const WORDS: Record<string, string[]> = { cs: ['battle.incoming'], hr: ['battle.incoming'] }
 
 describe('no locale writes a key out', () => {
   for (const code of LANGUAGES) {
@@ -108,7 +100,7 @@ describe('no template or glyph names a key by hand', () => {
   })
 })
 
-describe('the gap door\'s move keys (#146)', () => {
+describe('the aim keys', () => {
   beforeEach(() => {
     __resetBindingsForTests()
     __resetKeyboardForTests()
@@ -120,7 +112,7 @@ describe('the gap door\'s move keys (#146)', () => {
     return caps(w)[i]
   }
 
-  it('lights the forward key, in this keyboard\'s letter, live as the layout is learned', async () => {
+  it('lights the key of the way up, in this keyboard\'s letter, live as the layout is learned', async () => {
     const w = cluster()
     expect(caps(w)).toEqual(['W', 'A', 'S', 'D'])
     expect(lit(w)).toBe('W')
@@ -130,9 +122,9 @@ describe('the gap door\'s move keys (#146)', () => {
     expect(lit(w)).toBe('Z')
   })
 
-  it('follows a rebinding: forward on the up arrow lights ↑', async () => {
+  it('follows a rebinding: up on the up arrow lights ↑', async () => {
     const w = cluster()
-    bindKey('forward', 'ArrowUp')
+    bindKey('aimUp', 'ArrowUp')
     await w.vm.$nextTick()
     expect(lit(w)).toBe('↑')
   })

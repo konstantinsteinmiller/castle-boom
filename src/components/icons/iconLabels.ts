@@ -22,24 +22,9 @@ import type { GameIconName } from './iconNames'
 export const ICON_LABEL_KEYS: Partial<Record<GameIconName, string>> = {
   play: 'ui.play',
   pause: 'ui.pause',
-  replay: 'ui.replay',
-  'skip-forward': 'ui.next',
-  menu: 'ui.menu',
-  home: 'ui.home',
-  back: 'ui.back',
-  info: 'ui.info',
-  // Named by the screens they open.
+  // Named by the screen it opens.
   settings: 'options.title',
-  shop: 'hub.tab.workshop',
-  anvil: 'hub.tab.workshop',
-  chest: 'interact.chest',
-  // The currency glyph is named by the currency.
-  nut: 'hud.bolts',
-  // The dodge glyph is named by the move it stands for.
-  dodge: 'combat.slide',
   close: 'close',
-  music: 'options.music',
-  'music-off': 'options.music',
   sound: 'options.soundEffects',
   'sound-off': 'options.soundEffects'
 }

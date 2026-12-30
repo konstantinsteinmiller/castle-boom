@@ -6,7 +6,7 @@ import { pendingResetAt, clearResetPending } from './resetMarker'
  * Boot, right after the save layer hydrated: did "Reset progress" ask for a
  * wipe before this reload? Two outcomes, and the note is removed in both:
  *
- * - the hydrated save carries that reset (its `ma_reset_at` is as late as the
+ * - the hydrated save carries that reset (its `cb_reset_at` is as late as the
  *   request): the wipe landed, nothing to do;
  * - it does not (a portal SDK answered the first read after the reload with
  *   the previous run — its cloud sync lagged the reload, or it served a cache):

@@ -235,7 +235,7 @@ watch(model, (open) => {
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 // One grid template, shared by the header and every row, so the columns line up
 // without a table and without a fixed width anywhere. The name column is the
 // only flexible one — the three numbers are as wide as their content and no
@@ -255,17 +255,15 @@ $cols-portal: clamp(1.6rem, 8vw, 2.4rem) minmax(0, 1fr) clamp(2rem, 9vw, 3rem)
   grid-template-columns: $cols
   gap: clamp(0.3rem, 2vw, 0.6rem)
   padding: 0 clamp(0.3rem, 1.6vw, 0.6rem) clamp(0.15rem, 0.8vw, 0.3rem)
-  border-bottom: 2px solid rgba(255, 255, 255, 0.12)
+  border-bottom: 2px solid rgba(211, 160, 74, 0.5)
 
   &.is-portal
     grid-template-columns: $cols-portal
 
 .board__col
-  color: #9fb2d0
-  font-weight: 900
-  text-transform: uppercase
-  letter-spacing: 0.02em
-  font-size: clamp(0.5rem, 2.2vw, 0.65rem)
+  color: var(--ui-gold-hi)
+  font-weight: 700
+  font-size: max(var(--type-min), clamp(0.65rem, 2.6vw, 0.8rem))
   text-align: right
 
   &.is-rank, &.is-name
@@ -284,26 +282,18 @@ $cols-portal: clamp(1.6rem, 8vw, 2.4rem) minmax(0, 1fr) clamp(2rem, 9vw, 3rem)
     grid-template-columns: $cols-portal
   align-items: center
   gap: clamp(0.3rem, 2vw, 0.6rem)
-  padding: clamp(0.22rem, 1.2vw, 0.42rem) clamp(0.3rem, 1.6vw, 0.6rem)
-  --row-edge: transparent
-  --row-fill: rgba(0, 0, 0, 0.22)
-  +tech-plate(var(--row-edge), var(--row-fill), 0.5em, 2px, false)
-
-  // Zebra striping rather than a border per row: 100 rows of border is a wall.
-  &:nth-child(even)
-    --row-fill: rgba(0, 0, 0, 0.08)
+  padding: clamp(0.4rem, 1.6vw, 0.55rem) clamp(0.6rem, 2.4vw, 0.9rem)
+  +row
 
   // The row the player came here to find.
   &.is-you
-    --row-edge: var(--ui-gold)
-    --row-fill: #{tech-fill(var(--ui-gold), 24%)}
+    +tag('gold', 0.5rem)
+    +on-ivory
 
 .board-row__rank
-  color: #ffd93c
-  font-weight: 900
-  font-size: clamp(0.62rem, 2.8vw, 0.85rem)
+  font-weight: 700
+  font-size: max(var(--type-min), clamp(0.75rem, 3vw, 0.95rem))
   text-align: left
-  text-shadow: 1px 1px 0 #000
 
 .board-row__name
   display: flex
@@ -315,42 +305,35 @@ $cols-portal: clamp(1.6rem, 8vw, 2.4rem) minmax(0, 1fr) clamp(2rem, 9vw, 3rem)
   overflow: hidden
   text-overflow: ellipsis
   white-space: nowrap
-  color: #fff
   font-weight: 700
-  font-size: clamp(0.62rem, 2.8vw, 0.85rem)
+  font-size: max(var(--type-min), clamp(0.75rem, 3vw, 0.95rem))
   text-align: left
 
 .board-row__you
   flex: 0 0 auto
-  color: #ffcd00
-  font-weight: 900
-  text-transform: uppercase
-  letter-spacing: 0.03em
-  font-size: clamp(0.45rem, 2vw, 0.6rem)
+  font-weight: 700
+  font-size: max(var(--type-min), clamp(0.65rem, 2.4vw, 0.75rem))
 
 .board-row__score
-  color: #8fd6ff
-  font-weight: 900
-  font-size: clamp(0.62rem, 2.8vw, 0.85rem)
+  font-weight: 700
+  font-size: max(var(--type-min), clamp(0.75rem, 3vw, 0.95rem))
   text-align: right
-  text-shadow: 1px 1px 0 #000
 
 .board-row__flair
-  color: #b9cbe8
   font-weight: 700
-  font-size: clamp(0.6rem, 2.6vw, 0.8rem)
+  font-size: max(var(--type-min), clamp(0.7rem, 2.8vw, 0.9rem))
   text-align: right
 
 .board__state
   padding: clamp(1rem, 8vw, 2.5rem) clamp(0.5rem, 3vw, 1rem)
-  color: #b9cbe8
+  color: var(--ui-text)
   font-weight: 700
   text-align: center
   font-size: clamp(0.65rem, 3vw, 0.9rem)
   line-height: 1.35
 
   &.is-failed
-    color: #ffa6a6
+    color: var(--ui-danger-hi)
 
 .board__footer
   display: flex
@@ -360,14 +343,13 @@ $cols-portal: clamp(1.6rem, 8vw, 2.4rem) minmax(0, 1fr) clamp(2rem, 9vw, 3rem)
   gap: 0.15rem 0.4rem
   margin-top: clamp(0.2rem, 1.2vw, 0.45rem)
   padding: clamp(0.3rem, 1.6vw, 0.55rem) clamp(0.4rem, 2vw, 0.8rem)
-  +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 22%), 0.5rem, 2px, false)
+  +tip
 
 .board__footer-rank
-  color: #ffd93c
-  font-weight: 900
-  text-transform: uppercase
-  font-size: clamp(0.68rem, 3.2vw, 0.95rem)
-  text-shadow: 2px 2px 0 #000
+  font-weight: 700
+  font-size: max(var(--type-min), clamp(0.75rem, 3.2vw, 1rem))
+  +cream
+  color: var(--ui-gold-hi)
   // No second, dimmer rule for the population. Styling the two numbers apart is
   // what motivates splitting the sentence, and the sentence must not be split —
   // see the template. If the footer needs the population to recede, do it with

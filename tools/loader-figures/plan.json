@@ -1,1 +1,1 @@
-{"hero":{"poses":{"all":[0,1,2,3,4,5,6]}},"drone":{"poses":{"all":[0,1,2]}},"hardhat":{"poses":{"all":[0,1,2]}},"hornet":{"poses":{"all":[0,1,2]}},"mole":{"poses":{"all":[0,1,2]}},"guardroid":{"poses":{"all":[0,1,2]}},"golem":{"poses":{"all":[0,1,2]}}}
+{"hero":{"poses":{"all":[0,1,2,3,4,5,6]}},"keep":{"poses":{"all":[0,1,2]}},"mage":{"poses":{"all":[0,1,2,3,4,5]}},"cannoneer":{"poses":{"all":[0,1,2,3,4,5]}},"king":{"poses":{"all":[0,1,2,3,4,5]}}}

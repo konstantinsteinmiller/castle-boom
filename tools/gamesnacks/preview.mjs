@@ -36,7 +36,7 @@ const TYPES = {
 }
 
 const HOST_PAGE = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>GameSnacks preview — Mega Droid</title>
+<html lang="en"><head><meta charset="utf-8"><title>GameSnacks preview — Castle Boom</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html,body{margin:0;height:100%;background:#202124;color:#e8eaed;font:13px system-ui,sans-serif}

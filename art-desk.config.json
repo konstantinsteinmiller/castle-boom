@@ -1,0 +1,9 @@
+{
+  "port": 5181,
+  "gemini": {
+    "gapSeconds": 20,
+    "jitterSeconds": 15,
+    "timeoutSeconds": 420,
+    "retries": 1
+  }
+}

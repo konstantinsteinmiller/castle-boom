@@ -1,7 +1,7 @@
 <template lang="pug">
   //- The rewarded offer on the result screen: the big rewarded badge (reads as
   //- "watch a video" at a glance, in any language), what it
-  //- gives in words and in bolts, and a ×3 sticker. Also rendered invisibly
+  //- gives in words and in coins, and a ×3 sticker. Also rendered invisibly
   //- inside the free Continue button on Poki, so that one is never smaller.
   span.triple-offer
     span.film(aria-hidden="true")
@@ -10,7 +10,7 @@
       span.what {{ t('results.triple') }}
       span.amount
         | +{{ amount }}
-        GameIcon.nut(name="nut")
+        GameIcon.nut(name="coin")
     span.x3(aria-hidden="true") ×3
 </template>
 
@@ -20,7 +20,7 @@ import GameIcon from '@/components/icons/GameIcon.vue'
 import RewardAdBadge from '@/components/atoms/RewardAdBadge.vue'
 
 defineProps<{
-  /** The bolts the offer would bring in total (already formatted). */
+  /** The coins the offer would bring in total (already formatted). */
   amount: string
 }>()
 
@@ -28,68 +28,51 @@ const { t } = useI18n()
 </script>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .triple-offer
   position: relative
   display: inline-flex
   align-items: center
-  gap: 0.55em
+  gap: 0.5em
   text-align: left
   line-height: 1.05
-// The film badge: the rewarded mark every video button carries
-// (`RewardAdBadge`), big and glowing here, so "watch a video" reads at a
-// glance instead of hiding in a tiny glyph.
+// The clapper, big: "watch a video" reads at a glance.
 .film
-  position: relative
   flex: none
-  display: grid
-  place-items: center
-  padding: 0.12em 0.2em
-  filter: drop-shadow(0 0 0.5em rgba(255, 220, 120, 0.75))
   animation: film-pulse 1.4s ease-in-out infinite
-  +tech-plate(var(--ui-gold-hi), tech-fill(var(--ui-gold), 40%), 0.4em, 0.1em, false)
 .cam
-  font-size: 1.3em
+  font-size: 1.25em
 .words
   display: flex
   flex-direction: column
   gap: 0.12em
 .what
-  font-size: 0.78em
-  letter-spacing: 0.04em
-  text-transform: uppercase
-  opacity: 0.95
+  font-size: 0.8em
 .amount
   display: inline-flex
   align-items: center
   gap: 0.2em
-  font-family: var(--font-pixel)
-  font-size: 1.05em
-  color: #fff6c8
-  text-shadow: 0 0.08em 0 rgba(60, 10, 40, 0.8)
-.nut
-  width: 1.1em
-  height: 1.1em
-  color: #ffd84a
-// The ×3: a gold pill inside the button (the body clips anything outside
-// it), set in the UI face — the pixel face has no clean ×.
+  font-size: 1.15em
+  color: var(--ui-gold-hi)
+.words .nut
+  width: 1.15em
+  height: 1.15em
+// The ×3: a gold tag inside the button.
 .x3
   flex: none
-  padding: 0.12em 0.42em
-  font-family: var(--font-ui)
-  font-size: 1.25em
+  padding: 0.18em 0.42em
+  font-size: 1.15em
   line-height: 1
-  color: #3a0c24
-  text-shadow: none
-  +tech-plate(#3a0c24, linear-gradient(180deg, #fff3a0, #ffc21a), 0.4em, 0.1em, false)
-  transform: rotate(-6deg)
+  +tag('gold', 0.3em)
+  +on-gold
+  rotate: -6deg
   animation: x3-bob 1.1s ease-in-out infinite
 @keyframes film-pulse
   50%
-    filter: drop-shadow(0 0 1em rgba(255, 220, 120, 1))
+    transform: scale(1.1)
 @keyframes x3-bob
   50%
-    transform: rotate(-6deg) scale(1.12)
+    transform: scale(1.12)
 @media (prefers-reduced-motion: reduce)
   .film, .x3
     animation: none

@@ -1,0 +1,161 @@
+import { ref } from 'vue'
+import { actionForCode } from '../engine/keyBindings'
+import { observeKey } from '../engine/keyLabels'
+import { touchFirst } from '../engine/touch'
+import { currentBattle } from '../boot'
+import { hud } from './hud'
+
+/**
+ * ─── Aiming and firing ───────────────────────────────────────────────────────
+ *
+ * Mouse: the reticle is where the mouse is, a click fires. Finger: it pushes
+ * the reticle about (it never hides under the finger) and letting go fires; a
+ * short tap puts it there and fires. Keys: arrows or WASD, Space. In the
+ * enemy's turn a tap on a shot shoots it down. Five balls leave one after the
+ * other, and the reticle can be walked along the wall while they do.
+ */
+
+/** Which hand plays: the lessons and key hints follow it. */
+export const device = ref<'touch' | 'mouse'>('mouse')
+/** The reticle has been moved this turn (the lesson for it has done its job). */
+export const steered = ref(false)
+/** When the player last did anything (ms). */
+export const touchedAt = ref(0)
+
+/** A press this short (ms) that moved this little (px) is a tap. */
+const TAP_MS = 260
+const TAP_PX = 12
+/** The reticle runs a little ahead of the finger. */
+const REACH = 1.45
+
+export interface InputHooks { live: () => boolean; onFire: () => void; onGuard: (hit: boolean) => void }
+
+export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => void) => {
+  device.value = touchFirst() ? 'touch' : 'mouse'
+  let finger: { id: number; x: number; y: number; ox: number; oy: number; at: number; moved: boolean } | null = null
+  const held = new Set<string>()
+
+  const share = (e: PointerEvent): [number, number] => {
+    const r = el.getBoundingClientRect()
+    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]
+  }
+  const noted = (): void => { touchedAt.value = performance.now() }
+  const fire = (): void => {
+    const b = currentBattle()
+    if (!b) return
+    const aimed = hud.phase === 'aim'
+    b.fire()
+    if (aimed && hud.phase === 'volley') hooks.onFire()
+  }
+  const tapAt = (e: PointerEvent): void => {
+    const r = el.getBoundingClientRect()
+    if (hud.guard > 0 || hud.incoming) hooks.onGuard(currentBattle()?.tap(e.clientX - r.left, e.clientY - r.top) ?? false)
+  }
+
+  const down = (e: PointerEvent): void => {
+    if (!hooks.live() || (e.pointerType === 'mouse' && e.button !== 0)) return
+    const b = currentBattle()
+    if (!b) return
+    noted()
+    if (hud.phase === 'enemy') { device.value = e.pointerType === 'mouse' ? 'mouse' : 'touch'; tapAt(e); return }
+    if (e.pointerType === 'mouse') {
+      device.value = 'mouse'
+      if (b.aiming) b.setAim(...share(e))
+      fire()
+      return
+    }
+    device.value = 'touch'
+    if (finger) return
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, at: performance.now(), moved: false }
+    try { el.setPointerCapture(e.pointerId) } catch { /* the finger is gone already */ }
+  }
+  const move = (e: PointerEvent): void => {
+    const b = currentBattle()
+    if (!b || !hooks.live()) return
+    if (e.pointerType === 'mouse') {
+      if (!b.aiming) return
+      device.value = 'mouse'
+      b.setAim(...share(e))
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) { steered.value = true; noted() }
+      return
+    }
+    if (!finger || e.pointerId !== finger.id) return
+    const r = el.getBoundingClientRect()
+    if (!finger.moved && Math.hypot(e.clientX - finger.ox, e.clientY - finger.oy) < TAP_PX) return
+    // One pace on both axes: the shorter side of the screen measures it.
+    const s = REACH * 2
+    if (b.aiming) { b.moveAim((e.clientX - finger.x) / r.width * s, -(e.clientY - finger.y) / r.height * s); steered.value = true }
+    finger.moved = true
+    finger.x = e.clientX
+    finger.y = e.clientY
+    noted()
+  }
+  const up = (e: PointerEvent): void => {
+    if (!finger || e.pointerId !== finger.id) return
+    const f = finger
+    finger = null
+    if (!hooks.live()) return
+    const b = currentBattle()
+    if (!b) return
+    if (f.moved) { if (hud.phase === 'aim') fire(); return }
+    if (performance.now() - f.at > TAP_MS * 2) return
+    if (hud.phase === 'aim') b.setAim(...share(e))
+    fire()
+  }
+  const cancel = (e: PointerEvent): void => { if (finger?.id === e.pointerId) finger = null }
+
+  const steer = (): void => {
+    const b = currentBattle()
+    if (!b) return
+    b.steer.x = (held.has('aimRight') ? 1 : 0) - (held.has('aimLeft') ? 1 : 0)
+    b.steer.y = (held.has('aimUp') ? 1 : 0) - (held.has('aimDown') ? 1 : 0)
+    if (b.aiming && (b.steer.x || b.steer.y)) { steered.value = true; device.value = 'mouse'; noted() }
+  }
+  const typing = (e: KeyboardEvent): boolean => {
+    const t = e.target as HTMLElement | null
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')
+  }
+  const keyDown = (e: KeyboardEvent): void => {
+    if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
+    observeKey(e)
+    const a = actionForCode(e.code)
+    if (!a || !hooks.live()) return
+    e.preventDefault()
+    noted()
+    if (a !== 'fire') { held.add(a); steer(); return }
+    if (e.repeat) return
+    if (hud.phase === 'enemy') {
+      const before = hud.guard
+      currentBattle()?.fire()
+      hooks.onGuard(hud.guard < before)
+    } else fire()
+  }
+  const keyUp = (e: KeyboardEvent): void => {
+    const a = actionForCode(e.code)
+    if (a) { held.delete(a); steer() }
+  }
+  const release = (): void => { finger = null; held.clear(); steer() }
+  releaseHeld = release
+
+  el.addEventListener('pointerdown', down)
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', up)
+  el.addEventListener('pointercancel', cancel)
+  window.addEventListener('keydown', keyDown)
+  window.addEventListener('keyup', keyUp)
+  window.addEventListener('blur', release)
+  return () => {
+    el.removeEventListener('pointerdown', down)
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', up)
+    el.removeEventListener('pointercancel', cancel)
+    window.removeEventListener('keydown', keyDown)
+    window.removeEventListener('keyup', keyUp)
+    window.removeEventListener('blur', release)
+    releaseHeld = () => {}
+  }
+}
+
+/** Nothing held before a pause, an ad or a modal may still be held after it. */
+let releaseHeld: () => void = () => {}
+export const releaseHeldInput = (): void => releaseHeld()

@@ -2,7 +2,7 @@
 // ─── node tools/kongregate/pack.mjs ─────────────────────────────────────────
 //
 // The tail of `pnpm build:kongregate`: zip `dist/` into
-// `dist/mega-droid-kongregate.zip` with the Poki pipeline's own PKZIP writer
+// `dist/castle-boom-kongregate.zip` with the Poki pipeline's own PKZIP writer
 // (a shell `tar -a` writes a TAR named .zip whenever GNU tar wins the PATH),
 // then refuse an artifact Kongregate review would reject:
 //
@@ -30,7 +30,7 @@ import { bytes, die, pass } from '../poki-deploy/lib/log.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(here, '..', '..')
 const DIST = 'dist'
-const ZIP = 'dist/mega-droid-kongregate.zip'
+const ZIP = 'dist/castle-boom-kongregate.zip'
 const MAX_BYTES = 1024 ** 3
 
 const API_URL = 'cdn1.kongregate.com/javascripts/kongregate_api.js'

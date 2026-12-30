@@ -32,17 +32,16 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * The board's public origin.
- *
- * Hardcoded as the default on purpose. It is already public — every live build
- * ships it in `VITE_LEADERBOARD_URL` — and the alternative is a build-time
- * secret in a gitignored `.env`, which means a fresh clone silently bakes
- * nothing. Override with `LEADERBOARD_SNAPSHOT_URL` for a staging worker.
+ * The board's public origin. EMPTY until Castle Boom has a Worker of its own
+ * (another game's board must never be baked in here): nothing is fetched then.
+ * Once there is one, write its origin here (it is public anyway: every live
+ * build ships it in `VITE_LEADERBOARD_URL`). `LEADERBOARD_SNAPSHOT_URL`
+ * overrides it for a staging worker.
  *
  * Deliberately NOT read from `VITE_LEADERBOARD_URL`: the builds that need this
  * are precisely the builds that set that variable to empty.
  */
-export const DEFAULT_SOURCE = 'https://mega-adventure-leaderboard.rodent-race.workers.dev'
+export const DEFAULT_SOURCE = ''
 
 export const SNAPSHOT_FILE = resolve(
   fileURLToPath(new URL('../data/leaderboard-snapshot.json', import.meta.url))
@@ -119,6 +118,7 @@ export const buildSnapshot = (top, source) => {
 /** Fetch the board and write the file. Throws on any failure — the CLI wants to
  *  know, the build wraps it. */
 export const refreshSnapshot = async (source = process.env.LEADERBOARD_SNAPSHOT_URL || DEFAULT_SOURCE) => {
+  if (!source) throw new Error('no board yet')
   const origin = source.replace(/\/+$/, '')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)

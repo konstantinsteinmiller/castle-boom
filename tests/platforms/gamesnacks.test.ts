@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEV_TOOL_STUBS, devToolAliases, resolvePlatformPolicy } from '@/platforms/policy'
 import { gameSnacksSafeName, isValidGameSnacksPath } from '@/platforms/gamesnacks/release'
 import { servedPath } from '@/utils/servedPath'
-import { hud } from '@/game/state/hud'
+import { hud } from '@/game/battle/hud'
 import { whenInteractive } from '@/use/whenInteractive'
 
 vi.mock('@/use/useUser', async (orig) => ({ ...(await orig<object>()), isGameSnacks: true }))
@@ -75,7 +75,7 @@ describe('lifecycle signals', () => {
     expect(calls).toEqual(['firstFrameReady', 'ready'])
   })
 
-  it('levelComplete is 1-based for story sectors, 0 for a side job; score only on change', async () => {
+  it('levelComplete is the castle, 1-based; score only on change', async () => {
     const { plugin, sdk } = await boot()
     plugin.gameSnacksLevelComplete(3)
     plugin.gameSnacksLevelComplete(0)
@@ -198,7 +198,7 @@ describe('the build', () => {
   })
 
   it('ready waits for input; on GameSnacks an intro taking input counts', async () => {
-    hud.phase = 'boot'
+    hud.phase = 'intro'
     let introTakesInput = false
     const { reactive } = await import('vue')
     const flag = reactive({ on: false })
@@ -210,14 +210,14 @@ describe('the build', () => {
     flag.on = true
     await new Promise((r) => setTimeout(r, 0))
     expect(fn).toHaveBeenCalledTimes(1)
-    hud.phase = 'boot'
+    hud.phase = 'intro'
   })
 
   it('every Page Visibility use in the app is switched off on GameSnacks', () => {
     // Each file that touches the API must name the GameSnacks flag (or the
     // shared helper that does) right where it does.
     const files = [
-      'src/App.vue', 'src/use/useGameState.ts', 'src/use/useGamePause.ts', 'src/game/engine/input.ts',
+      'src/App.vue', 'src/use/useGameState.ts', 'src/use/useGamePause.ts', 'src/game/battle/input.ts',
       'src/game/playtestLog.ts', 'src/main.ts'
     ]
     for (const f of files) {

@@ -1,0 +1,27 @@
+import type { ShooterKind } from '../data/castles'
+
+/** What of a castle must stand: with less it all comes down. */
+export const FALLS_AT = 0.36
+
+/** An enemy's wind-up (s), and between two waves of shots, and between the shots of one. */
+export const WIND_UP = 1.6
+export const WAVE = 1.9
+export const WITHIN = 0.2
+/**
+ * What the three kinds of shot are like. A cannonball is honest. Fire is quick,
+ * swerves, and goes on burning (`after`). Ice is slow, but its shell takes one
+ * hit more, and where it strikes whole the small guns freeze.
+ */
+export const SHOTS: Record<ShooterKind, { flight: number; hits: number; bite: number; after: number; swerve: number; size: number }> = {
+  cannon: { flight: 1.75, hits: 1, bite: 1, after: 0, swerve: 0, size: 0.72 },
+  fire: { flight: 1.5, hits: 1, bite: 0.85, after: 0.35, swerve: 6.5, size: 1.15 },
+  ice: { flight: 2.05, hits: 2, bite: 1.15, after: 0, swerve: 1.2, size: 1.5 }
+}
+/** A lance of ice without its shell does this share, and freezes nothing. */
+export const BROKEN_ICE = 0.5
+/** How long ice holds a small gun (s). */
+export const FREEZE = 3.2
+/** Hurt once a defender misses a turn, hurt twice they are off the wall. */
+export const NERVE = 2
+/** What a storey that lands on another takes from it (share of a whole frame). */
+export const LANDS = 0.34

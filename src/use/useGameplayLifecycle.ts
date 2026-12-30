@@ -39,30 +39,27 @@ import { pokiGameplayStart, pokiGameplayStop } from '@/utils/pokiPlugin'
 // owns only the reactive wiring that feeds it. Pure and total, so the contract
 // can be asserted without mounting a canvas.
 //
-// The phase is a plain string rather than the mission's own union type on
-// purpose: that module is the whole simulation, and a platform-contract module
-// must not drag it into anything that imports it.
+// The phase is a plain string rather than the battle's own union type on
+// purpose: a platform-contract module must not drag the game into anything
+// that imports it.
 export interface GameplayLiveInputs {
-  /** Which screen the flow is on. Only a mission is PLAYED; the hub is menus. */
-  screen: 'boot' | 'mission' | 'hub' | 'intro' | 'ending' | 'debrief'
-  /** The mission's phase. Only 'play' is live: the beam-in / beam-out
-   *  animations and the defeat countdown hand the player no control. */
+  /** The battle's phase (`battle/hud.ts`). */
   phase: string
-  /** A flow modal is up: pause, defeat, results or level-up. */
+  /** A flow modal is up (pause, results, workshop), or a castle is loading. */
   flowModal: boolean
   /** Any other blocking modal (Options). */
   anyModalOpen: boolean
   /** A rewarded / interstitial ad is on screen. */
   adShowing: boolean
-  /** `document.visibilityState === 'hidden'` — the player switched away. */
+  /** `document.visibilityState === 'hidden'`: the player switched away. */
   visibilityHidden: boolean
   /** The portal's SDK asked us to pause (its own overlay, chrome, ad frame). */
   platformPaused: boolean
-  /** A new player's first play is under way: from the intro going live (after
-   *  the start gate's press) until the first mission hands him control
-   *  (`flow.introPlay`). */
-  introPlay?: boolean
 }
+
+/** The battle is on: not the flight round the castle, nor the end's banner. */
+export const isBattleLive = (phase: string): boolean =>
+  phase === 'aim' || phase === 'volley' || phase === 'watch' || phase === 'enemy'
 
 /**
  * Is the player actually playing right now?
@@ -72,23 +69,14 @@ export interface GameplayLiveInputs {
  *
  *   • `visibilityHidden` / `platformPaused` already halt the simulation (they
  *     OR into `isGamePaused`), but halting the sim and TELLING the portal are
- *     two different things — without them a tab switch leaves an open
- *     gameplay bracket: CrazyGames keeps counting the session, and Poki holds
- *     the screen wake lock `gameplayStart()` takes on a page nobody is using.
- *   • `phase` — reporting a start during the beam-in, before the player can
- *     act, is the kind of thing portal moderation rejects.
- *
- * One exception, the owner's call (2026-10-02): the INTRO is the start of the
- * game. A new player's play opens when the film goes live — never before a
- * press on the page: the film waits behind its start gate, and Poki's own
- * first-start gate holds it too — and stays open through the hand-over into
- * the first mission, beam-in included, so the portal sees ONE start for
- * "intro, then the tutorial", not a second one as the level begins (and no
- * stop/start pair inside Poki's 50 ms window). Everything that pauses a play
- * still closes it: a modal, an ad, a hidden tab, the portal's pause.
+ *     two different things: without them a tab switch leaves an open gameplay
+ *     bracket. CrazyGames keeps counting the session, and Poki holds the screen
+ *     wake lock `gameplayStart()` takes on a page nobody is using.
+ *   • `phase`: reporting a start during the opening flight, before the player
+ *     can act, is the kind of thing portal moderation rejects.
  */
 export const isGameplayLive = (i: GameplayLiveInputs): boolean =>
-  ((i.screen === 'mission' && i.phase === 'play') || (!!i.introPlay && (i.screen === 'intro' || i.screen === 'mission')))
+  isBattleLive(i.phase)
   && !i.flowModal
   && !i.anyModalOpen
   && !i.adShowing
@@ -96,20 +84,11 @@ export const isGameplayLive = (i: GameplayLiveInputs): boolean =>
   && !i.platformPaused
 
 /**
- * CrazyGames' reading of the same rule (#138). Two differences, both theirs:
- *
- *   • the INTRO is not play. CG QA expects the first `gameplayStart()` when
- *     the player lands in the tutorial and gets control — a start during the
- *     film reads as "gameplay began" while nobody can play, and the landing
- *     then had no start of its own (the bracket stayed open through it);
- *   • a hidden tab is not a pause — CG handles focus loss itself and asks
- *     games not to signal it.
- *
- * Everything else pauses it as it pauses every portal: the pause menu and
- * any other modal, an ad, the portal's own pause.
+ * CrazyGames' reading of the same rule: a hidden tab is not a pause. CG handles
+ * focus loss itself and asks games not to signal it.
  */
 export const isCrazyGameplayLive = (i: GameplayLiveInputs): boolean =>
-  isGameplayLive({ ...i, introPlay: false, visibilityHidden: false })
+  isGameplayLive({ ...i, visibilityHidden: false })
 
 /**
  * What the portals were last TOLD — not what the game is doing.
@@ -197,8 +176,8 @@ export const __gameplayFanoutIdle = (): Promise<void> => playgamaChain
  * idempotent off a flag, and `pokiGameplayStart` DEFERS (never drops) a start
  * landing inside the SDK's 50 ms guard window.
  *
- * Mega Droid has no such handover today (every mission ends on the
- * results screen); this stays as the tested seam for one.
+ * There is no such handover today (every battle ends on the results screen);
+ * this stays as the tested seam for one.
  */
 export const restartGameplayBracket = (): void => {
   // Already closed — a result screen, a reveal, an ad or a hidden tab ended the

@@ -35,26 +35,24 @@
   <!-- CSP meta tag injected by vite.config.ts at build time -->
   <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0a1224">
+  <meta name="theme-color" content="#0c1523">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Mega Droid">
-  <meta name="description" content="Beam into machine-infested sectors as Flux, a pearl-white combat android with a plasma-lit visor. Explore, blast rogue robots with your charge cannon, loot chests, take on missions and upgrade your circuits.">
+  <meta name="apple-mobile-web-app-title" content="Castle Boom">
+  <meta name="description" content="A battle of forts: fire volleys of five cannonballs, break the beams behind the bricks and bring the enemy's castle down before its cannons and fire mages bring down yours.">
   <link rel="manifest" href="/manifest.json">
-  <title>Mega Droid</title>
+  <title>Castle Boom</title>
   <style>
       /* The splash paints before any JS runs, so its styles are inlined here.
          It is the same picture FLogoProgress.vue draws, at the same size in
-         the same place, so the handover when Vue mounts moves nothing: Flux's
-         visor head in its charged ring over the chrome MEGA / amber DROID
-         wordmark (store-art/brand/logo.mjs), as ONE inline SVG of paths (no ids, no text, so no web font
-         can reflow it before the bundled faces load), above the HP-style loading bar.
+         the same place, so the handover when Vue mounts moves nothing: the
+         game's lockup (tools/brand/logo.mjs) above the loading bar.
          Change one, change both: tests/ui/splashLogo.test.ts holds the two to
          the same markup and the same sizes. */
       body {
           margin: 0;
-          background-color: #0a1224;
+          background-color: #0c1523;
           outline: none;
       }
 
@@ -66,7 +64,7 @@
           align-items: center;
           justify-content: center;
           overflow: hidden;
-          background: radial-gradient(circle at 50% 40%, rgba(255, 167, 51, 0.16) 0%, rgba(255, 167, 51, 0) 32%), radial-gradient(circle at 50% 40%, #1d2f63 0%, #111d42 52%, #0a1224 100%);
+          background: radial-gradient(circle at 50% 40%, #35537d 0%, #1a2b44 52%, #0c1523 100%);
           transition: opacity 0.4s ease-out;
       }
 
@@ -75,15 +73,16 @@
           pointer-events: none;
       }
 
-      .s-grid {
+      /* The siege, painted, over the plain sky: it comes when it has come, nothing waits for it. */
+      .s-scene {
           position: absolute;
-          inset: -64px 0 0 -64px;
-          background-image: linear-gradient(rgba(120, 160, 230, 0.08) 2px, transparent 2px), linear-gradient(90deg, rgba(120, 160, 230, 0.08) 2px, transparent 2px);
-          background-size: 64px 64px;
-          animation: s-pan 6s linear infinite;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: 50% 60%;
+          pointer-events: none;
       }
-
-      @keyframes s-pan { to { transform: translate3d(64px, 64px, 0); } }
 
       .s-card {
           position: relative;
@@ -94,8 +93,7 @@
           width: min(84vw, 70vh, 420px);
       }
 
-      /* The logo: the square lockup (Flux's rendered head over MEGA / DROID,
-         store-art/brand/logo.mjs), never wider than its 256 px file (the 2x
+      /* The logo: the square lockup (tools/brand/logo.mjs), never wider than its 256 px file (the 2x
          source covers high-density screens). */
       .s-logo {
           display: block;
@@ -105,37 +103,42 @@
           margin: 0;
       }
 
-      /* The loading bar: Flux's HP bar, 28 cyan energy cells in a navy
-         capsule. ONE stylesheet for every loader: these hp-* rules are
+      /* The loading bar: gold in a dark well, in a
+         pointed gold rim (the painted kit's bar, drawn in CSS: it must stand before any picture). ONE stylesheet for every loader: these hp-* rules are
          global (this <style> stays in <head> after the splash div is
-         removed), and FLogoProgress.vue and the mission beam
-         (MissionLoading.vue) draw their bars with the same classes, so the
-         three cannot drift and the hand-over swaps nothing. ONE fill scaled by transform, clipped by the cells
-         mask, so it creeps on the COMPOSITOR from the first byte, before any
+         removed), and FLogoProgress.vue and the next castle's loading screen
+         (BattleLoading.vue) draw their bars with the same classes, so the
+         three cannot drift and the hand-over swaps nothing. ONE fill scaled by transform, clipped to the
+         well, so it creeps on the COMPOSITOR from the first byte, before any
          script runs; the Vue loader continues from wherever it has got to. */
       .hp-bar {
           position: relative;
           width: 76%;
           height: clamp(16px, 3.4vmin, 24px);
-          border: 3px solid #141a33;
-          border-radius: 6px;
-          background: #0b1433;
-          box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+          isolation: isolate;
+          filter: drop-shadow(0 0 1px #2a1a10) drop-shadow(0 2px 1px rgba(20, 12, 8, 0.6));
           box-sizing: border-box;
           flex: none;
       }
+      .hp-bar::before {
+          content: '';
+          position: absolute;
+          inset: -5px -11px;
+          z-index: -1;
+          background: linear-gradient(#ffe2a0 0, #e2ae58 22%, #b87a34 78%, #7c4a20 100%);
+          clip-path: polygon(0 50%, 13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%);
+      }
       .hp-cells, .hp-lit {
           position: absolute;
-          inset: 3px;
-          -webkit-mask-image: repeating-linear-gradient(90deg, #000 0, #000 calc((100% - 54px) / 28), transparent calc((100% - 54px) / 28), transparent calc((100% - 54px) / 28 + 2px));
-          mask-image: repeating-linear-gradient(90deg, #000 0, #000 calc((100% - 54px) / 28), transparent calc((100% - 54px) / 28), transparent calc((100% - 54px) / 28 + 2px));
+          inset: 0;
+          clip-path: polygon(0 50%, 9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%);
       }
-      .hp-cells { background: rgba(255, 255, 255, 0.08); }
+      .hp-cells { background: linear-gradient(#1a120d, #33261c); }
       .hp-lit { overflow: hidden; }
       .hp-fill {
           width: 100%;
           height: 100%;
-          background: linear-gradient(#e8fdff 0%, #7ff4ff 45%, #1f9fd8 100%);
+          background: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 18%), linear-gradient(#ffd76a 0, #efb02c 50%, #cf8f1e 50%, #9c6412 100%);
           transform-origin: left center;
           transform: scaleX(0);
           transition-property: transform;
@@ -176,22 +179,16 @@
       @media (max-height: 240px) { .s-mini { display: none; } }
       .no-play .s-mini { display: none; }
 
-      /* Without a graphics chip every moving grid is redrawn by the processor
-         that is loading the game: the loaders' endless animations stand still
-         until the mini-game has seen a real one (`lively` on <html>). */
-      html:not(.lively) .s-grid { animation-play-state: paused; }
-
       @media (prefers-reduced-motion: reduce) {
-          .s-grid { animation: none; }
           #static-splash .hp-fill { animation-duration: 0.01s; }
       }
   </style>
 </head>
 <body>
 <div id="static-splash">
-  <div class="s-grid" aria-hidden="true"></div>
+  <img class="s-scene" src="/images/ui/siege.webp" alt="" decoding="async" draggable="false" aria-hidden="true">
   <div class="s-card">
-    <img class="s-logo" src="/images/logo/mega-droid-logo-square-256.webp" srcset="/images/logo/mega-droid-logo-square-256.webp 1x, /images/logo/mega-droid-logo-square-512.png 2x, /images/logo/mega-droid-logo-square-768.webp 3x" alt="Mega Droid" width="256" height="256" decoding="async" fetchpriority="high">
+    <img class="s-logo" src="/images/logo/castle-boom-logo-square-256.webp" srcset="/images/logo/castle-boom-logo-square-256.webp 1x, /images/logo/castle-boom-logo-square-512.png 2x, /images/logo/castle-boom-logo-square-768.webp 3x" alt="Castle Boom" width="256" height="256" decoding="async" fetchpriority="high">
     <div class="hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="hp-cells" aria-hidden="true"></div><div class="hp-lit" aria-hidden="true"><div class="hp-fill"></div></div></div>
     <div class="s-mini" aria-hidden="true"></div>
   </div>

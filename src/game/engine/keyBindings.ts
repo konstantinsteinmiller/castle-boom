@@ -10,46 +10,25 @@ import { KEY_BINDINGS_KEY } from '@/keys'
  * the defaults sit under the same fingers on every layout: the WASD block is
  * ZQSD on AZERTY and ,AOE on Dvorak without any remapping, which is how most
  * PC games handle it. The player can rebind each action's main key in Options
- * → Controls; the other defaults (arrows, Numpad, the second slide key) stay
- * as alternates unless a rebinding takes them.
+ * → Controls; the other defaults stay as alternates unless a rebinding takes
+ * them.
  *
  * What a key is CALLED on this keyboard is `keyLabels.ts`'s job.
  *
- * Escape (the browser's own fullscreen / pointer-lock exit; it no longer pauses, P does), F1 / F2 and the
- * mouse buttons are not rebindable.
+ * Escape (the browser's own fullscreen exit: P pauses), F2 (mute) and the mouse
+ * buttons are not rebindable.
  */
 
-export type Action =
-  | 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'
-  | 'fire' | 'slide' | 'block' | 'interact' | 'beam' | 'tank'
-  | 'weapon1' | 'weapon2' | 'weapon3' | 'target' | 'map'
+export type Action = 'aimUp' | 'aimDown' | 'aimLeft' | 'aimRight' | 'fire'
 
 /** Defaults: the first code is the action's main key, the rest alternates. */
 export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly string[]>> = {
-  forward: ['KeyW', 'ArrowUp'],
-  back: ['KeyS', 'ArrowDown'],
-  left: ['KeyA'],
-  right: ['KeyD'],
-  turnLeft: ['ArrowLeft'],
-  turnRight: ['ArrowRight'],
-  // E fires (hold to charge) and Shift blocks: the mouse buttons' keys, for
-  // a trackpad or a school Chromebook with no mouse (owner, 2026-12-13). In
-  // the lab, where nothing fires, E talks (`Hub`).
-  fire: ['KeyE'],
-  slide: ['Space'],
-  block: ['ShiftLeft', 'ShiftRight'],
-  // F interacts in a mission (it was the untaught second interact key while
-  // E did); in the lab it is Pip's key, his supplies.
-  interact: ['KeyF'],
-  beam: ['KeyB'],
-  tank: ['KeyH'],
-  // Q (#174): the first special weapon under the left hand, beside WASD. It
-  // used to be an untaught second slide key; Space slides.
-  weapon1: ['Digit1', 'Numpad1', 'KeyQ'],
-  weapon2: ['Digit2', 'Numpad2'],
-  weapon3: ['Digit3', 'Numpad3'],
-  target: ['Tab'],
-  map: ['KeyM']
+  aimUp: ['KeyW', 'ArrowUp'],
+  aimDown: ['KeyS', 'ArrowDown'],
+  aimLeft: ['KeyA', 'ArrowLeft'],
+  aimRight: ['KeyD', 'ArrowRight'],
+  // (In the enemy's turn it shoots the nearest shot down.)
+  fire: ['Space', 'Enter']
 }
 
 /** The order the Controls tab lists them in. */
@@ -126,28 +105,12 @@ export const bindingsChanged = (): boolean => ACTIONS.some(a => overrides[a] !==
 
 /**
  * The key the HUD should draw where it was written for a DEFAULT key: a
- * prompt made with `KeyE` shows the interact key as bound now. Codes that are
+ * prompt made with `Space` shows the fire key as bound now. Codes that are
  * no action's default main key come back unchanged.
  */
 export const boundCode = (defaultCode: string): string => {
   for (const a of ACTIONS) if (DEFAULT_BINDINGS[a][0] === defaultCode) return primaryCode(a)
   return defaultCode
-}
-
-/** Alternates the hints draw beside the main key ("1 / Q"): the rest stay
- *  untaught. */
-const SHOWN_ALT: Partial<Record<Action, string>> = { weapon1: 'KeyQ' }
-
-/**
- * The taught alternate of the action whose DEFAULT main key is `defaultCode`
- * (`KeyQ` for `Digit1`), while it still works that action and is not its
- * main key; else null (a rebinding took it, or there is none).
- */
-export const shownAltCode = (defaultCode: string): string | null => {
-  const a = ACTIONS.find(x => DEFAULT_BINDINGS[x][0] === defaultCode)
-  const alt = a && SHOWN_ALT[a]
-  if (!a || !alt || primaryCode(a) === alt) return null
-  return codesFor(a).includes(alt) ? alt : null
 }
 
 const save = (): void => {

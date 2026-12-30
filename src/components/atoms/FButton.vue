@@ -23,12 +23,9 @@ import type { GameIconName } from '@/components/icons/iconNames'
 
 interface Props {
   label?: string
-  type?: 'primary' | 'secondary' | 'danger' | 'success' | 'warning'
-  variant?: 'default' | 'brawl'
+  /** The enamel: gold, blue, red, green; `offer` (purple) is the rewarded video's own. */
+  type?: 'primary' | 'secondary' | 'danger' | 'success' | 'offer'
   isDisabled?: boolean
-  colorFrom?: string
-  colorTo?: string
-  shadowColor?: string
   size?: 'sm' | 'md' | 'lg' | 'xl'
   attention?: boolean
   /** Stretch to the container's width. Off by default so a button in a row
@@ -49,9 +46,6 @@ interface Props {
   iconOnly?: boolean
   /** Required whenever the button has no visible text. */
   ariaLabel?: string
-  /** A painting under `images/ui/` that may stand in for the glyph of an
-   *  icon-only button once the art pipeline has produced it — see `ArtIcon`. */
-  art?: string
   /**
    * Grow the whole control by this factor - the "this is the one that ends the
    * screen" mark for a row of otherwise identical glyph buttons.
@@ -68,7 +62,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   label: '',
   type: 'primary',
-  variant: 'default',
   size: 'md',
   attention: false,
   block: false,
@@ -100,26 +93,6 @@ const resolvedAriaLabel = computed<string | undefined>(() => {
 })
 
 /**
- * The type names the tone; the plate (`_tech.sass`) is the same machined part in
- * every one. `colorFrom` still overrides the tone for the odd one-off button
- * (the results screen's hot orange), `colorTo`/`shadowColor` are kept for the
- * callers that pass them but no longer paint a second colour.
- */
-const theme = computed(() => {
-  const tones: Record<string, { tone: string, hi: string }> = {
-    primary: { tone: 'var(--ui-gold)', hi: 'var(--ui-gold-hi)' },
-    warning: { tone: 'var(--ui-gold)', hi: 'var(--ui-gold-hi)' },
-    secondary: { tone: 'var(--ui-blue)', hi: 'var(--ui-blue-hi)' },
-    danger: { tone: 'var(--ui-danger)', hi: 'var(--ui-danger-hi)' },
-    success: { tone: 'var(--ui-ok)', hi: 'var(--ui-ok-hi)' }
-  }
-  const base = tones[props.type] ?? { tone: 'var(--ui-gold)', hi: 'var(--ui-gold-hi)' }
-  return props.colorFrom
-    ? { tone: props.colorFrom, hi: `color-mix(in srgb, ${props.colorFrom} 55%, white)` }
-    : base
-})
-
-/**
  * Per-size fluid metrics. The `vw` term is what makes the button responsive;
  * the min/max clamp keeps it usable at both extremes. `--fbtn-min-h` is never
  * below 2.25rem (36px) for `sm` and 2.75rem (44px) elsewhere — the WCAG touch
@@ -133,8 +106,7 @@ const sizeVars = computed<Record<string, string>>(() => {
         '--fbtn-px': 'clamp(0.6rem, 2.6vw, 1rem)',
         '--fbtn-py': 'clamp(0.3rem, 1.2vw, 0.5rem)',
         '--fbtn-min-w': 'clamp(3.5rem, 18vw, 6rem)',
-        '--fbtn-min-h': '2.25rem',
-        '--fbtn-cut': 'clamp(0.4rem, 1.6vw, 0.6rem)'
+        '--fbtn-min-h': '2.25rem'
       }
     case 'lg':
       return {
@@ -142,8 +114,7 @@ const sizeVars = computed<Record<string, string>>(() => {
         '--fbtn-px': 'clamp(1.1rem, 5vw, 2.2rem)',
         '--fbtn-py': 'clamp(0.55rem, 2.2vw, 0.95rem)',
         '--fbtn-min-w': 'clamp(6.5rem, 34vw, 12rem)',
-        '--fbtn-min-h': '3rem',
-        '--fbtn-cut': 'clamp(0.55rem, 2vw, 0.85rem)'
+        '--fbtn-min-h': '3rem'
       }
     case 'xl':
       return {
@@ -151,8 +122,7 @@ const sizeVars = computed<Record<string, string>>(() => {
         '--fbtn-px': 'clamp(1.4rem, 6vw, 2.8rem)',
         '--fbtn-py': 'clamp(0.65rem, 2.6vw, 1.15rem)',
         '--fbtn-min-w': 'clamp(8rem, 42vw, 15rem)',
-        '--fbtn-min-h': '3.25rem',
-        '--fbtn-cut': 'clamp(0.65rem, 2.4vw, 1rem)'
+        '--fbtn-min-h': '3.25rem'
       }
     default:
       return {
@@ -160,8 +130,7 @@ const sizeVars = computed<Record<string, string>>(() => {
         '--fbtn-px': 'clamp(0.85rem, 4vw, 1.6rem)',
         '--fbtn-py': 'clamp(0.45rem, 1.8vw, 0.75rem)',
         '--fbtn-min-w': 'clamp(5rem, 26vw, 9rem)',
-        '--fbtn-min-h': '2.75rem',
-        '--fbtn-cut': 'clamp(0.5rem, 1.8vw, 0.75rem)'
+        '--fbtn-min-h': '2.75rem'
       }
   }
 })
@@ -169,9 +138,7 @@ const sizeVars = computed<Record<string, string>>(() => {
 /**
  * Emphasis multiplies every fluid metric, so a 1.2x button is a genuinely
  * larger BOX: `calc(clamp(...) * 1.2)` clamps first and scales after, which
- * keeps the floors meaningful. The border width and the depth plate offset are
- * deliberately left alone - they read as the material the buttons are cut
- * from, and scaling them makes the emphasised one look like a different set.
+ * keeps the floors meaningful. The plate's rim grows with its height.
  */
 const scaled = (v: string, e: number): string => (e === 1 ? v : `calc(${v} * ${e})`)
 
@@ -180,11 +147,7 @@ const styleVars = computed(() => {
   const vars = Object.fromEntries(
     Object.entries(sizeVars.value).map(([key, value]) => [key, scaled(value, e)])
   )
-  return {
-    ...vars,
-    '--fbtn-tone': theme.value.tone,
-    '--fbtn-tone-hi': theme.value.hi
-  }
+  return vars
 })
 </script>
 
@@ -193,7 +156,7 @@ const styleVars = computed(() => {
     type="button"
     :style="styleVars"
     :class="[\
-      variant === 'brawl' ? 'is-brawl' : '',\
+      `tone-${type}`,\
       block ? 'is-block' : '',\
       attention ? 'attention-bounce' : '',\
       isDisabled ? 'is-disabled' : '',\
@@ -203,7 +166,7 @@ const styleVars = computed(() => {
     :disabled="isDisabled"
     @click="onClick"
   )
-    //- The machined plate: cut corners, neon edge, brackets (`_tech.sass`).
+    //- The painted enamel plate (`_kit.sass`).
     span.f-button__body
       //- Glyph-only. A separate `v-if` rather than a `v-else` on the label, so
       //- an icon-only button that was passed no icon still renders its slot
@@ -217,10 +180,8 @@ const styleVars = computed(() => {
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .f-button
-  --fbtn-tone: var(--ui-gold)
-  --fbtn-tone-hi: var(--ui-gold-hi)
   position: relative
   display: inline-flex
   align-items: center
@@ -235,52 +196,20 @@ const styleVars = computed(() => {
   cursor: pointer
   touch-action: manipulation
   -webkit-tap-highlight-color: transparent
-  transition: transform 90ms ease-out, filter 90ms ease-out
-  // The plate clips its own box-shadow, so the halo is a filter on the button
-  // (a filter runs after the child's clip-path).
-  filter: drop-shadow(0 0 0.5em color-mix(in srgb, var(--fbtn-tone) 38%, transparent))
-
   +tap-area
 
   &.is-block
     display: flex
     width: 100%
 
-  &:hover:not(.is-disabled)
-    filter: brightness(1.12) drop-shadow(0 0 0.6em color-mix(in srgb, var(--fbtn-tone) 55%, transparent))
-
-  &:active:not(.is-disabled)
-    transform: translateY(2px) scale(0.97)
-
-  &:focus-visible .f-button__body
-    --plate-edge: var(--ui-text)
-
-  &.is-disabled
-    opacity: 0.5
-    filter: grayscale(1)
-    cursor: not-allowed
-
-  // Glyph-only: a square button, not a pill with a lonely icon adrift in it.
-  // The width floor becomes the height floor, so the control is as tall as it
-  // is wide at every size and emphasis - and dropping the caption cannot
-  // collapse it, because the caption was never what held it open.
+  // Glyph-only: a square button, not a bar with a lonely icon adrift in it.
   &.is-icon-only
     min-width: var(--fbtn-min-h)
 
-    .f-button__body
-      min-width: var(--fbtn-min-h)
-      padding-inline: var(--fbtn-py)
+  &:focus
+    outline: none
 
-  // Brawl: the plate leans, its caption stays upright.
-  &.is-brawl
-    transform: skewX(-10deg)
-
-    &:active:not(.is-disabled)
-      transform: skewX(-10deg) translateY(2px) scale(0.97)
-
-    .f-button__text
-      transform: skewX(10deg)
-
+// A long enamel bar with a point left and right; its caption keeps off the points.
 .f-button__body
   position: relative
   display: flex
@@ -288,49 +217,66 @@ const styleVars = computed(() => {
   justify-content: center
   gap: 0.4em
   box-sizing: border-box
-  // The body owns the type scale so the glyph can size itself in `em` off it -
-  // one metric for label and icon, which is what keeps them optically matched
-  // at every size and emphasis.
+  // The body owns the type scale so the glyph can size itself in `em` off it.
   font-size: var(--fbtn-font)
   width: 100%
   min-height: var(--fbtn-min-h)
-  // A leading glyph must clear the cut corner, or the clip slices it.
-  padding: var(--fbtn-py) var(--fbtn-px)
-  padding-inline-start: max(var(--fbtn-px), var(--fbtn-cut))
-  padding-inline-end: max(var(--fbtn-px), var(--fbtn-cut))
-  +tech-plate(var(--fbtn-tone), tech-fill(var(--fbtn-tone), 26%), var(--fbtn-cut))
+  padding: var(--fbtn-py) max(var(--fbtn-px), calc(var(--fbtn-min-h) * 0.42))
+  transition: transform 90ms ease-out, filter 90ms ease-out
+  +plate('gold', var(--fbtn-min-h))
+  .tone-secondary &
+    +swap('btn-blue')
+  .tone-danger &
+    +swap('btn-red')
+  .tone-success &
+    +swap('btn-green')
+  .tone-offer &
+    +swap('btn-purple')
+  .is-icon-only &
+    min-width: var(--fbtn-min-h)
+    padding: 0
+    +square('sq-gold')
+  .is-icon-only.tone-secondary &
+    +swap('sq-blue')
+  .is-icon-only.tone-danger &
+    +swap('sq-red')
+  .f-button:hover:not(.is-disabled) &
+    filter: brightness(1.1) saturate(1.05)
+  .f-button:active:not(.is-disabled) &
+    filter: brightness(0.84)
+    transform: translateY(2px) scale(0.985)
+  .f-button:focus-visible &
+    +focus
+  .is-disabled &
+    filter: grayscale(0.92) brightness(0.72)
 
-// Nested rather than written flat, and that is load-bearing: `GameIcon`'s own
-// scoped rule is `.game-icon[data-v-…]` — one class plus one attribute, exactly
-// the same specificity a flat `.f-button__glyph[data-v-…]` would have. On a tie the
-// winner is whichever stylesheet the bundler happened to emit last. Nesting
-// adds the ancestor class and settles it.
+.is-disabled
+  cursor: not-allowed
+
+// (Nested: it has to outrank `GameIcon`'s own size, which carries the same specificity as a flat rule.)
 .f-button__body .f-button__glyph
-  position: relative
-  flex: 0 0 auto
-  // Sized in `em` off the body's font size, so one metric drives the label and
-  // the glyph together at every size and emphasis factor.
-  width: 1.25em
-  height: 1.25em
-  color: var(--fbtn-tone-hi)
-  filter: drop-shadow(0.05em 0.07em 0 var(--ui-ink))
+  // Sized in `em` off the body's font size: label and glyph grow together.
+  width: 1.55em
+  height: 1.55em
+  margin-block: -0.25em
+  filter: drop-shadow(0 1px 1px rgba(42, 26, 16, 0.55))
 
   // Alone in the button it IS the control, not an ornament beside a word.
   &.is-solo
-    width: 1.6em
-    height: 1.6em
+    width: calc(var(--fbtn-min-h) * 0.62)
+    height: calc(var(--fbtn-min-h) * 0.62)
+    margin: 0
 
 .f-button__text
   position: relative
   display: block
-  color: var(--ui-text)
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.04em
   font-size: var(--fbtn-font)
   line-height: 1.15
   white-space: nowrap
-  text-shadow: var(--ui-text-outline)
+  +cream
+  .tone-primary &
+    +on-gold
 
 .attention-bounce
   animation: fbtn-bounce 0.6s infinite alternate
@@ -340,4 +286,7 @@ const styleVars = computed(() => {
     translate: 0 0
   to
     translate: 0 -5px
+@media (prefers-reduced-motion: reduce)
+  .attention-bounce
+    animation: none
 </style>

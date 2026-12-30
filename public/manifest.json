@@ -1,7 +1,7 @@
 {
-  "name": "Mega Droid",
-  "short_name": "Mega Droid",
-  "description": "Beam into machine-infested sectors as Flux, a pearl-white combat android with a plasma-lit visor. Explore, blast rogue robots with your charge cannon, loot chests, take on missions and upgrade your circuits.",
+  "name": "Castle Boom",
+  "short_name": "Castle Boom",
+  "description": "A battle of forts: fire volleys of five cannonballs, break the beams behind the bricks and bring the enemy's castle down before its cannons and fire mages bring down yours.",
   "display": "standalone",
   "display_override": [
     "fullscreen",
@@ -10,8 +10,8 @@
   "orientation": "any",
   "start_url": "./",
   "scope": "./",
-  "theme_color": "#0a1224",
-  "background_color": "#0a1224",
+  "theme_color": "#0c1523",
+  "background_color": "#0c1523",
   "icons": [
     {
       "src": "icons/icon-192.png",

@@ -1,15 +1,15 @@
 <template lang="pug">
   Transition(name="splash-fade" @after-leave="onBackdropGone")
     div.splash-backdrop.no-os-ui(v-if="!backdropHidden")
-      div.backdrop-grid(ref="gridEl" aria-hidden="true")
+      img.backdrop-scene(src="/images/ui/siege.webp" alt="" decoding="async" draggable="false" aria-hidden="true")
   Transition(name="loader-fade")
     div.loader.no-os-ui(v-if="!done")
       div.card
         //- The same square logo as the static splash in index.html, at the same
-        //- size (tests/ui/splashLogo.test.ts compares them): Flux's rendered head
-        //- over the MEGA / DROID wordmark.
+        //- size (tests/ui/splashLogo.test.ts compares them): a
+        //- breaking keep over the game's name.
         h1.logo
-          img(src="/images/logo/mega-droid-logo-square-256.webp" srcset="/images/logo/mega-droid-logo-square-256.webp 1x, /images/logo/mega-droid-logo-square-512.png 2x, /images/logo/mega-droid-logo-square-768.webp 3x" :alt="t('gameName')" width="256" height="256" decoding="async")
+          img(src="/images/logo/castle-boom-logo-square-256.webp" srcset="/images/logo/castle-boom-logo-square-256.webp 1x, /images/logo/castle-boom-logo-square-512.png 2x, /images/logo/castle-boom-logo-square-768.webp 3x" :alt="t('gameName')" width="256" height="256" decoding="async")
         //- The HP-style bar: global hp-* classes from index.html's <style>,
         //- the very rules the static splash's bar is drawn with.
         div.hp-bar(role="progressbar" :aria-label="t('leaderboard.loading')" :aria-valuenow="Math.round(shown * 100)" aria-valuemin="0" aria-valuemax="100")
@@ -28,12 +28,11 @@ import useAssets from '@/use/useAssets'
 import LoaderMiniGame from '@/components/atoms/LoaderMiniGame.vue'
 import { stopLoading } from '@/use/useCrazyGames'
 import { armFirstLoadInterstitial, notifySplashGone } from '@/use/useFirstLoadInterstitial'
-import { INTERACTIVE_CAP_MS, whenInteractive } from '@/use/whenInteractive'
-import { cine } from '@/game/story/cine'
+import { whenInteractive } from '@/use/whenInteractive'
 import { gameSnacksReady } from '@/utils/gamesnacksPlugin'
 
 /**
- * The boot splash: the Mega Droid lockup + Flux's HP-style energy bar, driven by
+ * The boot splash: the Castle Boom lockup + a gold bar in a pointed rim, driven by
  * `useAssets.preloadAssets`, which primes the 3D engine — procedural meshes,
  * baked textures and the shader compile — so the first frame after the
  * splash is a real frame, not a hitch.
@@ -47,7 +46,7 @@ const { loadingProgress, preloadAssets } = useAssets()
 const progress = computed(() => loadingProgress.value)
 
 // ── The bar ──
-// One fill scaled by `transform`, clipped by the cells mask. A transform
+// One fill scaled by `transform`, clipped to its well. A transform
 // transition runs on the COMPOSITOR, so the bar keeps moving through a long
 // main-thread task (the engine chunk evaluating, a slice that overran) where
 // a per-segment class toggle would freeze.
@@ -99,24 +98,12 @@ const STALL_MS = 6000
 let lastProgressAt = typeof performance !== 'undefined' ? performance.now() : 0
 let settleFallbackId: number | null = null
 
-// The backdrop grid pans like the static splash's. Given the static grid's
-// start time, it is at the same point of the same loop, so the cross-fade
-// below never shows two grids sliding against each other.
-const gridEl = ref<HTMLElement | null>(null)
-const continuePan = (from: Element | null, to: Element | null): void => {
-  if (!from || !to || typeof from.getAnimations !== 'function') return
-  const [a] = from.getAnimations()
-  const [b] = to.getAnimations()
-  if (a && b && a.startTime !== null) b.startTime = a.startTime
-}
-
 onMounted(() => {
   performance.mark('boot:loader-mounted')
   // First frame at the static bar's position, then start moving.
   requestAnimationFrame(() => { armed.value = true })
   const staticSplash = document.getElementById('static-splash')
   if (staticSplash) {
-    continuePan(staticSplash.querySelector('.s-grid'), gridEl.value)
     staticSplash.classList.add('hidden')
     setTimeout(() => staticSplash.remove(), 500)
   }
@@ -219,16 +206,13 @@ watch(done, (isDone) => {
 // non-interactable layer is on screen. At `done` + 150 ms the loader is still
 // fading and still takes the pointer, and the backdrop has not started to go —
 // so it waits for the backdrop, the last loading layer, to finish LEAVING, and
-// then for the scene to take input (`whenInteractive`: the hub, or a mission
-// past its scripted beam-in).
+// then for the scene to take input (`whenInteractive`: the player's
+// turn, past the camera's first flight round the castle).
 //
 // GAMESNACKS: `game.ready()` once no splash or loading screen is up and the
-// player can act. Its rule is about loading layers, not scripted scenes, and it
-// also wants the game "playable in under 15 s" — so a first-run intro counts as
-// soon as it takes input: its start gate ("Click to Start") or its Skip button.
-// (Waiting for the hub put `ready` at the 8 s cap: ~14 s after boot.)
+// player can act: their first turn.
 const onBackdropGone = (): void => {
-  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') whenInteractive(gameSnacksReady, INTERACTIVE_CAP_MS, () => cine.gate || cine.skip)
+  if (import.meta.env.VITE_APP_GAMESNACKS === 'true') whenInteractive(gameSnacksReady)
   if (import.meta.env.VITE_APP_PLAYGAMA !== 'true') return
   whenInteractive(signalGameReadyToPlaygama)
 }
@@ -252,21 +236,16 @@ const onBackdropGone = (): void => {
   inset: 0
   z-index: 150
   overflow: hidden
-  background: radial-gradient(circle at 50% 40%, rgba(255, 167, 51, 0.16) 0%, rgba(255, 167, 51, 0) 32%), radial-gradient(circle at 50% 40%, #1d2f63 0%, #111d42 52%, #0a1224 100%)
+  background: radial-gradient(circle at 50% 40%, #35537d 0%, #1a2b44 52%, #0c1523 100%)
 
-.backdrop-grid
+.backdrop-scene
   position: absolute
-  inset: -64px 0 0 -64px
-  background-image: linear-gradient(rgba(120, 160, 230, 0.08) 2px, transparent 2px), linear-gradient(90deg, rgba(120, 160, 230, 0.08) 2px, transparent 2px)
-  background-size: 64px 64px
-  animation: grid-pan 6s linear infinite
-  will-change: transform
-html:not(.lively) .backdrop-grid
-  animation-play-state: paused
-
-@keyframes grid-pan
-  to
-    transform: translate3d(64px, 64px, 0)
+  inset: 0
+  width: 100%
+  height: 100%
+  object-fit: cover
+  object-position: 50% 60%
+  pointer-events: none
 
 // Laid out exactly like #static-splash > .s-card: a fixed layer that centres
 // the column with flex. Not left/top 50% + translate(-50%): that puts the
@@ -298,16 +277,20 @@ html:not(.lively) .backdrop-grid
     height: 100%
 
 // ── The bar ──
-// Drawn by the global hp-* rules in index.html's <style> (Flux's HP bar,
-// shared with the static splash), so nothing here may restyle it.
+// Drawn by the global hp-* rules in index.html's <style> (shared with the static splash), so nothing here may restyle it.
 
 .stuck-hint
   font-size: clamp(0.8rem, 3.2vmin, 1rem)
-  color: #cfe8ff
+  font-weight: 700
+  color: var(--ui-text)
+  text-shadow: var(--ui-text-outline)
   text-align: center
 
 .splash-fade-leave-active, .loader-fade-leave-active
   transition: opacity 0.35s ease-out
+// Fading out over a game that runs already: its taps are the game's.
+.loader-fade-leave-active
+  pointer-events: none
 .splash-fade-leave-to, .loader-fade-leave-to
   opacity: 0
 .hint-fade-enter-active
@@ -319,7 +302,4 @@ html:not(.lively) .backdrop-grid
 @media (max-height: 600px)
   .logo
     width: min(100%, 256px, 42vh)
-@media (prefers-reduced-motion: reduce)
-  .backdrop-grid
-    animation: none
 </style>

@@ -1,25 +1,18 @@
 import { PerspectiveCamera, Scene, WebGLRenderTarget, MeshBasicMaterial } from 'three'
 import { getRenderer, resizeRenderer, fovForAspect } from './renderer'
-import { sampleOutlineFrame } from './outlineWatch'
-import { initBareTier, sampleBareFrame } from './bareWatch'
-import { logicHz } from './paceWatch'
-import { sampleLadderFrame, initQualityLadder } from './qualityLadder'
+import { sampleFrame } from './sceneTier'
 import { setSlicePace, setSliceRoom } from './slicer'
-import { perfFlag } from '@/use/perfVariants'
 import { frameStart, frameEnd, phaseStart, phaseEnd, isPerfProbeEnabled } from '@/use/usePerfProbe'
 
 /** Probe runs only: publish the last frame's draw calls and triangles. */
 const COUNT_DRAWS = isPerfProbeEnabled()
-/** Baseline arm (`?perf=cover-legacy`): the scene drawn on under a loading screen that hides it. */
-const COVER_LEGACY = perfFlag('cover-legacy')
 
 /**
  * ─── The game loop ───────────────────────────────────────────────────────────
  *
  * ONE requestAnimationFrame for the whole game. Logic runs on a fixed step of
- * 60 Hz (30 on a phone too slow for it; deterministic enough for replays and snapshot resumes, and immune to
- * 120/144 Hz displays speeding the game up); rendering runs every frame and
- * interpolates between the last two logic states.
+ * 60 Hz, immune to 120/144 Hz displays speeding the game up; rendering runs
+ * every frame with its own time.
  *
  * The loop only RUNS while gameplay wants it AND the platform/ad/modal gate
  * allows it (`setSuspended`). A suspended loop cancels its RAF outright — a
@@ -36,11 +29,10 @@ export interface GameMode {
    *  frame time (camera look, UI-side animation). */
   render(alpha: number, dt: number): void
   resize?(w: number, h: number): void
-  /** Plays the same at 30 steps a second (`paceWatch.ts`). */
-  readonly slowSteps?: boolean
-  /** Takes a slow frame's whole time in one step (it cuts up by itself what
-   *  must move finely): `update` runs at most once a picture. */
-  readonly oneStep?: boolean
+  /** The player is playing: these frames tell how the device keeps up. */
+  readonly measured?: boolean
+  /** The device cannot keep up: drop what costs most, at once. */
+  lighten?(): void
   /** The loop stops (true: a pause, a modal, an ad, a hidden tab) or runs
    *  again (false). Told before the last frame drawn while stopped. */
   held?(on: boolean): void
@@ -50,19 +42,9 @@ export interface GameMode {
   dispose(): void
 }
 
-/** The step of the logic: 60 a second, or 30 where a weak device was measured
- *  under 30 fps (`paceWatch.ts`) and the mode can play at it. At most a tenth
- *  of a second a frame either way (at 60: 5 steps, 83 ms). */
+/** The step of the logic, and at most so many a frame (83 ms). */
 const STEP = 1 / 60
 const MAX_STEPS = 5
-const SLOW_STEP = 1 / 30
-const SLOW_MAX_STEPS = 3
-
-/** Where the picture stands in the last update: `rest` (steps) after its end
- *  less one step, as ever, however many steps' time (`n`) it took at once. */
-export const pictureShareOf = (rest: number, n: number): number => 1 - (1 - rest) / n
-
-let ladderReady = false
 
 class GameApp {
   mode: GameMode | null = null
@@ -72,8 +54,6 @@ class GameApp {
   private wants = false
   private suspended = false
   private covered = false
-  /** How many steps' time the last `update` took in one go (`oneStep`). */
-  private lastSteps = 1
   private container: HTMLElement | null = null
   private ro: ResizeObserver | null = null
   /** Rolling frame stats for the perf meter. */
@@ -82,9 +62,6 @@ class GameApp {
   height = 1
 
   attach(container: HTMLElement): void {
-    // The rung of the quality ladder this device ended on last time, before
-    // any level is built (its decoration depends on it).
-    if (!ladderReady) { ladderReady = true; initQualityLadder(); initBareTier() }
     const r = getRenderer()
     this.container = container
     container.appendChild(r.domElement)
@@ -147,13 +124,10 @@ class GameApp {
 
   /**
    * A loading screen hides the whole canvas (true): nothing is drawn under it,
-   * and the build behind it gets the time (`setSliceRoom`). On a phone at
-   * 200 ms a frame the intro's last picture, drawn over and over unseen, took
-   * most of the wait for the first level (Poki, 2026-12-26). The next mode is
+   * and the build behind it gets the time (`setSliceRoom`). The next mode is
    * drawn from its first frame on.
    */
   setCovered(on: boolean): void {
-    if (COVER_LEGACY) return
     this.covered = on
     setSliceRoom(on)
   }
@@ -188,45 +162,28 @@ class GameApp {
     const dtMs = now - this.last
     this.last = now
     this.frameMs = this.frameMs * 0.9 + dtMs * 0.1
-    if (!COVER_LEGACY) setSlicePace(this.frameMs)
+    setSlicePace(this.frameMs)
     const dt = Math.min(0.1, Math.max(0, dtMs / 1000))
     const mode = this.mode
     if (!mode) return
     // Perf seam (`?perfprobe=1`, see PERF-LEDGER.md): a const-false no-op in
     // every player's session.
     frameStart(now)
-    sampleBareFrame(dtMs)
-    sampleOutlineFrame(dtMs)
-    sampleLadderFrame(dtMs)
+    if (mode.measured && !this.covered && sampleFrame(dtMs)) mode.lighten?.()
     this.acc += dt
     let n = 0
     phaseStart('step')
-    const slow = mode.slowSteps === true && logicHz() === 30
-    const step = slow ? SLOW_STEP : STEP
-    const most = slow ? SLOW_MAX_STEPS : MAX_STEPS
-    if (mode.oneStep) {
-      // What nobody sees between two pictures is worked out once, not two or
-      // three times over (owner, 2026-12-30).
-      n = Math.min(most, Math.floor(this.acc / step + 1e-9))
-      if (n > 0) {
-        mode.update(n * step, true)
-        this.acc = Math.max(0, this.acc - n * step)
-        this.lastSteps = n
-      }
-    } else {
-      while (this.acc >= step && n < most) {
-        mode.update(step, n === 0)
-        this.acc -= step
-        n++
-      }
-      this.lastSteps = 1
+    while (this.acc >= STEP && n < MAX_STEPS) {
+      mode.update(STEP, n === 0)
+      this.acc -= STEP
+      n++
     }
     phaseEnd('step')
-    if (n === most) this.acc = 0
+    if (n === MAX_STEPS) this.acc = 0
     if (this.covered) { frameEnd(); return }
     phaseStart('draw')
     if (COUNT_DRAWS) getRenderer().info.reset()
-    mode.render(pictureShareOf(this.acc / step, this.lastSteps), dt)
+    mode.render(this.acc / STEP, dt)
     if (COUNT_DRAWS) {
       const i = getRenderer().info.render
       const w = window as unknown as Record<string, unknown>

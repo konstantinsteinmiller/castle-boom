@@ -1,4 +1,4 @@
-// ─── What `game.json` says about Mega Droid on GameSnacks ───────────────────
+// ─── What `game.json` says about Castle Boom on GameSnacks ───────────────────
 //
 // https://developers.google.com/gamesnacks/developer/config — the fields and
 // their limits are checked by `pack.mjs`, which writes the file. Values that
@@ -11,7 +11,7 @@ const PROMO = 'promotion'
 
 export default {
   // 2–25 characters, unique on GameSnacks.
-  name: 'Mega Droid',
+  name: 'Castle Boom',
   // ≤ 150 characters. The press kit's short description.
   description: 'Beam into robot-infested sectors as Flux, a pearl-white combat android. Blast machines, loot gear, upgrade circuits and copy boss weapons!',
   // From: Action, Adventure, Arcade, Board, Card, Casino, Educational, Music,

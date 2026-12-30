@@ -9,7 +9,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
  * The loading mini-game's place (#Mini1, #262) in the in-app loaders. The game
  * itself (`utils/loaderGame`) is the inline script index.html's splash runs
  * before the bundle; this only hands it a place: still playing on the splash,
- * it moves over as it stands; stopped, it goes on at the machine it had got to.
+ * it moves over as it stands; stopped, it goes on at the foe it had got to.
  * Pure decoration: it never gates or delays the loading, and is gone with the
  * screen. A weak device has no game: `no-play` on <html> folds the place away.
  */

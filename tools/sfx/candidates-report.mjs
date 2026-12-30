@@ -16,7 +16,7 @@ const rows = Object.entries(CANDIDATES).filter(([n]) => !ONLY.length || ONLY.inc
   return { name, vs }
 })
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mega Droid sound candidates</title>
+const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Castle Boom sound candidates</title>
 <style>:root{--bg:#0e1424;--card:#18213a;--fg:#e8eefc;--mut:#8fa0c8;--acc:#4fe3ff}
 @media(prefers-color-scheme:light){:root{--bg:#f2f5fb;--card:#fff;--fg:#14203a;--mut:#56648a;--acc:#0a7fa3}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;padding:24px 16px}h1{margin:0 0 4px}.sub{color:var(--mut);margin:0 0 16px}

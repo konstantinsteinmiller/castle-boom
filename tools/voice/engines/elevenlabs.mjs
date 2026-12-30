@@ -1,6 +1,6 @@
 // ElevenLabs (Eleven v4) through its web app, driven in the voice desk's own
 // Chrome (browser.mjs). The free plan is 10,000 credits a month (about that
-// many characters), forbids commercial use and asks for attribution; mega-droid
+// many characters), forbids commercial use and asks for attribution; castle-boom
 // ships its takes on the owner's call (2026-10-03). A second free account on
 // the same machine meets ElevenLabs' paywall at once: that is its abuse check,
 // not something to route around.

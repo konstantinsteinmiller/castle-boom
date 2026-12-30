@@ -92,7 +92,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
     //- Label (Optional)
     div.label-text(v-if="label") {{ label }}
 
-    //- The trigger: a tech plate like every other control.
+    //- The trigger: the painted drop-down.
     button.f-select__trigger(
       type="button"
       :class="{ 'is-open': isOpen }"
@@ -104,7 +104,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
         span.f-select__caret-wrap(:class="{ 'is-flipped': isOpen }")
           GameIcon.f-select__caret(name="down")
 
-    //- The dropdown menu: a plate of its own, options as inset strips.
+    //- The list: a dark plate of its own.
     transition(name="pop")
       div.f-select__menu(
         v-if="isOpen"
@@ -121,7 +121,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .f-select
   position: relative
   width: 100%
@@ -138,18 +138,16 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
   touch-action: manipulation
   -webkit-tap-highlight-color: transparent
   transition: transform 75ms ease-out, filter 75ms ease-out
-  filter: drop-shadow(0 0 0.4em color-mix(in srgb, var(--ui-cyan) 30%, transparent))
-
   &:hover
-    filter: brightness(1.12) drop-shadow(0 0 0.5em color-mix(in srgb, var(--ui-cyan) 50%, transparent))
+    filter: brightness(1.1)
   &:active
     transform: scale(0.98)
-  &:focus-visible .f-select__body, &.is-open .f-select__body
-    --plate-edge: var(--ui-text)
+  &:focus
+    outline: none
+  &:focus-visible
+    +focus
 
-// Fluid metrics replace the old fixed `text-sm md:text-lg` / `px-4 py-3` pairs
-// so the control reads the same on a 320px phone and a 4K desktop, and the
-// `min-height` floor guarantees a legal touch target in every layout.
+// The `min-height` floor guarantees a legal touch target in every layout.
 .f-select__body
   display: flex
   align-items: center
@@ -157,26 +155,18 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
   box-sizing: border-box
   min-height: 2.75rem
   min-width: clamp(6rem, 40vw, 9rem)
-  // The cut is 0.55rem: pad at least that on the sides.
-  padding: clamp(0.4rem, 1.8vw, 0.75rem) clamp(0.7rem, 3vw, 1.1rem)
-  +tech-plate(var(--ui-cyan), tech-fill(var(--ui-cyan), 22%), 0.55rem)
+  padding: clamp(0.4rem, 1.8vw, 0.75rem) 1.15rem
+  +part('select', 44, 48, 44, 48, calc(2.75rem / 180))
 
-// The caret is the shared `down` chevron — solid like the rest of the set.
-// Nested to outrank `GameIcon`'s own `.game-icon` rule, which carries the same
-// specificity a flat class selector would — on a tie the winner is whichever
-// stylesheet the bundler emitted last.
 .f-select__caret-wrap
   flex: 0 0 auto
-  color: var(--ui-cyan-hi)
   transition: transform 200ms
-
   &.is-flipped
     transform: rotate(180deg)
-
   .f-select__caret
-    width: 1.25rem
-    height: 1.25rem
-    filter: drop-shadow(0.05em 0.07em 0 var(--ui-ink))
+    width: 1.35rem
+    height: 1.35rem
+    filter: drop-shadow(0 1px 1px rgba(10, 18, 30, 0.7))
 
 .f-select__value
   display: block
@@ -184,7 +174,9 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
   overflow: hidden
   text-overflow: ellipsis
   white-space: nowrap
-  font-size: clamp(0.7rem, 3vw, 1.05rem)
+  font-size: clamp(0.8rem, 3vw, 1.05rem)
+  // (The outline of a descender is not to be cut by the ellipsis' box.)
+  padding: 0.1em 2px
 
 .f-select__menu
   position: absolute
@@ -192,16 +184,14 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
   left: 0
   right: 0
   box-sizing: border-box
-  padding: 0.5rem
-  // The cut and the edge on the menu; no overflow:hidden needed, the clip does it.
-  +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 0.55rem)
+  padding: 0.6rem
+  +tip
   filter: drop-shadow(0 0.4em 0.8em rgba(0, 0, 0, 0.55))
-
   &.is-down
-    margin-top: 0.75rem
+    margin-top: 0.4rem
   &.is-up
     bottom: 100%
-    margin-bottom: 0.75rem
+    margin-bottom: 0.4rem
 
 .f-select__list
   overflow-y: auto
@@ -211,56 +201,31 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
   margin-bottom: 0.25rem
   padding: 0.75rem
   cursor: pointer
-  border-inline-start: var(--ui-rim-w) solid transparent
+  border: 1px solid transparent
   transition: background-color 75ms
   &:last-child
     margin-bottom: 0
   &.is-compact
     padding: 0.375rem 0.75rem
   &:hover
-    background: color-mix(in srgb, var(--ui-blue) 28%, transparent)
+    background: var(--ui-navy-hi)
   &:active
     transform: scale(0.97)
   &.is-selected
-    background: linear-gradient(90deg, color-mix(in srgb, var(--ui-cyan) 34%, transparent), color-mix(in srgb, var(--ui-cyan) 8%, transparent))
-    border-inline-start-color: var(--ui-cyan)
+    border-color: var(--ui-brass)
+    background: linear-gradient(180deg, #2f6cb8 50%, #21508f 50%)
 
 .f-select__option
   display: block
-  font-size: clamp(0.7rem, 3vw, 1rem)
-
-.label-text
-  margin: 0 0 0.25rem 0.25rem
-  font-size: clamp(0.75rem, 3.2vw, 1.1rem)
-  letter-spacing: 0.08em
-  text-transform: uppercase
-  color: var(--ui-dim)
+  font-size: clamp(0.8rem, 3vw, 1rem)
 
 .text, .label-text
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.05em
-  color: var(--ui-text)
-  text-shadow: var(--ui-text-outline)
-
+  +cream
 .label-text
-  color: var(--ui-dim)
-
-/* Custom Scrollbar: a thin machined rail */
-.custom-scrollbar
-  &::-webkit-scrollbar
-    width: 10px
-
-  &::-webkit-scrollbar-track
-    background: var(--ui-ink)
-    margin: 4px
-
-  &::-webkit-scrollbar-thumb
-    background: var(--ui-cyan)
-    border: 2px solid var(--ui-ink)
-
-    &:hover
-      background: var(--ui-cyan-hi)
+  margin: 0 0 0.25rem 0.25rem
+  font-size: clamp(0.8rem, 3.2vw, 1.05rem)
+  color: var(--ui-gold-hi)
 
 /* Transition Animations */
 .pop-enter-active, .pop-leave-active

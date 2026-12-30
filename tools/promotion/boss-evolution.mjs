@@ -74,7 +74,7 @@ const film = async (browser, c, i) => {
     window.requestAnimationFrame = f => (window.STOP ? 0 : raf(f))
   })
   await page.goto(`${url}#/boss-lab?boss=${c.id}&view=both&manual=1&play=${c.play}`, { timeout: 90_000 })
-  if (!/Mega Droid/.test(await page.title())) throw new Error(`${url} is not Mega Droid`)
+  if (!/Castle Boom/.test(await page.title())) throw new Error(`${url} is not Castle Boom`)
   await page.waitForFunction(() => window.__bosslab?.arenas().length === 2, null, { timeout: 90_000, polling: 200 })
   await page.evaluate(async ({ c, W, H, font, line }) => {
     const lab = window.__bosslab

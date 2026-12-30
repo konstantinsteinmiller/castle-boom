@@ -8,12 +8,10 @@
 // move the pill lower than 50% of the game area". The integrate-poki skill
 // (Pitfall 10): if your top HUD sits there, move it.
 //
-// Ours does. During a mission the HP / energy bars sit exactly under the
-// default spot, and in portrait the objective card sits right below them. So
-// the pill moves to the first free slot down the left edge, below whatever it
-// would cover. With a modal up there is no free slot (the frame spans the
-// height), and in the hub nothing we draw is there — both keep Poki's default,
-// which is where it covers least.
+// Ours does: the castle's and the fort's bars sit exactly under the default
+// spot. So the pill moves to the first free slot down the left edge, below
+// whatever it would cover. With a modal up there is no free slot (the frame
+// spans the height): that keeps Poki's default, where it covers least.
 //
 // Poki-only: imported by `pokiPlugin.ts`, which every other build swaps for
 // its stub.
@@ -22,9 +20,9 @@ export const PILL = { width: 62, height: 46, defaultTop: 24, gap: 8, maxTopFract
 
 export interface Box { left: number, top: number, right: number, bottom: number }
 
-/** What the pill must not cover: the mission HUD's top-left cluster, and any
- *  open modal frame. Class names from HudBars / ObjectiveTracker / FModal. */
-export const PILL_AVOID_SELECTOR = '.hud-layer .bars, .hud-layer .obj, .f-modal__frame'
+/** What the pill must not cover: the battle's bars (top left), and any
+ *  open modal frame. Class names from BattleHud / FModal. */
+export const PILL_AVOID_SELECTOR = '.battle-hud .bars, .f-modal__frame'
 
 const inStrip = (b: Box): boolean => b.left < PILL.width + PILL.gap && b.right > 0 && b.bottom > b.top
 const clashes = (top: number, b: Box): boolean =>

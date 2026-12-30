@@ -4,8 +4,8 @@ import { play, type Play, type Said, type Start } from './play'
 import { WIDE } from './stage'
 
 /**
- * The loading-screen mini-game (#Mini1, #262): Flux shoots machines, a tap / click / key one shot, held and let go a charged one; left
- * alone he plays by himself. Real 3D: the game's own models (`figures.json`, written by `tools/loader-figures`) on one small see-through
+ * The loading-screen mini-game (#Mini1, #262): the gunner fires at the red king's people, a tap / click / key one shot, held and let go a
+ * charged one; left alone he plays by himself. Real 3D: the game's own models (`figures.json`, written by `tools/loader-figures`) on one small see-through
  * WebGL canvas, with no ground and no shadows. This file is its place on the page; the game is `play.ts`.
  *
  * It must not hold up the loading it passes the time for, nor the loading it:
@@ -24,7 +24,7 @@ export const isRunning = (): boolean => !!live
  *  (the Playables build), that file. */
 let own = { text: '', src: '' }
 export const setOwn = (text: string, src: string): void => { own = { text, src } }
-/** The machine it has got to: the next loading screen goes on from there. */
+/** The foe it has got to: the next loading screen goes on from there. */
 let reached = 0
 
 const canWork = (canvas: HTMLCanvasElement): boolean => !!(own.text || own.src) && typeof Worker === 'function' && !!canvas.transferControlToOffscreen
@@ -93,6 +93,8 @@ export const mountLoaderGame = (host: HTMLElement): (() => void) => {
     canvas.style.cssText = 'position:absolute;left:0;top:0;opacity:0;transition:opacity .2s'
     host.appendChild(canvas)
     const [w, h] = size()
+    // Its true size at once: until the worker has drawn it would stand there at the browser's 300 dots.
+    canvas.width = w; canvas.height = h
     const o: Start = {
       start: reached, w, h, smooth: (window.devicePixelRatio || 1) < 2.5,
       calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches

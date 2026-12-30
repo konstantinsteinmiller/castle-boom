@@ -1,0 +1,68 @@
+// A whole battle without a picture: the real mode, its real walls, shots and
+// cast, driven by hand. The renderer and the painted textures are stand-ins.
+import { readFileSync } from 'node:fs'
+import { Vector3, type Camera } from 'three'
+import { vi } from 'vitest'
+import { readFigure } from '@/game/battle/rig'
+import type { BattleMode, Figures } from '@/game/battle/mode'
+import { hud, type BattleResult } from '@/game/battle/hud'
+import type { Cell, Structure } from '@/game/battle/structure'
+import type { CastlePlan } from '@/game/data/castles'
+import { noLevels, type Levels } from '@/game/data/upgrades'
+
+/** Call in `vi.mock('@/game/engine/renderer', …)`. */
+export const fakeRenderer = () => ({
+  getRenderer: () => ({ info: { reset() {} }, clear() {}, render() {}, shadowMap: {}, capabilities: { getMaxAnisotropy: () => 1, maxTextureSize: 4096 }, initTexture() {} }),
+  hasRenderer: () => true, resizeRenderer: () => {}, fovForAspect: () => 50, pixelRatioFor: () => 1
+})
+/** A canvas that takes every stroke and shows nothing (jsdom has none). */
+export const fakeCanvas = (): void => {
+  const ctx: unknown = new Proxy({}, { get: (_t, k) => k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : () => ctx, set: () => true })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as never)
+}
+const load = (n: string) => { const b = readFileSync(`src/assets/models/cast-${n}.glb`); return readFigure(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) }
+let figures: Figures | null = null
+
+export const begin = async (plan: CastlePlan, levels: Levels = noLevels(), tier: 'weak' | 'strong' = 'weak'): Promise<{ m: BattleMode; ended: BattleResult[] }> => {
+  const { BattleMode: Mode } = await import('@/game/battle/mode')
+  figures ??= { gunner: load('gunner'), cannoneer: load('cannoneer'), mage: load('mage'), king: load('king') }
+  const m = new Mode(plan, levels, { tier, calm: true, quick: true })
+  const ended: BattleResult[] = []
+  m.onResult = (r) => { ended.push(r) }
+  await m.build(figures, () => undefined, () => {})
+  m.resize(1280, 720)
+  m.enter()
+  return { m, ended }
+}
+
+/** Runs it to its end. `aim` puts the reticle; `guard01`: how often an enemy shot is shot down. */
+export const playThrough = (m: BattleMode, ended: BattleResult[], o: { aim?: (m: BattleMode) => void; guard01?: number; each?: () => void; seconds?: number } = {}): number => {
+  let t = 0
+  while (!ended.length && t < (o.seconds ?? 600)) {
+    if (hud.phase === 'aim') { o.aim?.(m); m.fire() }
+    else if (hud.phase === 'enemy' && hud.incoming && hud.guard > 0 && Math.random() < (o.guard01 ?? 0) * 0.05) m.fire()
+    m.render(0, 1 / 30)
+    o.each?.()
+    t += 1 / 30
+  }
+  return t
+}
+
+/** A player who aims at what still stands: at those who shoot or low at what carries most, `off` units beside it at worst. */
+export const aimLikeAPlayer = (off: number, rng: () => number) => (m: BattleMode): void => {
+  const inner = m as unknown as { camera: Camera; castle: Structure; shooters: { cell: Cell; out: boolean }[] }
+  const s = inner.castle
+  const stand = s.cells.filter(c => c.state === 'stands')
+  // What can be seen: nothing stands in front of it
+  const seen = stand.filter(c => !stand.some(o => o.i === c.i && o.k === c.k && o.j < c.j))
+  const heavy = seen.filter(c => c.k < 5).sort((a, b) => s.loadOn(b) - s.loadOn(a)).slice(0, 6)
+  // Every other turn at the ones who shoot
+  const armed = inner.shooters.filter(o => !o.out && o.cell.state === 'stands').map(o => o.cell)
+  const list = armed.length && rng() < 0.5 ? armed : heavy.length ? heavy : seen
+  const c = list[Math.floor(rng() * list.length)]
+  if (!c) return
+  const p = new Vector3(s.cx(c) + (rng() - 0.5) * 2 * off, s.cy(c) + (rng() - 0.5) * 2 * off, s.cz(c) + 2)
+  inner.camera.updateMatrixWorld()
+  p.project(inner.camera)
+  m.setAim(p.x, p.y)
+}

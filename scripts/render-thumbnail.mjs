@@ -81,7 +81,7 @@ const PICK = arg('pick', 'sector')
 const CHROME = arg('chrome', process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe')
 const CSS = 628
 const DSF = 4
-const TITLE = 'Mega Droid'
+const TITLE = 'Castle Boom'
 
 // ─── Dev server: reuse one, or start our own on a free port ─────────────────
 
@@ -312,14 +312,14 @@ const withLockup = async (base) => {
  */
 // The app icon at `size`: the tile of public/icons/icon.svg (night-blue
 // gradient + amber glow, same stops) drawn natively, with the head laid on from
-// the 2048 px emblem render (public/images/logo/mega-droid-emblem-2048.png) by
+// the 2048 px emblem render (public/images/logo/castle-boom-emblem-2048.png) by
 // a Lanczos downscale. The SVG embeds a small head that blurs when blown up to
 // 1024, so the store icons are not rendered from it. Rounded: the tile with
 // rx 112/512; square: full bleed, the head at 0.84 in the maskable safe zone.
 const renderIcon = async (size) => {
   const k = size / 512
   const tile = (rx) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512"><defs><radialGradient id="b" cx="50%" cy="42%" r="64%"><stop offset="0" stop-color="#24397a"/><stop offset=".56" stop-color="#122150"/><stop offset="1" stop-color="#0a1224"/></radialGradient><radialGradient id="g" cx="50%" cy="52%" r="46%"><stop offset="0" stop-color="#ffa733" stop-opacity=".55"/><stop offset="1" stop-color="#ffa733" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="${rx}" fill="url(#b)"/><rect width="512" height="512" rx="${rx}" fill="url(#g)"/></svg>`)
-  const emblem = join(ROOT, 'public', 'images', 'logo', 'mega-droid-emblem-2048.png')
+  const emblem = join(ROOT, 'public', 'images', 'logo', 'castle-boom-emblem-2048.png')
   const head = async (scale) => {
     const w = Math.round(440 * k * scale)
     const left = Math.round(size / 2 + (36 * k - size / 2) * scale)

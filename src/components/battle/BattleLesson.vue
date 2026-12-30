@@ -1,0 +1,96 @@
+<template lang="pug">
+  div.lesson-layer
+    //- On the shot itself: a finger (or the mouse) that taps it.
+    div.on-shot(ref="shotEl" v-show="lesson === 'guard'")
+      div.tap(v-if="lesson === 'guard'" role="img" :aria-label="t('lesson.guard')")
+        InputGlyph(v-if="touch" kind="finger" mode="tap")
+        InputGlyph(v-else kind="mouse" :click="true" :no-key="true")
+    Transition(name="ls")
+      div.card(v-if="lesson === 'aim' || lesson === 'fire'" :key="lesson" role="img" :aria-label="t(`lesson.${lesson}`)" :class="{ hit: flashing }")
+        template(v-if="lesson === 'aim'")
+          InputGlyph.g(v-if="touch" kind="infinity")
+          InputGlyph.g(v-else kind="mouse" :move="true" button="none" :no-key="true")
+        template(v-else)
+          div.lift.g(v-if="touch")
+            InputGlyph(kind="finger" mode="tap")
+          InputGlyph.g(v-else kind="mouse" :click="true")
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import InputGlyph from '@/components/hud/InputGlyph.vue'
+import { link } from '@/game/battle/hud'
+import { device } from '@/game/battle/input'
+import { flash, lesson } from '@/game/state/lessons'
+
+/** The glyph of the move the player has not learned yet, where it is made. No words. */
+const { t } = useI18n()
+const touch = computed(() => device.value === 'touch')
+const shotEl = ref<HTMLElement | null>(null)
+onMounted(() => { link.shotEl = shotEl.value })
+onUnmounted(() => { if (link.shotEl === shotEl.value) link.shotEl = null; clearTimeout(timer) })
+const flashing = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(flash, () => {
+  flashing.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => { flashing.value = false }, 420)
+})
+</script>
+
+<style scoped lang="sass">
+@use '@/assets/css/kit' as *
+.lesson-layer
+  position: absolute
+  inset: 0
+  pointer-events: none
+.on-shot
+  position: absolute
+  left: 0
+  top: 0
+  width: 0
+  height: 0
+  opacity: 0
+  will-change: transform
+.tap
+  position: absolute
+  width: clamp(84px, 21vmin, 132px)
+  aspect-ratio: 140 / 130
+  // The fingertip on the shot.
+  translate: -50% -12%
+.card
+  position: absolute
+  left: 50%
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(74px, 17vmin, 128px))
+  translate: -50% 0
+  display: grid
+  place-items: center
+  box-sizing: border-box
+  width: clamp(130px, 34vmin, 210px)
+  height: clamp(100px, 25vmin, 156px)
+  padding: clamp(10px, 2.4vmin, 18px)
+  +tag('navy', clamp(12px, 2.8vmin, 20px))
+  &.hit
+    +swap('sq-green')
+.g
+  max-width: 100%
+  max-height: 100%
+  width: 100%
+.lift
+  height: 100%
+  aspect-ratio: 140 / 130
+  width: auto
+.ls-enter-active, .ls-leave-active
+  transition: opacity 0.2s, scale 0.2s ease-out
+.ls-enter-from, .ls-leave-to
+  opacity: 0
+  scale: 0.8
+// A phone on its side: the card stands beside the barrel, not over the castle.
+@media (max-height: 460px)
+  .card
+    left: auto
+    right: calc(env(safe-area-inset-right, 0px) + 12px)
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)
+    translate: none
+</style>

@@ -1,0 +1,36 @@
+{
+ "music": {
+  "play": "c",
+  "boss": "c"
+ },
+ "sfx": {
+  "cannon": 0,
+  "thud": 2,
+  "wallHit": 0,
+  "brickFall": 2,
+  "crumble": 1,
+  "creak": 0,
+  "rumble": 3,
+  "bigFall": 0,
+  "horn": 1,
+  "wail": 2,
+  "ouch": 0,
+  "fuse": 0,
+  "charge": 0,
+  "cannonFar": 0,
+  "fireball": 0,
+  "iceCast": 0,
+  "swivel": 0,
+  "shotDown": 3,
+  "fortHit": 0,
+  "fireHit": 0,
+  "iceHit": 0,
+  "iceCrack": 0,
+  "denied": 0,
+  "coins": 4,
+  "upgrade": 4,
+  "uiClick": 0,
+  "uiOpen": 1,
+  "uiClose": 0
+ }
+}

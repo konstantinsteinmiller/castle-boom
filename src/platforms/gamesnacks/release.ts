@@ -8,12 +8,12 @@
 //   dist-gamesnacks/upload/   what the Developer Console receives: the runtime
 //                             files (lowercased), `game.json`, and the marketing
 //                             images — drag THIS folder into "Upload new game"
-//   dist-gamesnacks/mega-droid-gamesnacks.zip   the same folder as a PKZIP
+//   dist-gamesnacks/castle-boom-gamesnacks.zip   the same folder as a PKZIP
 
 export const GAMESNACKS_RELEASE_DIR = 'dist-gamesnacks'
 export const GAMESNACKS_OUT_DIR = 'dist-gamesnacks/game'
 export const GAMESNACKS_UPLOAD_DIR = 'dist-gamesnacks/upload'
-export const GAMESNACKS_ZIP = 'dist-gamesnacks/mega-droid-gamesnacks.zip'
+export const GAMESNACKS_ZIP = 'dist-gamesnacks/castle-boom-gamesnacks.zip'
 /** Marketing images live here in the upload, outside the runtime `files`. */
 export const GAMESNACKS_MARKETING_DIR = 'marketing'
 

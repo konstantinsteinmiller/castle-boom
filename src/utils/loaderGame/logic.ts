@@ -1,20 +1,20 @@
 /**
- * The loading mini-game's pure rules: which machine comes when, how tough it is, what a shot does; and the input. No canvas, no storage.
+ * The loading mini-game's pure rules: who comes when, how tough it is, what a shot does; and the input. No canvas, no storage.
  */
-export const MACHINES = ['drone', 'hardhat', 'hornet', 'mole', 'guardroid', 'golem'] as const
-export type Machine = (typeof MACHINES)[number]
-const HP = [3, 5, 6, 7, 8, 12]
+export const FOES = ['keep', 'mage', 'cannoneer', 'king'] as const
+export type Foe = (typeof FOES)[number]
+const HP = [4, 5, 6, 9]
 
-/** The nth machine (0-based): the table in order, then again, tougher each round. */
-export const machineAt = (n: number): { kind: Machine, hp: number } => {
-  const i = n % MACHINES.length
-  return { kind: MACHINES[i]!, hp: Math.round(HP[i]! * (1 + Math.floor(n / MACHINES.length) * 0.6)) }
+/** The nth foe (0-based): the table in order, then again, tougher each round. */
+export const foeAt = (n: number): { kind: Foe, hp: number } => {
+  const i = n % FOES.length
+  return { kind: FOES[i]!, hp: Math.round(HP[i]! * (1 + Math.floor(n / FOES.length) * 0.6)) }
 }
 
 /** Held so long (s), a shot is a charged one; it does so much. */
 export const CHARGE = 0.45
 export const CHARGED = 3
-/** Left alone for so long (s) Flux plays by himself (owner, 2026-12-16). */
+/** Left alone for so long (s) the gunner plays by himself. */
 export const AUTO = 3
 
 /**

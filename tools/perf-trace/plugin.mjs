@@ -12,16 +12,13 @@ import ts from 'typescript'
 /** file → its functions whose calls are timed one by one. */
 export const HUBS = {
   'src/game/engine/app.ts': ['frameBody'],
-  'src/game/sim/mission.ts': ['update', 'render', 'updatePlayer', 'writeHud', 'stepBeamIn', 'updateTrail', 'tickAtlas', 'updateCoach'],
-  'src/game/sim/climb.ts': ['update'],
-  'src/game/sim/tutorialLife.ts': ['update'],
-  'src/game/sim/combat.ts': ['update']
+  'src/game/battle/mode.ts': ['render', 'step', 'figures', 'placeAim', 'enemyStep', 'drawMarks']
 }
 /** Reads and one-liners: the timer would cost more than the call. */
 const SKIP_ROOT = /^(Math|Number|Object|Array|JSON|String|performance|console|_[a-z]\w*)\b/
-const SKIP_CALL = /(^|\.)(push|pop|get|set|has|add|delete|filter|some|find|includes|forEach|map|shift|slice|sort|indexOf|setRGB|setScalar|copy|multiply\w*|toFixed|floor|roomAt|ownerAt|roomsOff|keepsHome|farAlpha|farSeen|mayStop|aiStep|slowAi|napping|bareTier|logicHz|frameStart|frameEnd|phaseStart|phaseEnd|requestAnimationFrame|inRoom|clamp|angDiff|hypot|fn)$/
+const SKIP_CALL = /(^|\.)(push|pop|get|set|has|add|delete|filter|some|find|includes|forEach|map|shift|slice|sort|indexOf|setRGB|setScalar|copy|multiply\w*|toFixed|floor|frameStart|frameEnd|phaseStart|phaseEnd|requestAnimationFrame|inRoom|clamp|angDiff|hypot|fn)$/
 /** Dev switches the tool needs: level addresses, the staging handle. */
-const DEV_ON = ['src/game/flow.ts', 'src/game/trailer.ts', 'src/game/state/profile.ts', 'src/views/GameScene.vue']
+const DEV_ON = ['src/game/flow.ts', 'src/game/state/profile.ts', 'src/views/GameScene.vue']
 
 const RUNTIME = fileURLToPath(new URL('./runtime.ts', import.meta.url)).replace(/\\/g, '/')
 export const names = []

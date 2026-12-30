@@ -18,9 +18,10 @@ vi.mock('@/use/useCrazyGames', () => ({ stopLoading: () => {} }))
 vi.mock('@/use/useFirstLoadInterstitial', () => ({ armFirstLoadInterstitial: () => {}, notifySplashGone: () => {} }))
 vi.mock('@/use/whenInteractive', () => ({ whenInteractive: () => {} }))
 // The lockup's public-dir URLs, compiled into imports by the SFC template.
-vi.mock('/images/logo/mega-droid-logo-square-256.webp', () => ({ default: '/l256.webp' }))
-vi.mock('/images/logo/mega-droid-logo-square-512.png', () => ({ default: '/l512.png' }))
-vi.mock('/images/logo/mega-droid-logo-square-768.webp', () => ({ default: '/l768.webp' }))
+vi.mock('/images/ui/siege.webp', () => ({ default: '/siege.webp' }))
+vi.mock('/images/logo/castle-boom-logo-square-256.webp', () => ({ default: '/l256.webp' }))
+vi.mock('/images/logo/castle-boom-logo-square-512.png', () => ({ default: '/l512.png' }))
+vi.mock('/images/logo/castle-boom-logo-square-768.webp', () => ({ default: '/l768.webp' }))
 
 import FLogoProgress from '@/components/atoms/FLogoProgress.vue'
 

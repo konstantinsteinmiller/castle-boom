@@ -36,7 +36,7 @@ describe('cheat toggle (use/useCheats.ts)', () => {
   })
 
   it('off localhost (a portal, production) the cheat still toggles but shows no toast', async () => {
-    vi.stubGlobal('location', { ...window.location, hostname: 'mega-droid.crazygames.com', search: '', hash: '' })
+    vi.stubGlobal('location', { ...window.location, hostname: 'castle-boom.crazygames.com', search: '', hash: '' })
     try {
       const m = await import('@/use/useCheats')
       m.cheatUi.toast = ''

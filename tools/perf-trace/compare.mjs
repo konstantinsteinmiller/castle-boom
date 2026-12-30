@@ -40,7 +40,7 @@ const one = async (which) => {
     await p.addInitScript(SPOTS)
     await p.goto(`http://localhost:${PORT[which]}/?device=weak&tier=bare${FLAG[which]}${hash}`, { waitUntil: 'commit' })
     await p.waitForLoadState('domcontentloaded')
-    if (!(await p.title()).includes('Mega Droid')) throw new Error('not the game on this port')
+    if (!(await p.title()).includes('Castle Boom')) throw new Error('not the game on this port')
     await p.waitForFunction(() => window.__trailer?.phase?.() === 'play' || document.querySelector('.controls-intro .actions button'), null, { timeout: 45000, polling: 250 })
     await p.evaluate(() => document.querySelector('.controls-intro .actions button')?.click())
     // A tap: the sound may start, as it does for a player.

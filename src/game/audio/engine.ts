@@ -7,26 +7,28 @@ import { isPlatformAudioMuted } from '@/use/useGamePauseAudio'
 /**
  * ─── Audio graph ─────────────────────────────────────────────────────────────
  *
- * Everything the game plays is SYNTHESIZED on the one shared AudioContext
+ * Everything the game plays runs on the one shared AudioContext
  * (`useAssets.getAudioContext`). That is what makes the ad / pause / platform
  * mute guarantees hold for free: those gates suspend the context, and a
- * suspended context stops every oscillator and freezes the music clock.
+ * suspended context stops every source and freezes the music clock.
  *
- *   sfx voices ─► sfxBus ─► sfxTone (low-pass) ─┐
- *   voice lines ─► voiceBus ────────────────────┼─► master (compressor) ─► limiter ─► destination
- *   music voices ► musicBus ─► duck ─────────────┘
+ *   effects ─► sfxBus ─► sfxTone (low-pass) ────────┐
+ *   closing pieces ─► stingBus ─────────────────────┼─► master (compressor) ─► limiter ─► destination
+ *   music ─► musicBus ─► mood (low-pass) ─► duck ───┘
  *
- * The voice lines have their own bus so they sit above the combat instead of
- * fighting it, and the music ducks under them and under the big stings
- * (`duckMusic`). The SFX low-pass takes the fizz off the bright pulse-wave
- * blips; the limiter after the compressor catches what a pile-up still spikes.
+ * The music ducks under a falling castle (`duckMusic`) and moves behind a wall
+ * while a panel is open (`setMusicMood`); the closing pieces have their own bus
+ * at the music's volume, so neither touches them. The limiter after the
+ * compressor catches what a pile-up still spikes.
  */
 
 let ctx: AudioContext | null = null
 let master: DynamicsCompressorNode | null = null
 let sfxBus: GainNode | null = null
 let musicBus: GainNode | null = null
-let voiceBus: GainNode | null = null
+let stingBus: GainNode | null = null
+let mood: BiquadFilterNode | null = null
+let moodClosed = false
 let duck: GainNode | null = null
 let duckUntil = 0
 let noiseBuf: AudioBuffer | null = null
@@ -35,14 +37,13 @@ let watching = false
 
 export const SFX_BASE = 0.32
 export const MUSIC_BASE = 0.2
-/** A voice line against the SFX level: recorded speech is mastered far hotter
- *  than the synth voices (which peak around 0.3–0.4). */
-export const VOICE_BASE = 0.6
-/** How far the music drops under a voice line or a sting. */
+/** How far the music drops under a falling castle. */
 export const DUCK_DB = 7
-/** The SFX bus's top end (Hz): the fizz of the pulse-wave blips is gone, the
- *  bite stays. */
-export const SFX_TOP_HZ = 9500
+/** The SFX bus's top end (Hz): air stays, hiss goes. */
+export const SFX_TOP_HZ = 14000
+/** The music's top end (Hz) in a battle, and behind an open panel. */
+export const MOOD_OPEN_HZ = 20000
+export const MOOD_CLOSED_HZ = 750
 
 /** False until audio may start (see `audioUnlocked`). */
 export const audioAllowed = audioUnlocked
@@ -52,10 +53,10 @@ export const audioAllowed = audioUnlocked
  * unlocked, so no voice ever starts on a context the autoplay policy would
  * refuse (each refusal is a console warning).
  */
-export interface AudioGraph { ctx: AudioContext; sfx: GainNode; music: GainNode; voice: GainNode }
+export interface AudioGraph { ctx: AudioContext; sfx: GainNode; music: GainNode; sting: GainNode }
 
 export const audio = (): AudioGraph | null => {
-  if (ctx && sfxBus && musicBus && voiceBus) return audioUnlocked() ? { ctx, sfx: sfxBus, music: musicBus, voice: voiceBus } : null
+  if (ctx && sfxBus && musicBus && stingBus) return audioUnlocked() ? { ctx, sfx: sfxBus, music: musicBus, sting: stingBus } : null
   const c = getAudioContext()
   if (!c) return null
   ctx = c
@@ -78,22 +79,26 @@ export const audio = (): AudioGraph | null => {
   tone.frequency.value = SFX_TOP_HZ
   tone.Q.value = 0.5
   sfxBus.connect(tone).connect(master)
-  voiceBus = c.createGain()
-  voiceBus.connect(master)
+  stingBus = c.createGain()
+  stingBus.connect(master)
   musicBus = c.createGain()
   duck = c.createGain()
-  musicBus.connect(duck).connect(master)
+  mood = c.createBiquadFilter()
+  mood.type = 'lowpass'
+  mood.frequency.value = moodClosed ? MOOD_CLOSED_HZ : MOOD_OPEN_HZ
+  mood.Q.value = 0.5
+  musicBus.connect(mood).connect(duck).connect(master)
   applyVolumes()
   if (!watching) {
     watching = true
     const { userSoundVolume, userMusicVolume } = useUser()
     watch([userSoundVolume, userMusicVolume, isMobileAudioMuted, isPlatformAudioMuted, playerMuted], applyVolumes)
   }
-  return audioUnlocked() ? { ctx: c, sfx: sfxBus, music: musicBus, voice: voiceBus } : null
+  return audioUnlocked() ? { ctx: c, sfx: sfxBus, music: musicBus, sting: stingBus } : null
 }
 
 /**
- * Duck the music for `seconds` (a voice line, a sting): down DUCK_DB in 50 ms,
+ * Duck the music for `seconds` (a castle comes down): down DUCK_DB in 50 ms,
  * back over 400 ms once the last overlapping duck has ended.
  */
 export const duckMusic = (seconds: number): void => {
@@ -115,13 +120,20 @@ export const duckMusic = (seconds: number): void => {
   }
 }
 
+/** Behind an open panel the music is heard as through a wall. */
+export const setMusicMood = (closed: boolean): void => {
+  if (moodClosed === closed) return
+  moodClosed = closed
+  if (ctx && mood) mood.frequency.setTargetAtTime(closed ? MOOD_CLOSED_HZ : MOOD_OPEN_HZ, ctx.currentTime, closed ? 0.12 : 0.3)
+}
+
 const applyVolumes = (): void => {
   if (!ctx || !sfxBus || !musicBus) return
   const { userSoundVolume, userMusicVolume } = useUser()
   const muted = isMobileAudioMuted.value || isPlatformAudioMuted.value || playerMuted.value
   const t = ctx.currentTime
   sfxBus.gain.setTargetAtTime(muted ? 0 : SFX_BASE * (userSoundVolume.value ?? 0.7), t, 0.02)
-  voiceBus?.gain.setTargetAtTime(muted ? 0 : SFX_BASE * VOICE_BASE * (userSoundVolume.value ?? 0.7), t, 0.02)
+  stingBus?.gain.setTargetAtTime(muted ? 0 : MUSIC_BASE * (userMusicVolume.value ?? 0.6), t, 0.05)
   musicBus.gain.setTargetAtTime(muted ? 0 : MUSIC_BASE * (userMusicVolume.value ?? 0.6), t, 0.05)
 }
 

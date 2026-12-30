@@ -37,7 +37,7 @@
 
 import { ref, watch } from 'vue'
 import { gameState } from '@/use/useGameState'
-import { LEVEL_KEY, STORY_KEY, QUESTS_DONE_KEY, STATS_KEY, WORLD_KEY, TUTORIAL_KEY } from '@/keys'
+import { CASTLE_KEY, BATTLES_KEY, STATS_KEY, TUTORIAL_KEY } from '@/keys'
 
 const SDK_SRC = 'https://cdn1.kongregate.com/javascripts/kongregate_api.js'
 const SDK_SCRIPT_ID = 'kongregate-api'
@@ -56,11 +56,10 @@ const LOAD_TIMEOUT_MS = 15_000
  */
 export const KONGREGATE_STATS = {
   initialized: 'initialized',
-  heroLevel: 'HeroLevel',
-  sectorsCleared: 'SectorsCleared',
-  missionsCompleted: 'MissionsCompleted',
-  enemiesDestroyed: 'EnemiesDestroyed',
-  gameComplete: 'GameComplete'
+  castlesDestroyed: 'CastlesDestroyed',
+  battlesFought: 'BattlesFought',
+  shootersFelled: 'ShootersFelled',
+  shotsStopped: 'ShotsStopped'
 } as const
 
 export type KongregateStatName = (typeof KONGREGATE_STATS)[keyof typeof KONGREGATE_STATS]
@@ -77,16 +76,12 @@ const toStat = (v: unknown): number => {
  */
 export const kongregateStatsFrom = (state: Record<string, any>): Record<KongregateStatName, number> | null => {
   if (state[TUTORIAL_KEY]?.cheated === true) return null
-  const world = state[WORLD_KEY] ?? {}
-  const seen: unknown[] = Array.isArray(world.seen) ? world.seen : []
-  const finished = seen.includes('ending') || toStat(world.ngPlus) >= 1
   return {
     [KONGREGATE_STATS.initialized]: 1,
-    [KONGREGATE_STATS.heroLevel]: toStat(state[LEVEL_KEY]),
-    [KONGREGATE_STATS.sectorsCleared]: toStat(state[STORY_KEY]),
-    [KONGREGATE_STATS.missionsCompleted]: toStat(state[QUESTS_DONE_KEY]),
-    [KONGREGATE_STATS.enemiesDestroyed]: toStat(state[STATS_KEY]?.kills),
-    [KONGREGATE_STATS.gameComplete]: finished ? 1 : 0
+    [KONGREGATE_STATS.castlesDestroyed]: Math.max(0, toStat(state[CASTLE_KEY]) - 1),
+    [KONGREGATE_STATS.battlesFought]: toStat(state[BATTLES_KEY]),
+    [KONGREGATE_STATS.shootersFelled]: toStat(state[STATS_KEY]?.felled),
+    [KONGREGATE_STATS.shotsStopped]: toStat(state[STATS_KEY]?.shotDown)
   } as Record<KongregateStatName, number>
 }
 

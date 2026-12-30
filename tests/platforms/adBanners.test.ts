@@ -60,29 +60,23 @@ describe('which banner may show', () => {
 })
 
 describe('the wiring', () => {
-  it('neither the level-up pick after the results nor Pip’s supplies carries a banner', () => {
+  it('no battle modal asks for a banner of its own', () => {
     // The modal's own line, quoted values blanked: a bare `banner` attribute asks for one.
-    const asksBanner = (f: string): boolean => {
-      const line = src(f).split('\n').find(l => /^\s*FModal\(/.test(l)) ?? ''
+    for (const f of ['ResultsModal', 'WorkshopModal', 'PauseModal']) {
+      const line = src(`src/components/modals/${f}.vue`).split('\n').find(l => /^\s*FModal(\.[\w-]+)?\(/.test(l)) ?? ''
       expect(line, f).not.toBe('')
-      return /\sbanner(?=[\s)])/.test(line.replace(/"[^"]*"/g, '""'))
+      expect(/\sbanner(?=[\s)])/.test(line.replace(/"[^"]*"/g, '""')), f).toBe(false)
     }
-    expect(asksBanner('src/components/modals/LevelUpModal.vue')).toBe(false)
-    expect(asksBanner('src/components/hub/PipDialog.vue')).toBe(false)
   })
 
-  it('both banners are hidden with visibility (kept, not cleared) and request only when shown', () => {
-    for (const f of ['src/components/hub/HubBanner.vue', 'src/components/molecules/FModal.vue']) {
-      const s = src(f)
-      expect(s, f).toMatch(/covered[\s\S]*visibility: hidden/)
-      expect(s, f).toMatch(/Pending = true|pending = true/)
-    }
-    expect(src('src/components/hub/HubBanner.vue')).toMatch(/adBanners\.station = box\.w > 0/)
-    expect(src('src/components/molecules/FModal.vue')).toMatch(/modalMayBringBanner\(\)/)
+  it('a modal\'s banner is hidden with visibility (kept, not cleared) and requested only when shown', () => {
+    const s = src('src/components/molecules/FModal.vue')
+    expect(s).toMatch(/covered[\s\S]*visibility: hidden/)
+    expect(s).toMatch(/Pending = true|pending = true/)
+    expect(s).toMatch(/modalMayBringBanner\(\)/)
   })
 
-  it('the yes-or-no dialog and the Lab tour dim count as covers', () => {
+  it('the yes-or-no dialog counts as a cover', () => {
     expect(src('src/components/atoms/ConfirmDialog.vue')).toMatch(/coverBanners\(\)/)
-    expect(src('src/components/hub/HubLesson.vue')).toMatch(/coverBanners\(\)/)
   })
 })

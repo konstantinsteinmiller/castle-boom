@@ -2,7 +2,7 @@
  * The trailer's shot library. Each shot: `stage(ctx)` in REAL time, off
  * camera (boot the level, put Flux where the action is, let the autopilot
  * get the fight going), then `play(ctx)` on camera. A shot's length is the
- * cut sheet's (tools/cinematic-trailer/cut.mjs); `play` only times beats
+ * cut sheet's; `play` only times beats
  * inside it, the rest plays on.
  *
  * Everything on camera is the game running as it does for a player: the

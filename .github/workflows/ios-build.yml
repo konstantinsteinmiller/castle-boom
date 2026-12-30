@@ -12,7 +12,7 @@ name: iOS Build & Sign
 #   - PITFALLS.md → "Phase 4 (iOS build) — additional failures"
 #
 # Placeholders this template uses (substitute via SUBSTITUTIONS.md):
-#   megadroid        — used as the artifact name prefix
+#   castleboom        — used as the artifact name prefix
 #   tauri-plugin-levelplay    — defaults to `tauri-plugin-levelplay`; the dir
 #                        name under src-tauri/plugins/ where your
 #                        LevelPlay plugin lives.
@@ -695,7 +695,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: megadroid-ios-${{ inputs.export_method }}
+          name: castleboom-ios-${{ inputs.export_method }}
           path: src-tauri/gen/apple/build/**/*.ipa
           if-no-files-found: error
           retention-days: 14

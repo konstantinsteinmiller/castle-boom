@@ -7,15 +7,6 @@
       path(:d="tickD(2, 2, 54, 50)" class="tick" :class="{ lit: k.c === litKey }")
       text(x="29" y="36" class="label") {{ actionKeyLabel(k.c) }}
 
-  //- ── A key and its taught alternate: 1 / Q (#174) ──
-  svg.glyph(v-else-if="kind === 'key' && alt" viewBox="0 0 140 64" aria-hidden="true")
-    g(v-for="(c, n) in [code, alt]" :key="c" :transform="`translate(${n * 80} 0)`")
-      path(:d="capD(2, 10, 56, 52)" class="lip")
-      path(:d="capD(2, 2, 56, 52)" class="cap")
-      path(:d="tickD(2, 2, 56, 52)" class="tick")
-      text(x="30" y="37" class="label") {{ n ? keyLabel(c) : actionKeyLabel(c) }}
-    path(d="M77 12 L63 50" class="or")
-
   //- ── One key ──
   svg.glyph(v-else-if="kind === 'key'" :viewBox="isWide ? '0 0 124 64' : '0 0 60 64'" aria-hidden="true")
     path(:d="capD(2, 10, isWide ? 120 : 56, 52)" class="lip")
@@ -40,15 +31,15 @@
         svg.lay.m-glow(:viewBox="viewBox")
           defs
             radialGradient(:id="glowId")
-              stop(offset="0.5" stop-color="#7ff4ff" stop-opacity="0")
-              stop(offset="0.78" stop-color="#7ff4ff" stop-opacity="0.9")
-              stop(offset="1" stop-color="#7ff4ff" stop-opacity="0")
+              stop(offset="0.5" stop-color="#ffd45c" stop-opacity="0")
+              stop(offset="0.78" stop-color="#ffd45c" stop-opacity="0.9")
+              stop(offset="1" stop-color="#ffd45c" stop-opacity="0")
           circle(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" r="62" :fill="`url(#${glowId})`")
         svg.lay(:viewBox="viewBox")
           path(v-for="p in MOUSE_HOLD[lit].timer" :key="p.cls" :class="p.cls" :d="p.d")
         svg.lay.m-stand(:viewBox="viewBox")
           path(v-for="p in MOUSE_HOLD[lit].stand" :key="p.cls" :class="p.cls" :d="p.d")
-        SweepRing.m-fill(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" :r="MOUSE_HOLD_R" :view="view" color="#7ff4ff" :width="7" edge="#141a33" :edge-width="11" :mirror="lit === 'left'")
+        SweepRing.m-fill(:cx="MOUSE_MID.x" :cy="MOUSE_MID.y" :r="MOUSE_HOLD_R" :view="view" color="#ffd45c" :width="7" edge="#2a1a10" :edge-width="11" :mirror="lit === 'left'")
       div.lay(:class="{ sway: drag || move }")
         svg.lay(:viewBox="viewBox")
           rect.body(v-bind="MOUSE_BODY")
@@ -157,7 +148,7 @@
  */
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { actionKeyLabel, keyLabel } from '@/game/engine/keyLabels'
-import { boundCode, shownAltCode } from '@/game/engine/keyBindings'
+import { boundCode } from '@/game/engine/keyBindings'
 import { rideInfinity } from './glyphMotion'
 import SweepRing from './SweepRing.vue'
 import {
@@ -218,9 +209,6 @@ const WASD = [
 /** The space bar stays a bar only while the action is still on Space
  *  (`keyBindings.ts`); rebound, it is a key with its letter. */
 const isWide = computed(() => props.wide && (!props.code || boundCode(props.code) === 'Space'))
-/** A key's taught alternate, drawn as a second cap after a slash ("1 / Q":
- *  either, never both — a slash, not a plus). */
-const alt = computed(() => props.kind === 'key' && props.code && !props.wide ? shownAltCode(props.code) : null)
 /** The mouse button to press; none when the mouse only moves. */
 const lit = computed<MouseSide | null>(() => props.move || props.button === 'none' ? null : props.button)
 /** The lit button's key, as bound (`keyBindings.ts`: E fires, Shift
@@ -228,7 +216,7 @@ const lit = computed<MouseSide | null>(() => props.move || props.button === 'non
  *  a Chromebook's key prints. None for looking, or with `noKey`. */
 const keyCap = computed(() => {
   if (props.kind !== 'mouse' || props.noKey || props.drag || !lit.value) return null
-  const code = boundCode(lit.value === 'left' ? 'KeyE' : 'ShiftLeft')
+  const code = boundCode(lit.value === 'left' ? 'Space' : 'ShiftLeft')
   const text = code.startsWith('Shift') ? 'Shift' : keyLabel(code)
   const w = text.length > 1 ? 22 + text.length * 16 : 66
   // The mouse's hold ring reaches x 124; the cap stands right of it, as big
@@ -291,30 +279,30 @@ onUnmounted(() => stopRide?.())
   height: 100%
   overflow: visible
 .lip
-  fill: #070d1c
-// A machined keycap: dark plate, cyan edge, the letter lit (the tech-plate UI).
+  fill: #6b4522
+// An ivory keycap in a brown edge, its letter in ink (the painted kit).
 .cap
-  fill: #1b2c52
-  stroke: #4de8ff
+  fill: #f6e9c9
+  stroke: #8a5a2b
   stroke-width: 3.5
   // The key to press: gold, "press this", as on the mouse.
   &.lit
-    fill: #ffcd00
-    stroke: #ffe98f
+    fill: #f7b52c
+    stroke: #fff0c2
   stroke-linejoin: miter
   &.lit + .tick + .label
-    fill: #070d1c
+    fill: #2a1a10
 .tick
   fill: none
-  stroke: #4de8ff
+  stroke: #c79a55
   stroke-width: 3
   &.lit
-    stroke: #070d1c
+    stroke: #2a1a10
 .label
   font-family: var(--font-ui)
   font-size: 26px
   font-weight: 700
-  fill: #a8f5ff
+  fill: #38220f
   text-anchor: middle
   &.small
     font-size: 22px
@@ -323,44 +311,44 @@ onUnmounted(() => stopRide?.())
     &.small
       font-size: 27px
 .spacebar
-  fill: #4de8ff
+  fill: #8a5a2b
 .or
   stroke: #ffffff
   stroke-width: 5
   stroke-linecap: round
-  filter: drop-shadow(0 2px 0 #141a33)
-// Mouse. Only the button to press is coloured — solid yellow, never pulsing
-// toward the white of the other one — and the wheel is a small grey slot.
+  filter: drop-shadow(0 2px 0 #2a1a10)
+// Mouse. Only the button to press is coloured — solid gold, never pulsing
+// toward the white of the other one — and the wheel is a small brown slot.
 .body
-  fill: #1b2c52
-  stroke: #4de8ff
+  fill: #f6e9c9
+  stroke: #8a5a2b
   stroke-width: 4
 .btn
   fill: transparent
 .hot
-  fill: #ffd84a
-  stroke: #070d1c
+  fill: #f7b52c
+  stroke: #2a1a10
   stroke-width: 3
   stroke-linejoin: round
 // Under the lit button: the dark hole a pressed button sinks into.
 .well
-  fill: #141a33
+  fill: #2a1a10
 .seam
-  stroke: #4de8ff
+  stroke: #8a5a2b
   stroke-width: 3
 .wheel
-  fill: #a8f5ff
-  stroke: #070d1c
+  fill: #8a5a2b
+  stroke: #2a1a10
   stroke-width: 2
 .hot-dark
-  fill: #f0ae22
-  stroke: #070d1c
+  fill: #d8881c
+  stroke: #2a1a10
   stroke-width: 3
   stroke-linejoin: round
-// The press: a navy ring out of the lit button's centre, inside its face.
+// The press: an ink ring out of the lit button's centre, inside its face.
 .m-ripple
   fill: none
-  stroke: #141a33
+  stroke: #2a1a10
   stroke-width: 3
   opacity: 0
 // A click: three marks off the lit button's outer corner.
@@ -369,7 +357,7 @@ onUnmounted(() => stopRide?.())
   stroke: #ffffff
   stroke-width: 5
   stroke-linecap: round
-  filter: drop-shadow(0 2px 0 #141a33)
+  filter: drop-shadow(0 2px 0 #2a1a10)
 .m-dark
   opacity: 0
 // ── Every glyph's plain style is its pose AT REST, one that still reads: what
@@ -420,7 +408,7 @@ onUnmounted(() => stopRide?.())
   stroke-width: 6
   stroke-linecap: round
   stroke-linejoin: round
-  filter: drop-shadow(0 2px 0 #141a33)
+  filter: drop-shadow(0 2px 0 #2a1a10)
   animation: arrow-nudge 1.2s ease-in-out infinite
   &.r
     animation-delay: -0.6s
@@ -433,8 +421,8 @@ onUnmounted(() => stopRide?.())
   stroke-width: 4
   stroke-dasharray: 10 8
 .stick-knob
-  fill: #f4f7ff
-  stroke: #141a33
+  fill: #fdf4de
+  stroke: #2a1a10
   stroke-width: 4
 .stick-shine
   fill: #ffffff
@@ -457,9 +445,12 @@ onUnmounted(() => stopRide?.())
 .inf
   display: grid
   place-items: center
+  container-type: size
 .inf-fit
   position: relative
   width: 100%
+  // (Never taller than its place: the hand would cover the word below.)
+  width: min(100cqw, 100cqh * 265 / 184)
   aspect-ratio: 265 / 184
   svg, .inf-ride
     position: absolute
@@ -475,13 +466,13 @@ onUnmounted(() => stopRide?.())
   will-change: auto
 // Hand
 .hand-outline rect
-  fill: #141a33
-  stroke: #141a33
+  fill: #2a1a10
+  stroke: #2a1a10
   stroke-width: 9
 .hand-fill rect
-  fill: #f4f7ff
+  fill: #fdf4de
 .nail
-  fill: #dfe7ff
+  fill: #ead9b4
 // Motion
 .sway
   animation: sway 1.4s ease-in-out infinite
@@ -514,16 +505,16 @@ onUnmounted(() => stopRide?.())
   stroke-width: 5
   opacity: 0.3
 .hold-edge
-  stroke: #141a33
+  stroke: #2a1a10
   stroke-width: 11
 .hold-arc
-  stroke: #7ff4ff
+  stroke: #ffd45c
   stroke-width: 7
 .hold-tick-edge
-  stroke: #141a33
+  stroke: #2a1a10
   stroke-width: 8
 .hold-tick
-  stroke: #f4f7ff
+  stroke: #fdf4de
   stroke-width: 3.5
 @keyframes m-click
   0%, 24%, 50%, 100%

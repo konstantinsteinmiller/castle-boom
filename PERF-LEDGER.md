@@ -1,5 +1,17 @@
 # Perf ledger
 
+## Castle Boom
+
+(Everything further down was measured on the robot shooter whose shell this is.)
+
+- **First pictures behind the loader** (2026-12-30, built bundle, fresh Chrome profile, 1280x720, old and new in turns,
+  2 runs each). The first drawing of a kind of plate or outlined letter stalled the picture for 617 and 661 ms in the
+  opening flight; with `HudWarm.vue` that is spent while the loader is up. Price: the battle starts about 0.8 s later on a first
+  visit. Left: about 0.2 s as the aiming begins.
+- **The cannonball's colour buffer** is made with the mesh, and `drawOnce` (`boot.ts`) draws all that is hidden once
+  while loading: no new shader and no long task from the first shot on (before: two programs made in the first volley).
+
+
 Every performance change is measured before it is kept. A change that cannot
 show a win on the numbers below is reverted, however plausible it sounded.
 
@@ -1765,3 +1777,24 @@ A second weak run gave no result. Not measured on a real phone.
 - One picture, very weak phone: tutorial 9,549 -> 9,029 triangles (-5 %), Gale 2,398 -> 1,878 (-22 %). Weak devices also draw the city, not touched.
 - Time: null. Graphics chip 1.268 -> 1.258 ms (tutorial), 1.220 -> 1.217 ms (Gale), against a copy of the old dome; 500 pictures each. The sky's cost is its pixels.
 - Trap: the first picture after a wait reads 0.15 ms dearer; compare with a control in the same place of the round.
+
+## 2026-12-30 — Castle Boom on weak phones: a third fewer things to draw; no worker for the bricks
+
+- Model: castle 8, fort step 4, 800x390 at 2x, `?tier=weak`, dev build, Intel UHD, CPU brake in Chrome.
+- **Kept: trims as fronts only on weak devices** (plaster and iron walls 250 -> 66 triangles; the picture is the same from the fort): 180k -> 94k triangles.
+- **Kept: a figure is one draw** (what glows is a value per corner, not a second mesh): 9 draws fewer. **Empty part pools are not drawn**: 3 fewer. 74 -> 62 draws in the enemy's turn.
+- 6x brake: 52-60 fps in every phase, before these changes. 8x: 8.5 ms a frame while aiming. 16x (slower than any phone we know of): 15-33 fps, runs scatter.
+- **Null: figures that did not move skip bones and upload** (weak devices move the far ones every other frame): 8.40 against 8.56 ms, the control 8.60. Taken out again.
+- **Dropped: the falling bricks in a web worker** (median main-thread time a frame at 6x, own code against sending the buffer to and fro):
+  100 bricks 0.6 against 1.7 ms, 350: 1.0 / 1.0, 900: 1.8 / 0.9, 2000: 2.8 / 0.8; the answer comes 2.3-4.3 ms later, so a picture late.
+  Weak devices keep 650 at most and rarely 200 in the air. Physics is 2-7 % of a frame there, the draw calls over half: a worker cannot help with those.
+- Trap: the first draw of the dev page takes 1.2-1.9 s of shader building. The game's loader does that behind the splash; do not count it as a hitch.
+- Not measured: a real phone; the graphics chip on its own.
+
+## 2026-12-30 — Recorded music instead of a sequencer (kept: it is the sound we want; it also costs less)
+
+- One looped buffer source a piece in place of up to twenty nodes a note. The old player took 111 ms of audio thread a second (entry above).
+- Memory: a minute is 21.3 MB decoded at 44.1 kHz, 15.5 MB at 32 kHz. Weak and medium devices take 32 kHz; only one piece is kept at a time.
+- Decoding, 6x CPU brake in Chrome, off the main thread: 351 ms at 44.1 kHz (worst frame meanwhile 50 ms), 214 ms at 32 kHz (18 ms).
+- Loading: 1.6 MB a piece, asked for 1.5 s after the start at the earliest; the effects (0.3 MB in all) follow the first castle.
+- Not measured: a real phone.

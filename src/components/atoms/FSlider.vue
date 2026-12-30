@@ -7,21 +7,13 @@ interface Props {
   max?: number
   step?: number
   label?: string
-  /** Overrides the tone of the fill and thumb (a CSS colour). */
-  colorFrom?: string
-  /** Kept for callers; the plate paints one tone now. */
-  colorTo?: string
-  trackColor?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   modelValue: 50,
   min: 0,
   max: 100,
-  step: 1,
-  colorFrom: '',
-  colorTo: '',
-  trackColor: '#1a2b4b' // Dark Blue depth
+  step: 1
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -37,14 +29,14 @@ const updateValue = (event: Event) => {
 </script>
 
 <template lang="pug">
-  div.f-slider-container(:style="colorFrom ? { '--fsl-tone': colorFrom } : undefined")
+  div.f-slider-container
     //- Label (Optional)
     div.slider-label(v-if="label") {{ label }}
 
     div.f-slider__row
-      //- The track: a cut well with ruler ticks.
+      //- The track: a gold-rimmed groove.
       div.f-slider__track
-        //- Progress fill, cut to clear the track's edge along its corners.
+        //- The gold in it.
         div.f-slider__fill(:style="{ width: `${progress}%` }")
 
       //- Native Input (Invisible but functional)
@@ -57,27 +49,23 @@ const updateValue = (event: Event) => {
         @input="updateValue"
       )
 
-      //- Custom Thumb (Visual Only): a hexagon socket.
+      //- The knob (only its look).
       div.thumb-visual(:style="{ left: `calc(${progress}% - var(--fsl-thumb) / 2)` }")
-        span.thumb-hex
-        span.thumb-grip
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .slider-label
-  margin-bottom: 0.5rem
+  margin-bottom: 0.35rem
   text-align: start
-  font-size: clamp(0.75rem, 3.2vw, 1.1rem)
+  font-size: clamp(0.8rem, 3.2vw, 1.05rem)
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.08em
-  color: var(--ui-dim)
-  text-shadow: var(--ui-text-outline)
+  +cream
+  color: var(--ui-gold-hi)
 
 .f-slider-container
-  --fsl-tone: var(--ui-cyan)
   width: 100%
+  margin-inline: auto
   // Thumb size drives the row height, the track height AND the left offset, so
   // all three stay in sync at any viewport instead of a hard-coded 40px.
   --fsl-thumb: clamp(2rem, 9vw, 2.5rem)
@@ -94,15 +82,16 @@ const updateValue = (event: Event) => {
   position: absolute
   inset: 0
   margin-block: auto
-  height: calc(var(--fsl-thumb) * 0.6)
+  height: calc(var(--fsl-thumb) * 0.56)
   box-sizing: border-box
-  +tech-track(var(--fsl-tone), 0.4rem, var(--ui-edge))
+  padding: calc(var(--fsl-thumb) * 0.13) calc(var(--fsl-thumb) * 0.16)
+  +part('groove', 40, 60, 40, 60, calc(var(--fsl-thumb) * 0.56 / 120))
 
 .f-slider__fill
   height: 100%
   transition: width 75ms
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fsl-tone) 70%, white) 0%, var(--fsl-tone) 45%, color-mix(in srgb, var(--fsl-tone) 55%, var(--ui-ink)) 100%)
-  +tech-track-fill(0.4rem, var(--ui-edge))
+  background: linear-gradient(180deg, #ffd76a 0, #efb02c 50%, #cf8f1e 50%, #cf8f1e 100%)
+  clip-path: polygon(calc(var(--fsl-thumb) * 0.13) 0, 100% 0, 100% 100%, calc(var(--fsl-thumb) * 0.13) 100%, 0 50%)
 
 .f-slider__input
   position: absolute
@@ -113,29 +102,15 @@ const updateValue = (event: Event) => {
   opacity: 0
   cursor: pointer
   touch-action: manipulation
+  &:focus-visible + .thumb-visual
+    +focus
 
 .thumb-visual
   position: absolute
-  display: flex
-  align-items: center
-  justify-content: center
   width: var(--fsl-thumb)
   height: var(--fsl-thumb)
   pointer-events: none
-  filter: drop-shadow(0 0 0.35em color-mix(in srgb, var(--fsl-tone) 55%, transparent))
-
-.thumb-hex
-  position: absolute
-  inset: 0
-  +tech-hex(var(--fsl-tone), linear-gradient(180deg, var(--ui-deep-1), var(--ui-deep-3)), var(--ui-rim-w))
-
-.thumb-grip
-  position: relative
-  width: 0.3rem
-  height: 1rem
-  background: var(--fsl-tone)
-  box-shadow: -0.4rem 0 0 var(--fsl-tone), 0.4rem 0 0 var(--fsl-tone)
-  opacity: 0.8
+  background: art('thumb') center / contain no-repeat
 
 /* Ensure the native range covers the whole area for better hitboxes */
 input[type="range"]

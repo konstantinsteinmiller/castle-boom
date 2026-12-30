@@ -1,8 +1,6 @@
 import { createApp, watch } from 'vue'
 import router from '@/router'
 import { deviceTier } from '@/game/engine/sceneTier'
-import '@fontsource/russo-one/400.css'
-import '@fontsource/press-start-2p/400.css'
 import '@/assets/css/tailwind.css'
 import '@/assets/css/index.sass'
 import { createI18n } from 'vue-i18n'
@@ -23,7 +21,6 @@ import { PLURAL_RULES } from '@/i18n/plural'
 import { isDebug } from '@/use/useMatch.ts'
 import { hasState, reloadGameState, flushPersist, STATE_KEY, STATE_FIELD_PREFIX } from '@/use/useGameState'
 import { reapplyPendingReset } from '@/game/state/resetBoot'
-import { LEGACY_KEYS } from '@/legacyKeys'
 import { LANGUAGE_KEY } from '@/keys'
 import { setSdkNameSource } from '@/use/usePlayerIdentity'
 import { ensurePortalBoard } from '@/use/usePortalLeaderboard'
@@ -132,8 +129,8 @@ const bootstrap = async () => {
       .then(({ onBackButtonPress }) =>
         onBackButtonPress(() => {
           window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))
-          // Escape no longer pauses a mission; the back button still should.
-          void import('@/game/flow').then(({ flow }) => { if (flow.screen === 'mission' && flow.modal === '') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true })) })
+          // Escape does not pause a battle; the back button should.
+          void import('@/game/flow').then(({ flow }) => { if (flow.screen === 'battle' && flow.modal === '') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true })) })
         })
       )
       .catch(() => { /* desktop shell or older runtime: no back button */ })
@@ -276,8 +273,7 @@ const bootstrap = async () => {
 
   // CrazyGames cloud-only mode: gameplay state and our save bookkeeping
   // (`__save_*`) live in memory only; `sdk.data` is the sole persistence
-  // backend. CG QA explicitly requires that no state blob (`mega_droid_state`,
-  // or its pre-rename name `LEGACY_KEYS.STATE`) / `ma_*` /
+  // backend. CG QA explicitly requires that no state blob (`castle_boom_state`) / `cb_*` /
   // `__save_*` keys appear in raw localStorage — only dev toggles
   // (`fps`, `debug`, `cheat`, `campaign-test`, `full_unlocked`) are
   // exempt. Inline env-literal so Vite tree-shakes the dead branch on
@@ -296,17 +292,13 @@ const bootstrap = async () => {
     // matter the hydrate timing.
   ;(window as any).__saveManager = saveManager
 
-  // Defense-in-depth state-blob / `ma_*` / `__save_*` safety remove on
+  // Defense-in-depth state-blob / `cb_*` / `__save_*` safety remove on
   // CG builds. BlobStorage's `scrubRawForCloudOnly()` already wiped these
   // at construction (it seeded into `state` first, so progress is
-  // preserved); this second pass catches anything BlobStorage missed. The
-  // blob is removed under BOTH names: a pre-rename entry was already moved
-  // onto STATE_KEY (and so seeded) by the migration in `useGameState` /
-  // `SaveManager`, so a legacy copy still here is a stray — on CrazyGames
-  // `sdk.data`, not raw storage, is where the save lives.
+  // preserved); this second pass catches anything BlobStorage missed.
   // MUST run BEFORE `saveManager.init()` because init patches
   // `localStorage.setItem` / `removeItem` to forward to the strategy —
-  // calling the patched removeItem on a `ma_*` key would issue a
+  // calling the patched removeItem on a `cb_*` key would issue a
   // cloud delete via `sdk.data.removeItem`, wiping the player's save.
   // Pre-init, `localStorage.removeItem` is still native and these
   // removes are local-only.
@@ -315,7 +307,7 @@ const bootstrap = async () => {
       const stragglers: string[] = []
       for (let i = 0; i < window.localStorage.length; i++) {
         const k = window.localStorage.key(i)
-        if (k && (k === STATE_KEY || k === LEGACY_KEYS.STATE || k.startsWith(STATE_FIELD_PREFIX) || k.startsWith('__save_'))) {
+        if (k && (k === STATE_KEY || k.startsWith(STATE_FIELD_PREFIX) || k.startsWith('__save_'))) {
           stragglers.push(k)
         }
       }

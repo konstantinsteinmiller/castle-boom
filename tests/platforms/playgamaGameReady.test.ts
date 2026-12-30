@@ -6,43 +6,42 @@
 // non-interactable element is on screen. It used to fire 150 ms after the
 // loader finished — with the loader still fading over the game and still
 // taking the pointer, the backdrop not yet gone, and a mission still in its
-// scripted beam-in. Measured in the built archive: the `.loader` element was
+// opening flight. Measured in the built archive: the `.loader` element was
 // in the DOM at the moment `gameReady()` reached the SDK.
 //
 // Pinned: the signal waits for the backdrop (the last loading layer) to finish
-// leaving, then for the scene to take input — hub, or a mission in `play` —
+// leaving, then for the scene to take input — the battle's aim —
 // and is never withheld past a cap. Every other portal keeps its timing.
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { hud } from '@/game/state/hud'
+import { hud } from '@/game/battle/hud'
 import { INTERACTIVE_CAP_MS, whenInteractive } from '@/use/whenInteractive'
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0))
 
 describe('whenInteractive', () => {
-  beforeEach(() => { hud.phase = 'boot' })
-  afterEach(() => { vi.useRealTimers(); hud.phase = 'boot' })
+  beforeEach(() => { hud.phase = 'intro' })
+  afterEach(() => { vi.useRealTimers(); hud.phase = 'intro' })
 
-  it('holds through the boot and a mission\'s scripted beam-in, fires at "play" — once', async () => {
+  it('holds through the boot and a mission\'s opening flight, fires at "play" — once', async () => {
     const fn = vi.fn()
     whenInteractive(fn)
-    hud.phase = 'beamIn'
     await tick()
     expect(fn).not.toHaveBeenCalled()
-    hud.phase = 'play'
+    hud.phase = 'aim'
     await tick()
     expect(fn).toHaveBeenCalledTimes(1)
-    hud.phase = 'dead'
+    hud.phase = 'volley'
     await tick()
-    hud.phase = 'play'
+    hud.phase = 'aim'
     await tick()
     expect(fn).toHaveBeenCalledTimes(1)
   })
 
-  it('fires at once in the hub', () => {
-    hud.phase = 'hub'
+  it('fires at once where the player can already aim', () => {
+    hud.phase = 'aim'
     const fn = vi.fn()
     whenInteractive(fn)
     expect(fn).toHaveBeenCalledTimes(1)

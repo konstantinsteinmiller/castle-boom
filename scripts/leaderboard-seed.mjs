@@ -21,12 +21,12 @@
  *
  * ── What the score is ──
  *
- * LIFETIME XP, the same number the live builds post: the point total, not the
- * hero level. The curve below is stated in hero LEVELS because that is how the
- * design intent is phrased ("most stop by level 5"), and each modelled player
- * is then given the lifetime XP a player of that level has: everything it took
- * to reach the level, plus part of the bar. Keep the two straight — a histogram
- * of levels ranked against XP totals would tell every player they are #1.
+ * FAME (`fameFor` in `src/game/data/pay.ts`), the same number the live builds
+ * post, not the castle's number. The curve below is stated in CASTLES because
+ * that is how the design intent is phrased ("most stop by castle 5"), and each
+ * modelled player is then given the fame a player at that castle has: what the
+ * castles before it brought, plus part of this one. A histogram of castles
+ * ranked against fame would tell every player they are #1.
  *
  * ── Determinism ──
  *
@@ -57,57 +57,56 @@ export const SEED_FILE = resolve(SELF ? dirname(SELF) : 'scripts', '../data/lead
  */
 export const TOTAL = 2_500
 
-// ─── Copies of the game's XP curve (`src/game/data/progression.ts`) ─────────
-// This is plain Node and the game is TypeScript behind an alias, so these are
-// COPIES. `tests/game/leaderboardSeed.test.ts` re-derives them from the game's
-// own module and fails if they drift: regenerate the seed after changing the
-// curve.
-export const MAX_LEVEL = 40
-export const xpToNext = (level) => Math.round(60 * Math.pow(Math.max(1, level), 1.55))
-export const xpToReach = (level) => {
+// ─── A copy of the game's fame (`src/game/data/pay.ts`) ─────────────────────
+// This is plain Node and the game is TypeScript behind an alias, so this is a
+// COPY. `tests/game/leaderboardSeed.test.ts` compares it with the game's own
+// and fails if they drift: regenerate the seed after changing it.
+/** The last castle anybody is modelled at (the game goes on for ever). */
+export const MAX_CASTLE = 60
+/** What a castle brings a middling player: two stars. */
+export const fameOf = (castle) => castle * 150
+/** Fame at the gates of `castle`: all before it are down. */
+export const fameToReach = (castle) => {
   let sum = 0
-  for (let l = 1; l < Math.min(level, MAX_LEVEL); l++) sum += xpToNext(l)
+  for (let n = 1; n < castle; n++) sum += fameOf(n)
   return sum
 }
 
 /**
- * The retention curve: `level → fraction of players whose best level is ≥ it`.
+ * The retention curve: `castle → fraction of players who get at least there`.
  *
- * A survival function, because the design intent is stated that way:
- *
- *    1 → 1.00     everyone starts at level 1
- *    2 → 0.82     ~a fifth never finish the first mission
- *    5 → 0.42     most stop somewhere in levels 2–4
- *   12 → 0.12     one in eight plays into the second sector's levels
- *   25 → 0.022    ~2 % are still playing at level 25
- *   40 → 0.0024   a handful (~6 of 2 500) reach the cap
- *   41 → 0        the cap: nobody is modelled past it
+ *    1 → 1.00     everyone starts at castle 1
+ *    2 → 0.80     a fifth never bring the first one down
+ *    5 → 0.42     most stop somewhere in castles 2–4
+ *   12 → 0.12     one in eight sees every country twice
+ *   25 → 0.022    ~2 % are still playing at castle 25
+ *   60 → 0.0016   a handful (~4 of 2 500)
  *
  * Interpolated log-linearly between anchors, so each band decays smoothly
  * instead of stepping at the anchors.
  */
 export const SURVIVAL = [
   [1, 1],
-  [2, 0.82],
-  [3, 0.64],
+  [2, 0.8],
+  [3, 0.63],
   [5, 0.42],
   [8, 0.24],
   [12, 0.12],
   [18, 0.055],
   [25, 0.022],
-  [32, 0.008],
-  [40, 0.0024],
-  [41, 0]
+  [40, 0.0055],
+  [60, 0.0016],
+  [61, 0]
 ]
 
-/** Fraction of players still going at `level`. */
-export const survival = (level) => {
-  if (level <= 1) return 1
+/** Fraction of players still going at `castle`. */
+export const survival = (castle) => {
+  if (castle <= 1) return 1
   for (let i = 0; i < SURVIVAL.length - 1; i++) {
     const [x0, y0] = SURVIVAL[i]
     const [x1, y1] = SURVIVAL[i + 1]
-    if (level < x0 || level > x1) continue
-    const t = (level - x0) / (x1 - x0)
+    if (castle < x0 || castle > x1) continue
+    const t = (castle - x0) / (x1 - x0)
     if (y1 <= 0 || y0 <= 0) return y0 + (y1 - y0) * t
     return y0 * Math.pow(y1 / y0, t)
   }
@@ -115,18 +114,8 @@ export const survival = (level) => {
 }
 
 /**
- * XP a player earns AFTER reaching the cap (the bar stops, lifetime XP does
- * not): exponential, with this mean. A soft knee keeps the tail from piling
- * onto one ceiling value (a hard `Math.min` would tie every extreme draw).
- */
-const POST_CAP_MEAN = 60_000
-const POST_CAP_KNEE = 150_000
-const POST_CAP_ROOM = 250_000
-const softKnee = (x) => (x <= POST_CAP_KNEE ? x : POST_CAP_KNEE + POST_CAP_ROOM * (1 - Math.exp(-(x - POST_CAP_KNEE) / POST_CAP_ROOM)))
-
-/**
  * Round to two significant figures. The histogram ships inside the bundle, and
- * 2 500 distinct XP values would be ~30 kB of buckets; two figures keep it to a
+ * 2 500 distinct values would be ~30 kB of buckets; two figures keep it to a
  * few hundred without changing anyone's placing by more than the model's own
  * noise.
  */
@@ -137,9 +126,9 @@ const twoFigures = (x) => {
 }
 
 /** Any fixed integer. */
-const SEED = 20260924
+const SEED = 20261230
 /** The curve's stated date. A CONSTANT, so the file stays byte-reproducible. */
-const SEED_EPOCH = Date.UTC(2026, 8, 24)
+const SEED_EPOCH = Date.UTC(2026, 11, 30)
 
 /** Deterministic PRNG — mulberry32. */
 const rng = (seed) => () => {
@@ -155,25 +144,20 @@ const rng = (seed) => () => {
 export const buildSeed = () => {
   const r = rng(SEED)
 
-  // Players per level, from the survival curve.
-  const perLevel = []
-  for (let level = 1; level <= MAX_LEVEL; level++) {
-    perLevel.push([level, Math.round(TOTAL * (survival(level) - survival(level + 1)))])
-  }
-  // Rounding leaves the sum a little off; correct it on the biggest level.
-  const sum = perLevel.reduce((a, [, n]) => a + n, 0)
+  // Players per castle, from the survival curve.
+  const perCastle = []
+  for (let n = 1; n <= MAX_CASTLE; n++) perCastle.push([n, Math.round(TOTAL * (survival(n) - survival(n + 1)))])
+  // Rounding leaves the sum a little off; correct it at the biggest one.
+  const sum = perCastle.reduce((a, [, n]) => a + n, 0)
   let biggest = 0
-  for (let i = 1; i < perLevel.length; i++) if (perLevel[i][1] > perLevel[biggest][1]) biggest = i
-  perLevel[biggest][1] += TOTAL - sum
+  for (let i = 1; i < perCastle.length; i++) if (perCastle[i][1] > perCastle[biggest][1]) biggest = i
+  perCastle[biggest][1] += TOTAL - sum
 
-  // Each player's lifetime XP: what the level took, plus part of the bar; at
-  // the cap, plus whatever they kept earning.
+  // Each player's fame: the castles that are down, plus part of this one.
   const buckets = new Map()
-  for (const [level, n] of perLevel) {
+  for (const [castle, n] of perCastle) {
     for (let i = 0; i < n; i++) {
-      let xp = xpToReach(level) + r() * xpToNext(level)
-      if (level >= MAX_LEVEL) xp += softKnee(-Math.log(1 - r()) * POST_CAP_MEAN)
-      const score = twoFigures(xp)
+      const score = twoFigures(fameToReach(castle) + r() * fameOf(castle))
       buckets.set(score, (buckets.get(score) ?? 0) + 1)
     }
   }
@@ -200,12 +184,8 @@ if (SELF && process.argv[1] && resolve(process.argv[1]) === resolve(SELF)) {
   const json = JSON.stringify(seed) + '\n'
   writeFileSync(SEED_FILE, json, 'utf-8')
 
-  const atLeast = (xp) => seed.dist.filter(([s]) => s >= xp).reduce((a, [, n]) => a + n, 0)
-  const pct = (n) => `${((100 * n) / seed.total).toFixed(1)}%`
-  console.log(`[seed] ${seed.total} players, ${seed.dist.length} buckets, ${(json.length / 1024).toFixed(1)} kB, top ${seed.dist[0][0]} XP`)
-  for (const level of [2, 5, 12, 25, 40]) {
-    const n = atLeast(xpToReach(level))
-    console.log(`[seed]   reached level ${String(level).padStart(2)}  ${String(n).padStart(5)}  ${pct(n)}`)
-  }
+  const atLeast = (f) => seed.dist.filter(([v]) => v >= f).reduce((a, [, n]) => a + n, 0)
+  console.log(`[seed] ${seed.total} players, ${seed.dist.length} buckets, ${(json.length / 1024).toFixed(1)} kB, top ${seed.dist[0][0]} fame`)
+  for (const n of [2, 5, 12, 25, 60]) console.log(`[seed]   reached castle ${String(n).padStart(2)}  ${((100 * atLeast(fameToReach(n))) / seed.total).toFixed(1)}%`)
   console.log(`[seed] wrote ${SEED_FILE}`)
 }

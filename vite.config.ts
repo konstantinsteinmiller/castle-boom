@@ -2,8 +2,6 @@ import { fileURLToPath, URL } from 'node:url'
 import { resolve, dirname } from 'node:path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { scanVoiceFiles } from './tools/voice/hash.mjs'
-import { fightsPlugin } from './tools/fights/plugin.mjs'
 import { perfTracePlugin } from './tools/perf-trace/plugin.mjs'
 
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
@@ -90,10 +88,9 @@ const readSnapshotFile = (file: string): LeaderboardSnapshotFile | null => {
  */
 // ─── Drop-in asset overrides ─────────────────────────────────────────────────
 //
-// Everything the game draws and plays is procedural (canvas textures, a
-// chiptune synth). A file dropped into one of these folders REPLACES the
-// procedural version of the thing it is named after (`art-todo.md`,
-// `sound-todo.md` list the names):
+// The sound lab installs the chosen music and effects here (`pnpm sfx:lab`); a
+// file in one of these folders REPLACES the code-made version of the thing it
+// is named after:
 //
 //   public/audio/sfx/<sfx name>.ogg|mp3|m4a|wav
 //   public/audio/music/<track id>.ogg|mp3|m4a
@@ -108,15 +105,8 @@ const OVERRIDE_DIRS = {
   music: { dir: 'public/audio/music', exts: ['.ogg', '.mp3', '.m4a'] },
   textures: { dir: 'public/images/textures', exts: ['.webp', '.png', '.jpg'] }
 } as const
-/** Voice-overs: public/audio/voice/<lang>/<line file>.ogg, one folder per
- *  voiced language (see `src/game/audio/voice.ts` and voice-todo.md). Each is
- *  listed with its content hash (`?v=`, tools/voice/hash.mjs): a re-voiced
- *  line gets a new URL, so no cache plays the old take. */
-const VOICE_DIR = 'public/audio/voice'
-const scanOverrides = (skipVoiceLangs: readonly string[] = []): Record<keyof typeof OVERRIDE_DIRS | 'voice', string[]> => {
-  const out = { sfx: [] as string[], music: [] as string[], textures: [] as string[], voice: [] as string[] }
-  out.voice = scanVoiceFiles(fileURLToPath(new URL(`./${VOICE_DIR}`, import.meta.url)))
-    .filter(f => !skipVoiceLangs.includes(f.slice(0, f.indexOf('/'))))
+const scanOverrides = (): Record<keyof typeof OVERRIDE_DIRS, string[]> => {
+  const out = { sfx: [] as string[], music: [] as string[], textures: [] as string[] }
   for (const [key, { dir, exts }] of Object.entries(OVERRIDE_DIRS)) {
     const abs = fileURLToPath(new URL(`./${dir}`, import.meta.url))
     if (!existsSync(abs)) continue
@@ -126,28 +116,15 @@ const scanOverrides = (skipVoiceLangs: readonly string[] = []): Record<keyof typ
   }
   return out
 }
-/** CrazyGames caps an upload at 1500 files: its build leaves out these voice
- *  languages (their players hear English if they opt in, `useEnglishVoice`). */
-const CRAZY_SKIPPED_VOICE_LANGS = ['fr', 'zh'] as const
-const assetOverridesPlugin = (skipVoiceLangs: readonly string[] = []): Plugin => {
+const assetOverridesPlugin = (): Plugin => {
   const ID = 'virtual:asset-overrides'
   const RESOLVED = '\0' + ID
-  let outDirAbs = ''
   return {
     name: 'asset-overrides',
     resolveId: (id) => (id === ID ? RESOLVED : null),
-    load: (id) => (id === RESOLVED ? `export default ${JSON.stringify(scanOverrides(skipVoiceLangs))}` : null),
-    // `public/` is copied whole; the skipped languages are removed from the output.
-    configResolved(cfg) { outDirAbs = resolve(cfg.root, cfg.build.outDir) },
-    closeBundle: {
-      order: 'post',
-      handler() {
-        if (!outDirAbs) return
-        for (const l of skipVoiceLangs) rmSync(resolve(outDirAbs, 'audio', 'voice', l), { recursive: true, force: true })
-      }
-    },
+    load: (id) => (id === RESOLVED ? `export default ${JSON.stringify(scanOverrides())}` : null),
     configureServer(server) {
-      const dirs = [...Object.values(OVERRIDE_DIRS).map(d => d.dir), VOICE_DIR].map(d => fileURLToPath(new URL(`./${d}`, import.meta.url)))
+      const dirs = Object.values(OVERRIDE_DIRS).map(({ dir: d }) => fileURLToPath(new URL(`./${d}`, import.meta.url)))
       server.watcher.add(dirs)
       const onChange = (file: string) => {
         if (!dirs.some(d => file.startsWith(d))) return
@@ -157,8 +134,6 @@ const assetOverridesPlugin = (skipVoiceLangs: readonly string[] = []): Plugin =>
       }
       server.watcher.on('add', onChange)
       server.watcher.on('unlink', onChange)
-      // A re-voiced line keeps its name but gets a new hash, so a new URL.
-      server.watcher.on('change', (file: string) => { if (file.includes('voice')) onChange(file) })
     }
   }
 }
@@ -198,7 +173,7 @@ const preloadEngineChunksPlugin = (): Plugin => {
         // asks for a face only once text that uses it is laid out (the Vue loader,
         // seconds in), so each one arrived late and the text reflowed.
         const fonts = Object.keys(bundle)
-          .filter(f => /(?:russo-one|press-start-2p)-latin-400-normal[^/]*\.woff2$/.test(f))
+          .filter(f => /battlecross-(?:regular|bold)-[^/]*\.woff2$/.test(f))
           .filter(f => !html.includes(f))
           .map(f => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: base + f }, injectTo: 'head' as const }))
         return [...fonts, ...[...files]
@@ -210,7 +185,7 @@ const preloadEngineChunksPlugin = (): Plugin => {
 }
 
 const leaderboardSnapshotPlugin = (seeded: boolean): Plugin => ({
-  name: 'mega-leaderboard-snapshot',
+  name: 'castle-leaderboard-snapshot',
   buildStart() {
     if (seeded) {
       // Nothing to fetch: the seed is generated from a curve, committed, and
@@ -338,7 +313,7 @@ export default defineConfig(({ mode, command }) => {
   if (perfTrace) plugins.push(perfTracePlugin() as Plugin)
 
   // Drop-in art/audio overrides (see `assetOverridesPlugin`).
-  plugins.push(assetOverridesPlugin(env.VITE_APP_CRAZY_WEB === 'true' ? CRAZY_SKIPPED_VOICE_LANGS : []))
+  plugins.push(assetOverridesPlugin())
 
   // The baked board. EVERY build carries one — but not the same one, and the
   // difference is whether the build can ever write to the real board.
@@ -650,7 +625,6 @@ export default defineConfig(({ mode, command }) => {
       tailwindcss(),
       vue(),
       // The dev server's boss-fight log (`/fight-analysis`); in no build.
-      fightsPlugin(),
       // vueDevTools(),
       VueI18nPlugin({
         // 1. Tell the plugin where your global translation files are
@@ -771,12 +745,6 @@ export default defineConfig(({ mode, command }) => {
           // reason, as the gamepixPlugin alias above.
           '@/utils/pokiPlugin': fileURLToPath(new URL('./src/utils/pokiPlugin.stub.ts', import.meta.url))
         }),
-        // The sculpted bosses (#3d-3) only with VITE_APP_HD_BOSSES=true (.env).
-        // Without it every boss is drawn in code and no model file is emitted.
-        ...(env.VITE_APP_HD_BOSSES !== 'true' ? {
-          './hdFiles': fileURLToPath(new URL('./src/game/models/hdFiles.stub.ts', import.meta.url)),
-          '@/game/models/hdFiles': fileURLToPath(new URL('./src/game/models/hdFiles.stub.ts', import.meta.url))
-        } : {}),
         // Dev tooling OUT of builds whose platform policy forbids it — today the
         // Poki and Playgama releases: "no debug code, no dev artifacts" (see
         // `src/platforms/policy.ts`, the same resolver the app reads). The

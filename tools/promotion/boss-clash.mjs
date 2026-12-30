@@ -77,7 +77,7 @@ const plate = async (url) => {
     const p = await (await b.newContext({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2 })).newPage()
     p.on('pageerror', (e) => console.log('page error:', e.message))
     await p.goto(`${url.replace(/\/$/, '')}/#/models?m=thumb&v=${name}&review=1`, { timeout: 60000 })
-    if (!/Mega Droid/.test(await p.title())) throw new Error(`wrong app at ${url}`)
+    if (!/Castle Boom/.test(await p.title())) throw new Error(`wrong app at ${url}`)
     await p.waitForFunction(() => window.__lab?.thumbReady === true, null, { timeout: 60000 })
     for (const [n, cut] of Object.entries(shots)) {
       // On black and on white: the difference is the exact alpha.

@@ -30,7 +30,7 @@ export const roundsWithin = (dur: number, delay = 0, alternate = false, limit = 
 
 /** The HUD, what lies over it, and any input glyph. Not the loading screens
  *  (they must be seen to live) nor the result cards. */
-const SCOPE = '.hud-layer, .glyph, .controls-panel, .atlas-say, .exit-skip, .relock'
+const SCOPE = '.battle-hud, .glyph, .controls-panel'
 
 const onStart = (e: Event): void => {
   const ev = e as AnimationEvent

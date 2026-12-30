@@ -32,9 +32,6 @@ interface Props {
   isDisabled?: boolean
   /** A glyph from the shared set. Ignored when the default slot is filled. */
   icon?: GameIconName
-  /** A painting under `images/ui/` that may stand in for the glyph once the
-   *  art pipeline has produced it — see `ArtIcon`. */
-  art?: string
   ariaLabel?: string
 }
 
@@ -72,10 +69,8 @@ const resolvedAriaLabel = computed<string | undefined>(
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .f-hud-button
-  --fhb-tone: var(--ui-gold)
-  --fhb-tone-hi: var(--ui-gold-hi)
   position: relative
   display: inline-flex
   align-items: center
@@ -93,22 +88,9 @@ const resolvedAriaLabel = computed<string | undefined>(
   pointer-events: auto
   touch-action: manipulation
   -webkit-tap-highlight-color: transparent
-  transition: transform 90ms ease-out, filter 90ms ease-out
-  // A clip-path eats a box-shadow; a filter on the button runs after it.
-  filter: drop-shadow(0 0 0.4em color-mix(in srgb, var(--fhb-tone) 35%, transparent))
-
-  &:hover:not(.is-disabled)
-    filter: brightness(1.15) drop-shadow(0 0 0.5em color-mix(in srgb, var(--fhb-tone) 55%, transparent))
-
-  &:active:not(.is-disabled)
-    transform: translateY(2px) scale(0.94)
-
-  &:focus-visible .f-hud-button__body
-    --plate-edge: var(--ui-text)
-
+  &:focus
+    outline: none
   &.is-disabled
-    opacity: 0.45
-    filter: grayscale(1)
     cursor: not-allowed
 
 .f-hud-button__body
@@ -119,22 +101,28 @@ const resolvedAriaLabel = computed<string | undefined>(
   width: 100%
   height: 100%
   box-sizing: border-box
-  color: var(--fhb-tone-hi)
-  +tech-plate(var(--fhb-tone), tech-fill(var(--fhb-tone), 24%), 0.55rem)
+  transition: transform 90ms ease-out, filter 90ms ease-out
+  +square('sq-gold')
+  .tone-blue &
+    +swap('sq-blue')
+  .tone-green &
+    +swap('sq-green')
+  .tone-slate &
+    +swap('sq-navy')
+  .f-hud-button:hover:not(.is-disabled) &
+    filter: brightness(1.12)
+  .f-hud-button:active:not(.is-disabled) &
+    filter: brightness(0.84)
+    transform: translateY(2px) scale(0.96)
+  .f-hud-button:focus-visible &
+    +focus
+  .is-disabled &
+    filter: grayscale(0.9) brightness(0.75)
 
-  // The glyph fills a consistent fraction of the chip regardless of chip size,
-  // so a row of mixed icons reads as one set. A bitmap needs the larger box to
-  // read as the same optical size — its art carries its own margin, a vector
-  // glyph does not.
   .f-hud-button__glyph
-    width: 54%
-    height: 54%
-    filter: drop-shadow(0.05em 0.07em 0 var(--ui-ink))
-
-  // A painted glyph carries its own outline and sits larger than a flat one.
-  img.f-hud-button__glyph
-    width: 70%
-    height: 70%
+    width: 62%
+    height: 62%
+    filter: drop-shadow(0 1px 1px rgba(10, 18, 30, 0.6))
 
   :slotted(svg), :slotted(img)
     width: 62%
@@ -151,39 +139,22 @@ const resolvedAriaLabel = computed<string | undefined>(
   justify-content: center
   pointer-events: none
 
-// ─── Tones ──────────────────────────────────────────────────────────────────
-
-.tone-gold
-  --fhb-tone: var(--ui-gold)
-  --fhb-tone-hi: var(--ui-gold-hi)
-.tone-blue
-  --fhb-tone: var(--ui-blue)
-  --fhb-tone-hi: var(--ui-blue-hi)
-.tone-green
-  --fhb-tone: var(--ui-ok)
-  --fhb-tone-hi: var(--ui-ok-hi)
-.tone-slate
-  --fhb-tone: var(--ui-slate)
-  --fhb-tone-hi: var(--ui-slate-hi)
-
-// The pulse animates a child's opacity, never the button itself, and follows
-// the plate round its cuts (a plain border ring would be clipped square).
+// Something to collect: a light comes and goes over the plate (its opacity alone moves).
 .is-attention .f-hud-button__body::after
   content: ''
   position: absolute
-  inset: 0
-  border: calc(var(--ui-edge) * 1.5) solid var(--fhb-tone-hi)
-  background: tech-cut-strokes(var(--fhb-tone-hi), 0.55rem, calc(var(--ui-edge) * 1.5))
+  inset: 12%
+  background: #fff3c9
   opacity: 0
   pointer-events: none
   animation: hud-pulse 1.6s ease-in-out infinite
 
 @keyframes hud-pulse
   50%
-    opacity: 0.9
+    opacity: 0.4
 
 @media (prefers-reduced-motion: reduce)
   .is-attention .f-hud-button__body::after
     animation: none
-    opacity: 0.6
+    opacity: 0.25
 </style>

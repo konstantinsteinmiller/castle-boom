@@ -1,0 +1,63 @@
+import { shallowReactive } from 'vue'
+import type { Difficulties } from '@/utils/enums'
+import { VOLLEY } from '../data/upgrades'
+
+/**
+ * ─── What the screen shows of a battle ───────────────────────────────────────
+ * Written when it changes, never per frame; what moves every frame (the reticle)
+ * is an element the mode moves itself (`aimEl`).
+ */
+export type BattlePhase = 'none' | 'intro' | 'aim' | 'volley' | 'watch' | 'enemy' | 'won' | 'lost' | 'over'
+
+export const hud = shallowReactive({
+  phase: 'none' as BattlePhase,
+  /** 1 for the first castle. */
+  castle: 1,
+  color: '#e23c4e',
+  /** How much of the castle's strength is left (0: it comes down), and of the fort's. */
+  castle01: 1,
+  fort01: 1,
+  fort: 100,
+  fortMax: 100,
+  balls: VOLLEY,
+  /** Small guns ready to shoot something down, and all of them. */
+  guard: 1,
+  guardMax: 1,
+  /** Living shooters, by kind. */
+  guns: 0,
+  mages: 0,
+  frost: 0,
+  /** Percent of the castle the last volley brought down; `burstId` counts up with each. */
+  burst: 0,
+  burstId: 0,
+  /** A tap that could not be answered (no small gun is ready). */
+  refusedId: 0,
+  /** An enemy shot is in the air and can be shot down. */
+  incoming: false,
+  /** The end's banner is up. */
+  ended: '' as '' | 'won' | 'lost',
+  /** Volleys fired so far. */
+  volleys: 0
+})
+
+export interface BattleResult {
+  won: boolean
+  castle: number
+  difficulty: Difficulties
+  /** 1..3 for a win, 0 for a loss. */
+  stars: number
+  volleys: number
+  /** Shooters knocked off the walls. */
+  felled: number
+  shotDown: number
+  fort01: number
+  /** How much of the castle was broken (0..1). */
+  broken: number
+}
+
+export const link: {
+  /** The reticle's element: the mode moves it. */
+  aimEl: HTMLElement | null
+  /** What goes with the enemy shot nearest to landing (the lesson's finger). */
+  shotEl: HTMLElement | null
+} = { aimEl: null, shotEl: null }

@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-// The loading mini-game (#Mini1) on EVERY load: the cold HTML load, the boot
-// loader (into the Lab or a resumed mission), and the mission beam that every
-// Lab → mission build shows (story, supply run, challenge, replays, the intro's
-// tutorial build). It runs the moment its loader mounts, and a short screen
-// shrinks it instead of hiding it.
+// The loading mini-game on EVERY load: the cold HTML load, the boot loader and
+// the screen between two castles. It runs the moment its loader mounts, and a
+// short screen shrinks it instead of hiding it.
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -11,18 +9,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 const flow = vi.hoisted(() => ({ value: null as unknown }))
+vi.mock('/images/ui/siege.webp', () => ({ default: '/siege.webp' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
 vi.mock('@/game/flow', async () => {
   const { reactive } = await import('vue')
-  flow.value = reactive({ loading: false, loadingSector: '', loadingBoss: '', loadingLab: false, loadProgress: 0 })
+  flow.value = reactive({ loading: false, loadingCastle: 0, loadProgress: 0 })
   return { flow: flow.value }
 })
+vi.mock('@/game/engine/app', () => ({ app: { setCovered: () => {} } }))
 
-import MissionLoading from '@/components/hud/MissionLoading.vue'
+import BattleLoading from '@/components/battle/BattleLoading.vue'
 
-const read = (p: string): string => readFileSync(resolve(__dirname, '../..', p), 'utf8')
-type F = { loading: boolean; loadingSector: string; loadingBoss: string; loadingLab: boolean; loadProgress: number }
-const f = (): F => flow.value as F
+const read = (p: string): string => readFileSync(resolve(__dirname, '../..', p), 'utf8').replace(/\r\n/g, '\n')
+const f = () => flow.value as { loading: boolean; loadingCastle: number }
+const show = () => mount(BattleLoading, { global: { stubs: { Transition: false } } })
 
 describe('the mini-game on every loader', () => {
   let run: ReturnType<typeof vi.fn>
@@ -30,49 +30,29 @@ describe('the mini-game on every loader', () => {
     run = vi.fn(() => () => {})
     ;(window as unknown as { __loaderGame: unknown }).__loaderGame = { mount: run }
   })
-  afterEach(() => { Object.assign(f(), { loading: false, loadingSector: '', loadingBoss: '', loadingLab: false }) })
+  afterEach(() => { f().loading = false })
 
-  it.each([
-    ['a story stage (boss splash)', { loadingSector: 'magnet', loadingBoss: 'magnetMaster' }],
-    ['a supply run / challenge / job', { loadingSector: 'scrapyard', loadingBoss: '' }],
-    ['the intro\'s tutorial build', { loadingSector: '', loadingBoss: '' }],
-    ['the way back to the Lab', { loadingSector: '', loadingBoss: '', loadingLab: true }]
-  ])('the mission beam runs it at once for %s', async (_, s) => {
-    Object.assign(f(), s, { loading: true })
-    const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
+  it('the screen between two castles runs it at once', () => {
+    Object.assign(f(), { loading: true, loadingCastle: 4 })
+    const w = show()
     const c = w.find('.mini-game')
     expect(c.exists()).toBe(true)
     expect(run).toHaveBeenCalledWith(c.element)
     w.unmount()
   })
 
-  it('the way back to the Lab is labelled as such', () => {
-    Object.assign(f(), { loading: true, loadingLab: true })
-    const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
-    expect(w.find('.sector').text()).toBe('ending.card.lab')
-    expect(w.find('[role=progressbar]').attributes('aria-label')).toBe('ending.card.lab')
-    w.unmount()
-  })
-
-  it('no beam, no mini-game', () => {
-    const w = mount(MissionLoading, { global: { stubs: { Transition: false } } })
+  it('no loading, no mini-game', () => {
+    const w = show()
     expect(w.find('.mini-game').exists()).toBe(false)
     expect(run).not.toHaveBeenCalled()
   })
 
-  it('every loading screen hosts it, and the beam is always mounted in the game view', () => {
-    expect(read('src/components/atoms/FLogoProgress.vue')).toMatch(/\n {8}LoaderMiniGame\r?\n/)
-    expect(read('src/components/hud/MissionLoading.vue')).toMatch(/\n {8}LoaderMiniGame\r?\n/)
-    expect(read('src/views/GameScene.vue')).toMatch(/\n {4}MissionLoading\r?\n/)
-    expect(read('src/App.vue')).toMatch(/\n {4}FLogoProgress\r?\n/)
-    // Every way into a mission goes through the beam (flow.loading).
-    const fl = read('src/game/flow.ts')
-    expect(fl).toMatch(/deployFromPad[\s\S]*?return startMission\(quest\)/)
-    expect(fl).toMatch(/export const startMission[\s\S]*?flow\.loading = true/)
-    // And every way back to the Lab after a mission, debrief or ending.
-    expect(fl).toMatch(/export const returnToLab[\s\S]*?flow\.loading = true/)
-    expect(fl).toMatch(/onEnd: \(\) => \{\s*debriefLive = null\s*void returnToLab\(\{ kind: 'brief' \}\)/)
-    expect(fl).toMatch(/else await returnToLab\(\)/)
+  it('every loading screen hosts it, and is always mounted', () => {
+    expect(read('src/components/atoms/FLogoProgress.vue')).toMatch(/\n {8}LoaderMiniGame\n/)
+    expect(read('src/components/battle/BattleLoading.vue')).toMatch(/\n {8}LoaderMiniGame\n/)
+    expect(read('src/views/GameScene.vue')).toMatch(/\n {4}BattleLoading\n/)
+    expect(read('src/App.vue')).toMatch(/\n {4}FLogoProgress\n/)
+    expect(read('src/game/flow.ts')).toMatch(/export const startBattle[\s\S]*?flow\.loading = true/)
   })
 
   it('the cold HTML load has it before any bundle', () => {
@@ -91,13 +71,9 @@ describe('the mini-game on every loader', () => {
     expect(read('src/components/atoms/LoaderMiniGame.vue')).toMatch(/\n\.no-play \.mini-game\n {2}display: none/)
   })
 
-  it('every endless animation of a loading screen waits for a real graphics chip', () => {
-    expect(read('index.html')).toMatch(/html:not\(\.lively\) \.s-grid \{ animation-play-state: paused; \}/)
-    for (const [f, sel] of [['atoms/FLogoProgress', '.backdrop-grid'], ['atoms/SplashBackdrop', '.backdrop-grid'], ['hud/MissionLoading', '.beam']]) {
-      const src = read(`src/components/${f}.vue`).replace(/\r\n/g, '\n')
-      expect(src, f).toContain(`\nhtml:not(.lively) ${sel}\n  animation-play-state: paused\n`)
-      expect(src.match(/animation: [^\n]*infinite/g), f).toHaveLength(1)
-    }
+  it('nothing on a loading screen but the bar and the game moves: no endless animation redrawn by the loading processor', () => {
+    expect(read('index.html')).not.toMatch(/animation: [^;]*infinite/)
+    for (const f of ['atoms/FLogoProgress', 'atoms/SplashBackdrop']) expect(read(`src/components/${f}.vue`), f).not.toMatch(/animation: [^\n]*infinite/)
   })
 
   it('a short screen shrinks it rather than hiding it; gone only with no room', () => {

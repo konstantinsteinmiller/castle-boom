@@ -1,161 +1,66 @@
-# Mega Droid
+# Castle Boom
 
-A casual first-person **action-exploration** game for the web. You play
-Flux, a pearl-white combat android with amber eye-lights behind a dark
-visor and a cannon for a forearm. You beam into machine-infested sectors,
-explore rooms and corridors, blast rogue robots with a charge buster, open
-supply chests, finish missions, level up and wire your skill circuits.
-Beating a sector's Core Master copies its special weapon.
+A casual **castle-breaking** game for the web. You stand on a small fort behind
+an iron gun, fire five balls in quick succession at an enemy castle across the
+river, and watch it come down: every storey is a timber frame with bricks round
+it, and what nothing holds up falls. Between your turns the gunners and the
+fire and ice mages still on its walls shoot back, and your small guns shoot
+their shots out of the air. Three difficulty levels.
+Coins from every battle go into the workshop; the next castle is always bigger.
 
-It follows the Blades-style exploration loop (maps, enemies, quests,
-leveling, skills) without the town building and the endless dungeon, with
-the chibi proportions of late-80s / early-90s console action games, rebuilt
-as rounded low-poly models.
-
-Built with Vue 3 + TypeScript + three.js. It ships to CrazyGames, Playgama
-(and YouTube Playables through it), Poki, GamePix, GameMonetize,
-GameDistribution, Yandex, Glitch, itch.io and Wavedash from one codebase.
-
----
+Built with Vue 3 + TypeScript + three.js, on the shell of an earlier robot shooter (UI kit,
+saves, portals, ads, languages, audio).
 
 ## Quick start
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:2194 (check the tab title says "Mega Droid")
-pnpm test         # 458 unit, integration and simulation tests
-pnpm type-check   # vue-tsc
+pnpm dev          # check that the tab's title says "Castle Boom"
+pnpm test         # unit and integration tests, and whole battles without a picture
+pnpm type-check
 pnpm build        # type-check + production build
 pnpm build:crazy-web | build:playgama | build:poki | build:gamepix | …
-pnpm playgama:audit # YouTube Playables fit audit of the Playgama archive
 ```
 
-`build:playgama` writes its own folder, never `dist/`:
-`dist-playgama/mega-droid-playgama.zip` (a real PKZIP of
-`dist-playgama/game/`), which is also the YouTube Playables submission. Its
-release gates (`tools/playgama-release/`) fail the build if another portal, dev
-tooling or an external host ships in it.
+The game starts right in a battle. There is no menu.
 
-The game starts right in the first mission. There is no menu.
-
-### Playtests and the level lab
-
-```bash
-pnpm dev:playtest                  # http://127.0.0.1:2195, no HMR, no reloads
-pnpm dev:playtest -- --port 44123
-```
-
-`pnpm dev` pushes every file edit into the open page, and a full reload in the
-middle of a fight loses the run. For playtests (by hand or by a bot, while
-someone else edits the tree) use `dev:playtest`: the same Vite config with HMR
-and the file watcher off, and the live leaderboard blanked
-(`VITE_LEADERBOARD_URL` / `VITE_LEADERBOARD_SECRET` are in `.env`, so a
-finished test mission would otherwise post a real score). Modules already
-loaded stay as they were; restart the server and reload to pick up edits.
-
-`#/boss-lab` is the dev-only boss lab: a boss with his real AI and attacks, a
-button for each attack and move, his triangle count, and the sculpted model
-next to the one drawn in code (`?boss=blazeMaster&view=both&play=fireWave`).
-The sculpt is built by the scripts in `tools/blender`.
-The lab also shows the Crimson, the Steel Hound and Flux. The first two are in
-the game with the switch below (the tutorial's window fight, Blaze's challenge
-room); Flux's sculpt is for review only.
-
-`#/fight-analysis` shows how you play the boss fights. On the dev server every
-boss and mini-boss fight played by hand is added to `tests/boss-fights.csv`
-when it ends: when it began, how long it took in simulated time, dodges,
-blocks, parries, damage per second, perfect charges and more. The page lists
-and compares them and says whether the player is skilled. No build contains it.
-The boss itself is sampled too, every five seconds of play, at half health and
-at the start and end (`tests/boss-fights-samples.csv`): its health, pause, speed,
-reach, aim and damage as the live skill score sets them, and the real distance.
-**Boss stats: open** in a fight's row shows them beside today's tables.
-With `VITE_APP_HD_BOSSES=true` in `.env` the game itself shows the sculpted
-bosses too, where one exists; without that line every boss is the one drawn in
-code and none of their model files ship. Each scene fetches the models of
-the bosses it shows before it is built, a weak device the light version
-(`src/assets/models/lite`), a medium one too once it has been seen running
-under 35 fps (`src/game/engine/lightModels.ts`, `?perf=models-light` /
-`models-full` pins it); the Lab hall's holograms and Dr. Vex's projection in
-the tutorial are the light ones on every device; the little clones of the Scrapyard Master and
-the Volt Master have one of their own (`small`). To measure: `?perf=boss-drawn`
-(the drawn bosses), `?perf=boss-full` (every device gets the full sculpt).
-
-The scrap pup is sculpted too (`tools/blender/scrap_pup.py`): one version for
-strong devices, a lighter one for the rest. `#/models?m=pup` shows both beside
-the one drawn in code, `?perf=pup-drawn` plays with that one.
-
-`#/levels` is the dev-only level lab. Its Play button, or an address typed by
-hand, `#/?level=stage&sector=magnet&seed=0&plevel=19`, boots straight into
-that level, ahead of a resume point and ahead of the first-run intro and
-tutorial, also on a fresh browser profile. It plays on a save sandbox: nothing
-it does is written. Changing the address to another level in the same tab
-reloads the page.
-
-## Highlights
-
-- **No art payload.** Flux, 7 machine archetypes, 6 Core Masters, NPCs and
-  props are rounded low-poly rigs built in code, with toon shading and
-  inverted-hull outlines. Levels are procedural sector maps. The only bitmaps
-  are the app icons.
-- **Synthesized audio.** Around 40 chiptune SFX recipes and a procedural
-  composer, one original track per sector. All of it runs on one shared
-  AudioContext, so the ad, pause and mute gates cover everything. Medium and
-  weak devices play recordings of the same songs and sounds instead
-  (`pnpm audio:record`).
-- **Drop-in overrides.** A file named after a sound, a music track or a level
-  texture replaces the procedural version at build time, with no code change.
-  See [`sound-todo.md`](./sound-todo.md) and [`art-todo.md`](./art-todo.md).
-- **Combat:** shoot on press, charge while held (with a perfect-release
-  window), shield block and a timed parry, slide with i-frames, soft lock-on.
-  Telegraph rings: orange = block, white = parry window, red = dodge.
-- **Progression:** XP levels with a stat pick, three skill circuit boards
-  (18 nodes), gear in 6 sockets with rarities and affixes, Workshop
-  upgrades, special weapons that rank up with use.
-- **One save blob** (`mega_droid_state`) behind a SaveManager with
-  per-portal cloud strategies, including a resumable mid-mission snapshot.
-  Saves from before the rename (`mega_adventure_*` keys) move onto the new
-  keys once, on boot and on the first cloud read (`src/legacyKeys.ts`).
-- **39 languages** (the Playgama + Wavedash portal set), including RTL Arabic, Greek and Simplified + Traditional Chinese, with a parity test.
+- `dev/stage.html`: every character with every one of its moves.
+- `dev/battle.html?n=3&tier=weak`: any castle, on any tier.
+- `?tier=weak|medium|strong` pins how much is drawn, in the game too.
+- `pnpm sfx:lab`: listen to three versions of each piece of music and five of each
+  effect, choose, and put the choice into the game (`pnpm sfx:install` does it
+  without the page).
+- `pnpm music:render`, `pnpm sfx:render [cue …]`: make them again after a change to
+  `tools/music/songs` or `tools/sound-lab/designs.mjs`. The sampled instruments
+  stay outside the repo (`tools/music/lib/paths.mjs`).
+- `node tools/loader-figures/export.mjs`: the loading mini-game's figures, after a change to the cast.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `src/game/engine` | renderer, the single fixed-step loop, input |
-| `src/game/models` | the procedural rigs and the rounded-shape kit |
-| `src/game/world` | map generator, navigation (A*, line of sight), level meshes, textures |
-| `src/game/sim` | the mission (player, AI, bosses, weapons, objectives) and the hub |
-| `src/game/data` | enemies, skills, items, weapons, sectors, quests, progression |
-| `src/game/audio` | synth SFX and the music sequencer |
-| `src/game/flow.ts` | mission start / finish, rewards, the ad break before results |
-| `src/components/hud`, `hub`, `modals` | the Vue UI |
+| `src/game/battle` | the battle: structure (what holds, what falls), walls and bricks, shots, camera, cast, marks, input |
+| `src/game/data` | castles, upgrades, pay |
+| `src/game/state` | the saved progress, the lessons |
+| `src/game/flow.ts` | battle → results → workshop → next battle, the ad break, leaderboards |
+| `src/game/engine` | renderer, the one loop, device tiers, keys |
+| `src/game/audio` | the two looped pieces, the effects (recordings, with code-made stand-ins until they have loaded) |
+| `src/components/battle`, `hud`, `modals` | the Vue interface |
+| `src/assets/css/_kit.sass`, `src/assets/guild`, `src/assets/icons` | its painted look: Battlecross's gold-rimmed enamel, navy and ivory, and every icon as a painting |
+| `tools/art-desk/ui-kit.mjs`, `tools/ui-kit/cut.py`, `tools/brand/logo.mjs` | paint, cut and assemble icons, loading picture and logo |
+| `tools/font/build_world.py` | the font's Asian and Arabic letters, only those our texts use |
+| `tools/music`, `tools/sound-lab` | the music as scores, the effects as layered recordings, the page to choose |
 | `src/platforms`, `src/utils/save`, `src/use/useAds*` | portal SDKs, saves, ads |
+| `tools/sculpt`, `art-3d/sculpt` | the characters' Blender sculpts and their export |
 
 ## Docs
 
-- [`GDD.md`](./GDD.md): the design.
-- [`game-implementation-plan.md`](./game-implementation-plan.md): build order
-  and resume notes.
-- [`PERF-LEDGER.md`](./PERF-LEDGER.md): measured perf changes and the
-  procedure (`scripts/perf-mission.mjs`).
-- `scripts/portal-qa.mjs`: portal-signal checks on a BUILT bundle (mute at
-  boot, unmute, tab-away freeze, menu entry) with a stubbed SDK.
-- [`description.md`](./description.md): store copy.
-- [`store-art/poki/`](./store-art/poki/README.md): the Poki thumbnail,
-  rendered from the rig (`node scripts/render-thumbnail.mjs`).
-
-## Originality
-
-Every character, enemy, level, name, tune and sound is original. The look is
-a homage to an era, not a copy of any game.
-
----
+- [`GDD.md`](./GDD.md): the design, and what every mark on the screen means.
+- [`game-implementation-plan.md`](./game-implementation-plan.md): what is done, what is next.
+- [`description.md`](./description.md): the store texts: short and long description, how to play, controls.
+- [`art-style.md`](./art-style.md): how it must look.
+- [`PERF-LEDGER.md`](./PERF-LEDGER.md): measured performance changes (the older ones from the game the shell comes from).
 
 ## License
 
-Source-available, not open source: see [LICENSE](LICENSE). You may read,
-copy and run the code for yourself, non-commercially. Publishing the game or
-anything made from it, commercial use, competing clones and re-skins, and
-using its names, characters or assets are not allowed without written
-permission. The open-source libraries it uses keep their own licenses.
+See [`LICENSE`](./LICENSE).

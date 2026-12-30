@@ -1,6 +1,6 @@
 worker-budget: 9 workers for "npx vitest run tests/bot/playthrough.test.ts" (wanted 10; 11/20 already in use)
 
- RUN  v4.1.8 C:/Users/konst/Documents/__p/mega-droid
+ RUN  v4.1.8 C:/Users/konst/Documents/__p/castle-boom
 
 Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
 Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package

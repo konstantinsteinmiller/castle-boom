@@ -35,7 +35,7 @@ describe('nothing on screen is named like an ad', () => {
 
   it('in any component', () => {
     const files = vueFiles(ROOT)
-    expect(files.length).toBeGreaterThan(60)
+    expect(files.length).toBeGreaterThan(35)
     const bad = files.flatMap(f => [...new Set(names(readFileSync(f, 'utf8')))].filter(n => ADLIKE.test(n)).map(n => `${f.slice(ROOT.length + 1)}: ${n}`))
     expect(bad).toEqual([])
   })

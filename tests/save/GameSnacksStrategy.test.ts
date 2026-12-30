@@ -7,16 +7,13 @@
 //     save beats the fresh boot defaults;
 //   • only the save blob and its meta cross to the host;
 //   • writes are coalesced, and flushed at once on demand (the pause edge);
-//   • a pre-rename save is adopted and its old key removed after the first
-//     write ("must restore saves from previous versions");
 //   • a missing or throwing store never bricks the boot.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GameSnacksStrategy } from '@/utils/save/GameSnacksStrategy'
 import { META_KEY } from '@/utils/save/SaveMergePolicy'
-import { LEGACY_KEYS } from '@/legacyKeys'
 
-const STATE_KEY = 'mega_droid_state'
+const STATE_KEY = 'castle_boom_state'
 
 const makeLocal = (seed: Record<string, string> = {}) => {
   const map = new Map<string, string>(Object.entries(seed))
@@ -40,7 +37,7 @@ const makeStore = (seed: Record<string, string> = {}) => {
   }
 }
 
-const state = (level: number, xp = 0) => JSON.stringify({ ma_level: level, ma_xp: xp, ma_lifetime_xp: xp })
+const state = (castle: number, coins = 0) => JSON.stringify({ cb_castle: castle, cb_coins: coins })
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
@@ -98,19 +95,6 @@ describe('GameSnacksStrategy', () => {
     expect(store.map.get(STATE_KEY)).toBe(state(11))
     vi.advanceTimersByTime(1000)
     expect(store.setItem.mock.calls.filter((c) => c[0] === STATE_KEY)).toHaveLength(1)
-  })
-
-  it('adopts a pre-rename save and removes the old key after the first write', async () => {
-    const old = state(5, 900)
-    const store = makeStore({ [LEGACY_KEYS.STATE]: old })
-    const local = makeLocal()
-    const s = new GameSnacksStrategy(() => store)
-    await s.hydrate(local)
-    expect(s.hydrateState).toBe('success-with-data')
-    expect(local.get(STATE_KEY)).toBe(old)
-    await s.flush()
-    expect(store.map.get(STATE_KEY)).toBe(old)
-    expect(store.map.has(LEGACY_KEYS.STATE)).toBe(false)
   })
 
   it('no SDK: boots on in-memory state, writes nothing, never throws', async () => {

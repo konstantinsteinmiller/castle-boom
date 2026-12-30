@@ -33,6 +33,7 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
 </script>
 
 <style scoped lang="sass">
+@use '@/assets/css/kit' as *
 .cheat-toast
   position: fixed
   left: 50%
@@ -40,10 +41,8 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
   transform: translateX(-50%)
   z-index: 10000
   padding: 0.5rem 1rem
-  border-radius: 0.6rem
-  background: rgba(14, 18, 32, 0.92)
-  border: 1px solid #ffd447
-  color: #ffd447
+  +tip
+  color: var(--ui-gold-hi)
   font-family: var(--font-ui)
   font-size: 0.95rem
   pointer-events: none

@@ -183,5 +183,5 @@ if (step === 'plates') {
     console.log('playgama share-1280x670')
   }
   // The old set's extra copy of the 800x450 logo webp, under its portal name.
-  copyFileSync(join(OUT, '800x450-logo.webp'), join(OUT, 'mega-droid-promotion_800x450-logo.webp'))
+  copyFileSync(join(OUT, '800x450-logo.webp'), join(OUT, 'castle-boom-promotion_800x450-logo.webp'))
 } else throw new Error('step: plates | paint | cut')

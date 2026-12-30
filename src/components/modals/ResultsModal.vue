@@ -1,75 +1,54 @@
 <template lang="pug">
-  FModal(:model-value="open" :title="r ? (r.success ? t('results.success') : t('results.failed')) : ''" :is-closable="false")
-    div.results(v-if="r" :class="{ split: hasExtras }")
-      div.col
-        div.quest
-          div.q-name {{ t(`quest.${r.quest.template}`) }}
-          div.q-sector {{ t(`sector.${r.quest.sector}`) }}
-        //- Where this lifetime XP places the player among everyone. Renders
-        //- nothing at all when there is no honest number to show.
-        //- Not after a failed run: "#19 of 19 players" read as a punishment
-        //- on top of the defeat (playtest 2026-10-06).
-        div.rank(v-if="leaderboardEnabled && r.success")
-          RankBadge(:score="lifetime")
-        div.rows
-          div.row
-            span.k {{ t('results.xp') }}
-            span.v.xp +{{ fmt(r.xp) }}
-          div.row
-            span.k {{ t('results.bolts') }}
-            span.v.bolts
-              | +{{ fmt(boltsShown) }}
-              GameIcon.nut(name="nut")
-          div.row
-            span.k {{ t('results.kills') }}
-            span.v {{ r.kills }}
-          div.row(v-if="r.chests")
-            span.k {{ t('results.chests') }}
-            span.v {{ r.chests }}
-          div.row
-            span.k {{ t('results.time') }}
-            span.v {{ mmss(r.seconds) }}
-      div.col(v-if="hasExtras")
-        div.levelup(v-if="r.levelAfter > r.levelBefore")
-          | {{ t('results.levelUp', { n: r.levelAfter }) }}
-        div.unlock(v-if="r.weapon")
-          span.w-badge(:style="{ '--wc': WEAPONS[r.weapon].color }")
-            WeaponIcon.w-icon(:id="r.weapon")
-          | {{ t('results.newWeapon', { weapon: t(`weapon.${r.weapon}.name`) }) }}
-        div.unlock(v-if="r.unlocked")
-          | {{ t('results.newSector', { sector: t(`sector.${r.unlocked}`) }) }}
-        div.items(v-if="r.items.length")
-          div.i-title {{ t('results.items') }}
-          //- Each find with its icon and what it changes against the equipped
-          //- piece — a boss's reward is the one to know is an upgrade.
-          LootCompare.item(v-for="it in r.items" :key="it.id" :item="it" compact)
+  FModal(:model-value="open" :title="r ? t(r.won ? 'battle.won' : 'battle.lost') : ''" :tone="r?.won ? 'blue' : 'red'" :is-closable="false")
+    div.results(v-if="r")
+      div.stars(v-if="r.won" role="img" :aria-label="t('results.stars', { n: r.stars })")
+        span.star(v-for="i in 3" :key="i" :class="{ on: i <= r.stars }" :style="{ '--i': i }")
+          GameIcon(:name="i <= r.stars ? 'star' : 'star-empty'")
+      div.broken(v-else)
+        GameIcon.ruin(name="ruin")
+        span {{ t('results.broken') }}
+        b {{ pct(r.broken) }}
+      div.pay
+        GameIcon.coin(name="coin")
+        | +{{ fmt(shownCoins) }}
+      div.rows
+        div.row
+          GameIcon.what(name="volley")
+          span.k {{ t('results.volleys') }}
+          span.v {{ r.volleys }}
+        div.row
+          GameIcon.what(name="helmet")
+          span.k {{ t('results.felled') }}
+          span.v {{ r.felled }}
+        div.row
+          GameIcon.what(name="stopped")
+          span.k {{ t('results.shotDown') }}
+          span.v {{ r.shotDown }}
+      //- Where this fame places the player among everyone: nothing at all when
+      //- there is no honest number, and never after a defeat.
+      div.rank(v-if="leaderboardEnabled && r.won")
+        RankBadge(:score="lifetimeFame()")
     template(#footer)
       div.actions
         //- Poki (`platformPolicy.freeOptionFirst`): the free Continue leads and is
-        //- never smaller than the rewarded offer — an invisible copy of the
+        //- never smaller than the rewarded offer: an invisible copy of the
         //- offer's label sizes it, in every language.
         FButton(v-if="freeFirst" type="primary" icon="forward" :size="pairSize" @click="done")
           span.free-label
             span {{ t('continue') }}
-            span.sizer(v-if="offerTriple" aria-hidden="true")
-              TripleOffer(:amount="tripleAmount")
-        //- The rewarded offer: ×3 bolts. Orange into magenta with a gold
-        //- sticker — special, never the green of a plain confirm — and a big
-        //- camera badge so "watch a video" reads without the words.
-        FButton.offer(
-          v-if="offerTriple"
-          type="warning"
-          color-from="#ff9a2e"
-          color-to="#e8327f"
-          shadow-color="#5a0f36"
+            span.sizer(v-if="offer" aria-hidden="true")
+              TripleOffer(:amount="offerAmount")
+        FButton(
+          v-if="offer"
+          type="offer"
           :size="pairSize"
           :emphasis="freeFirst ? 1 : 1.12"
           :attention="!freeFirst"
           :is-disabled="adInFlight"
-          :aria-label="tripleAria"
+          :aria-label="t('results.tripleAria', { n: offerAmount })"
           @click="triple"
         )
-          TripleOffer(:amount="tripleAmount")
+          TripleOffer(:amount="offerAmount")
         FButton(v-if="!freeFirst" type="primary" icon="forward" :label="t('continue')" @click="done")
 </template>
 
@@ -79,193 +58,146 @@ import { useI18n } from 'vue-i18n'
 import FModal from '@/components/molecules/FModal.vue'
 import FButton from '@/components/atoms/FButton.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
-import WeaponIcon from '@/components/icons/WeaponIcon.vue'
-import { flow, leaveResults } from '@/game/flow'
-import { profile, saveProfile, lifetimeXp } from '@/game/state/profile'
-import { WEAPONS } from '@/game/data/weapons'
-import { claimReward, canOfferReward, adInFlight } from '@/use/useAdGate'
-import { formatCount } from '@/utils/localeNumber'
 import RankBadge from '@/components/molecules/RankBadge.vue'
-import LootCompare from '@/components/molecules/LootCompare.vue'
 import TripleOffer from '@/components/molecules/TripleOffer.vue'
+import { flow, multiplyCoins } from '@/game/flow'
+import { lifetimeFame } from '@/game/state/profile'
+import { sfx } from '@/game/audio/sfx'
+import { claimReward, canOfferReward, adInFlight } from '@/use/useAdGate'
 import { leaderboardEnabled } from '@/use/useLeaderboard'
 import { platformPolicy } from '@/platforms/capabilities'
 import { isShortViewport, windowWidth } from '@/use/useUser'
+import { formatCount } from '@/utils/localeNumber'
+import { bcp47For } from '@/i18n/localeTag'
 
-/** Mission results: what the run earned, what unlocked, then home. */
+/** What the battle brought: stars, coins, what was done. Then the workshop. */
 const { t, locale } = useI18n()
 const open = computed(() => flow.modal === 'results')
 const r = computed(() => flow.results)
-/** The rewarded offer was taken: the run's bolts paid three times over. */
-const tripled = ref(false)
-const canAd = computed(() => canOfferReward.value)
-/** Portal rule (Poki): the free choice before the rewarded one. */
-const freeFirst = platformPolicy.freeOptionFirst
-/** The ad pays this many times the run's bolts in all (the run's own share
- *  included). Three, not two: a doubling was skipped too often to be worth
- *  the button. */
-const OFFER_MUL = 3
-const offerTriple = computed(() => !!(r.value && r.value.success && canAd.value && !tripled.value && r.value.bolts > 0))
-/** What the offer brings in total, as the button shows it. */
-const tripleAmount = computed(() => (r.value ? fmt(r.value.bolts * OFFER_MUL) : ''))
-const tripleAria = computed(() => t('results.tripleAria', { n: tripleAmount.value }))
-/** Two equal-width buttons need more room than the old pair did. In a tight
- *  landscape (Poki's 640×360 test size) they take the small size so they stay
- *  on one row instead of wrapping and pushing the stats into a scroll. */
-const pairSize = computed(() =>
-  (freeFirst && offerTriple.value && isShortViewport.value && windowWidth.value < 800 ? 'sm' : undefined))
-const boltsShown = computed(() => (r.value ? r.value.bolts * (tripled.value ? OFFER_MUL : 1) : 0))
-const hasExtras = computed(() => {
-  const x = r.value
-  return !!x && (x.levelAfter > x.levelBefore || !!x.weapon || !!x.unlocked || x.items.length > 0)
-})
-const fmt = (n: number) => formatCount(Math.round(n), locale.value)
-/** The leaderboard's score: the same number `finishMission` reported. */
-const lifetime = computed(() => (r.value ? lifetimeXp() : 0))
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const fmt = (n: number): string => formatCount(Math.round(n), locale.value)
+const pct = (v: number): string => new Intl.NumberFormat(bcp47For(String(locale.value)), { style: 'percent', numberingSystem: 'latn' }).format(Math.min(1, v))
 
-watch(open, (o) => { if (o) tripled.value = false })
-// Enter or Space continues, as a keyboard player expects (nothing focused the
-// button, and Space is the slide key whose handler takes the press).
-const onKey = (e: KeyboardEvent) => {
+/** The ad pays this many times the battle's coins in all. */
+const OFFER_MUL = 3
+const tripled = ref(false)
+const freeFirst = platformPolicy.freeOptionFirst
+const offer = computed(() => !!(r.value && canOfferReward.value && !tripled.value && r.value.coins > 0))
+const offerAmount = computed(() => fmt((r.value?.coins ?? 0) * OFFER_MUL))
+/** Two equal buttons in a tight landscape take the small size, to stay on one row. */
+const pairSize = computed(() => (freeFirst && offer.value && isShortViewport.value && windowWidth.value < 800 ? 'sm' : undefined))
+const triple = (): Promise<unknown> => claimReward(() => { tripled.value = true; multiplyCoins(OFFER_MUL) })
+
+// The coins count up, from nothing or from what stood there before the offer.
+const shownCoins = ref(0)
+let raf = 0
+const countTo = (to: number): void => {
+  cancelAnimationFrame(raf)
+  const from = shownCoins.value, t0 = performance.now()
+  const step = (now: number): void => {
+    const k = Math.min(1, (now - t0) / 700)
+    shownCoins.value = from + (to - from) * (1 - (1 - k) ** 3)
+    if (k < 1) raf = requestAnimationFrame(step)
+  }
+  raf = requestAnimationFrame(step)
+}
+watch(() => [open.value, r.value?.coins] as const, ([o, coins], was) => {
+  if (!o) return
+  if (!was?.[0]) { tripled.value = false; shownCoins.value = 0 }
+  if (coins) { countTo(coins); sfx('coins') }
+})
+
+const done = (): void => { flow.modal = 'workshop' }
+// Enter or Space continues, as a keyboard player expects.
+const onKey = (e: KeyboardEvent): void => {
   if (!open.value || e.repeat || adInFlight.value) return
   if (e.code !== 'Enter' && e.code !== 'NumpadEnter' && e.code !== 'Space') return
+  if ((e.target as HTMLElement | null)?.closest?.('button')) return
   e.preventDefault()
   e.stopPropagation()
   done()
 }
 onMounted(() => window.addEventListener('keydown', onKey, true))
-onUnmounted(() => window.removeEventListener('keydown', onKey, true))
-
-const triple = async () => {
-  const res = r.value
-  if (!res) return
-  await claimReward(() => {
-    // The run already paid its bolts once: the ad adds the other two shares.
-    profile.bolts += res.bolts * (OFFER_MUL - 1)
-    tripled.value = true
-    saveProfile()
-  })
-}
-/** Continue: the interstitial (when one is due), then home. */
-const done = () => {
-  void leaveResults()
-}
+onUnmounted(() => { window.removeEventListener('keydown', onKey, true); cancelAnimationFrame(raf) })
 </script>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .results
-  color: #fff
+  display: flex
+  flex-direction: column
+  align-items: center
+  gap: clamp(8px, 2vmin, 14px)
+  min-width: min(74vw, 340px)
+  color: var(--ui-text)
   font-family: var(--font-ui)
+.stars
+  display: flex
+  gap: 6px
+.star
+  width: clamp(48px, 12vmin, 74px)
+  height: clamp(48px, 12vmin, 74px)
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5))
+  animation: star-in 0.4s cubic-bezier(0.2, 1.8, 0.4, 1) calc(var(--i) * 0.16s) both
+  &:nth-child(2)
+    translate: 0 -14%
+    scale: 1.16
+.broken
+  display: flex
+  gap: 0.5em
+  align-items: center
+  font-weight: 700
+  font-size: clamp(15px, 3.4vmin, 20px)
+  +cream
+  b
+    color: var(--ui-gold-hi)
+    font-size: 1.5em
+.broken .ruin
+  width: 3.2em
+  height: 3.2em
+.pay
+  display: inline-flex
+  align-items: center
+  gap: 0.25em
+  padding: 0.24em 0.8em
+  font-weight: 700
+  font-size: clamp(26px, 6.6vmin, 42px)
+  line-height: 1.1
+  +tag('navy', 0.4em)
+  +on-gold
+  color: var(--ui-gold-hi)
+.pay .coin
+  width: 1.15em
+  height: 1.15em
+.rows
   display: flex
   flex-direction: column
-  gap: 10px
-  min-width: min(78vw, 360px)
-.col
+  gap: 2px
+  align-self: stretch
+  padding: clamp(12px, 2.6vmin, 18px) clamp(16px, 3.4vmin, 24px)
+  +card
+.row
   display: flex
-  flex-direction: column
-  gap: 10px
-// Short landscape (phones on their side, ~764×385 portal embeds): the stats
-// and the rewards sit side by side so nothing hides below the fold.
-@media (max-height: 520px) and (min-aspect-ratio: 4/3)
-  .results.split
-    display: grid
-    grid-template-columns: 1fr 1fr
-    align-items: center
-    gap: 16px
-    min-width: min(86vw, 640px)
-.quest
-  text-align: center
-.q-name
-  font-size: clamp(17px, 3.6vmin, 22px)
-.q-sector
-  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
-  color: #9fe6ff
+  align-items: center
+  gap: 0.6em
+  min-height: 2em
+  font-size: max(var(--type-min), clamp(14px, 2.9vmin, 17px))
+.row + .row
+  border-top: 1px solid rgba(94, 58, 26, 0.28)
+.row .what
+  width: 1.9em
+  height: 1.9em
+.k
+  flex: 1
+  text-align: start
+  color: var(--ui-on-soft)
+.v
+  font-weight: 700
+  font-size: 1.15em
 .rank
   display: flex
   justify-content: center
   &:empty
     display: none
-.rows
-  display: flex
-  flex-direction: column
-  gap: 4px
-  padding: 8px 12px
-  background: rgba(7, 13, 28, 0.55)
-  border-inline-start: var(--ui-rim-w) solid var(--ui-slate)
-.row
-  display: flex
-  justify-content: space-between
-  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
-.k
-  color: #cfe0ff
-.v
-  font-family: var(--font-pixel)
-  font-size: max(var(--type-min), 0.8em)
-  &.xp
-    color: #9dff5a
-  &.bolts
-    display: inline-flex
-    align-items: center
-    gap: 4px
-    color: #ffd84a
-// The value's pixel font runs at 0.8em: the glyph matches the label's size.
-// Nested, so it outranks GameIcon's own 100% sizing on specificity.
-.bolts .nut
-  width: 1.4em
-  height: 1.4em
-.levelup
-  text-align: center
-  color: #ffd84a
-  font-size: max(var(--type-min), clamp(15px, 3.2vmin, 19px))
-  animation: lvl-pulse 0.9s ease-in-out infinite
-.unlock
-  display: flex
-  align-items: center
-  justify-content: center
-  gap: 8px
-  color: #7ff4ff
-  font-size: max(var(--type-min), clamp(13px, 2.8vmin, 16px))
-// The won weapon's own mark in its colour, popping in: the player sees
-// WHAT they got (a flame, a snowflake) before reading its name.
-.w-badge
-  --wc: #fff
-  flex: none
-  display: grid
-  place-items: center
-  width: clamp(40px, 8vmin, 54px)
-  box-sizing: border-box
-  aspect-ratio: 8 / 7
-  height: auto
-  +tech-hex(var(--wc), tech-fill(var(--wc), 34%), var(--ui-edge))
-  animation: w-pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s both, w-glow 1.6s ease-in-out 0.8s infinite
-.w-badge .w-icon
-  width: 74%
-  height: auto
-@keyframes w-pop
-  0%
-    transform: scale(0) rotate(-40deg)
-  100%
-    transform: scale(1) rotate(0)
-@keyframes w-glow
-  0%, 100%
-    filter: drop-shadow(0 0 0.5em color-mix(in srgb, var(--wc) 60%, transparent))
-  50%
-    filter: drop-shadow(0 0 1.1em var(--wc))
-@media (prefers-reduced-motion: reduce)
-  .w-badge
-    animation: none
-.items .item
-  margin-top: 8px
-.items
-  display: flex
-  flex-direction: column
-  gap: 4px
-.i-title
-  font-size: max(var(--type-min), clamp(11px, 2.4vmin, 14px))
-  color: #ffd84a
-  text-transform: uppercase
 .actions
   display: flex
   flex-wrap: wrap
@@ -276,13 +208,29 @@ const done = () => {
 .free-label
   display: inline-grid
   justify-items: center
-  // The taller offer copy sets the cell's height; the word sits in its middle.
   align-items: center
   > *
     grid-area: 1 / 1
 .sizer
   visibility: hidden
-@keyframes lvl-pulse
-  50%
-    transform: scale(1.06)
+// Short landscape: stars and coins beside the numbers.
+@media (max-height: 460px) and (min-aspect-ratio: 4/3)
+  .results
+    display: grid
+    grid-template-columns: auto 1fr
+    column-gap: 18px
+    min-width: min(80vw, 540px)
+  .rows
+    grid-column: 2
+    grid-row: 1 / span 2
+    align-self: center
+  .rank
+    grid-column: 1 / -1
+@keyframes star-in
+  from
+    transform: scale(0)
+    opacity: 0
+@media (prefers-reduced-motion: reduce)
+  .star
+    animation: none
 </style>

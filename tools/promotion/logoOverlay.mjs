@@ -11,15 +11,15 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const sharp = createRequire(join(ROOT, 'package.json'))('sharp')
-export const LOGO_MASTER = join(ROOT, 'public', 'images', 'logo', 'mega-droid-logo.svg')
+export const LOGO_MASTER = join(ROOT, 'public', 'images', 'logo', 'castle-boom-logo.svg')
 /** The one-line wordmark (no longer the cover default). */
-export const WORDMARK = join(ROOT, 'public', 'images', 'logo', 'mega-droid-wordmark.svg')
+export const WORDMARK = join(ROOT, 'public', 'images', 'logo', 'castle-boom-wordmark.svg')
 /**
  * Covers take the COMPACT two-line "MEGA / DROID" without the head (Flux is
  * on the cover already), on every format. The full lockup with the head
  * (LOGO_MASTER) stays for other uses.
  */
-export const COMPACT = join(ROOT, 'public', 'images', 'logo', 'mega-droid-compact.svg')
+export const COMPACT = join(ROOT, 'public', 'images', 'logo', 'castle-boom-compact.svg')
 
 /** The lockup's width as a share of the image width, per aspect shape. */
 // The compact logo, ~60 % larger than the one-line wordmark it replaced

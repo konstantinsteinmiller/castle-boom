@@ -25,7 +25,7 @@
 //      optional smaller ones), flattened to JPEG — no transparency.
 //   4. `game.json` with the explicit `files` list, then a check of its fields
 //      against the documented limits.
-//   5. A real PKZIP of the folder (`dist-gamesnacks/mega-droid-gamesnacks.zip`),
+//   5. A real PKZIP of the folder (`dist-gamesnacks/castle-boom-gamesnacks.zip`),
 //      for archiving and for any channel that wants an archive.
 //
 // No network, no browser.

@@ -1,0 +1,10 @@
+"""
+Load the sculpting tools into the calling namespace (each Blender MCP call starts with a fresh one):
+
+    exec(open(r'<repo>/tools/sculpt/blender/run.py', encoding='utf8').read())
+    build_fine('hero-m'); build_low('hero-m')
+"""
+import os as _os, time
+_R = _os.path.join(globals().get('KIT_ROOT') or _os.getcwd(), 'tools', 'sculpt', 'blender')
+for _f in ('kit.py', 'paint.py', 'held.py', 'props.py', 'solid.py', 'parts.py', 'fine.py', 'people.py', 'low.py', 'rogues.py', 'townsfolk.py', 'castlefolk.py'):
+    if _os.path.exists(_os.path.join(_R, _f)): exec(open(_os.path.join(_R, _f), encoding='utf8').read(), globals())

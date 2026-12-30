@@ -47,37 +47,13 @@
 import { probeSink, type Sink } from '@/use/analyticsSink'
 
 export type AnalyticsEvent =
-  | 'mission_start'
-  | 'mission_end'
-  | 'first_input'
-  | 'down'
-  | 'session_end'
-  // Event-Analysis 2.3.1 (`game/playtestLog.ts`)
-  | 'tutorial_nudge'
-  | 'move_alarm'
-  | 'spy_cam' | 'mouse_released' | 'mouse_back'
-  | 'slide_shield'
-  | 'intro_start'
-  | 'intro_end'
-  | 'tutorial_room'
-  | 'mission_room'
-  | 'lesson_gate'
-  | 'gate_shown'
-  | 'bare_tier'
-  | 'gate_pressed'
-  | 'defeat_choice'
-  | 'boss_guard'
-  | 'tutorial_sweep'
-  | 'break'
-  // Event-Analysis 2.8.3: every screen from the boss to the next level, and the load
-  | 'weapon_lesson_done'
-  | 'beam_out'
-  | 'results_shown'
-  | 'debrief_shown'
-  | 'level_pick'
-  | 'lab_reached'
-  | 'level_deployed'
   | 'boot_loaded'
+  | 'battle_start'
+  | 'first_shot'
+  | 'battle_end'
+  | 'upgrade'
+  | 'break'
+  | 'session_end'
 
 export type AnalyticsValue = string | number | boolean
 export type AnalyticsProps = Record<string, AnalyticsValue | undefined>

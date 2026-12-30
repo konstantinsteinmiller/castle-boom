@@ -23,12 +23,15 @@ interface Props {
   /** Room for a CrazyGames banner under the modal, where it fits without
    *  making the modal scroll (a menu, never over gameplay). */
   banner?: boolean
+  /** The title plate's enamel: crimson, or royal blue. */
+  tone?: 'red' | 'blue'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isClosable: true,
   closeOnBackdrop: true,
-  tabs: () => []
+  tabs: () => [],
+  tone: 'red'
 })
 
 const emit = defineEmits(['update:modelValue', 'update:activeTab'])
@@ -59,6 +62,8 @@ let observer: ResizeObserver | null = null
  *  frame and is pulled down by this much (see `--fmodal-header-dip`), so the
  *  content must clear exactly that plus a small breathing gap. */
 const HEADER_DIP_RATIO = 0.55
+/** Folder tabs stand on the frame: only their open foot reaches over its edge. */
+const TABS_DIP_RATIO = 0.1
 /** A title longer than this (letters) is set smaller: it stays on one line. */
 const LONG_TITLE = 20
 
@@ -66,7 +71,7 @@ const measureHeader = (): void => {
   const el = headerRef.value
   if (!el) { headerOverlap.value = 0; return }
   const h = el.getBoundingClientRect().height
-  headerOverlap.value = h > 0 ? Math.round(h * HEADER_DIP_RATIO) : 0
+  headerOverlap.value = h > 0 ? Math.round(h * (props.tabs?.length ? TABS_DIP_RATIO : HEADER_DIP_RATIO)) : 0
 }
 
 const attachObserver = async (): Promise<void> => {
@@ -245,7 +250,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
               :options="tabs"
               @update:model-value="handleTabChange"
             )
-            div.f-modal__ribbon(v-else-if="title" :class="{ 'f-modal__ribbon--long': title.length > LONG_TITLE, 'f-modal__ribbon--beside': isClosable }")
+            div.f-modal__ribbon(v-else-if="title" :class="{ 'f-modal__ribbon--long': title.length > LONG_TITLE, 'f-modal__ribbon--beside': isClosable, 'is-blue': tone === 'blue' }")
               span.f-modal__ribbon-body
                 span.f-modal__ribbon-text {{ title }}
 
@@ -260,7 +265,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
             )
               span.f-modal__close-body
                 GameIcon.f-modal__close-icon(name="close")
-          //- Frame: a tech plate.
+          //- Frame: timber between gold lines, a navy page.
           div.f-modal__frame-wrap
             div.f-modal__frame
               //- Scrollable content. Top padding is the MEASURED header
@@ -286,7 +291,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .f-modal
   position: fixed
   inset: 0
@@ -307,13 +312,13 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
 .f-modal__backdrop
   position: absolute
   inset: 0
-  background-color: rgba(4, 8, 18, 0.74)
+  background-color: rgba(9, 14, 24, 0.7)
   backdrop-filter: blur(4px)
 // A weak device (`html.tier-weak`, set at boot): no blur over the game. The
 // blur is redone over the whole screen whenever anything in the modal moves.
 :global(html.tier-weak) .f-modal__backdrop
   backdrop-filter: none
-  background-color: rgba(4, 8, 18, 0.86)
+  background-color: rgba(9, 14, 24, 0.86)
 
 .f-modal__container
   position: relative
@@ -331,7 +336,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
 // A tabbed modal keeps one height for every tab, so its tab bar stays put
 // instead of jumping as a short tab re-centres it (playtest 2026-10-06).
 .f-modal__container--tabbed
-  height: min(36rem, var(--fmodal-fit, 100%))
+  height: min(39rem, var(--fmodal-fit, 100%))
 
 .f-modal__banner-room
   flex: none
@@ -370,38 +375,36 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
 .f-modal__ribbon
   position: relative
   max-width: 100%
-  filter: drop-shadow(0 0 0.5em color-mix(in srgb, var(--ui-gold) 40%, transparent))
 
 .f-modal__ribbon--beside
   // Never as far as the close button on the corner, whatever the language
   max-width: calc(100% - 2 * clamp(2.1rem, 8.5vw, 2.75rem))
 
+// A pointed enamel plate, as wide as its words.
 .f-modal__ribbon-body
+  --title-h: clamp(2.7rem, 9vmin, 3.9rem)
   position: relative
   display: flex
   align-items: center
   justify-content: center
   box-sizing: border-box
-  min-height: 2.25rem
-  padding: clamp(0.3rem, 1.4vw, 0.6rem) clamp(1.1rem, 6vw, 2.75rem)
-  +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 30%), 0.7rem)
+  min-height: var(--title-h)
+  padding: 0.35rem calc(var(--title-h) * 0.95)
+  +title('red', var(--title-h))
+  .is-blue &
+    +swap('title-blue')
 
 .f-modal__ribbon-text
-  color: var(--ui-text)
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.08em
   text-align: center
-  font-size: clamp(0.95rem, 4.4vw, 1.85rem)
-  line-height: 1.15
+  font-size: clamp(1.1rem, 4.6vw, 1.85rem)
+  line-height: 1.1
   text-wrap: balance
-  text-shadow: var(--ui-text-outline)
+  +on-gold
+  color: var(--ui-text)
 .f-modal__ribbon--long
   .f-modal__ribbon-text
-    letter-spacing: 0.04em
-    font-size: clamp(0.85rem, 3.6vw, 1.3rem)
-  .f-modal__ribbon-body
-    padding-inline: clamp(0.9rem, 4vw, 1.75rem)
+    font-size: clamp(0.95rem, 3.8vw, 1.35rem)
 
 .f-modal__frame-wrap
   position: relative
@@ -411,8 +414,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   // `min-height: 0` lets the inner scroll container actually scroll instead of
   // stretching the frame to fit its content.
   min-height: 0
-  // The plate clips its own shadow; the halo is a filter on the wrap.
-  filter: drop-shadow(0 0 0.9em color-mix(in srgb, var(--ui-cyan) 26%, transparent)) drop-shadow(0 0.5em 1em rgba(0, 0, 0, 0.5))
+  filter: drop-shadow(0 0.5rem 1rem rgba(0, 0, 0, 0.5))
 
 .f-modal__frame
   position: relative
@@ -421,7 +423,10 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   flex-direction: column
   min-height: 0
   box-sizing: border-box
-  +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), clamp(0.9rem, 3.4vw, 1.5rem))
+  +part('window', 137)
+  +on-dark
+  // The timber rim's own width.
+  padding: calc(80 * var(--gu) + 0.1rem)
 
 .f-modal__content
   flex: 1 1 auto
@@ -429,11 +434,10 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   overflow-y: auto
   overflow-x: hidden
   overscroll-behavior: contain
-  color: var(--ui-text)
   text-align: center
-  // The measured header overhang plus a breathing gap. This is the fix for the
+  // The measured header overhang (less the rim it lies over anyway) plus a breathing gap. This is the fix for the
   // "header overlaps the content" bug — it is derived, not guessed.
-  padding-top: calc(var(--fmodal-header-overlap, 0px) + clamp(0.6rem, 2.4vw, 1.1rem))
+  padding-top: calc(max(0px, var(--fmodal-header-overlap, 0px) - 80 * var(--gu)) + clamp(0.4rem, 1.4vmin, 0.7rem))
   padding-bottom: clamp(0.4rem, 1.6vw, 0.75rem)
   padding-inline: clamp(0.5rem, 3vw, 1.5rem)
 
@@ -469,7 +473,6 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   background: none
   cursor: pointer
   -webkit-tap-highlight-color: transparent
-  filter: drop-shadow(0 0 0.4em color-mix(in srgb, var(--ui-danger) 45%, transparent))
 
   // A few px of hit area beyond the plate, so a press on its very edge or on
   // a cut corner still lands on the button. The press itself moves the plate
@@ -499,15 +502,14 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
   width: 100%
   height: 100%
   box-sizing: border-box
-  color: var(--ui-danger-hi)
-  +tech-plate(var(--ui-danger), tech-fill(var(--ui-danger), 40%), 0.5rem, var(--ui-edge), false)
+  +square('sq-red')
 
   // Nested to outrank `GameIcon`'s own `.game-icon` rule, which has the same
   // specificity a flat class selector would.
   .f-modal__close-icon
-    width: 45%
-    height: 45%
-    filter: drop-shadow(0.05em 0.07em 0 var(--ui-ink))
+    width: 58%
+    height: 58%
+    filter: drop-shadow(0 1px 1px rgba(42, 10, 10, 0.6))
 
 // ─── Short viewports (landscape phone, embedded iframe) ─────────────────────
 // Claim the full short axis so the header is never pushed off-screen and the
@@ -522,5 +524,7 @@ const handleTabChange = (val: string | number): void => emit('update:activeTab',
     max-width: min(46rem, 98vw)
 
   .f-modal__ribbon-text
-    font-size: max(1.15 * var(--type-min), clamp(0.85rem, 3.4vh, 1.2rem))
+    font-size: max(1.15 * var(--type-min), clamp(1rem, 4.4vh, 1.3rem))
+  .f-modal__ribbon-body
+    --title-h: 2.5rem
 </style>

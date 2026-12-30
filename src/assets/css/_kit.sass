@@ -1,0 +1,156 @@
+// ─── The painted kit: one UI material for the whole game ────────────────────
+//
+// Gold-rimmed enamel, navy windows in a timber frame, ivory cards: the "Guild Enamel" look of Battlecross, whose painted parts lie in
+// `src/assets/guild`. Emits no CSS of its own: `@use '@/assets/css/kit' as *` and call the mixins.
+//
+//   +plate('gold', 3em)   a pointed enamel plate (buttons, signs)      +tag('navy', .5em)  a square-ended tag in a gold rim (chips, counts)
+//   +card / +row          ivory, dark ink on it                         +panel / +tip       navy, cream on it
+//   +square('sq-blue')    a square button                               +medal('navy')      the octagon a badge sits in
+//   +swap('sq-red')       the same frame in another tone: a state recolours a part with this, NEVER with `background` or `border-color`.
+//
+// Lettering: `+cream` on navy, blue, green, red and purple; `+on-gold` on gold; `+on-ivory` / `+on-dark` set a surface's text colours.
+@use 'sass:string'
+@use 'sass:map'
+
+// The enamel's own colour of every plate, for the joints of its slices (see `under`).
+$enamel: ('btn-blue': #386aa6, 'btn-gold': #e7aa29, 'btn-green': #25775a, 'btn-navy': #2b4263, 'btn-purple': #784cb3, 'btn-red': #b23836, 'sq-blue': #3264a0, 'sq-gold': #dfa73d, 'sq-green': #237855, 'sq-navy': #273e5e, 'sq-off': #6f6960, 'sq-purple': #7346ae, 'sq-red': #b03630, 'title-blue': #30629c, 'title-red': #a12e2b)
+
+@function art($name)
+  @return url('@/assets/guild/#{$name}.webp')
+
+/**
+ * A painted part as the element's border: its corners keep their shape, the plain edges stretch. The slices are pixels of the file;
+ * `$u` is the length one of them is drawn at (`--gu`: a third of a CSS pixel on a phone, more on a big screen). It takes no room:
+ * the element's padding keeps its content off the rim.
+ */
+=part($name, $t, $r: $t, $b: $t, $l: $r, $u: var(--gu), $fill: true)
+  border: 0 solid transparent
+  border-radius: 0
+  background: none
+  box-shadow: none
+  @if $fill
+    border-image-slice: $t $r $b $l fill
+  @else
+    border-image-slice: $t $r $b $l
+  border-image-source: art($name)
+  border-image-width: calc(#{$t} * #{$u}) calc(#{$r} * #{$u}) calc(#{$b} * #{$u}) calc(#{$l} * #{$u})
+  // Whole pixels: on a screen of one dot to the pixel, slices that end between two let a hairline show where they meet.
+  @supports (width: round(1.5px, 1px))
+    border-image-width: string.unquote('round(#{$t} * #{$u}, 1px) round(#{$r} * #{$u}, 1px) round(#{$b} * #{$u}, 1px) round(#{$l} * #{$u}, 1px)')
+  border-image-outset: 0
+  border-image-repeat: stretch
+  // A plate that stands between two pixels lets the backdrop through where its slices meet: its own enamel lies under them.
+  @if $fill and map.has-key($enamel, $name)
+    --enamel: #{map.get($enamel, $name)}
+    background: linear-gradient(var(--enamel), var(--enamel)) center / calc(100% - #{($l + $r) * 0.7} * #{$u}) calc(100% - #{($t + $b) * 0.7} * #{$u}) no-repeat border-box
+
+/** Another picture in the same frame (a tone, a state). */
+=swap($name)
+  border-image-source: art($name)
+  @if map.has-key($enamel, $name)
+    --enamel: #{map.get($enamel, $name)}
+
+/** A square part on a square element: its corners in shares of the element, right at every size. */
+=square($name, $slice: 56, $of: 240)
+  +part($name, $slice)
+  border-image-width: calc(100% * #{$slice} / #{$of})
+  @if map.has-key($enamel, $name)
+    background-size: calc(100% - 140% * #{$slice} / #{$of}) calc(100% - 140% * #{$slice} / #{$of})
+
+/** A whole picture, never stretched out of shape. */
+=picture($name)
+  background: art($name) center / 100% 100% no-repeat
+  border: 0
+  border-radius: 0
+  box-shadow: none
+
+=under($c, $t, $u: var(--gu))
+  background: linear-gradient($c, $c) center / calc(100% - #{$t * 1.4} * #{$u}) calc(100% - #{$t * 1.4} * #{$u}) no-repeat border-box
+
+// ── What is written on a surface ──
+=on-dark
+  --ui-on: var(--ui-text)
+  --ui-on-soft: var(--ui-dim)
+  --ui-on-good: var(--ui-ok)
+  color: var(--ui-text)
+=on-ivory
+  --ui-on: var(--ui-ivory-ink)
+  --ui-on-soft: var(--ui-ivory-soft)
+  --ui-on-good: #0f4a33
+  color: var(--ui-ivory-ink)
+  text-shadow: none
+=cream
+  color: var(--ui-text)
+  text-shadow: var(--ui-text-outline)
+=on-gold
+  color: #fffaf0
+  text-shadow: var(--ui-text-outline-full)
+
+// ── The panels, by what they are for ──
+/** The ivory card. */
+=card
+  +part('card', 44)
+  +under(#f4e8cf, 44)
+  +on-ivory
+/** A plain ivory row in a thin bronze edge. */
+=row
+  +part('row', 30, $u: calc(var(--gu) * 0.85))
+  +under(#f5e8cf, 30, calc(var(--gu) * 0.85))
+  +on-ivory
+/** The royal navy panel with its gold corners. */
+=panel
+  +part('panel', 50)
+  +under(#1f344f, 50)
+  +on-dark
+/** The dark plate with a thin gold rim: chips, small signs, toasts. */
+=tip
+  +part('tip', 28, $u: calc(var(--gu) * 0.85))
+  +under(#1d2938, 28, calc(var(--gu) * 0.85))
+  +on-dark
+
+// ── Small painted things, measured in the lettering ──
+/** A pointed enamel plate (a button, a sign). `$h`: about how tall it is. */
+=plate($tone: 'navy', $h: 2.1em)
+  +part('btn-#{$tone}', 42, 80, 42, 80, calc(#{$h} / 205))
+/** The grand one with double points: a window's title, the battle's signs. */
+=title($tone: 'red', $h: 2.4em)
+  +part('title-#{$tone}', 60, 190, 60, 190, calc(#{$h} / 240))
+/** A square-ended enamel tag in a gold rim; `$c`: the length of its cut corners. */
+=tag($tone: 'navy', $c: 0.55em)
+  +part('sq-#{$tone}', 56, $u: calc(#{$c} / 56))
+/** The painted octagon. */
+=medal($tone: 'navy')
+  @if $tone == 'navy'
+    +picture('medal')
+  @else
+    +picture('medal-#{$tone}')
+/** The painted bar's gold rim; its well is what lies inside `$h * 0.17`, pointed left and right (`well-cut`). */
+=bar($h)
+  +part('bar', 24, 146, 24, 146, calc(#{$h} / 139))
+=well-cut($tip)
+  clip-path: polygon(0 50%, #{$tip} 0, calc(100% - #{$tip}) 0, 100% 50%, calc(100% - #{$tip}) 100%, #{$tip} 100%)
+/** Its faceted fill in one colour. */
+@function facets($c)
+  @return linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0, rgba(255, 255, 255, 0) 16%), linear-gradient(180deg, color-mix(in srgb, #{$c} 76%, #fff) 0, #{$c} 50%, color-mix(in srgb, #{$c} 78%, #000) 50%, color-mix(in srgb, #{$c} 78%, #000) 82%, color-mix(in srgb, #{$c} 52%, #000) 100%)
+
+// ── Room and reach ──
+/**
+ * A menu block drawn at a share of its size on a small screen (`--ui-scale`,
+ * `use/useUiScale.ts`). Print and fingers do not shrink with it: `--type-min`
+ * and `--tap` stay 11 px and 40 px on the glass.
+ */
+=ui-zoom
+  zoom: var(--ui-scale, 1)
+  --type-min: calc(11px / var(--ui-scale, 1))
+  --tap: calc(var(--tap-px) / var(--ui-scale, 1))
+
+/** A finger's room round a small button (its look stays): takes its ::after. The button must be positioned. */
+=tap-area
+  &::after
+    content: ''
+    position: absolute
+    inset: min(0px, calc((100% - var(--tap, 0px)) / 2))
+
+/** The keyboard's focus, round a painted part. */
+=focus
+  filter: brightness(1.12) drop-shadow(0 0 3px #fff3c9) drop-shadow(0 0 2px #fff3c9)

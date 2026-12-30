@@ -10,9 +10,9 @@ import { REST_AFTER_MS, restEndless, roundsWithin } from '@/use/hintRest'
  * of every picture (trace 3.4.3). What loops may only shift, turn, scale or fade
  * a layer of its own, and on a weak device it rests after five seconds.
  */
-const DIR = 'src/components/hud'
-const files = readdirSync(DIR).filter(f => f.endsWith('.vue'))
-const read = (f: string) => readFileSync(`${DIR}/${f}`, 'utf8').replace(/\r\n/g, '\n')
+const DIRS = ['src/components/battle', 'src/components/hud']
+const files = DIRS.flatMap(d => readdirSync(d).filter(f => f.endsWith('.vue')).map(f => `${d}/${f}`))
+const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n')
 const shared = readFileSync('src/assets/css/index.sass', 'utf8').replace(/\r\n/g, '\n')
 const all = files.map(f => ({ f, src: read(f) }))
 
@@ -36,7 +36,7 @@ const endless = (src: string): Array<{ sel: string; names: string[] }> => {
 
 describe('what keeps moving in the HUD', () => {
   it('is found at all (the reader of the styles works)', () => {
-    expect(all.reduce((n, { src }) => n + endless(src).length, 0)).toBeGreaterThan(40)
+    expect(all.reduce((n, { src }) => n + endless(src).length, 0)).toBeGreaterThan(15)
   })
 
   it.each(files)('%s: endless animations only shift, turn, scale or fade', (f) => {
@@ -67,10 +67,8 @@ describe('what keeps moving in the HUD', () => {
     for (const [line] of src.matchAll(/^\s+transition: .*$/gm)) {
       expect(line).not.toMatch(/\b(all|width|height|left|right|top|bottom|margin|padding|font-size)\b/)
     }
-    // Marks that are set once: a boss's shares, the strip's ticks, the list's place.
-    const still = ['bossMarks', '(i - 1) / 8', 'topPx']
     for (const [line] of src.matchAll(/^.*:style=.*\{ ?(width|height|left|right|top|bottom):.*$/gm)) {
-      expect(still.some(s => line.includes(s)) || line.includes('hud.bossMarks'), line.trim()).toBe(true)
+      expect(line.trim()).toBe('')
     }
   })
 })
@@ -90,7 +88,7 @@ describe('five seconds on a weak device', () => {
     expect(Math.floor(REST_AFTER_MS / INF_MS)).toBe(2)
   })
 
-  const play = async (weak: boolean, cls = 'hud-layer') => {
+  const play = async (weak: boolean, cls = 'battle-hud') => {
     vi.resetModules()
     vi.doMock('@/use/deviceProfile', () => ({ deviceClass: () => (weak ? 'weak' : 'normal') }))
     const mod = await import('@/use/hintRest')
@@ -115,7 +113,7 @@ describe('five seconds on a weak device', () => {
     expect((await play(true)).mock.calls).toEqual([[{ iterations: 4 }]])
     expect((await play(false)).mock.calls).toEqual([])
     // The loading screen must be seen to live.
-    expect((await play(true, 'mission-loading')).mock.calls).toEqual([])
+    expect((await play(true, 'battle-loading')).mock.calls).toEqual([])
   })
 
   it('the scene hands its root over', () => {

@@ -138,9 +138,11 @@ src-tauri/plugins/*/android/.tauri
 # The press kit and its zip (~300 MB, copies of the covers, logos, screens
 # and /preview-videos/): assembled locally, never committed.
 /promotion/press-kit/videos/
-/promotion/mega-droid-press-kit.zip
+/promotion/castle-boom-press-kit.zip
 /promotion/press-kit/
 
 # Boss fights recorded while playing on localhost (/fight-analysis reads them): the owner's own, never committed.
 /tests/boss-fights.csv
 /tests/boss-fights-samples.csv
+# Rendered music and sound candidates (tools/sound-lab): made again by music:render and sfx:render.
+/tools/sound-lab/out/

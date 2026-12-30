@@ -23,6 +23,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { dismissAdsBlockedModal, isAdsBlockedModalShown } from '@/use/useAds'
 import FButton from './FButton.vue'
+import GameIcon from '@/components/icons/GameIcon.vue'
 
 const { t } = useI18n()
 
@@ -62,7 +63,7 @@ const host = computed(() => {
 
         //- Card
         div.ab-card(@click.stop)
-          div.ab-icon 🛡️
+          GameIcon.ab-icon(name="video")
           h2.ab-title {{ t('adsBlocked.title') }}
           p.ab-body {{ t('adsBlocked.body') }}
           p.ab-allow
@@ -76,29 +77,27 @@ const host = computed(() => {
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .ab-card
   position: relative
   box-sizing: border-box
   width: 100%
   max-width: 28rem
-  padding: 1.5rem 1.6rem
+  padding: 1.7rem 1.8rem
   text-align: center
-  color: var(--ui-text)
   font-family: var(--font-ui)
   filter: drop-shadow(0 0.5em 1em rgba(0, 0, 0, 0.5))
-  +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 1rem)
-.ab-icon
-  margin-bottom: 0.4rem
-  font-size: 3rem
-  line-height: 1
+  +panel
+.ab-card .ab-icon
+  width: 4.5rem
+  height: 4.5rem
+  margin: 0 auto 0.4rem
 .ab-title
   margin: 0 0 0.5rem
   font-size: 1.5rem
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.06em
-  color: var(--ui-cyan-hi)
+  +cream
+  color: var(--ui-gold-hi)
 .ab-body
   margin: 0 0 1rem
   color: var(--ui-text)

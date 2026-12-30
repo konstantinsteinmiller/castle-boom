@@ -55,7 +55,7 @@ export const settle = (ctx, ms) => new Promise((r) => setTimeout(r, ms))
 // ─── The sound log ────────────────────────────────────────────────────────
 // Every `sfx()` / `chargeHum()` call the game makes on camera, stamped with
 // VIDEO time (page clock since the first recorded frame). The audio stage
-// replays it through the game's own synth (tools/cinematic-trailer/sfx-render).
+// replays it through the game's own synth.
 
 let audioOut = null
 let audioEvents = []

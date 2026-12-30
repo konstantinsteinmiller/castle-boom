@@ -1,8 +1,8 @@
-import { CHARGE, MACHINES } from './logic'
+import { CHARGE, FOES } from './logic'
 import { advance, lively, newFight, press, release, type Fight } from './fight'
-import { mix, readFigure, rows, spin, tipOf, type Figure, type FigureData, type FigureName } from './figures'
+import { mix, readFigure, rows, tipOf, type Figure, type FigureData, type FigureName } from './figures'
 import figures from './figures.json'
-import { BOLTS, DYING, FAR, FEET, HEART, LINE, MACHINE_X, PITCH, PIVOT, VIEW, WIDE, boltAt, breath, cameraAt, clamp, heroAt, machineMove, project, shotAt } from './stage'
+import { BALL, BITS, DYING, FAR, FEET, HEART, LINE, FOE_X, PITCH, PIVOT, VIEW, WIDE, bitAt, breath, cameraAt, clamp, heroAt, foeMove, foePose, project, shotAt } from './stage'
 
 /**
  * The mini-game itself: the figures, the drawer, the fight. It touches no page: it is given a canvas and says what happens (`Said`), so it
@@ -35,13 +35,13 @@ const FLAT_VS = 'attribute vec2 p;attribute vec4 c;varying vec4 C;void main(){C=
 const FLAT_FS = 'precision mediump float;varying vec4 C;void main(){gl_FragColor=C;}'
 
 type Rgb = readonly [number, number, number]
-// The game's own shot colours (fx/chargedShot.ts): a tap's pellet, the green and the cyan of a charge.
 const INK: Rgb = [0.055, 0.071, 0.16]
 const GOLD: Rgb = [1, 0.8, 0.25]
 const PALE: Rgb = [1, 0.99, 0.92]
-const GREEN: Rgb = [0.5, 1, 0.42]
-const CYAN: Rgb = [0.2, 0.86, 1]
-const STEEL: Rgb = [0.66, 0.73, 0.84]
+const FIRE: Rgb = [1, 0.48, 0.12]
+const IRON: Rgb = [0.17, 0.19, 0.27]
+const SHINE: Rgb = [0.5, 0.56, 0.7]
+const BRICK: Rgb = [0.94, 0.22, 0.31]
 
 /** A program, its places bound in the order given. */
 const program = (gl: WebGLRenderingContext, vs: string, fs: string, places: string): WebGLProgram => {
@@ -57,7 +57,7 @@ const program = (gl: WebGLRenderingContext, vs: string, fs: string, places: stri
   return p
 }
 
-/** What the game tells whoever holds it: the graphics chip's name (answered with `false`: not on that one), the machine it has got to,
+/** What the game tells whoever holds it: the graphics chip's name (answered with `false`: not on that one), the foe it has got to,
  *  no way to draw here, first picture made, better go, context lost. */
 export type Said = { gpu: string } | { at: number } | 'no' | 'up' | 'leave' | 'gone'
 export interface Start { start: number, calm: boolean, smooth: boolean, w: number, h: number }
@@ -77,8 +77,8 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
   const { calm } = o
 
   const f: Fight = newFight(o.start)
-  const hero = new Float32Array(14 * 7) // Flux's pose as it is now: it follows, it never jumps
-  const still = new Float32Array(14 * 7)
+  const hero = new Float32Array(25 * 7) // the gunner's pose as it is now: it follows, it never jumps
+  const still = new Float32Array(25 * 7)
   let raf = 0
   let step: ReturnType<typeof setTimeout> | undefined
   let last = 0
@@ -109,8 +109,7 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
     const { f: model, buffer, bones } = load(name)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     for (let i = 0; i < 5; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 60, i * 12) }
-    rows(pose, bones)
-    model.spins.forEach((s, i) => spin(bones, s, f.t * (i ? -8 : 8)))
+    rows(model, pose, bones)
     gl.uniform4fv(place.m, bones)
     gl.uniform4f(place.u, at.x, at.y ?? 0, at.size ?? 1, 0)
     gl.uniform4f(place.r, cam, PITCH, at.lean ?? 0, shake)
@@ -147,7 +146,12 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
     for (let i = 0; i <= points * 2; i++) { const q = i % 2 ? k * inner + Math.max(0, fat) : k, a = turn + i * Math.PI / points; out.push(x + Math.cos(a) * q, y + Math.sin(a) * q) }
     return out
   }
-  /** A shot: a round head, a tail behind it. */
+  const disc = (x: number, y: number, r: number) => (fat: number): number[] => {
+    const out = [x, y]
+    for (let i = 0; i <= 20; i++) { const a = i * Math.PI / 10; out.push(x + Math.cos(a) * (r + fat), y + Math.sin(a) * (r + fat)) }
+    return out
+  }
+  /** What a shot leaves behind it: round at the ball, a point at its end. */
   const drop = (x: number, y: number, r: number, tail: number, turn: number) => (fat: number): number[] => {
     const out: number[] = [], q = fat < 0 ? r * (1 + fat) : r + fat, l = fat < 0 ? tail * (1 + fat) : tail + fat * 3
     for (let i = 0; i <= 12; i++) { const a = turn - Math.PI / 2 + i * Math.PI / 12; out.push(x + Math.cos(a) * q, y + Math.sin(a) * q) }
@@ -155,15 +159,18 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
     return out
   }
 
-  /** Moves Flux on by `d` seconds. */
+  /** Moves the gunner on by `d` seconds, and says where his gun's mouth is now. */
   const follow = (d: number): void => {
-    const { poses } = figure('hero'), h = heroAt(f), [a, b, k] = breath(f.t)
+    const { poses } = figure('hero'), l = load('hero'), h = heroAt(f), [a, b, k] = breath(f.t)
     mix(hero, h.pose < 0 ? mix(poses[a]!, poses[b]!, k, still) : poses[h.pose]!, 1 - Math.exp(-d * h.rate), hero)
+    const tip = tipOf(rows(l.f, hero, l.bones), l.f.tip!)
+    f.mouth = [h.x + tip[0], tip[1], tip[2]]
   }
 
   const between = new Float32Array(25 * 7)
+  const struck = new Float32Array(25 * 7)
   const draw = (): void => {
-    const m = machineMove(f)
+    const m = foeMove(f)
     const eye = cameraAt(f, m.back, calm)
     const { x } = heroAt(f)
 
@@ -173,40 +180,44 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
     gl.enable(gl.CULL_FACE)
     gl.useProgram(skin)
     const { poses } = figure(f.kind), [a, b, k] = breath(f.t + 0.67)
-    drawFigure(f.kind, mix(poses[a]!, poses[b]!, k, between.subarray(0, poses[a]!.length)), m, eye)
+    const pose = mix(poses[a]!, poses[b]!, k, between.subarray(0, poses[a]!.length)), hit = foePose(f)
+    if (poses[hit.to] && hit.much > 0) mix(pose, mix(poses[hit.from]!, poses[hit.to]!, hit.k, struck.subarray(0, pose.length)), hit.much, pose)
+    drawFigure(f.kind, pose, m, eye)
     drawFigure('hero', hero, { x }, eye)
 
     filled = 0
     const held = f.hold >= 0 ? f.t - f.hold : 0
-    const tip = tipOf(load('hero').bones, figure('hero').tip!)
-    const [mx, my] = project(x + tip[0], tip[1], tip[2], ...eye)
-    // The charge at the cannon's mouth: it grows, green, then cyan; full, four points stand round it.
+    const [mx, my] = project(...f.mouth, ...eye)
+    // The charge at the gun's mouth: it grows, gold, then fire; full, four points stand round it.
     if (held > 0.14 && f.up >= 1) {
       const full = held >= CHARGE, c = clamp((held - 0.14) / (CHARGE - 0.14)), r = 0.05 + 0.085 * c + (full ? 0.012 * Math.sin(f.t * 22) : 0)
       if (full) layers(star(mx, my, r * 2.5, 0.42, 4, f.t * 2.2), PALE, 1, 0.026, 0)
-      layers(star(mx, my, r, 0.98, 12, 0), full ? CYAN : GREEN, 1, 0.026)
+      layers(star(mx, my, r, 0.98, 12, 0), full ? FIRE : GOLD, 1, 0.026)
     }
     for (const s of f.shots) {
       const { x: sx, y: sy, turn, alpha } = shotAt(f, s, ...eye)
-      // (It leaves the mouth: no tail behind it into the cannon.)
+      // (It leaves the mouth: no tail behind it into the gun.)
       const out = Math.sqrt((sx - mx) ** 2 + (sy - my) ** 2)
-      layers(drop(sx, sy, s.big ? 0.14 : 0.07, Math.min(out + 0.05, s.big ? 0.62 : 0.34), turn), s.big ? CYAN : GOLD, alpha, 0.03, 0.45)
+      const r = BALL[+s.big]!
+      layers(drop(sx, sy, r * 0.8, Math.min(out + 0.05, s.big ? 0.95 : 0.6), turn), s.big ? FIRE : PALE, alpha, 0.022, s.big ? 0.4 : 0)
+      layers(disc(sx, sy, r), IRON, alpha, 0.022, 0)
+      drawFlat(disc(sx - r * 0.3, sy + r * 0.36, r * 0.28)(0), SHINE, alpha)
     }
     const shot = f.t - f.shotAt
-    if (shot < 0.08) layers(star(mx + 0.05, my, (f.shotBig ? 0.27 : 0.18) * (1 - shot * 5), 0.42, 6, f.shotAt * 9), f.shotBig ? CYAN : GOLD, 1)
+    if (shot < 0.08) layers(star(mx + 0.05, my, (f.shotBig ? 0.42 : 0.3) * (1 - shot * 5), 0.42, 6, f.shotAt * 9), f.shotBig ? FIRE : GOLD, 1)
     const hurt = f.t - f.hitAt
     if (hurt < 0.24) {
-      const u = hurt / 0.24, [hx, hy] = project(MACHINE_X - 0.18, HEART[f.kind], 0, ...eye)
-      layers(star(hx, hy, (f.hitBig ? 0.46 : 0.28) * (0.55 + u * 0.75) * (1 - u * u * 0.75), 0.4, 8, f.hitAt * 7), f.hitBig ? CYAN : GOLD, 1)
+      const u = hurt / 0.24, [hx, hy] = project(FOE_X - 0.18, HEART[f.kind], 0, ...eye)
+      layers(star(hx, hy, (f.hitBig ? 0.46 : 0.28) * (0.55 + u * 0.75) * (1 - u * u * 0.75), 0.4, 8, f.hitAt * 7), f.hitBig ? FIRE : GOLD, 1)
     }
     const dead = f.t - f.deadAt
     if (f.hp <= 0 && dead < DYING) {
-      for (let i = 0; i < BOLTS; i++) {
-        const p = boltAt(f, i, dead)
-        // Nuts with their hole, and bolts.
-        if (i % 3) { layers(star(p.x, p.y, p.r, 0.88, 3, p.turn), i % 2 ? GOLD : STEEL, 1, 0.022, 0); drawFlat(star(p.x, p.y, p.r * 0.42, 1, 4, 0)(0), INK, 1) } else {
+      for (let i = 0; i < BITS; i++) {
+        const p = bitAt(f, i, dead)
+        // Coins (of the keep only bricks), and bricks.
+        if (i % 3 === 1 && f.kind !== 'keep') { layers(disc(p.x, p.y, p.r), GOLD, 1, 0.022, 0); drawFlat(star(p.x, p.y, p.r * 0.5, 1, 4, 0)(0), PALE, 1) } else {
           const bar = (l: number, w: number) => (fat: number): number[] => { const c = Math.cos(p.turn), s = Math.sin(p.turn), L = l + fat, q = w + fat; return [-L, -q, L, -q, L, q, -L, q].reduce<number[]>((out, v, j, all) => { if (j % 2 === 0) out.push(p.x + v * c - all[j + 1]! * s, p.y + v * s + all[j + 1]! * c); return out }, []) }
-          layers(bar(p.r * 1.3, p.r * 0.42), STEEL, 1, 0.022, 0)
+          layers(bar(p.r * 1.2, p.r * 0.62), BRICK, 1, 0.022, 0)
         }
       }
     }
@@ -228,8 +239,8 @@ export const play = (canvas: HTMLCanvasElement | OffscreenCanvas, o: Start, say:
     advance(f, d)
     follow(d)
     if (f.n !== n) say({ at: f.n })
-    // The next machine will be wanted: read while this one is still being shot at, in a moment of its own.
-    if (f.hitAt !== hitAt) { const next = MACHINES[(f.n + 1) % MACHINES.length]!; if (!loaded.has(next)) step = setTimeout(() => { if (!over) load(next) }, 60) }
+    // The next one will be wanted: read while this one is still being shot at, in a moment of its own.
+    if (f.hitAt !== hitAt) { const next = FOES[(f.n + 1) % FOES.length]!; if (!loaded.has(next)) step = setTimeout(() => { if (!over) load(next) }, 60) }
   }
   /** The time since the last picture belongs to what was; a press begins at its beginning, and wants its picture now. */
   const input = (what: () => void): void => {

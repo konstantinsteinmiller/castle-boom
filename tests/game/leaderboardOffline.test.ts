@@ -23,7 +23,7 @@ import { drainAndResetModules, drainPersist, holdGameState } from '../stubs/drai
  */
 
 const ENDPOINT = 'https://board.example.test'
-const CACHE_KEY = 'mega_droid_board_cache'
+const CACHE_KEY = 'castle_boom_board_cache'
 
 const reply = (body: unknown, ok = true): Response =>
   ({ ok, status: ok ? 200 : 500, json: async () => body }) as unknown as Response
@@ -64,8 +64,8 @@ const sent: string[] = []
  * Its writes are DEBOUNCED: `setState` arms a 200 ms `setTimeout` that writes
  * to whatever `localStorage` is installed when it fires, and `vi.resetModules()`
  * drops the module without cancelling it. A case that ends on a successful POST
- * leaves one armed (`reportRun` records `ma_submitted_score` and
- * `ma_posted_name`). On a loaded machine it fires inside a LATER case's
+ * leaves one armed (`reportRun` records `cb_submitted_score` and
+ * `cb_posted_name`). On a loaded machine it fires inside a LATER case's
  * `load()` — the `vi.doMock` below makes that import wait on an RPC — into the
  * setup file's fresh storage, just before the fresh `useGameState` reads it.
  * That case then boots holding another case's posted best under its own name,
@@ -186,17 +186,6 @@ describe('a returning player never sees a spinner or an error', () => {
     expect(names(lb)).toEqual(['Ivy', 'Jo'])
     expect(lb.rankFor(50)).toBe(2)
     expect(lb.boardProvenance()).toBe('cache')
-  })
-
-  it('seeds from a cache banked before the rename, and moves it to the new key', async () => {
-    localStorage.setItem('mega_adventure_board_cache', JSON.stringify(CACHED_BOARD))
-    const lb = await load()
-
-    expect(sent).toHaveLength(0)
-    expect(names(lb)).toEqual(['Ivy', 'Jo'])
-    expect(lb.boardProvenance()).toBe('cache')
-    expect(JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null').total).toBe(300)
-    expect(localStorage.getItem('mega_adventure_board_cache')).toBeNull()
   })
 
   it('survives a corrupt or unparseable cache without throwing', async () => {
@@ -410,7 +399,7 @@ describe('a board never publishes fewer players than rows', () => {
 
 describe('the cache is a per-device cache, not player data', () => {
   it('stays out of the cloud save', async () => {
-    // `isPayloadKey` uploads `ma_state` and anything prefixed `ma_`. This is
+    // `isPayloadKey` uploads `cb_state` and anything prefixed `ma_`. This is
     // ~6 kB of PUBLIC data, identical for every player, and syncing it would
     // pay for the same hundred rows once per player on every save — against
     // Poki's 1 MB ceiling — to protect a device that has its own copy anyway.

@@ -1,7 +1,7 @@
 // ─── Tick the Inspector's WHOLE checklist, and prove it stayed ticked ────────
 //
 // "Click every check mark" is not enough. Read off the Inspector's own bundle
-// and its network traffic, 2026-12-26 (Mega Droid 3.1.1 → 3.1.2):
+// and its network traffic, 2026-12-26 (the robot shooter, 3.1.1 → 3.1.2):
 //
 //  1. ROWS ARE LOCKED until the Inspector has SEEN their event. The buttons of
 //     a locked row are `disabled` and a `.click()` on one does nothing, silently.

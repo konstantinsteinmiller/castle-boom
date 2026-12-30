@@ -1,0 +1,1369 @@
+import {
+  Color, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3
+} from 'three'
+import type { GameMode } from '../engine/app'
+import type { DeviceTier } from '../engine/sceneTier'
+import type { Slice } from '../engine/slicer'
+import { getRenderer } from '../engine/renderer'
+import { sfx } from '../audio/sfx'
+import { haptic } from '@/use/useHaptics'
+import { FORT_COLOR, fortPlan, type CastlePlan, type FortPlan, type ShooterKind } from '../data/castles'
+import { VOLLEY, statOf, strengthOf, type Levels } from '../data/upgrades'
+import { barrelFor, flightTime, throwAt } from './ballistics'
+import { makeBanner } from './banner'
+import { Building, Kit, castleOf, fortLook, lookOf, type AnyPart } from './building'
+import { Cannon, Swivel, TRUNNION, ballGeometry, ballMaterial } from './cannon'
+import { Chunk, GRAVITY } from './chunks'
+import { Debris } from './debris'
+import { Director, lens, mix, smooth, type Shot } from './director'
+import { Fx } from './fx'
+import { hud, link, type BattleResult } from './hud'
+import { FORT_Z, Land } from './land'
+import { EMBER, FROST, Magic } from './magic'
+import { BITE_R, Marks } from './marks'
+import { MOVES, type Move } from './moves'
+import { Rig, type Figure } from './rig'
+import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, SHOTS, WAVE, WIND_UP, WITHIN } from './rules'
+import { Structure, U, type Cell } from './structure'
+
+/**
+ * ─── A battle ────────────────────────────────────────────────────────────────
+ *
+ * The player fires five balls, the camera goes with them; then every gunner and
+ * mage still on the castle's walls answers with one shot each, some of them at
+ * the same time (the difficulty says how many). A tap on a shot sends a ball of
+ * one of the small guns to meet it; while that gun loads, the others have to do.
+ * Whoever's walls give way first has lost. Everything moves in `render` with the picture's own
+ * time (cut into steps of 1/40 s at most), so it is smooth on any screen.
+ */
+
+/** Between two balls of a volley (s), and before the first. */
+const GAP = 0.21
+const FIRST = 0.24
+const FORT_TOP = 2 * U
+const GUNNER: readonly [number, number, number] = [0.75, FORT_TOP, FORT_Z + 2.7]
+const GUN: readonly [number, number, number] = [-1.5, FORT_TOP, FORT_Z + 2.1]
+const GUN_SCALE = 0.95
+
+export interface Figures { gunner: Figure; cannoneer: Figure; mage: Figure; king: Figure }
+export interface BattleOptions { tier: DeviceTier; calm: boolean; quick: boolean }
+
+interface Ball {
+  mine: boolean
+  kind: ShooterKind
+  x: number; y: number; z: number
+  vx: number; vy: number; vz: number
+  g: number
+  t: number
+  life: number
+  trail: number
+  /** An enemy shot: its number this turn, the column it is meant for. */
+  n: number
+  col: number
+  size: number
+  /** An enemy shot flies a drawn line (`flightOf`): where from, how fast, how far it swerves. */
+  from: { x: number; y: number; z: number; vx: number; vy: number; vz: number }
+  swerve: number
+  /** Hits it still takes to stop it, and how many are on their way. */
+  hits: number
+  marked: number
+  seed: number
+}
+
+/** A small gun's ball on its way to meet a shot. */
+interface Flak { to: Ball; ax: number; ay: number; az: number; bx: number; by: number; bz: number; t: number; life: number; trail: number }
+
+interface Shooter {
+  readonly kind: ShooterKind
+  cell: Cell
+  rig: Rig
+  gun: Cannon | null
+  /** Thrown off the wall: how it flies. */
+  off: { vx: number; vy: number; vz: number; spin: number; t: number } | null
+  out: boolean
+  /** Hits they can still take, and turns they are too hurt to fire. */
+  nerve: number
+  hurt: number
+}
+
+interface Threat { s: Shooter; at: number; col: number; fired: boolean; n: number; done: boolean }
+
+const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3()
+const mat = new Matrix4(), quat = new Quaternion(), one = new Vector3()
+
+export class BattleMode implements GameMode {
+  readonly scene = new Scene()
+  readonly camera = new PerspectiveCamera(45, 1, 0.5, 900)
+  readonly castle: Structure
+  readonly fort: Structure
+  onResult: ((r: BattleResult) => void) | null = null
+  /** The end's banner is up (the shell plays its jingle). */
+  onEnd: ((won: boolean) => void) | null = null
+  /** The battle has the screen. */
+  onEnter: (() => void) | null = null
+  /** Which way held keys push the reticle (-1..1 each way). */
+  readonly steer = { x: 0, y: 0 }
+
+  private readonly power: number
+  private readonly reach: number
+  private readonly fortMax: number
+  private readonly guns: Swivel[] = []
+  private readonly gunCol: { i: number; dx: number }[] = []
+  private readonly flak: Flak[] = []
+  private readonly keep: FortPlan
+  /** The two columns in the middle, where the big gun stands. */
+  private readonly midL: number
+  private fortHp: number
+  private kit!: Kit
+  private wall!: Building
+  private home!: Building
+  private debris!: Debris
+  private land!: Land
+  private fx!: Fx
+  private magic!: Magic
+  private readonly marks = new Marks()
+  private readonly director: Director
+  private readonly balls: Ball[] = []
+  private readonly chunks: Chunk[] = []
+  private ballMesh!: InstancedMesh
+  private readonly fires: number[] = []
+  private gun!: Cannon
+  private gunner!: Rig
+  private king!: Rig
+  private kingCell: Cell | null = null
+  private kingOff: Shooter['off'] = null
+  private readonly shooters: Shooter[] = []
+  private threats: Threat[] = []
+  private sun!: DirectionalLight
+
+  /** Battle clock (slows with the slow motion) and the wall clock. */
+  private clock = 0
+  private real = 0
+  private slow = 1
+  private slowTo = 1
+  private slowUntil = 0
+  private readonly todo: { at: number; run: () => void }[] = []
+  private phase: typeof hud.phase = 'none'
+  private phaseAt = 0
+  private quietAt = 0
+  private w = 1
+  private h = 1
+
+  /** Where the reticle is (share of the screen from its middle, y up). */
+  private readonly aim = { x: 0, y: 0 }
+  private readonly aimAt = new Vector3()
+  private left = VOLLEY
+  private readonly hits: Vector3[] = []
+  private shareBefore = 1
+  private turn = 0
+  /** Fire on our walls: how much it still takes, and until when. */
+  private burning = 0
+  private burnFor = 0
+  private spot = false
+  private felled = 0
+  private shotDown = 0
+  private gunFall: { vy: number; spin: number } | null = null
+  private gunnerOff: Shooter['off'] = null
+  private creaked = 0
+  private lastCrumble = 0
+  private readonly fallAt = new Vector3()
+
+  constructor(readonly plan: CastlePlan, levels: Levels, private readonly o: BattleOptions) {
+    this.castle = castleOf(plan)
+    this.keep = fortPlan(levels.fort)
+    this.fort = new Structure(this.keep.heights, 100, 0, FORT_Z, -1)
+    this.midL = this.fort.wide / 2 - 1
+    this.power = statOf('powder', levels.powder)
+    this.reach = statOf('shell', levels.shell)
+    this.fortMax = this.fortHp = strengthOf(levels)
+    this.placeGuns(statOf('guard', levels.guard))
+    this.director = new Director(this.camera, o.calm)
+  }
+
+  /** Everything that takes time, in slices: called behind the loading screen. */
+  async build(figures: Figures, slice: Slice, progress: (p: number) => void): Promise<void> {
+    const { plan, o, scene } = this
+    const rich = o.tier === 'strong', weak = o.tier === 'weak'
+    const look = lookOf(plan), mine = fortLook(this.keep)
+    const need = new Map<AnyPart, number>([['brick', rich ? 1600 : weak ? 350 : 900]])
+    Building.need(this.castle, look, need)
+    Building.need(this.fort, mine, need)
+    await slice()
+    this.kit = new Kit(need, makeBanner(plan.color), weak)
+    await slice()
+    progress(0.25)
+    this.debris = new Debris(rich ? 3000 : weak ? 650 : 1500, () => [this.castle, this.fort])
+    const thrift = rich ? 0.62 : weak ? 0.16 : 0.36
+    this.wall = new Building(this.kit, this.castle, look, this.debris, thrift)
+    await slice()
+    this.home = new Building(this.kit, this.fort, mine, this.debris, weak ? 0.4 : 0.8)
+    await slice()
+    progress(0.5)
+    this.land = new Land(plan.land, plan.n, !weak, this.castle.wide * U / 2, this.fort.wide * U / 2)
+    await slice()
+    progress(0.7)
+    scene.fog = this.land.fog
+    scene.background = this.land.fog.color
+    this.fx = new Fx(rich ? 420 : weak ? 90 : 220, this.land.fog)
+    this.magic = new Magic(rich ? 72 : weak ? 34 : 54, this.land.fog, weak)
+    this.ballMesh = new InstancedMesh(ballGeometry(), ballMaterial(), 32)
+    // (A colour now: with the first one set in play, its shader would be made anew there.)
+    this.ballMesh.setColorAt(0, IRON)
+    this.ballMesh.count = 0
+    this.ballMesh.frustumCulled = false
+    this.ballMesh.castShadow = true
+    this.ballMesh.name = 'balls'
+    const l = this.land.look
+    this.sun = new DirectionalLight(l.sun, l.sunPower)
+    this.sun.position.set(-50, 70, 84)
+    this.sun.target.position.set(0, 0, 22)
+    if (!weak) {
+      this.sun.castShadow = true
+      this.sun.shadow.mapSize.setScalar(rich ? 2048 : 1024)
+      Object.assign(this.sun.shadow.camera, { left: -62, right: 62, top: 66, bottom: -52, near: 10, far: 220 })
+      this.sun.shadow.normalBias = 0.12
+    }
+    scene.add(this.kit.root, this.debris.mesh, this.land.root, this.fx.root, this.magic.root, this.marks.root, this.ballMesh, this.sun, this.sun.target,
+      new HemisphereLight(l.skyLight, l.groundLight, l.ambient))
+    await slice()
+
+    this.gun = new Cannon(GUN_SCALE)
+    this.gun.root.position.set(...GUN)
+    this.gunner = new Rig(figures.gunner, MOVES.gunnerIdle, 2.6, 0.2)
+    this.gunner.root.position.set(...GUNNER)
+    this.gunner.root.rotation.y = Math.PI - 0.12
+    scene.add(this.gun.root, this.gunner.root)
+    for (const g of this.guns) scene.add(g.root)
+    this.seatGuns(0)
+    await slice()
+    for (const spot of plan.shooters) {
+      const cell = this.castle.topOf(spot.i, spot.j)
+      if (!cell) continue
+      const rig = new Rig(figures[spot.kind === 'cannon' ? 'cannoneer' : 'mage'], spot.kind === 'cannon' ? MOVES.cannoneerIdle : MOVES.mageIdle, 2.7, Math.random(), spot.kind === 'ice' ? ICE_ROBE : null)
+      const s: Shooter = { kind: spot.kind, cell, rig, gun: spot.kind === 'cannon' ? new Cannon(0.72) : null, off: null, out: false, nerve: NERVE, hurt: 0 }
+      this.stand(s)
+      if (s.gun) scene.add(s.gun.root)
+      scene.add(rig.root)
+      this.shooters.push(s)
+      await slice()
+    }
+    this.kingCell = this.castle.topOf(...plan.king)
+    this.king = new Rig(figures.king, MOVES.kingIdle, 2.8)
+    if (this.kingCell) this.king.root.position.set(this.castle.cx(this.kingCell), (this.kingCell.k + 1) * U, this.castle.cz(this.kingCell) + 0.7)
+    scene.add(this.king.root)
+    progress(0.9)
+    this.aimAtRest()
+    this.director.go(this.aimShot, 0)
+    this.director.update(0, 1)
+    await slice()
+    progress(1)
+  }
+
+  enter(): void {
+    const r = getRenderer()
+    r.shadowMap.enabled = this.o.tier !== 'weak'
+    Object.assign(hud, {
+      castle: this.plan.n, color: this.plan.color, castle01: 1, fort01: 1, fort: this.fortMax, fortMax: this.fortMax, balls: VOLLEY,
+      guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, ended: ''
+    })
+    this.countShooters()
+    this.onEnter?.()
+    this.setPhase('intro')
+    this.intro()
+  }
+
+  get measured(): boolean { return this.phase === 'aim' || this.phase === 'volley' || this.phase === 'watch' || this.phase === 'enemy' }
+  /** Too slow for this device: the shadows go (one short hitch, then every frame is cheaper). */
+  lighten(): void { this.sun.castShadow = false }
+
+  resize(w: number, h: number): void { this.w = Math.max(1, w); this.h = Math.max(1, h) }
+  private lens(fov: number): number { return lens(fov, this.w / this.h) }
+  /** (All motion is in `render`: see the head of this file.) */
+  update(): void { /* nothing */ }
+
+  // ─── Time ──────────────────────────────────────────────────────────────────
+
+  private after(s: number, run: () => void): void { this.todo.push({ at: this.clock + s, run }) }
+
+  private setPhase(p: typeof hud.phase): void {
+    this.phase = p
+    this.phaseAt = this.real
+    hud.phase = p
+  }
+
+  private slowDown(to: number, forReal: number): void {
+    if (this.o.calm) return
+    this.slowTo = to
+    this.slowUntil = this.real + forReal
+  }
+
+  render(_alpha: number, dt: number): void {
+    const real = Math.min(0.1, dt)
+    if (real > 0) {
+      this.real += real
+      const to = this.real < this.slowUntil ? this.slowTo : 1
+      this.slow += (to - this.slow) * Math.min(1, real * (to < this.slow ? 22 : 5))
+      let rest = real * this.slow
+      while (rest > 1e-5) {
+        const s = Math.min(rest, 1 / 40)
+        this.step(s)
+        rest -= s
+      }
+      this.figures(real * Math.max(0.35, this.slow))
+      this.director.update(real, this.w / this.h)
+      if (this.aiming && (this.steer.x || this.steer.y)) this.moveAim(this.steer.x * real * 0.95, this.steer.y * real * 1.1)
+      this.placeAim()
+    }
+    this.drawBalls()
+    this.fx.draw(this.camera)
+    this.land.update(this.real)
+    this.drawMarks()
+    const r = getRenderer()
+    r.info.reset()
+    r.clear()
+    r.render(this.scene, this.camera)
+  }
+
+  private step(dt: number): void {
+    this.clock += dt
+    for (let n = this.todo.length - 1; n >= 0; n--) {
+      const t = this.todo[n]!
+      if (t.at <= this.clock) { this.todo.splice(n, 1); t.run() }
+    }
+    this.flyBalls(dt)
+    this.flyFlak(dt)
+    this.burn(dt)
+    this.fall(dt)
+    this.debris.step(dt)
+    if (this.debris.thud > 2.2 && this.clock - this.lastCrumble > 0.09) {
+      this.lastCrumble = this.clock
+      sfx('brickFall', this.pan(this.debris.thudX, 0), Math.min(1, this.debris.thud / 12))
+    }
+    this.fx.update(dt)
+    this.magic.update(dt)
+    if (this.phase === 'enemy') this.enemyStep()
+    else if (this.phase === 'watch') this.watchStep()
+  }
+
+  // ─── The player's turn ─────────────────────────────────────────────────────
+
+  private aimAtRest(): void {
+    this.aim.x = 0
+    this.aim.y = 0.02
+  }
+
+  private startAim(): void {
+    this.rest()
+    this.left = VOLLEY
+    hud.balls = VOLLEY
+    this.shareBefore = this.castle.share
+    this.hits.length = 0
+    this.setPhase('aim')
+    this.director.go(this.aimShot, 1)
+    this.gunner.look = null
+    this.gunner.play(this.turn && Math.random() < 0.5 ? MOVES.gunnerPeer : MOVES.gunnerAim, 0.35, MOVES.gunnerAim)
+  }
+
+  /** Over the barrel; it leans a little the way the player aims. */
+  private readonly aimShot: Shot = (_t, p) => {
+    const tall = this.castle.levels * U, half = this.castle.wide * U / 2
+    // On a wide screen it steps up to the gun: our towers stay at the picture's edges.
+    const k = Math.min(1, Math.max(0, (this.w / this.h - 0.6) / 0.9))
+    const dist = FORT_Z + mix(9, 5.6, k)
+    // As close as the castle's width and height let it be
+    const wide = Math.atan((half + 1.5) / dist / (this.w / this.h)), high = Math.atan((tall * 0.62 + 6) / dist)
+    p.px = mix(-0.3, -0.45, k) + this.aim.x * mix(1, 0.5, k); p.py = FORT_TOP + mix(5, 4.1, k); p.pz = dist
+    p.lx = this.aim.x * 7 + 0.5; p.ly = Math.min(24, 8 + tall * 0.2) + this.aim.y * 6; p.lz = 0
+    p.fov = Math.min(62, Math.max(mix(36, 30, k), 2 * Math.max(wide, high) * 180 / Math.PI))
+  }
+
+  private placeAim(): void {
+    const el = link.aimEl
+    if (el) {
+      const on = this.phase === 'aim' || this.phase === 'volley'
+      el.style.transform = `translate3d(${((this.aim.x * 0.5 + 0.5) * this.w).toFixed(1)}px, ${((0.5 - this.aim.y * 0.5) * this.h).toFixed(1)}px, 0)`
+      el.style.opacity = on ? '1' : '0'
+    }
+    const shot = link.shotEl
+    if (shot) {
+      const b = this.nearest()
+      if (b) {
+        v1.set(b.x, b.y, b.z).project(this.camera)
+        shot.style.transform = `translate3d(${((v1.x * 0.5 + 0.5) * this.w).toFixed(1)}px, ${((0.5 - v1.y * 0.5) * this.h).toFixed(1)}px, 0)`
+      }
+      shot.style.opacity = b ? '1' : '0'
+    }
+    if (this.phase !== 'aim' && this.phase !== 'volley') return
+    this.findAim()
+    if (el && this.spot !== (el.dataset.spot === '1')) el.dataset.spot = this.spot ? '1' : '0'
+    this.muzzle(v1, v2)
+    const v = throwAt(GUN_MOUTH(v3, this.gun), this.aimAt, this.shotTime())
+    const b = barrelFor(v)
+    this.gun.yaw += (b.yaw - this.gun.yaw) * 0.35
+    this.gun.pitch += (b.pitch - this.gun.pitch) * 0.35
+  }
+
+  private muzzle(at: Vector3, way: Vector3): void { this.gun.muzzle(at, way) }
+  private shotTime(): number { return flightTime(this.aimAt.distanceTo(this.gun.root.position)) }
+
+  /** What the reticle lies on: the first wall behind it, or the castle's own plane. */
+  private findAim(): void {
+    v1.set(this.aim.x, this.aim.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+    const o = this.camera.position
+    const near = (o.z - 3) / -v1.z
+    const hit = this.castle.strike(o.x + v1.x * near, o.y + v1.y * near, o.z + v1.z * near, o.x + v1.x * (near + 60), o.y + v1.y * (near + 60), o.z + v1.z * (near + 60))
+    // Somebody on the walls: the shot goes at them, not at what is behind
+    this.spot = false
+    let far = 1.7
+    for (const s of this.shooters) {
+      if (s.out) continue
+      v2.copy(s.rig.root.position).setY(s.rig.root.position.y + 1.9).sub(o)
+      const along = v2.dot(v1)
+      const off = Math.sqrt(Math.max(0, v2.lengthSq() - along * along))
+      if (off >= far || (hit && hit.z > s.rig.root.position.z + 1.6)) continue
+      far = off
+      this.spot = true
+      this.aimAt.copy(v2).add(o)
+    }
+    if (this.spot) return
+    if (hit) { this.aimAt.set(hit.x, hit.y, hit.z); return }
+    const t = (o.z + U) / -v1.z
+    this.aimAt.set(o.x + v1.x * t, Math.max(0.5, o.y + v1.y * t), -U)
+  }
+
+  /** The reticle, in shares of the screen from its middle (-1..1). */
+  setAim(x: number, y: number): void {
+    this.aim.x = Math.max(-0.94, Math.min(0.94, x))
+    this.aim.y = Math.max(-0.72, Math.min(0.86, y))
+  }
+
+  moveAim(dx: number, dy: number): void { this.setAim(this.aim.x + dx, this.aim.y + dy) }
+  get aiming(): boolean { return this.phase === 'aim' || this.phase === 'volley' }
+
+  /** The trigger. Also: on with it, where there is only something to watch. */
+  fire(): void {
+    if (this.phase === 'aim' && this.real - this.phaseAt > 0.25) {
+      this.setPhase('volley')
+      this.turn++
+      hud.volleys++
+      this.gunner.play(MOVES.gunnerFire, 0.12, MOVES.gunnerIdle)
+      for (let k = 0; k < VOLLEY; k++) this.after(FIRST + k * GAP, () => this.shoot(k))
+    } else if (this.phase === 'enemy') this.shootDown(this.nearest())
+    else this.skip()
+  }
+
+  skip(): void {
+    const t = this.real - this.phaseAt
+    if (this.phase === 'intro' && t > 0.4) this.startAim()
+    else if (this.phase === 'watch' && t > 1.4 && !this.balls.length) this.hurry = true
+  }
+
+  private hurry = false
+
+  private shoot(k: number): void {
+    this.left--
+    hud.balls = this.left
+    this.findAim()
+    this.gun.update(0)
+    this.muzzle(v1, v2)
+    const T = this.shotTime()
+    // Five balls, one ragged hole: each a little beside the last
+    const s = [[0, 0], [0.9, 0.5], [-0.8, 0.7], [0.4, -0.9], [-0.5, -0.4]][k]!
+    v3.set(this.aimAt.x + s[0]!, Math.max(0.6, this.aimAt.y + s[1]!), this.aimAt.z)
+    const v = throwAt(v1, v3, T)
+    this.balls.push({
+      mine: true, kind: 'cannon', x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g: GRAVITY, t: 0, life: 4,
+      trail: this.fx.trailStart('#ffffff', 0.6, v1.x, v1.y, v1.z), n: k, col: 0, size: 0.8, from: NOWHERE, swerve: 0, hits: 1, marked: 0, seed: 0
+    })
+    this.fx.muzzle(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, 1)
+    this.gun.kick(10)
+    this.gunner.shove(0.9, 0.5)
+    this.director.kick(0.34)
+    sfx('cannon', 0, 1)
+    if (this.left === 0) this.after(0.12, () => this.follow())
+  }
+
+  /** The camera goes with the last ball, and shows what the volley does. */
+  private follow(): void {
+    this.setPhase('watch')
+    this.hurry = false
+    this.quietAt = this.clock
+    const mine = this.balls.filter(b => b.mine), last = mine[mine.length - 1]
+    const tx = this.aimAt.x, ty = this.aimAt.y, tz = this.aimAt.z
+    const side = tx > 3 ? -1 : tx < -3 ? 1 : this.turn % 2 ? 1 : -1
+    const style = this.turn % 3
+    const half = this.castle.wide * U / 2
+    const see = { x: tx, y: ty, z: tz }
+    let near = 0
+    if (style === 2) {
+      // From the castle's flank: they come at us and go in
+      this.director.go((t, p) => {
+        const k = smooth(t / 2.6)
+        p.px = tx + side * mix(20, 15, k); p.py = ty + mix(1, 6, k); p.pz = mix(20, 25, k)
+        p.lx = tx - side * 1.5; p.ly = ty; p.lz = mix(5, 0, k)
+        p.fov = this.lens(mix(52, 44, k))
+      }, 0)
+    } else {
+      this.director.go((t, p) => {
+        // Behind the ball while it flies, then we stay outside and look round
+        if (last && this.balls.includes(last) && last.z > tz + 2) { see.x = last.x; see.y = last.y; see.z = last.z; near = t }
+        const k = smooth((t - near) / 1.9)
+        p.px = mix(see.x + side * 3, tx + side * 14, k); p.py = Math.max(3, mix(see.y + 2.4, ty + 4 + 5 * style, k)); p.pz = mix(Math.max(see.z + 9, 17), 31, k)
+        p.lx = mix(see.x, tx, k); p.ly = mix(see.y - 0.4, ty - 1, k); p.lz = mix(see.z - 8, -2, k)
+        p.fov = this.lens(mix(54, 44, k))
+      }, 0.35)
+    }
+    this.slowDown(0.42, 0.8)
+    this.after(0.85, () => this.wide(side, half))
+  }
+
+  /** What still falls: from further off, going round. */
+  private wide(side: number, half: number): void {
+    const see = this.middle()
+    this.after(0.75, () => {
+      if (this.phase !== 'watch') return
+      if (this.chunks.length || this.creaked > this.clock - 1) {
+        this.director.go((t, p) => {
+          const a = side * (0.62 - t * 0.09)
+          const d = 30 + half * 0.75
+          p.px = see.x * 0.5 + Math.sin(a) * d; p.py = Math.max(9, see.y * 0.7 + 12 + t * 1.2); p.pz = Math.cos(a) * d
+          p.lx = see.x * 0.7; p.ly = see.y * 0.8; p.lz = -4
+          p.fov = this.lens(48)
+        }, 1.1)
+      }
+    })
+  }
+
+  private middle(): { x: number; y: number } {
+    if (!this.hits.length) return { x: this.aimAt.x, y: this.aimAt.y }
+    let x = 0, y = 0
+    for (const h of this.hits) { x += h.x; y += h.y }
+    return { x: x / this.hits.length, y: y / this.hits.length }
+  }
+
+  private watchStep(): void {
+    const busy = this.balls.length > 0 || this.chunks.length > 0 || this.castle.cells.some(c => c.creak > 0 && c.state === 'stands')
+    if (busy) this.quietAt = this.clock
+    const quiet = this.clock - this.quietAt
+    const long = this.real - this.phaseAt
+    if (this.castle.share <= FALLS_AT) { this.win(); return }
+    if ((quiet > 1.5 && long > 2.6) || (this.hurry && !this.balls.length && !this.chunks.length) || long > 11) this.endVolley()
+  }
+
+  private endVolley(): void {
+    const lost = Math.round((this.shareBefore - this.castle.share) * 100)
+    hud.burst = lost
+    hud.burstId++
+    if (this.alive().some(s => !s.hurt)) this.startEnemy()
+    else if (this.alive().length) this.startAim()
+    else {
+      // Nobody left to answer: one free volley, then others climb up
+      if (this.empty++ > 0) this.reinforce()
+      this.startAim()
+    }
+  }
+
+  private empty = 0
+  /** Two more take the places of those who fell, on towers that still stand. */
+  private reinforce(): void {
+    this.empty = 0
+    const taken = new Set<number>()
+    for (const s of this.shooters.filter(o => o.out).slice(0, 2)) {
+      const cell = Array.from({ length: this.castle.wide }, (_, i) => this.castle.topOf(i, 0))
+        .filter((c): c is Cell => !!c && !taken.has(c.i) && !this.plan.roofs.some(r => r[0] === c.i) && this.castle.columnHeight(c.i, 0) === c.k + 1)
+        .sort((a, b) => b.hp - a.hp || b.k - a.k)[0]
+      if (!cell) return
+      taken.add(cell.i)
+      s.cell = cell
+      s.out = false
+      s.off = null
+      s.nerve = NERVE
+      s.hurt = 0
+      s.rig.root.visible = true
+      s.rig.root.rotation.set(0, 0, 0)
+      s.rig.play(idleOf(s), 0)
+      this.stand(s)
+      this.fx.dust(s.rig.root.position.x, s.rig.root.position.y + 1, s.rig.root.position.z, '#ffffff', 1.5)
+      sfx('horn', this.pan(s.rig.root.position.x, 0), 0.8)
+    }
+    this.countShooters()
+  }
+
+  /** On top of the tower: the gun beside its gunner. */
+  private stand(s: Shooter): void {
+    const y = (s.cell.k + 1) * U, x = this.castle.cx(s.cell), z = this.castle.cz(s.cell)
+    if (s.gun) {
+      s.gun.root.visible = true
+      s.gun.root.rotation.set(0, 0, 0)
+      s.gun.yaw = Math.PI
+      s.gun.root.position.set(x - 0.6, y, z + 0.5)
+      s.gun.update(0)
+      s.rig.root.position.set(x + 1.05, y, z - 0.35)
+    } else s.rig.root.position.set(x, y, z + 0.5)
+  }
+
+  // ─── Things that hit walls ─────────────────────────────────────────────────
+
+  private pan(x: number, z: number): number {
+    v3.set(x, 5, z).project(this.camera)
+    return Math.max(-0.8, Math.min(0.8, v3.x * 0.7))
+  }
+
+  private flyBalls(dt: number): void {
+    for (let n = this.balls.length - 1; n >= 0; n--) {
+      const b = this.balls[n]
+      // (The blow before this one may have ended the battle and cleared the sky.)
+      if (!b) continue
+      const ox = b.x, oy = b.y, oz = b.z
+      b.t += dt
+      if (b.mine) {
+        b.vy -= b.g * dt
+        b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
+      } else {
+        flightOf(b, Math.min(b.t, b.life), v1)
+        b.vx = (v1.x - ox) / dt; b.vy = (v1.y - oy) / dt; b.vz = (v1.z - oz) / dt
+        b.x = v1.x; b.y = v1.y; b.z = v1.z
+      }
+      if (b.trail >= 0) this.fx.trailTo(b.trail, b.x, b.y, b.z, dt)
+      if (b.kind === 'fire' && Math.random() < dt * 70) {
+        // Embers torn off it
+        this.fx.bit(b.x, b.y, b.z, b.vx * 0.25 + (Math.random() - 0.5) * 7, b.vy * 0.25 + Math.random() * 5, b.vz * 0.25 + (Math.random() - 0.5) * 5, { kind: 2, life: 0.4 + Math.random() * 0.5, size: 0.26, grow: 0.2, color: EMBER, to: '#c02808', drag: 1.6, fall: 3 })
+      } else if (b.kind === 'ice') {
+        if (Math.random() < dt * 34) this.fx.bit(b.x, b.y, b.z, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3, b.vz * 0.12, { kind: 2, life: 0.7, size: 0.2, grow: 0.3, color: '#f2fcff', drag: 2, fall: 5 })
+        if (Math.random() < dt * 8) this.magic.mist(b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.z - b.vz * 0.05, 0.9, 0.7)
+      }
+      let gone = false
+      if (b.mine) {
+        const s = this.inTheWay(ox, oy, oz, b)
+        const hit = s ? null : this.castle.strike(ox, oy, oz, b.x, b.y, b.z)
+        if (s) { this.strikeFolk(s, b); gone = true } else if (hit) { this.strikeWall(hit.x, hit.y, hit.z); gone = true } else if (b.y < 0.4 || b.z < -70 || b.t > b.life) {
+          if (b.y < 1) { this.fx.dust(b.x, 0.6, b.z, this.land.look.groundLight, 1.6); sfx('thud', this.pan(b.x, b.z), 0.7); this.director.kick(0.15) }
+          gone = true
+        }
+      } else if (b.t >= b.life) { this.strikeFort(b); gone = true }
+      if (gone) this.lift(b)
+    }
+  }
+
+  private lift(b: Ball): void {
+    const at = this.balls.indexOf(b)
+    if (at < 0) return
+    this.fx.trailEnd(b.trail)
+    this.balls.splice(at, 1)
+  }
+
+  /** Somebody on the walls whom a ball meets on its way. */
+  private inTheWay(ox: number, oy: number, oz: number, b: Ball): Shooter | null {
+    const dx = b.x - ox, dy = b.y - oy, dz = b.z - oz, l = dx * dx + dy * dy + dz * dz || 1
+    for (const s of this.shooters) {
+      if (s.out) continue
+      const p = s.rig.root.position
+      const px = p.x - ox, py = p.y + 1.8 - oy, pz = p.z - oz
+      const k = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / l))
+      if (Math.hypot(px - dx * k, (py - dy * k) * 0.7, pz - dz * k) < 1.35) return s
+    }
+    return null
+  }
+
+  /** Hit squarely: off the wall they go. */
+  private strikeFolk(s: Shooter, b: Ball): void {
+    this.hits.push(new Vector3(b.x, b.y, b.z))
+    this.fx.burst(b.x, b.y, b.z, '#ffe08a', 1)
+    this.director.kick(0.35)
+    sfx('wallHit', this.pan(b.x, b.z), 0.6)
+    haptic('impact')
+    this.throwOff(s, Math.sign(s.rig.root.position.x - b.x || 1) * (3 + Math.random() * 4))
+    this.countShooters()
+  }
+
+  private throwOff(s: Shooter, vx: number): void {
+    s.out = true
+    this.felled++
+    s.off = { vx, vy: 10 + Math.random() * 4, vz: 6 + Math.random() * 5, spin: (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 2), t: 0 }
+    s.rig.look = null
+    s.rig.play(MOVES.downed, 0.05, MOVES.fall)
+    sfx('wail', this.pan(s.rig.root.position.x, 0), 0.8)
+  }
+
+  private strikeWall(x: number, y: number, z: number): void {
+    this.hits.push(new Vector3(x, y, z))
+    let broke = 0
+    for (const h of this.castle.blast(x, y, z, this.power, this.reach)) {
+      if (h.killed) { broke++; this.wall.shatter(h.cell, x, y, z - 1, 13) } else if (h.cell.cracked) this.wall.crack(h.cell, x, y, z, this.reach * 0.75, 11)
+    }
+    this.fx.impact(x, y, z, 1, this.plan.color, 1)
+    this.director.kick(0.42 + broke * 0.05)
+    sfx('wallHit', this.pan(x, z), 1)
+    haptic('impact')
+    if (broke) sfx('crumble', this.pan(x, z), Math.min(1, 0.55 + broke * 0.15))
+    if (this.king.playing !== MOVES.panic && !this.kingOff) {
+      this.king.play(MOVES.panic, 0.2)
+      this.after(3.5, () => { if (!this.kingOff && this.phase !== 'won') this.king.play(MOVES.kingIdle, 0.4) })
+    }
+    for (const s of this.shooters) {
+      if (s.out) continue
+      const p = s.rig.root.position
+      const d = Math.hypot(p.x - x, p.y - y, p.z - z)
+      if (d < this.reach + 1.4) {
+        // Splinters: hurt they miss a turn, hurt again they are off
+        if (--s.nerve <= 0) { this.throwOff(s, Math.sign(p.x - x) * 5); this.countShooters(); continue }
+        s.hurt = 1
+        s.rig.play(MOVES.flinch, 0.06, MOVES.wounded)
+        s.rig.shove(1.2, 0.6, Math.sign(p.x - x))
+        this.fx.burst(p.x, p.y + 2.2, p.z + 0.6, '#ffd890', 0.45)
+        sfx('ouch', this.pan(p.x, 0), 0.8)
+      } else if (d < 13) { s.rig.play(MOVES.stagger, 0.08, idleOf(s)); s.rig.shove(0.8, 0.4, Math.sign(p.x - x) * 0.6) }
+    }
+    this.give({ x, z })
+  }
+
+  /** Whatever nothing holds any more comes loose; what carries too much starts to creak. */
+  private give(hole: { x: number; z: number } | null): void {
+    for (const piece of this.castle.loosen()) {
+      this.wall.tear(piece)
+      this.chunks.push(new Chunk(this.castle, piece, hole, Math.random()))
+      v1.set(0, 0, 0)
+      for (const c of piece) v1.add(v2.set(this.castle.cx(c), this.castle.cy(c), this.castle.cz(c)))
+      this.fallAt.copy(v1.divideScalar(piece.length))
+      if (piece.length >= 3) { sfx('rumble', this.pan(this.fallAt.x, 0), Math.min(1, piece.length / 9)); this.director.kick(0.2) }
+    }
+    for (const c of this.castle.overloaded()) {
+      if (c.creak) continue
+      c.creak = this.clock + 0.35 + Math.random() * 0.9
+      this.creaked = this.clock
+      this.wall.crack(c, this.castle.cx(c), this.castle.cy(c), this.castle.cz(c) + 2, 1.4, 3)
+      this.fx.dust(this.castle.cx(c), this.castle.cy(c), this.castle.cz(c) + 2.2, this.plan.color, 0.6)
+      sfx('creak', this.pan(this.castle.cx(c), 0), 0.7)
+    }
+    this.debris.wake()
+    this.checkFolk()
+    hud.castle01 = Math.max(0, (this.castle.share - FALLS_AT) / (1 - FALLS_AT))
+  }
+
+  private fall(dt: number): void {
+    let changed = false
+    for (const c of this.castle.cells) {
+      if (!c.creak || c.state !== 'stands' || c.creak > this.clock) continue
+      this.castle.remove(c, 'gone')
+      const x = this.castle.cx(c), y = this.castle.cy(c), z = this.castle.cz(c)
+      this.wall.shatter(c, x, y, z - 1, 6)
+      this.fx.dust(x, y, z + 1, this.plan.color, 1.6)
+      sfx('crumble', this.pan(x, z), 0.8)
+      this.give({ x, z: z + 2 })
+    }
+    for (let n = this.chunks.length - 1; n >= 0; n--) {
+      const k = this.chunks[n]!
+      const down = k.step(dt)
+      for (const b of down) {
+        v1.set(b.vx * 0.55, Math.max(-14, b.vy * 0.3), b.vz * 0.55)
+        this.wall.shatter(b.cell, b.x, b.y - 2.4, b.z, 5, k.matrix, v1)
+        this.fx.dust(b.x, b.y - 1, b.z, this.plan.color, 1)
+        this.director.kick(0.16)
+        if (this.clock - this.lastCrumble > 0.07) { this.lastCrumble = this.clock; sfx('crumble', this.pan(b.x, b.z), 0.75) }
+        if (b.onto) {
+          changed = true
+          // What a storey lands on takes a share of the blow
+          const hit = this.castle.hurt(b.onto, this.plan.hp * LANDS)
+          if (hit.killed) this.wall.shatter(b.onto, b.x, b.y, b.z, 6); else this.wall.crack(b.onto, b.x, b.y - 1, b.z, 2.2, 5)
+        }
+      }
+      if (k.done) this.chunks.splice(n, 1); else this.wall.carry(k)
+    }
+    if (changed) this.give(null)
+  }
+
+  // ─── The people on the walls ───────────────────────────────────────────────
+
+  private alive(): Shooter[] { return this.shooters.filter(s => !s.out) }
+
+  private countShooters(): void {
+    const a = this.alive()
+    hud.guns = a.filter(s => s.kind === 'cannon').length
+    hud.frost = a.filter(s => s.kind === 'ice').length
+    hud.mages = a.length - hud.guns - hud.frost
+  }
+
+  /** Whose wall is gone goes with it. */
+  private checkFolk(): void {
+    let some = false
+    for (const s of this.shooters) {
+      if (s.out || s.cell.state === 'stands') continue
+      some = true
+      this.throwOff(s, (Math.random() - 0.5) * 7)
+    }
+    if (some) this.countShooters()
+    if (this.kingCell && this.kingCell.state !== 'stands' && !this.kingOff) {
+      this.kingOff = { vx: 3, vy: 12, vz: 9, spin: 2.6, t: 0 }
+      this.king.play(MOVES.fall, 0.12)
+      sfx('wail', 0, 1)
+    }
+  }
+
+  private tumble(rig: Rig, off: NonNullable<Shooter['off']>, dt: number): void {
+    const p = rig.root.position
+    off.t += dt
+    if (p.y > 0.01 || off.vy > 0) {
+      off.vy -= GRAVITY * 0.8 * dt
+      p.x += off.vx * dt; p.y += off.vy * dt; p.z += off.vz * dt
+      rig.root.rotation.x += off.spin * dt
+      rig.root.rotation.z += off.spin * 0.4 * dt
+      if (p.y <= 0.6 && off.vy < 0) {
+        p.y = 0; off.vy = 0; off.t = 100
+        this.fx.dust(p.x, 0.8, p.z, '#ffffff', 2)
+        rig.root.visible = false
+        sfx('thud', this.pan(p.x, p.z), 0.6)
+      }
+    }
+  }
+
+  private figures(dt: number): void {
+    this.gun.update(dt)
+    this.gunner.update(dt)
+    this.seatGuns(dt)
+    if (this.gunnerOff) this.tumble(this.gunner, this.gunnerOff, dt)
+    if (this.gunFall) {
+      const g = this.gun.root
+      this.gunFall.vy -= GRAVITY * dt
+      g.position.y = Math.max(0.5, g.position.y + this.gunFall.vy * dt)
+      if (g.position.y > 0.5) { g.rotation.z += this.gunFall.spin * dt; g.rotation.x -= this.gunFall.spin * 0.5 * dt }
+    }
+    this.beat++
+    for (let n = 0; n < this.shooters.length; n++) {
+      const s = this.shooters[n]!
+      if (s.out) {
+        if (s.off && s.rig.root.visible) this.tumble(s.rig, s.off, dt)
+        if (s.gun?.root.visible && s.off) {
+          const g = s.gun.root
+          g.position.y -= (6 + s.off.t * 20) * dt
+          g.position.z += 4 * dt
+          g.rotation.x += 2.4 * dt
+          if (g.position.y < 0.4) { g.visible = false; this.fx.dust(g.position.x, 1, g.position.z, '#ffffff', 1.4); sfx('thud', this.pan(g.position.x, 0), 0.8) }
+        }
+        if (s.off) s.off.t += s.rig.root.visible ? 0 : dt
+        continue
+      }
+      s.gun?.update(dt)
+      this.live(s.rig, dt, n)
+    }
+    if (this.kingOff) { if (this.king.root.visible) { this.tumble(this.king, this.kingOff, dt); this.king.update(dt) } } else this.king.update(dt)
+    for (const s of this.shooters) if (s.out && s.rig.root.visible) s.rig.update(dt)
+  }
+
+  private beat = 0
+  private readonly late: number[] = []
+  /** Who is not in the picture stands still; on a weak device the far ones move every other frame. */
+  private live(rig: Rig, dt: number, n: number): void {
+    const p = v1.copy(rig.root.position).setY(rig.root.position.y + 1.6).project(this.camera)
+    const seen = p.z < 1 && Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.35
+    for (const m of rig.meshes) m.visible = seen
+    const owed = this.late[n] = (this.late[n] ?? 0) + dt
+    if (!seen && owed < 0.25) return
+    if (this.o.tier === 'weak' && (this.beat + n) % 2 && owed < 0.1) return
+    rig.update(owed)
+    this.late[n] = 0
+  }
+
+  // ─── The small guns ────────────────────────────────────────────────────────
+
+  /** Where each one stands: the towers first, from the inside out, then beside the big gun. */
+  private placeGuns(n: number): void {
+    const w = this.fort.wide, m = this.midL
+    const cols = Array.from({ length: m }, (_, k) => [m - 1 - k, m + 2 + k]).flat().filter(i => i >= 0 && i < w)
+    for (let k = 0; k < n; k++) {
+      const i = cols[k % cols.length]!, twice = n > cols.length, side = i < m ? -1 : 1
+      this.gunCol.push({ i, dx: twice ? (k < cols.length ? -side : side) * 0.95 : 0 })
+      this.guns.push(new Swivel())
+    }
+  }
+
+  private seatGuns(dt: number): void {
+    let ready = 0
+    this.guns.forEach((g, n) => {
+      const { i, dx } = this.gunCol[n]!
+      const y = Math.max(0, this.fort.columnHeight(i, 0) * U)
+      const p = g.root.position
+      p.x = this.fort.cx({ i }) + dx; p.z = FORT_Z + 1.25
+      // A storey shot away under it: down it comes with the rest
+      p.y = dt ? Math.max(y, p.y - 16 * dt) : y
+      const was = g.frozen > 0
+      g.update(dt)
+      if (was && g.frozen <= 0) sfx('iceCrack', this.pan(p.x, p.z), 0.5)
+      if (g.ready) ready++
+    })
+    if (hud.guard !== ready) hud.guard = ready
+  }
+
+  /** The enemy shot nearest to landing that nothing is on its way to yet. */
+  private nearest(): Ball | null {
+    let best: Ball | null = null
+    for (const b of this.balls) if (!b.mine && b.marked < b.hits && (!best || b.life - b.t < best.life - best.t)) best = b
+    return best
+  }
+
+  private flyFlak(dt: number): void {
+    for (let n = this.flak.length - 1; n >= 0; n--) {
+      const f = this.flak[n]
+      if (!f) continue
+      f.t += dt
+      const k = Math.min(1, f.t / f.life)
+      this.fx.trailTo(f.trail, mix(f.ax, f.bx, k), mix(f.ay, f.by, k), mix(f.az, f.bz, k), dt)
+      if (k < 1) continue
+      this.fx.trailEnd(f.trail)
+      this.flak.splice(n, 1)
+      f.to.marked--
+      if (this.balls.includes(f.to)) this.meet(f.to)
+    }
+  }
+
+  /** The two meet in the air. */
+  private meet(b: Ball): void {
+    const { x, y, z } = b
+    this.director.kick(0.3)
+    if (--b.hits > 0) {
+      // Only the shell of ice breaks: the core flies on
+      b.size *= 0.6
+      this.shards(x, y, z, 14, b)
+      this.magic.mist(x, y, z, 2.2)
+      sfx('iceCrack', this.pan(x, z), 1)
+      return
+    }
+    this.shotDown++
+    this.lift(b)
+    for (const t of this.threats) if (t.n === b.n) t.done = true
+    this.slowDown(0.35, 0.22)
+    sfx('shotDown', this.pan(x, z), 1)
+    if (b.kind === 'fire') { this.magic.explode(x, y, z, 0.8); this.fx.burst(x, y, z, EMBER, 1.2) }
+    else if (b.kind === 'ice') { this.shards(x, y, z, 24, b); this.magic.mist(x, y, z, 3); this.fx.burst(x, y, z, FROST, 0.8) }
+    else {
+      this.fx.burst(x, y, z, '#ffd23c', 1.4)
+      for (let k = 0; k < 7; k++) {
+        const a = Math.random() * 6.28, f = 5 + Math.random() * 8
+        this.debris.add(x, y, z, Math.cos(a) * f, 3 + Math.random() * 7, Math.sin(a) * f, 0.3 + Math.random() * 0.25, 0.28, 0.32, SCRAP)
+      }
+    }
+  }
+
+  private shards(x: number, y: number, z: number, n: number, b: Ball): void {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * 6.28, u = Math.random() * 3.14, f = 5 + Math.random() * 12
+      this.fx.bit(x, y, z, Math.cos(a) * Math.sin(u) * f + b.vx * 0.2, Math.cos(u) * f, Math.sin(a) * Math.sin(u) * f + b.vz * 0.2, { kind: 2, life: 0.5 + Math.random() * 0.5, size: 0.5, grow: 0.5, color: k % 3 ? FROST : '#ffffff', drag: 1.2, fall: 16 })
+    }
+  }
+
+  // ─── Their turn ────────────────────────────────────────────────────────────
+
+  private turnOver = false
+
+  private startEnemy(): void {
+    this.setPhase('enemy')
+    this.turnOver = false
+    const list = this.alive().filter(s => !s.hurt)
+    const order = list.map((s, n) => ({ s, k: (n * 5 + this.turn) % list.length, n })).sort((a, b) => a.k - b.k || a.n - b.n)
+    // Never the same wall twice in a wave, as long as there are walls enough
+    const cols = Array.from({ length: this.fort.wide }, (_, i) => (i * 5 + this.turn * 3) % this.fort.wide)
+    const walls = [...new Set([...cols, ...cols.map((_, i) => i)])].sort((a, b) => Number(this.mid(a)) - Number(this.mid(b)))
+    const { together } = this.plan
+    this.threats = order.map(({ s }, n) => ({
+      s, at: this.clock + 0.55 + WIND_UP + Math.floor(n / together) * WAVE + (n % together) * WITHIN, col: walls[(n % together + Math.floor(n / together) * 2) % walls.length]!, fired: false, n, done: false
+    }))
+    for (const t of this.threats) {
+      const lead = t.s.kind === 'cannon' ? MOVES.cannoneerAim.dur : MOVES.mageCast.dur
+      this.after(Math.max(0, t.at - this.clock - lead), () => {
+        if (t.s.out || t.s.hurt) return
+        t.s.rig.play(t.s.kind === 'cannon' ? MOVES.cannoneerAim : MOVES.mageCast, 0.25)
+        sfx(t.s.kind === 'cannon' ? 'fuse' : t.s.kind === 'ice' ? 'iceCast' : 'charge', this.pan(t.s.rig.root.position.x, 0), 0.6)
+      })
+    }
+    const first = this.threats[0]!.s.rig.root.position
+    const fx = first.x, fy = first.y, fz = first.z
+    const side = fx > 0 ? -1 : 1
+    // One look at who is about to fire, then back behind our own walls
+    this.director.go((t, p) => {
+      p.px = fx + side * (4.5 - t * 0.8); p.py = fy + 4.6; p.pz = fz + 15 - t * 0.9
+      p.lx = fx; p.ly = fy + 1.7; p.lz = fz
+      p.fov = this.lens(38)
+    }, 0)
+    this.after(1.35, () => { if (this.phase === 'enemy') this.director.go(this.homeShot, 0.75) })
+    this.gunner.play(MOVES.gunnerPeer, 0.3, MOVES.gunnerIdle)
+  }
+
+  /** Who was too hurt to fire has had the turn to get up again. */
+  private rest(): void {
+    for (const s of this.alive()) {
+      if (!s.hurt) continue
+      s.hurt--
+      if (!s.hurt) s.rig.play(idleOf(s), 0.6)
+    }
+  }
+
+  /** Behind the fort: our walls below, theirs above. */
+  private readonly homeShot: Shot = (t, p) => {
+    const s = this.turn % 2 ? 1 : -1
+    const up = this.w / this.h < 0.9
+    const tall = this.castle.levels * U
+    // (The bigger the fort, the further back.)
+    const more = (this.fort.wide - 4) * (up ? 5.8 : 3.2)
+    p.px = s * (6.5 - t * 0.1); p.py = (up ? 22 : 18) + more * (up ? 0.4 : 1.15); p.pz = FORT_Z + (up ? 33 : 27) + more
+    p.lx = 0; p.ly = 8.5 + tall * 0.07; p.lz = 34
+    p.fov = this.lens(up ? 47 : 42)
+  }
+
+  private colTop(i: number): number { return Math.max(0.1, this.fort.columnHeight(i, 0)) * U }
+
+  private enemyStep(): void {
+    let open = false
+    let any = false
+    for (const t of this.threats) {
+      if (t.done) continue
+      open = true
+      if (!t.fired) {
+        if (t.s.out || t.s.hurt) { t.done = true; continue }
+        // (A tower that is down: the wall between takes it, and the mark says so.)
+        if (this.fort.columnHeight(t.col, 0) === 0) t.col = Array.from({ length: this.fort.wide }, (_, i) => i).find(i => this.fort.columnHeight(i, 0) > 0) ?? this.midL
+        if (this.clock >= t.at) this.enemyShoot(t)
+      } else any = true
+    }
+    if (hud.incoming !== any) hud.incoming = any
+    if (!open && !this.balls.length) {
+      if (this.fortHp <= 0) return
+      if (this.turnOver) return
+      this.turnOver = true
+      this.after(0.9, () => { if (this.phase === 'enemy') this.startAim() })
+    }
+  }
+
+  private enemyShoot(t: Threat): void {
+    t.fired = true
+    const { s } = t
+    const { kind } = s, how = SHOTS[kind]
+    s.rig.play(kind === 'cannon' ? MOVES.cannoneerShot : MOVES.mageThrown, 0.06, idleOf(s))
+    if (s.gun) { s.gun.muzzle(v1, v2); s.gun.kick(8) } else s.rig.at('weapon', v1, v2.set(0, 0, 0.7))
+    const x = this.fort.cx({ i: t.col }), y = this.colTop(t.col) + 0.2, z = FORT_Z + (this.mid(t.col) ? 0.3 : 1.6)
+    const g = kind === 'ice' ? 13 : 15
+    const v = throwAt(v1, v3.set(x, y, z), how.flight, g)
+    if (s.gun) { const b = barrelFor(v); s.gun.yaw = b.yaw; s.gun.pitch = b.pitch }
+    this.balls.push({
+      mine: false, kind, x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g, t: 0, life: how.flight,
+      trail: kind === 'fire' ? -1 : this.fx.trailStart(kind === 'ice' ? '#bfeaff' : '#ffffff', kind === 'ice' ? 0.7 : 0.55, v1.x, v1.y, v1.z), n: t.n, col: t.col, size: how.size,
+      from: { x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z }, swerve: how.swerve * (t.n % 2 ? 1 : -1), hits: how.hits, marked: 0, seed: Math.random()
+    })
+    const d = Math.hypot(v.x, v.y, v.z)
+    if (kind === 'fire') { this.magic.explode(v1.x, v1.y, v1.z, 0.42); this.fx.burst(v1.x, v1.y, v1.z, EMBER, 0.6) }
+    else if (kind === 'ice') { this.magic.mist(v1.x, v1.y, v1.z, 2); this.fx.burst(v1.x, v1.y, v1.z, FROST, 0.6) }
+    else this.fx.muzzle(v1.x, v1.y, v1.z, v.x / d, v.y / d, v.z / d, 1)
+    sfx(kind === 'fire' ? 'fireball' : kind === 'ice' ? 'iceCast' : 'cannonFar', this.pan(v1.x, v1.z), 0.9)
+  }
+
+  /** A tap in their turn: a small gun shoots at the shot under it, if one is loaded. */
+  tap(px: number, py: number): boolean {
+    if (this.phase !== 'enemy') return false
+    let best: Ball | null = null, far = Math.max(74, Math.min(this.w, this.h) * 0.15)
+    for (const b of this.balls) {
+      if (b.mine || b.marked >= b.hits) continue
+      v1.set(b.x, b.y, b.z).project(this.camera)
+      const d = Math.hypot((v1.x * 0.5 + 0.5) * this.w - px, (0.5 - v1.y * 0.5) * this.h - py)
+      if (d < far) { far = d; best = b }
+    }
+    return this.shootDown(best)
+  }
+
+  private shootDown(best: Ball | null): boolean {
+    if (!best) return false
+    // The loaded gun nearest to where it comes down
+    let gun: Swivel | null = null
+    for (const g of this.guns) if (g.ready && (!gun || Math.abs(g.root.position.x - best.x) < Math.abs(gun.root.position.x - best.x))) gun = g
+    if (!gun) { hud.refusedId++; sfx('denied'); return false }
+    gun.muzzle(v1)
+    // Where the two meet: the shot goes on flying while our ball is on its way
+    let life = 0.2
+    for (let k = 0; k < 3; k++) {
+      flightOf(best, best.t + life, v2)
+      life = Math.min(Math.max(0.03, best.life - best.t - 0.02), Math.max(0.1, v1.distanceTo(v2) / 105))
+    }
+    flightOf(best, best.t + life, v2)
+    gun.fireAt(v2, v1)
+    gun.muzzle(v1)
+    const way = v3.copy(v2).sub(v1).normalize()
+    this.fx.muzzle(v1.x, v1.y, v1.z, way.x, way.y, way.z, 0.55)
+    best.marked++
+    this.flak.push({ to: best, ax: v1.x, ay: v1.y, az: v1.z, bx: v2.x, by: v2.y, bz: v2.z, t: 0, life, trail: this.fx.trailStart('#ffe27a', 0.28, v1.x, v1.y, v1.z) })
+    this.director.kick(0.12)
+    sfx('swivel', this.pan(v1.x, v1.z), 1)
+    return true
+  }
+
+  private strikeFort(b: Ball): void {
+    for (const t of this.threats) if (t.n === b.n) t.done = true
+    const x = b.x, y = b.y, z = b.z
+    const how = SHOTS[b.kind], whole = b.hits === how.hits
+    this.fortHp = Math.max(0, this.fortHp - this.plan.bite * how.bite * (whole ? 1 : BROKEN_ICE))
+    hud.fort = this.fortHp
+    hud.fort01 = this.fortHp / this.fortMax
+    this.fx.impact(x, y, z, -1, b.kind === 'ice' ? FROST : FORT_COLOR, b.kind === 'cannon' ? 1.1 : 0.7)
+    if (b.kind === 'fire') {
+      this.magic.explode(x, y, z, 1.25)
+      this.fx.burst(x, y, z, EMBER, 1)
+      this.burning += this.plan.bite * how.after
+      this.burnFor = 2.6
+      sfx('fireHit', this.pan(x, z), 1)
+    } else if (b.kind === 'ice') {
+      this.shards(x, y, z, 26, b)
+      this.magic.freeze(x, y - 0.3, z, whole ? 2.2 : 1.2, whole ? 11 : 5, FREEZE + 0.6)
+      if (whole) this.freezeGuns(x)
+      sfx('iceHit', this.pan(x, z), 1)
+    }
+    this.director.kick(0.75)
+    this.slowDown(0.4, 0.28)
+    sfx('fortHit', this.pan(x, z), 1)
+    haptic('impact')
+    this.wear(b.col, x, y, z)
+    // (On what still stands there.)
+    if (b.kind === 'fire') for (let k = 0; k < 6; k++) this.magic.burn(x + (Math.random() - 0.5) * 3.2, this.colTop(b.col) - 0.1, z + (Math.random() - 0.5) * 2, 0.8 + Math.random() * 0.8, 2.2 + Math.random() * 1.4)
+    const top = this.fort.topOf(b.col, 0)
+    if (top) this.home.crack(top, x, y - 1.2, z, BITE_R, 9)
+    this.debris.wake()
+    if (this.fortHp <= 0) { this.lose(); return }
+    this.gunner.play(this.mid(b.col) ? MOVES.stagger : MOVES.duck, 0.08, MOVES.gunnerIdle)
+    this.gunner.shove(this.mid(b.col) ? 1.4 : 0.5, 0.8, b.col < this.midL ? 0.8 : -0.8)
+    for (const s of this.alive()) if (s.rig.playing === idleOf(s) && !s.hurt && Math.random() < 0.6) s.rig.play(MOVES.laugh, 0.25, idleOf(s))
+    if (!this.kingOff) this.king.play(MOVES.laugh, 0.25, MOVES.kingIdle)
+  }
+
+  private mid(col: number): boolean { return col === this.midL || col === this.midL + 1 }
+
+  /** As much of the towers is broken as the bar says: first the one that was hit. */
+  private wear(col: number, x: number, y: number, z: number): void {
+    const towers = this.fort.cells.filter(c => !this.mid(c.i))
+    const due = Math.floor((1 - this.fortHp / this.fortMax) * (towers.length + 0.6))
+    let gone = towers.filter(c => c.state !== 'stands').length
+    while (gone < due) {
+      const own = this.mid(col) ? null : this.fort.topOf(col, 0) ?? this.fort.topOf(col, 1)
+      const c = own ?? towers.filter(o => o.state === 'stands').sort((a, b) => b.k - a.k)[0]
+      if (!c) break
+      this.fort.remove(c, 'gone')
+      this.home.shatter(c, x, y, z - 1, 11)
+      gone++
+    }
+    this.debris.wake()
+  }
+
+  /** What burns goes on taking from the walls for a while, never the last of them. */
+  private burn(dt: number): void {
+    if (this.burnFor <= 0) return
+    const part = Math.min(this.burning, this.burning * dt / this.burnFor)
+    this.burnFor -= dt
+    this.burning = this.burnFor > 0 ? this.burning - part : 0
+    if (this.fortHp <= 0) return
+    this.fortHp = Math.max(1, this.fortHp - part)
+    hud.fort = this.fortHp
+    hud.fort01 = this.fortHp / this.fortMax
+  }
+
+  /** The two small guns nearest to where ice struck are stuck in it for a while. */
+  private freezeGuns(x: number): void {
+    for (const g of this.guns.filter(o => Math.abs(o.root.position.x - x) < 7).sort((a, b) => Math.abs(a.root.position.x - x) - Math.abs(b.root.position.x - x)).slice(0, 2)) {
+      g.frozen = FREEZE
+      this.magic.freeze(g.root.position.x, g.root.position.y, g.root.position.z, 0.8, 5, FREEZE)
+    }
+  }
+
+  // ─── Beginnings and ends ───────────────────────────────────────────────────
+
+  private intro(): void {
+    const tall = this.castle.levels * U, half = this.castle.wide * U / 2
+    const k = this.king.root.position
+    const kx = k.x, ky = k.y, kz = k.z
+    const quick = this.o.quick
+    // Up the castle to its king...
+    const a = quick ? 0 : 1.9
+    if (!quick) {
+      this.director.go((t, p) => {
+        const e = smooth(t / 2.1)
+        // (From beside and above: his own roofed balcony stands right in front of him.)
+        p.px = mix(-half * 0.7, kx - 8.5, e); p.py = mix(5, ky + 7, e); p.pz = mix(30, kz + 11, e)
+        p.lx = mix(2, kx, e); p.ly = mix(6, ky + 3.2, e); p.lz = mix(0, kz, e)
+        p.fov = this.lens(mix(50, 40, e))
+      }, 0)
+    }
+    // ...and back over the river, behind our own gun
+    this.after(a, () => {
+      if (this.phase !== 'intro') return
+      this.director.go((t, p) => {
+        const e = smooth(t / 2.4)
+        const w = Math.sin(e * Math.PI)
+        p.px = mix(quick ? half : kx - 8.5, 8, e) + w * 16; p.py = mix(quick ? tall * 0.6 : ky + 7, FORT_TOP + 9, e) + w * 9; p.pz = mix(kz + 20, FORT_Z + 22, e)
+        p.lx = 0; p.ly = mix(ky, 12, e); p.lz = mix(kz, 18, e)
+        p.fov = this.lens(46)
+      }, quick ? 0 : 0.9)
+    })
+    this.after(a + 2.3, () => { if (this.phase === 'intro') this.startAim() })
+    this.gunner.play(MOVES.gunnerIdle, 0)
+  }
+
+  private win(): void {
+    this.setPhase('won')
+    this.marks.clear()
+    this.burnFor = 0
+    const half = this.castle.wide * U / 2
+    const from = this.middle().x > 0 ? -1 : 1
+    hud.castle01 = 0
+    this.slowDown(0.3, 1.1)
+    sfx('bigFall', 0, 1)
+    haptic('reward')
+    this.director.go((t, p) => {
+      const a = from * (0.75 - t * 0.13)
+      const d = half + 36 - t * 0.6
+      p.px = Math.sin(a) * d; p.py = 13 + t * 1.7; p.pz = Math.cos(a) * d
+      p.lx = 0; p.ly = Math.max(6, this.castle.levels * U * 0.42 - t * 2.4); p.lz = -5
+      p.fov = this.lens(50)
+    }, 0.9)
+    // The feet go one after the other, from the hole outwards
+    const x = this.middle().x
+    const feet = this.castle.cells.filter(c => c.state === 'stands').sort((a, b) => a.k - b.k || Math.abs(this.castle.cx(a) - x) - Math.abs(this.castle.cx(b) - x))
+    const base = feet.filter(c => !this.castle.get(c.i, c.j, c.k - 1))
+    base.forEach((c, n) => this.after(0.15 + n * 0.055, () => {
+      if (c.state !== 'stands') return
+      this.castle.remove(c, 'gone')
+      this.wall.shatter(c, this.castle.cx(c), 0, this.castle.cz(c), 7)
+      this.fx.dust(this.castle.cx(c), 2, this.castle.cz(c), this.plan.color, 1.4)
+      this.give({ x: this.castle.cx(c), z: this.castle.cz(c) + 2 })
+    }))
+    const end = 0.15 + base.length * 0.055 + 1.2
+    this.after(end, () => {
+      this.gunner.root.rotation.y = 0.25
+      this.gunner.play(MOVES.cheer, 0.3)
+      hud.ended = 'won'
+      this.onEnd?.(true)
+    })
+    this.after(end + 1.5, () => {
+      this.director.go((t, p) => {
+        const g = this.gunner.root.position
+        const a = -0.5 + t * 0.16
+        p.px = g.x + Math.sin(a) * 9; p.py = g.y + 3.4; p.pz = g.z + Math.cos(a) * 9
+        p.lx = g.x; p.ly = g.y + 2.1; p.lz = g.z
+        p.fov = this.lens(40)
+      }, 0)
+    })
+    this.after(end + 3.6, () => this.finish(true))
+  }
+
+  /** The player gives up. */
+  surrender(): void { if (this.measured || this.phase === 'intro') this.lose() }
+
+  private lose(): void {
+    this.setPhase('lost')
+    this.fortHp = 0
+    hud.fort = hud.fort01 = 0
+    this.marks.clear()
+    for (const b of this.balls) this.fx.trailEnd(b.trail)
+    this.balls.length = 0
+    for (const f of this.flak) this.fx.trailEnd(f.trail)
+    this.flak.length = 0
+    this.threats = []
+    this.slowDown(0.3, 1)
+    sfx('bigFall', 0, 0.9)
+    const all = this.fort.cells.filter(c => c.state === 'stands').sort((a, b) => a.k - b.k)
+    all.forEach((c, n) => this.after(0.1 + n * 0.14, () => {
+      this.fort.remove(c, 'gone')
+      this.home.shatter(c, this.fort.cx(c), this.fort.cy(c) - 2, this.fort.cz(c), 9)
+      this.fx.dust(this.fort.cx(c), this.fort.cy(c), this.fort.cz(c), FORT_COLOR, 1.6)
+      this.director.kick(0.3)
+      sfx('crumble', 0, 0.8)
+      this.debris.wake()
+      if (this.mid(c.i) && !this.gunnerOff) {
+        this.gunnerOff = { vx: 1.5, vy: 10, vz: 6, spin: 2.4, t: 0 }
+        this.gunFall = { vy: 2, spin: 0.8 }
+        this.gunner.play(MOVES.fall, 0.1)
+        sfx('wail', 0, 0.8)
+      }
+    }))
+    this.director.go((t, p) => {
+      const a = 0.5 - t * 0.1
+      p.px = Math.sin(a) * 30; p.py = 13 + t; p.pz = FORT_Z + 3 + Math.cos(a) * 30
+      p.lx = 0; p.ly = 5; p.lz = FORT_Z
+      p.fov = this.lens(44)
+    }, 0.6)
+    for (const s of this.alive()) s.rig.play(MOVES.cheer, 0.3)
+    if (!this.kingOff) this.king.play(MOVES.laugh, 0.3, MOVES.cheer)
+    this.after(1.9, () => { hud.ended = 'lost'; this.onEnd?.(false) })
+    this.after(4.1, () => this.finish(false))
+  }
+
+  private finish(won: boolean): void {
+    this.setPhase('over')
+    const f = this.fortHp / this.fortMax
+    this.onResult?.({
+      won, castle: this.plan.n, difficulty: this.plan.difficulty, stars: won ? (f >= 0.7 ? 3 : f >= 0.35 ? 2 : 1) : 0, volleys: hud.volleys, felled: this.felled, shotDown: this.shotDown,
+      fort01: f, broken: won ? 1 : (1 - this.castle.share) / (1 - FALLS_AT)
+    })
+  }
+
+  // ─── Drawing ───────────────────────────────────────────────────────────────
+
+  private drawBalls(): void {
+    const m = this.ballMesh
+    let n = 0
+    const put = (x: number, y: number, z: number, size: number): void => {
+      if (n >= 32) return
+      one.setScalar(size)
+      m.setMatrixAt(n, mat.compose(v1.set(x, y, z), quat.identity(), one))
+      m.setColorAt(n++, IRON)
+    }
+    this.magic.begin()
+    for (const b of this.balls) {
+      if (b.kind === 'cannon') put(b.x, b.y, b.z, b.size)
+      else if (b.kind === 'fire') this.magic.ball(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * Math.min(1, 0.4 + b.t * 3), b.seed)
+      else this.magic.lance(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size, b.t * (b.hits > 1 ? 2.4 : 9))
+    }
+    for (const f of this.flak) { const k = Math.min(1, f.t / f.life); put(mix(f.ax, f.bx, k), mix(f.ay, f.by, k), mix(f.az, f.bz, k), 0.34) }
+    this.magic.end()
+    m.count = n
+    if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true }
+  }
+
+  private drawMarks(): void {
+    const { marks } = this
+    marks.clear()
+    if (this.phase !== 'enemy') return
+    for (const t of this.threats) {
+      if (t.done || (!t.fired && (t.s.out || t.s.hurt))) continue
+      const k = (this.clock - (t.at - WIND_UP)) / WIND_UP
+      const x = this.fort.cx({ i: t.col }), y = this.colTop(t.col) + 1.3, z = FORT_Z + 2
+      // One clock for the mark on our wall: from the wind-up to the blow
+      const all = (this.clock - (t.at - WIND_UP)) / (WIND_UP + SHOTS[t.s.kind].flight)
+      if (k > 0) marks.land(t.n, x, y, z, all, this.real, t.s.kind, Math.min(1, k * 8))
+      if (!t.fired && k > 0) marks.ring(t.n, v1.copy(t.s.rig.root.position).setY(t.s.rig.root.position.y + 1.9), k)
+    }
+    for (const b of this.balls) {
+      if (b.mine) continue
+      if (hud.guard > 0 && b.t > 0.12 && b.marked < b.hits) marks.tap(b.n, v1.set(b.x, b.y, b.z), this.real, this.camera, b.hits - b.marked)
+    }
+  }
+
+  dispose(): void {
+    link.aimEl?.style.setProperty('opacity', '0')
+    hud.phase = 'none'
+    this.kit.dispose()
+    this.debris.dispose()
+    this.land.dispose()
+    this.fx.dispose()
+    this.magic.dispose()
+    this.ballMesh.dispose()
+    this.sun.dispose()
+    this.scene.clear()
+  }
+}
+
+const IRON = new Color('#ffffff')
+const SCRAP = new Color('#343a4c')
+/** An ice mage wears the cold. */
+const ICE_ROBE = '#8fd0ff'
+const NOWHERE = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }
+const idleOf = (s: Shooter): Move => s.hurt ? MOVES.wounded : s.kind === 'cannon' ? MOVES.cannoneerIdle : MOVES.mageIdle
+/** Where an enemy shot is at a moment of its flight: a throw, and magic swings out of its line and back before it lands. */
+const flightOf = (b: Ball, t: number, out: Vector3): Vector3 => {
+  const f = b.from, k = t / b.life, s = Math.sin(k * Math.PI)
+  return out.set(f.x + f.vx * t + b.swerve * s * Math.sin(k * Math.PI * 2), f.y + f.vy * t - 0.5 * b.g * t * t + Math.abs(b.swerve) * 0.35 * s * Math.sin(k * Math.PI * 3), f.z + f.vz * t)
+}
+/** The trunnions: what the barrel turns about (its mouth moves with the aim). */
+const GUN_MOUTH = (out: Vector3, gun: Cannon): Vector3 => out.copy(gun.root.position).setY(gun.root.position.y + TRUNNION * gun.scale)

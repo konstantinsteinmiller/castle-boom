@@ -1,21 +1,21 @@
-import { AUTO, CHARGE, CHARGED, machineAt, type Machine } from './logic'
+import { AUTO, CHARGE, CHARGED, foeAt, type Foe } from './logic'
 import { DYING, FLY, RAISE } from './stage'
 
 /**
- * The fight as it stands: no DOM, no GL. A press raises the cannon, a hold charges it, the release fires; a dead machine pops into bolts and
+ * The fight as it stands: no DOM, no GL. A press lays the gun, a hold charges it, the release fires; a beaten foe pops into bricks and coins and
  * the next one comes. `play.ts` moves it on and draws it, the test plays whole rounds of it.
  */
-export interface Shot { at: number, big: boolean, spent: boolean }
+export interface Shot { at: number, big: boolean, spent: boolean, from: [number, number, number] }
 export interface Fight {
   t: number
   n: number
-  kind: Machine
+  kind: Foe
   hp: number
-  /** Since when a press is held (-1: none), and whether Flux holds it himself. */
+  /** Since when a press is held (-1: none), and whether the gunner holds it himself. */
   hold: number
   own: boolean
   idle: number
-  /** How far the cannon is up (0 to 1), and the releases still to be fired (charged ones: true). */
+  /** How far the gun is laid (0 to 1), and the releases still to be fired (charged ones: true). */
   up: number
   owed: boolean[]
   shots: Shot[]
@@ -25,17 +25,19 @@ export interface Fight {
   hitBig: boolean
   deadAt: number
   bornAt: number
+  /** The gun's mouth as it stands now (the player's figure says where): a shot leaves from there. */
+  mouth: [number, number, number]
 }
 
 export const newFight = (n: number): Fight => ({
-  t: 0, n, ...machineAt(n), hold: -1, own: false, idle: 0, up: 0, owed: [], shots: [], shotAt: -9, shotBig: false, hitAt: -9, hitBig: false, deadAt: -9, bornAt: -9
+  t: 0, n, ...foeAt(n), hold: -1, own: false, idle: 0, up: 0, owed: [], shots: [], shotAt: -9, shotBig: false, hitAt: -9, hitBig: false, deadAt: -9, bornAt: -9, mouth: [-0.2, 0.62, 0.38]
 })
 
 /** The soonest a shot follows another, and how many taps are remembered. */
 const AGAIN = 0.11
 const REMEMBERED = 4
 
-/** The player's: it takes over from Flux's own charge. */
+/** The player's: it takes over from the gunner's own charge. */
 export const press = (f: Fight): void => { f.idle = 0; f.own = false; f.hold = f.t }
 export const release = (f: Fight, shoot: boolean): void => {
   if (f.hold < 0 || f.own) return
@@ -47,7 +49,7 @@ export const release = (f: Fight, shoot: boolean): void => {
 export const advance = (f: Fight, d: number): void => {
   f.t += d
   const alive = f.hp > 0
-  // Left alone he charges, waits for the machine to be there, and fires.
+  // Left alone he charges, waits for the foe to be there, and fires.
   if (f.hold < 0 || f.own) f.idle += d
   if (f.idle >= AUTO && !f.owed.length) {
     if (f.hold < 0) { f.hold = f.t; f.own = true }
@@ -58,7 +60,7 @@ export const advance = (f: Fight, d: number): void => {
   if (f.owed.length && f.up >= 1 && f.t - f.shotAt >= AGAIN) {
     f.shotBig = f.owed.shift()!
     f.shotAt = f.t
-    f.shots.push({ at: f.t, big: f.shotBig, spent: false })
+    f.shots.push({ at: f.t, big: f.shotBig, spent: false, from: [...f.mouth] })
   }
   for (const s of f.shots) {
     if (s.spent || f.t - s.at < FLY[+s.big]!) continue
@@ -71,8 +73,8 @@ export const advance = (f: Fight, d: number): void => {
     if (f.hp <= 0) f.deadAt = f.t
   }
   f.shots = f.shots.filter(s => !s.spent)
-  if (f.hp <= 0 && f.t - f.deadAt >= DYING) { Object.assign(f, machineAt(++f.n)); f.bornAt = f.t; f.deadAt = -9 }
+  if (f.hp <= 0 && f.t - f.deadAt >= DYING) { Object.assign(f, foeAt(++f.n)); f.bornAt = f.t; f.deadAt = -9 }
 }
 
 /** Something moves that wants every picture. */
-export const lively = (f: Fight): boolean => f.hold >= 0 || f.up > 0 || f.shots.length > 0 || f.hp <= 0 || f.t - f.hitAt < 0.4 || f.t - f.bornAt < 0.35
+export const lively = (f: Fight): boolean => f.hold >= 0 || f.up > 0 || f.shots.length > 0 || f.hp <= 0 || f.t - f.hitAt < 0.8 || f.t - f.bornAt < 0.35

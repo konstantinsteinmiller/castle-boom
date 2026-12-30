@@ -78,23 +78,28 @@ def enc(name,anims):
             K=mats(d['frames'][an][f])@inv0
             # A pose here is a turn and a shift. A mouth that stretches (a shout) is neither: it goes with its parent (the head), or it flies off the face.
             for b in range(len(K)):
-                if np.abs(np.linalg.norm(K[b][:3,:3],axis=0)-1).max()>.08 or np.abs(np.linalg.norm(K[b][:3,:3],axis=1)-1).max()>.08: print(name,an,f,'bone',b,'stretches: it goes with its parent'); K[b]=K[parent[b]]
+                if parent[b]>=0 and (np.abs(np.linalg.norm(K[b][:3,:3],axis=0)-1).max()>.08 or np.abs(np.linalg.norm(K[b][:3,:3],axis=1)-1).max()>.08): K[b]=K[parent[b]]
             keys.append(K)
+    # A bone turns about its joint, and hangs on the nearest one above it that is drawn: what lies between two poses is worked out from those (figures.ts).
+    joint=np.array(d['joints']).reshape(-1,3); hang=[]
+    for b in used:
+        p=parent[b]
+        while p>=0 and p not in mp: p=parent[p]
+        hang.append(0 if p<0 else mp[p]+1); assert hang[-1]<=mp[b],(name,b)
+    frame=[*hang,*(zz(int(round(v*Q))) for b in used for v in joint[b])]
     qs=[[] for _ in range(6)]
     for b in used:
         prev=np.zeros(6,int)
         for k in keys:
             R=k[b][:3,:3]; s=np.cbrt(np.linalg.det(R)); u=quat(R/s); u=u if u[3]>=0 else -u
-            v=np.r_[np.round(u[:3]*110),np.round(k[b][:3,3]*200)].astype(int)
+            at=k[b][:3,:3]@joint[b]+k[b][:3,3]-joint[b]; v=np.r_[np.round(u[:3]*180),np.round(at*300)].astype(int)
             for c in range(6): qs[c].append(zz(int(v[c]-prev[c])))
             prev=v
-    S=[sym(si),*[sym(x) for x in sp],sym([mp[b] for b in b0]),sym([mp[b] for b in b1]),sym(w1),sym([a[t] for t in order]),*[sym(x) for x in qs],''.join('%03x'%int(sum(int(round(c*15))<<(8-4*i) for i,c in enumerate(p))) for p in pal)]
+    S=[sym(si),*[sym(x) for x in sp],sym([mp[b] for b in b0]),sym([mp[b] for b in b1]),sym(w1),sym([a[t] for t in order]),*[sym(x) for x in qs],sym(frame),''.join('%03x'%int(sum(int(round(c*15))<<(8-4*i) for i,c in enumerate(p))) for p in pal)]
     head=[len(order),hw,len(used),len(keys)]
-    # A part that turns about an upright axis all the time (a rotor): its bone, and where the axis stands.
-    for i in range(0,len(d.get('spin',[])),3): head+=[mp[d['spin'][i]],*(int(round(v*Q)) for v in d['spin'][i+1:i+3])]
     # The cannon's mouth: its bone, and where it is in the first pose.
     if 'tip' in d: head+=[mp[d['tip'][0]],*(int(round(v*Q)) for v in d['tip'][1:])]
-    return head,S,dict(parts={k:len(gzip.compress(v.encode(),9)) for k,v in zip(['index','x','y','z','b0','b1','w','col','q0','q1','q2','t0','t1','t2','pal'],S)},seq=seq,first=first,b0=[mp[b] for b in b0],used=[int(b) for b in used])
+    return head,S,dict(parts={k:len(gzip.compress(v.encode(),9)) for k,v in zip(['index','x','y','z','b0','b1','w','col','q0','q1','q2','t0','t1','t2','bones','pal'],S)},seq=seq,first=first,b0=[mp[b] for b in b0],used=[int(b) for b in used])
 out={}
 for n,p in PLAN.items():
     h,s,i=enc(n,[(a,range(len(t))) for a,t in p['poses'].items()]); out[n]=[h,*s]; j=json.dumps(out[n],separators=(',',':')); print(n,dict(zip(('triangles','points','bones','poses'),h)),'compressed',len(gzip.compress(j.encode(),9)),'bytes',i['parts'])

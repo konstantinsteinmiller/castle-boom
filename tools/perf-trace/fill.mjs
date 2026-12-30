@@ -21,7 +21,7 @@ const one = async (which) => {
     const p = await ctx.newPage()
     await p.addInitScript(() => { Element.prototype.requestPointerLock = () => {} })
     await p.goto(`http://localhost:${process.env.PORT ?? 2096}/?device=weak&tier=bare${FLAG[which]}#/?level=tutorial`)
-    if (!(await p.title()).includes('Mega Droid')) throw new Error('not the game on this port')
+    if (!(await p.title()).includes('Castle Boom')) throw new Error('not the game on this port')
     await p.waitForFunction(() => window.__trailer?.phase?.() === 'play' || document.querySelector('.controls-intro .actions button'), null, { timeout: 45000, polling: 250 })
     await p.evaluate(() => document.querySelector('.controls-intro .actions button')?.click())
     await p.waitForFunction(() => window.__trailer.phase() === 'play', null, { timeout: 30000, polling: 250 })

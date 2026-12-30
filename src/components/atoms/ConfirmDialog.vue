@@ -34,7 +34,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onKey, true); uncover?
 </script>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
+@use '@/assets/css/kit' as *
 .confirm-dialog
   position: fixed
   inset: 0
@@ -43,28 +43,26 @@ onUnmounted(() => { window.removeEventListener('keydown', onKey, true); uncover?
   display: grid
   place-items: center
   padding: 16px
-  background: rgba(4, 8, 18, 0.74)
+  background: rgba(9, 14, 24, 0.74)
 .box
   box-sizing: border-box
-  width: min(88vw, 420px)
-  padding: 18px 22px
-  +tech-plate(var(--ui-cyan), linear-gradient(180deg, var(--ui-deep-2), var(--ui-deep-3)), 0.9rem)
+  width: min(92vw, 440px)
+  padding: 24px 26px
+  +panel
   display: flex
   flex-direction: column
   gap: 12px
   text-align: center
-  color: var(--ui-text)
   font-family: var(--font-ui)
 .title
-  font-size: clamp(17px, 3.6vmin, 22px)
+  font-size: clamp(18px, 3.8vmin, 23px)
   font-weight: 700
-  text-transform: uppercase
-  letter-spacing: 0.06em
-  color: var(--ui-cyan-hi)
+  +cream
+  color: var(--ui-gold-hi)
 .body
   margin: 0
-  color: var(--ui-dim)
-  font-size: clamp(13px, 2.8vmin, 16px)
+  color: var(--ui-text)
+  font-size: clamp(14px, 2.8vmin, 16px)
   line-height: 1.35
 .actions
   display: flex

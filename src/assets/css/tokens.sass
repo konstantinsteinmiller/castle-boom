@@ -1,46 +1,39 @@
-// ─── Design tokens: the tech-plate UI (#205) ────────────────────────────────
+// ─── Design tokens: the painted medieval kit ────────────────────────────────
 //
-// The Chaos Machine UI material on Mega Droid's own palette: deep navy panels,
-// cyan for the everyday control, amber for the one that earns or ends the
-// screen. Every plate (`_tech.sass`) reads these; change the look here.
+// Battlecross's "Guild Enamel" palette: warm gold, faceted enamel, royal navy,
+// ivory, dark timber. The parts themselves are paintings (`_kit.sass`); what
+// is drawn round them reads these.
 :root
-  // Grounds, darkest first. The plate fill mixes its tone into these.
-  --ui-ink: #070d1c
-  --ui-deep-1: #243a63
-  --ui-deep-2: #142243
-  --ui-deep-3: #0a1224
-  --ui-panel: #16233f
-  // Neon.
-  --ui-cyan: #4de8ff
-  --ui-cyan-hi: #a8f5ff
-  --ui-blue: #5aa2ff
-  --ui-blue-hi: #b4d3ff
-  --ui-gold: #ffcd00
-  --ui-gold-hi: #ffe98f
-  --ui-ok: #4dffb0
-  --ui-ok-hi: #b4ffe0
-  --ui-danger: #ff5576
-  --ui-danger-hi: #ff96ab
-  --ui-violet: #9a78ff
-  --ui-slate: #8fa3c7
-  --ui-slate-hi: #d3def2
-  // Text.
-  --ui-text: #f1f6ff
-  --ui-dim: #9fb0d0
-  // Glass bodies.
-  --ui-glass: rgba(10, 18, 36, 0.92)
-  --ui-glass-soft: rgba(10, 18, 36, 0.74)
-  // Edges, fluid between a 320 px phone and a desktop.
-  --ui-edge: clamp(1.5px, 0.35vmin, 3px)
-  --ui-rim-w: clamp(2px, 0.55vmin, 4px)
+  --ui-ink: #2a1a10
+  --ui-night: #0c1523
+  --ui-navy: #1a2b44
+  --ui-navy-hi: #35537d
+  --ui-gold: #efb02c
+  --ui-gold-hi: #ffdc82
+  --ui-brass: #d3a04a
+  --ui-brass-lo: #94602a
+  --ui-ok: #93e6b0
+  --ui-danger: #e2362e
+  --ui-danger-hi: #ffa394
+  // Text on navy and enamel, and on ivory.
+  --ui-text: #fdf4de
+  --ui-dim: #d3d6dc
+  --ui-ivory-ink: #38220f
+  --ui-ivory-soft: #5d3d22
+  --ui-on: var(--ui-text)
+  --ui-on-soft: var(--ui-dim)
+  --ui-on-good: var(--ui-ok)
+  // What one pixel of a painted part is drawn at.
+  --gu: clamp(0.27px, 0.05vmin, 0.46px)
   // The smallest print, and (a touch screen, below) the smallest target of a
-  // finger. A block drawn at a share of its size (`+ui-zoom` in `_tech.sass`)
+  // finger. A block drawn at a share of its size (`+ui-zoom` in `_kit.sass`)
   // divides that share back out, so both hold on the glass.
   --type-min: 11px
   --tap-px: 0px
   --tap: 0px
-  // The dark outline every caption wears, so text reads on any ground.
-  --ui-text-outline: 0.06em 0.08em 0 var(--ui-ink), -0.04em -0.04em 0 var(--ui-ink), 0.04em -0.04em 0 var(--ui-ink), -0.04em 0.04em 0 var(--ui-ink)
+  // The dark outline every caption wears: thin on enamel, full on gold and over the battle.
+  --ui-text-outline: 0 1px 0 var(--ui-ink), 1px 0 0 var(--ui-ink), -1px 0 0 var(--ui-ink), 0 -1px 0 var(--ui-ink), 0 2px 0 var(--ui-ink)
+  --ui-text-outline-full: 0 0.1em 0 var(--ui-ink), 0.07em 0 0 var(--ui-ink), -0.07em 0 0 var(--ui-ink), 0 -0.07em 0 var(--ui-ink), 0.05em 0.05em 0 var(--ui-ink), -0.05em 0.05em 0 var(--ui-ink), 0.05em -0.05em 0 var(--ui-ink), -0.05em -0.05em 0 var(--ui-ink)
 
 // A finger's target (CG and Poki playtests, phone landscape: 20-24 px buttons).
 @media (pointer: coarse), (max-height: 540px)

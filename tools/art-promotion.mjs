@@ -48,7 +48,7 @@
  * Portals differ on text: Poki tests text-free covers better and YouTube
  * Playables forbids branding; CrazyGames and GamePix allow the exact title;
  * Steam requires it. So the painted master carries NO text, and the logo is
- * laid on afterwards from public/images/logo/mega-droid-logo.svg, in the
+ * laid on afterwards from public/images/logo/castle-boom-logo.svg, in the
  * calmest of the top-right, bottom-left and bottom-right corners, never the
  * top-left (tools/promotion/logoOverlay.mjs; `logo` below is the old
  * per-scenario placement, no longer used). Formerly: in the lower

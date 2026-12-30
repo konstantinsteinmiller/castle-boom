@@ -242,7 +242,7 @@ if (new URLSearchParams(location.search).has('traceui')) {
       document.body.append(box)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' }))
-      a.download = 'mega-droid-trace.json'
+      a.download = 'castle-boom-trace.json'
       a.click()
     }
     document.body.append(btn)

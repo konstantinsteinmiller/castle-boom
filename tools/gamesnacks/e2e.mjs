@@ -36,7 +36,7 @@ const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? 
 const OUT = resolve(ROOT, opt('--out', 'dist-gamesnacks/e2e'))
 const HEADED = args.includes('--headed')
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-const STATE_KEY = 'mega_droid_state'
+const STATE_KEY = 'castle_boom_state'
 
 mkdirSync(OUT, { recursive: true })
 const results = []

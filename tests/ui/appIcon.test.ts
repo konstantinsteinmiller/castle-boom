@@ -27,23 +27,15 @@ const pngSize = (buf: Buffer) => {
 }
 
 describe('icon.svg', () => {
-  it('is a 512 square with the tile, the badge and the small-size mark', () => {
-    expect(svg).toMatch(/<svg [^>]*viewBox="0 0 512 512"/)
-    expect(svg).toMatch(/<g class="bg">/)
-    expect(svg).toMatch(/<g class="d"/)
-    expect(svg).toMatch(/<g class="s"/)
+  it('is a square', () => {
+    const [, w, h] = /<svg [^>]*viewBox="-?\d+ -?\d+ (\d+) (\d+)"/.exec(svg)!
+    expect(w).toBe(h)
   })
 
-  it('swaps to the bold head at favicon size, by its own width', () => {
-    expect(svg).toContain('.s{display:none}@media (max-width:40px){.d{display:none}.s{display:inline}}')
-  })
-
-  it('references nothing outside itself (the rendered head is inlined as a data URI)', () => {
+  it('references nothing outside itself ', () => {
     const body = svg.replace('xmlns="http://www.w3.org/2000/svg"', '')
     expect(body).not.toMatch(/https?:|@import|font-family/)
-    const images = [...body.matchAll(/<image\b[^>]*href="([^"]{0,16})/g)]
-    expect(images.length).toBeGreaterThan(0)
-    for (const m of images) expect(m[1]).toMatch(/^data:image\//)
+    for (const m of body.matchAll(/<image\b[^>]*href="([^"]{0,16})/g)) expect(m[1]).toMatch(/^data:image\//)
   })
 })
 

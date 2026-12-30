@@ -190,7 +190,7 @@ jobs:
         if: always()
         run: |
           xcrun simctl spawn "$SIM_UDID" log show \
-            --predicate 'processImagePath CONTAINS "Mega Droid"' \
+            --predicate 'processImagePath CONTAINS "Castle Boom"' \
             --style compact --last 2m \
             | tail -n 200 > "$RUNNER_TEMP/screenshots/simulator.log" || true
 

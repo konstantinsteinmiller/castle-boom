@@ -46,7 +46,7 @@ describe('pillTopPx', () => {
   })
 
   it('watches exactly the mission HUD cluster and modal frames', () => {
-    expect(PILL_AVOID_SELECTOR).toBe('.hud-layer .bars, .hud-layer .obj, .f-modal__frame')
+    expect(PILL_AVOID_SELECTOR).toBe('.battle-hud .bars, .f-modal__frame')
   })
 })
 
@@ -58,7 +58,7 @@ const place = (el: Element, b: Box): void => {
 }
 const hud = (): HTMLElement => {
   const layer = document.createElement('div')
-  layer.className = 'hud-layer'
+  layer.className = 'battle-hud'
   const bars = document.createElement('div')
   bars.className = 'bars'
   place(bars, BARS)
@@ -80,15 +80,15 @@ describe('startPillPlacement', () => {
     vi.advanceTimersByTime(3000)
     expect(move).toHaveBeenCalledTimes(1)
 
-    // Portrait: the objective card appears under the bars.
+    // Portrait: the bars take two rows more.
     const obj = document.createElement('div')
-    obj.className = 'obj'
+    obj.className = 'bars'
     place(obj, OBJ_PORTRAIT)
     layer.appendChild(obj)
     vi.advanceTimersByTime(1000)
     expect(move.mock.calls.at(-1)).toEqual([0, 213])
 
-    // Back to the hub: nothing of ours in the strip.
+    // Between two battles: nothing of ours in the strip.
     layer.remove()
     vi.advanceTimersByTime(1000)
     expect(move.mock.calls.at(-1)).toEqual([0, PILL.defaultTop])

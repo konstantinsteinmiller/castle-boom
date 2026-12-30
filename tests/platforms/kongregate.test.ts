@@ -63,34 +63,25 @@ describe('kongregateStatsFrom', () => {
   it('maps the save blob to integer Max stats', async () => {
     const { kongregateStatsFrom } = await import('@/utils/kongregatePlugin')
     expect(kongregateStatsFrom({
-      ma_level: 12.7,
-      ma_story: 3,
-      ma_quests_done: 41,
-      ma_stats: { kills: 950 },
-      ma_world: { seen: ['intro'], ngPlus: 0 }
+      cb_castle: 12.7,
+      cb_battles: 41,
+      cb_stats: { felled: 95, shotDown: 12 }
     })).toEqual({
       initialized: 1,
-      HeroLevel: 12,
-      SectorsCleared: 3,
-      MissionsCompleted: 41,
-      EnemiesDestroyed: 950,
-      GameComplete: 0
+      CastlesDestroyed: 11,
+      BattlesFought: 41,
+      ShootersFelled: 95,
+      ShotsStopped: 12
     })
-  })
-
-  it('marks the game complete after the ending or in New Game+', async () => {
-    const { kongregateStatsFrom } = await import('@/utils/kongregatePlugin')
-    expect(kongregateStatsFrom({ ma_world: { seen: ['ending'] } })?.GameComplete).toBe(1)
-    expect(kongregateStatsFrom({ ma_world: { seen: [], ngPlus: 2 } })?.GameComplete).toBe(1)
   })
 
   it('never sends negatives or garbage, and nothing for a cheated save', async () => {
     const { kongregateStatsFrom } = await import('@/utils/kongregatePlugin')
-    const s = kongregateStatsFrom({ ma_level: -4, ma_story: 'x', ma_stats: { kills: NaN } })!
-    expect(s.HeroLevel).toBe(0)
-    expect(s.SectorsCleared).toBe(0)
-    expect(s.EnemiesDestroyed).toBe(0)
-    expect(kongregateStatsFrom({ ma_level: 50, ma_tutorial: { cheated: true } })).toBeNull()
+    const s = kongregateStatsFrom({ cb_castle: -4, cb_battles: 'x', cb_stats: { felled: NaN } })!
+    expect(s.CastlesDestroyed).toBe(0)
+    expect(s.BattlesFought).toBe(0)
+    expect(s.ShootersFelled).toBe(0)
+    expect(kongregateStatsFrom({ cb_castle: 50, cb_tutorial: { cheated: true } })).toBeNull()
   })
 })
 
@@ -113,7 +104,7 @@ describe('kongregatePlugin', () => {
     const api = {
       services: {
         isGuest: () => isGuest,
-        getUsername: () => (isGuest ? 'Guest' : 'flux_fan'),
+        getUsername: () => (isGuest ? 'Guest' : 'castle_fan'),
         getUserId: () => (isGuest ? 0 : 42),
         addEventListener: (_t: string, cb: () => void) => { onLogin = cb },
         showRegistrationBox: vi.fn()
@@ -126,38 +117,38 @@ describe('kongregatePlugin', () => {
 
   it('connects, exposes window.kongregate and resubmits every stat on load', async () => {
     const { setStates } = await import('@/use/useGameState')
-    setStates({ ma_level: 7, ma_story: 1, ma_quests_done: 5, ma_stats: { kills: 120 } })
+    setStates({ cb_castle: 7, cb_battles: 9, cb_stats: { felled: 20, shotDown: 0 } })
     const k = fakeKong()
     const { kongregatePlugin, isKongregateReady, kongregateUsername } = await import('@/utils/kongregatePlugin')
     await kongregatePlugin()
     expect(isKongregateReady.value).toBe(true)
     expect((window as any).kongregate).toBe(k.api)
-    expect(kongregateUsername.value).toBe('flux_fan')
+    expect(kongregateUsername.value).toBe('castle_fan')
     expect(k.submits).toEqual(expect.arrayContaining([
-      ['initialized', 1], ['HeroLevel', 7], ['SectorsCleared', 1], ['MissionsCompleted', 5], ['EnemiesDestroyed', 120]
+      ['initialized', 1], ['CastlesDestroyed', 6], ['BattlesFought', 9], ['ShootersFelled', 20]
     ]))
     // Zero stats are not sent.
-    expect(k.submits.find(([n]) => n === 'GameComplete')).toBeUndefined()
+    expect(k.submits.find(([n]) => n === 'ShotsStopped')).toBeUndefined()
   })
 
   it('sends only what changed, and everything again on an in-page sign-in', async () => {
     const { setStates } = await import('@/use/useGameState')
-    setStates({ ma_level: 3, ma_story: 0, ma_quests_done: 0, ma_stats: { kills: 0 } })
+    setStates({ cb_castle: 3, cb_battles: 0, cb_stats: { felled: 0 } })
     const k = fakeKong(true)
     const { kongregatePlugin, kongregateIsGuest } = await import('@/utils/kongregatePlugin')
     await kongregatePlugin()
     expect(kongregateIsGuest.value).toBe(true)
     k.submits.length = 0
 
-    setStates({ ma_level: 4 })
+    setStates({ cb_castle: 4 })
     await Promise.resolve()
     await new Promise(r => setTimeout(r, 0))
-    expect(k.submits).toEqual([['HeroLevel', 4]])
+    expect(k.submits).toEqual([['CastlesDestroyed', 3]])
 
     k.submits.length = 0
     k.signIn()
     expect(kongregateIsGuest.value).toBe(false)
-    expect(k.submits).toEqual(expect.arrayContaining([['initialized', 1], ['HeroLevel', 4]]))
+    expect(k.submits).toEqual(expect.arrayContaining([['initialized', 1], ['CastlesDestroyed', 3]]))
   })
 
   it('injects the documented API script once when it is not on the page', async () => {
@@ -190,7 +181,7 @@ describe('useKongregateSignIn (the hub pill)', () => {
       getAPI: () => ({
         services: {
           isGuest: () => guest,
-          getUsername: () => (guest ? 'Guest' : 'flux_fan'),
+          getUsername: () => (guest ? 'Guest' : 'castle_fan'),
           getUserId: () => 0,
           addEventListener: (_t: string, cb: () => void) => { onLogin = cb },
           showRegistrationBox

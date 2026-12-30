@@ -62,7 +62,8 @@ export const loaderGamePlugin = (env: Record<string, string>, o: LoaderGameOptio
     name: 'inject-csp-and-loader-game',
     configResolved(c) { outDir = resolve(c.root, c.build.outDir); base = c.base; build = c.command === 'build' },
     // After Vite's own work on the page, so that it leaves the file's tag alone. The dev server always inlines (a fresh one every load).
-    transformIndexHtml: { order: 'post', handler: html => transformIndex(html, env, { ...o, inline: o.inline || !build }, base) },
+    // (The benches under dev/ are pages of their own, never built.)
+    transformIndexHtml: { order: 'post', handler: (html, ctx) => ctx.path.startsWith('/dev/') ? html : transformIndex(html, env, { ...o, inline: o.inline || !build }, base) },
     closeBundle() {
       if (!build || o.inline) return
       const file = resolve(outDir, LOADER_FILE)

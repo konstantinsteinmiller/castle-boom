@@ -1,0 +1,285 @@
+import { mulberry32, randInt, type Rng } from '../world/rng'
+import type { Difficulties } from '@/utils/enums'
+
+/**
+ * ─── The castles ─────────────────────────────────────────────────────────────
+ *
+ * The first dozen are laid out by hand, each on an idea of its own (a bridge, a
+ * stair, a crown of towers...); the rest grow from their number. Always the same
+ * castle for the same number. A row of text is a row of columns, front row
+ * first, each letter a column's storeys in base 36; 0 is open ground. `gaps`
+ * are columns that begin in the air: bridges and arches that hang on both sides.
+ */
+
+export type ShooterKind = 'cannon' | 'fire' | 'ice'
+export interface ShooterSpot { kind: ShooterKind; i: number; j: number }
+export type LandId = 'snow' | 'meadow' | 'autumn' | 'desert' | 'dusk'
+export type RoofKind = 'roof' | 'cone' | 'dome' | 'gable'
+export type RoofSpot = readonly [number, number, RoofKind]
+/** A column that begins only at a storey: column, row, storey. */
+export type Gap = readonly [number, number, number]
+
+/** What a castle is made of: its walls, windows and battlements. */
+export interface Style {
+  readonly wall: 'brick' | 'plaster' | 'rock'
+  readonly top: 'merlon' | 'swallow' | 'hoard'
+  readonly slits: boolean
+  /** The colour of its roofs. */
+  readonly roof: string
+}
+
+export interface CastlePlan {
+  /** 1 for the first castle. */
+  readonly n: number
+  readonly difficulty: Difficulties
+  readonly heights: readonly (readonly number[])[]
+  readonly gaps: readonly Gap[]
+  readonly shooters: readonly ShooterSpot[]
+  /** Columns with a roof instead of battlements. */
+  readonly roofs: readonly RoofSpot[]
+  readonly style: Style
+  /** Where the king watches from. */
+  readonly king: readonly [number, number]
+  /** The column of the front row with the gate. */
+  readonly gate: number
+  readonly color: string
+  readonly land: LandId
+  /** Strength of one frame of the upper half. */
+  readonly hp: number
+  /** What the lowest storey has on top of that (0: nothing), less with every storey up to the middle. */
+  readonly girt: number
+  /** Shots that come at the same time. */
+  readonly together: number
+  /** What one shot takes from the player's fort (of `strengthOf`). */
+  readonly bite: number
+  /** Coins for bringing it down. */
+  readonly coins: number
+}
+
+interface Sketch { rows: string[]; gaps?: Gap[]; roofs: RoofSpot[]; king: [number, number]; style: Style; gate?: number }
+
+const COLORS = ['#ee4a5a', '#9a68e6', '#f09a3a', '#38bca8', '#ea62a2', '#dcb648', '#78b04a', '#6f84ec'] as const
+const LANDS: readonly LandId[] = ['snow', 'meadow', 'desert', 'autumn', 'dusk']
+
+/** The same storey for a run of columns: a bridge from `from` to `to`. */
+const span = (from: number, to: number, j: number, k: number): Gap[] => Array.from({ length: to - from + 1 }, (_, n) => [from + n, j, k] as const)
+
+const HAND: readonly Sketch[] = [
+  { // The watch house: low and broad
+    rows: ['2323232', '3444443', '2466642'],
+    roofs: [[3, 0, 'roof']], king: [3, 1], style: { wall: 'brick', top: 'merlon', slits: false, roof: '#b23a5a' }
+  },
+  { // Two towers and a timbered bridge
+    rows: ['232232232', '066555660', '077000770'], gaps: span(3, 5, 1, 3),
+    roofs: [[1, 2, 'gable'], [7, 2, 'gable']], king: [4, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#7a4ac8' }
+  },
+  { // The stair: every tower a storey over the last
+    rows: ['222233344', '233445566', '3345678aa'],
+    roofs: [[8, 2, 'cone'], [0, 2, 'cone']], king: [6, 2], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#3a7fae' }
+  },
+  { // The keep in its ring of walls, four towers round it
+    rows: ['532323235', '300686003', '3009b9003', '743333347'],
+    roofs: [[0, 0, 'cone'], [8, 0, 'cone'], [0, 3, 'cone'], [8, 3, 'cone'], [4, 2, 'roof']], king: [4, 1],
+    style: { wall: 'rock', top: 'merlon', slits: true, roof: '#c85a3a' }
+  },
+  { // The gorge: two bridges, one over the other
+    rows: ['32220302223', '78855555887', '9aa88888aa9'], gaps: [...span(3, 7, 1, 3), ...span(3, 7, 2, 6)],
+    roofs: [[1, 2, 'gable'], [9, 2, 'gable'], [5, 0, 'roof']], king: [5, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#b8447e' }
+  },
+  { // The stepped temple under its dome
+    rows: ['22222322222', '24444444442', '24666666642', '24688a88642'],
+    roofs: [[5, 3, 'dome'], [1, 1, 'dome'], [9, 1, 'dome']], king: [5, 2], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#2f9aa8' }
+  },
+  { // The crown: a ring of towers round an open yard
+    rows: ['00345354300', '06700000760', '88000000088', '9b7a7c7a7b9'],
+    roofs: [[1, 3, 'cone'], [3, 3, 'cone'], [5, 3, 'cone'], [7, 3, 'cone'], [9, 3, 'cone']], king: [5, 0],
+    style: { wall: 'rock', top: 'merlon', slits: true, roof: '#e0a83a' }
+  },
+  { // The islands: towers with nothing but bridges between them
+    rows: ['40235353204', '955a666a559', 'b77d888d77b', '7009 0c0 9007'.replace(/ /g, '')],
+    gaps: [...span(1, 2, 1, 3), ...span(4, 6, 1, 4), ...span(8, 9, 1, 3), ...span(1, 2, 2, 5), ...span(4, 6, 2, 6), ...span(8, 9, 2, 5)],
+    roofs: [[3, 2, 'roof'], [7, 2, 'roof'], [5, 3, 'dome'], [0, 2, 'cone'], [10, 2, 'cone']], king: [5, 2],
+    style: { wall: 'plaster', top: 'merlon', slits: false, roof: '#3b56b8' }
+  },
+  { // The needle, held up by flying buttresses
+    rows: ['23203330232', '05078b87050', '5766fff6675', '374a4d4a473'], gaps: [...span(2, 3, 2, 4), ...span(7, 8, 2, 4)],
+    roofs: [[5, 2, 'cone'], [1, 2, 'cone'], [9, 2, 'cone'], [3, 3, 'gable'], [7, 3, 'gable']], king: [5, 1],
+    style: { wall: 'rock', top: 'swallow', slits: true, roof: '#8a2f4a' }
+  },
+  { // The cathedral: two spires, a nave, a dome where they cross
+    rows: ['2b33433b2', '3b58985b3', '247aca742', '2559b9552'],
+    roofs: [[1, 0, 'cone'], [7, 0, 'cone'], [4, 1, 'gable'], [4, 2, 'dome'], [4, 3, 'gable'], [2, 2, 'gable'], [6, 2, 'gable']], king: [3, 1],
+    style: { wall: 'brick', top: 'swallow', slits: false, roof: '#4a6a5a' }
+  },
+  { // The horns
+    rows: ['34233333243', '7a544c445a7', '8e75d7d57e8', '05666666650'],
+    roofs: [[1, 2, 'cone'], [9, 2, 'cone'], [5, 1, 'dome']], king: [5, 2], style: { wall: 'rock', top: 'hoard', slits: true, roof: '#c4502e' }
+  },
+  { // The mountain: a tall cluster in the middle, towers round it
+    rows: ['32323432323', '53455545355', '37486968473', '62b5ded5b26'],
+    roofs: [[5, 0, 'roof'], [5, 3, 'cone'], [2, 3, 'cone'], [8, 3, 'cone'], [0, 3, 'gable'], [10, 3, 'gable']], king: [5, 1],
+    style: { wall: 'brick', top: 'merlon', slits: true, roof: '#3a4a9a' }
+  }
+]
+
+const read = (row: string): number[] => [...row].map(c => parseInt(c, 36))
+const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)]!
+
+/** The outlines a castle nobody drew can have: how high it stands (0..1) at a share across (0 the middle, 1 the edge) and back. */
+const FORMS: readonly ((side: number, back: number, lean: number) => number)[] = [
+  (s, b) => (1 - s) * (0.15 + 0.85 * b), // a keep
+  (s, b) => Math.max(0, 1 - Math.abs(s - 0.6) * 2.6) * (0.3 + 0.7 * b), // twins with a bridge
+  (_s, b, x) => (0.12 + 0.88 * x) * (0.25 + 0.75 * b), // a stair, up to one side
+  (s, b) => Math.max(s > 0.85 ? 0.95 : 0, b > 0.9 ? 0.55 + 0.35 * Math.cos(s * 9) : 0, b < 0.1 ? 0.22 : -1), // a crown round a yard
+  (s, b) => Math.min(1, 0.16 + 0.95 * Math.min(1 - s, 0.1 + b)), // a stepped pyramid
+  (s, b) => s < 0.12 ? 0.35 + 0.65 * b : (0.34 - 0.2 * s) * (0.5 + 0.5 * b) // a needle
+]
+
+/** A castle nobody drew, two sides alike but for a few storeys. */
+const grown = (n: number): Sketch => {
+  const rng = mulberry32(0xca57 + n * 7919)
+  const form = (n * 5 + 1) % FORMS.length
+  const wide = form === 5 || rng() < 0.3 ? 9 : 11
+  const deep = 4
+  const mid = (wide - 1) / 2
+  const peak = Math.min(15, 11 + Math.floor((n - 12) / 4) + randInt(rng, 0, 1))
+  const rows: number[][] = []
+  for (let j = 0; j < deep; j++) {
+    const row = new Array<number>(wide).fill(0)
+    for (let i = 0; i < wide; i++) {
+      const v = FORMS[form]!(Math.abs(i - mid) / mid, j / (deep - 1), i / (wide - 1))
+      if (v < 0) continue
+      const twin = form !== 2 && i > mid ? row[wide - 1 - i]! : 0
+      row[i] = twin ? Math.max(2, twin + (rng() < 0.25 ? 1 : 0)) : Math.max(2, Math.min(15, Math.round(2 + (peak - 2) * v + (rng() - 0.5) * 2)))
+    }
+    if (j === 0) for (let i = 0; i < wide; i++) row[i] = Math.min(row[i]!, 4)
+    rows.push(row)
+  }
+  rows[0]![mid] = 3
+  const gaps: Gap[] = []
+  if (form === 1) {
+    // The bridge between the twins, over an open yard
+    for (const [j, up] of [[1, 3], [2, 5]] as const) {
+      const side = Math.min(rows[j]![mid - 2]!, rows[j]![mid + 2]!)
+      const k = Math.min(up, side - 2)
+      if (k < 2) continue
+      for (let i = mid - 1; i <= mid + 1; i++) { rows[j]![i] = k + 2; gaps.push([i, j, k]) }
+    }
+    for (let i = mid - 1; i <= mid + 1; i++) rows[3]![i] = 0
+  }
+  // Roofs on the highest of the back rows, never two side by side
+  const roofs: RoofSpot[] = []
+  const kinds = [pick(rng, ['cone', 'roof', 'dome', 'gable'] as const), pick(rng, ['cone', 'gable'] as const)]
+  const tall = rows.flatMap((r, j) => r.map((h, i) => ({ i, j, h }))).filter(c => c.j >= 1 && c.h > 5 && !gaps.some(g => g[0] === c.i && g[1] === c.j)).sort((a, b) => b.h - a.h || a.i - b.i)
+  for (const c of tall) {
+    if (roofs.length >= 5) break
+    if (roofs.some(r => Math.abs(r[0] - c.i) + Math.abs(r[1] - c.j) < 2)) continue
+    roofs.push([c.i, c.j, kinds[roofs.length ? 1 : 0]!])
+  }
+  const seat = rows[1]![mid]! > 0 && !roofs.some(r => r[0] === mid && r[1] === 1) ? 1 : 0
+  return {
+    rows: rows.map(r => r.map(h => h.toString(36)).join('')), gaps, roofs, king: [mid, seat],
+    style: { wall: pick(rng, ['brick', 'plaster', 'rock'] as const), top: pick(rng, ['merlon', 'swallow', 'hoard'] as const), slits: rng() < 0.5, roof: pick(rng, COLORS.filter((_, k) => k !== (n - 1) % COLORS.length)) }
+  }
+}
+
+// ─── Who shoots ──────────────────────────────────────────────────────────────
+
+/** Defenders on the walls: more with every castle. */
+export const MOST_SHOOTERS = 11
+export const shootersAt = (n: number, d: Difficulties): number =>
+  Math.min(d === 'hard' ? MOST_SHOOTERS : d === 'medium' ? 10 : 7, d === 'hard' ? n + 2 : d === 'medium' ? n + 1 : 2 + Math.floor(n / 2))
+/** How many of their shots come at the same time: slowly more on medium, fast on hard. */
+export const MOST_TOGETHER = 8
+export const togetherAt = (n: number, d: Difficulties): number =>
+  Math.min(d === 'hard' ? MOST_TOGETHER : d === 'medium' ? 5 : 3, 1 + Math.floor(d === 'hard' ? n : d === 'medium' ? (n + 1) / 3 : (n + 1) / 6))
+
+/** Places with a free view of the fort, spread over the whole castle. */
+const postsFor = (n: number, heights: number[][], gaps: readonly Gap[], roofs: readonly RoofSpot[], king: readonly [number, number], count: number): [number, number][] => {
+  const wide = heights[0]!.length, mid = (wide - 1) / 2
+  const rng = mulberry32(0x9057 + n * 131)
+  const all: { i: number; j: number; k: number }[] = []
+  for (let j = 0; j < heights.length; j++) {
+    for (let i = 0; i < wide; i++) {
+      const h = heights[j]![i]!
+      if (!h || (i === king[0] && j === king[1]) || (i === mid && j < king[1])) continue
+      if (roofs.some(r => r[0] === i && r[1] === j) || gaps.some(g => g[0] === i && g[1] === j)) continue
+      let free = true
+      for (let f = 0; f < j; f++) if (heights[f]![i]! >= h) free = false
+      // Low and in front first: those can be reached
+      if (free) all.push({ i, j, k: j * 1.1 + h * 0.16 + rng() * 1.6 })
+    }
+  }
+  all.sort((a, b) => a.k - b.k)
+  const out: [number, number][] = []
+  for (const apart of [3, 2, 1]) {
+    for (const c of all) {
+      if (out.length >= count) return out
+      if (out.every(o => Math.abs(o[0] - c.i) + Math.abs(o[1] - c.j) * 0.9 >= apart)) out.push([c.i, c.j])
+    }
+  }
+  return out
+}
+/** Ice comes with the third castle; after that a third of them have it. */
+const kindAt = (n: number, k: number): ShooterKind => {
+  if (n < 3) return k % 2 ? 'fire' : 'cannon'
+  return (['cannon', 'fire', 'ice', 'cannon', 'fire', 'cannon', 'ice', 'fire'] as const)[(k + (n > 3 ? n : 0)) % 8]!
+}
+
+/** Every defeat at a castle takes this from its shots, down to the least. */
+const MERCY = 0.75, LEAST = 0.4
+const BITE: Record<Difficulties, number> = { easy: 0.75, medium: 1, hard: 1.15 }
+/** Harder pays better. */
+export const PAYS: Record<Difficulties, number> = { easy: 1, medium: 1.1, hard: 1.35 }
+
+/** `lost`: how often this castle has already won; it hits softer each time. */
+export const castlePlan = (n: number, lost = 0, difficulty: Difficulties = 'medium'): CastlePlan => {
+  const sketch = HAND[n - 1] ?? grown(n)
+  const heights = sketch.rows.map(read)
+  const gaps = sketch.gaps ?? []
+  const modules = heights.reduce((a, r) => a + r.reduce((x, h) => x + h, 0), 0) - gaps.reduce((a, g) => a + g[2], 0)
+  const posts = postsFor(n, heights, gaps, sketch.roofs, sketch.king, shootersAt(n, difficulty))
+  return {
+    n, difficulty, heights, gaps, roofs: sketch.roofs, king: sketch.king, style: sketch.style,
+    shooters: posts.map(([i, j], k) => ({ kind: kindAt(n, k), i, j })),
+    gate: sketch.gate ?? (heights[0]!.length - 1) / 2,
+    color: COLORS[(n - 1) % COLORS.length]!,
+    land: LANDS[Math.floor((n - 1) / 2) % LANDS.length]!,
+    hp: Math.round(46 * Math.pow(1.088, n - 1)),
+    girt: n < 4 ? 0 : Math.min(2.2, 0.35 + (n - 4) * 0.14),
+    together: togetherAt(n, difficulty),
+    // Many shooters hurt more than two, but not as many times as much. The first two castles forgive a beginner's aim.
+    bite: Math.round(100 * Math.pow(1.085, n - 1) * Math.pow(2 / Math.max(2, posts.length), 0.7) * BITE[difficulty]
+      * (n === 1 ? 0.6 : n === 2 ? 0.8 : 1) * Math.max(LEAST, Math.pow(MERCY, lost))) / 10,
+    coins: Math.round((60 + modules * 0.5) * Math.pow(1.145, n - 1))
+  }
+}
+
+/** A frame's strength: the lower half of the later castles is girt with iron. */
+export const strengthAt = (plan: Pick<CastlePlan, 'hp' | 'girt'>, k: number, levels: number): number =>
+  plan.hp * (1 + plan.girt * Math.max(0, 1 - k / Math.max(1, levels * 0.5)))
+/** Storeys that show it: stone and iron bands instead of the castle's own walls. */
+export const GIRT_SHOWS = 1.3
+
+// ─── The player's fort ───────────────────────────────────────────────────────
+
+/** The player's fort, grown step by step; row 0 looks at the castle. The gun stands on the two middle columns. */
+const FORTS: readonly { rows: string[]; roofs?: RoofSpot[] }[] = [
+  { rows: ['3223'] },
+  { rows: ['232232'] },
+  { rows: ['332233'] },
+  { rows: ['332233', '220022'] },
+  { rows: ['23322332', '02200220'] },
+  { rows: ['34322343', '23200232'] },
+  { rows: ['34322343', '35200253'], roofs: [[1, 1, 'cone'], [6, 1, 'cone']] },
+  { rows: ['44322344', '46300364'], roofs: [[1, 1, 'cone'], [6, 1, 'cone']] },
+  { rows: ['54422445', '57400475'], roofs: [[1, 1, 'cone'], [6, 1, 'cone']] }
+]
+export const FORT_STEPS = FORTS.length - 1
+export interface FortPlan { readonly heights: readonly (readonly number[])[]; readonly roofs: readonly RoofSpot[] }
+export const fortPlan = (step: number): FortPlan => {
+  const f = FORTS[Math.max(0, Math.min(FORT_STEPS, step))]!
+  return { heights: f.rows.map(read), roofs: f.roofs ?? [] }
+}
+export const FORT_COLOR = '#6b97f5'
+export const FORT_ROOF = '#d8584a'

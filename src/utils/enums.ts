@@ -7,6 +7,7 @@ export const DIFFICULTY = {
 } as const
 
 export type Difficulties = (typeof DIFFICULTY)[keyof typeof DIFFICULTY]
+export const DIFFICULTIES: readonly Difficulties[] = [DIFFICULTY.EASY, DIFFICULTY.MEDIUM, DIFFICULTY.HARD]
 
 // Languages enabled in the OptionsModal picker. Each entry MUST have a
 // matching `src/i18n/locales/<code>.ts` file — the Vite glob in

@@ -1,0 +1,262 @@
+/**
+ * ─── What holds a castle up ──────────────────────────────────────────────────
+ *
+ * A castle is a grid of square columns: every storey of a column is one MODULE,
+ * a timber frame with bricks round it. This file knows only the timber: how much
+ * each frame still carries, what is left standing when some are gone, and what
+ * comes down. No three.js, no clock: the battle plays it, the tests check it.
+ *
+ * The rules, all of them:
+ *  - a frame has strength (`hp` of `max`); a blast takes some from every frame it reaches;
+ *  - a column stands while every storey under it does;
+ *  - a column whose foot was shot away HANGS on its neighbours, as long as enough
+ *    of its storeys are joined to columns that stand (`HANG`);
+ *  - a weakened frame with too much above it creaks, and then gives way
+ *    (`overloaded`), so a castle goes on falling after the last ball;
+ *  - what nothing holds comes loose in whole pieces (`loosen`).
+ */
+
+/** One module's edge (world units; a man is about 3.2 tall). */
+export const U = 4
+
+export interface Cell {
+  readonly id: number
+  /** Column across, row back from the front, storey up. */
+  readonly i: number
+  readonly j: number
+  readonly k: number
+  /** What it still carries of `max`. */
+  hp: number
+  readonly max: number
+  /** Shot open: bricks are gone and the timber shows. */
+  cracked: boolean
+  state: 'stands' | 'falls' | 'gone'
+  /** When a creaking frame gives way (battle clock, s); 0: it does not creak. */
+  creak: number
+}
+
+export interface Hit { cell: Cell; damage: number; killed: boolean }
+
+/** A hanging run holds while this many times its joined storeys cover its length. */
+export const HANG = 1.6
+/** Storeys a frame carries with no strength left, and more with all of it. */
+const BEARS_BROKEN = 1.5
+const BEARS_WHOLE = 18
+
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
+
+export class Structure {
+  readonly cells: Cell[] = []
+  readonly total: number
+  readonly levels: number
+  private readonly grid: (Cell | null)[]
+
+  /** `heights[j][i]`: storeys of each column, row 0 in front. `face`: which way
+   *  the front looks (1: +z). The front's plane lies at `z`, the middle at `x`. */
+  constructor(
+    readonly heights: readonly (readonly number[])[],
+    /** One strength for all, or one for each storey. */
+    hp: number | ((k: number, levels: number) => number),
+    readonly x = 0,
+    readonly z = 0,
+    readonly face: 1 | -1 = 1,
+    /** Columns that begin only at a storey: bridges. */
+    gaps: readonly (readonly [number, number, number])[] = []
+  ) {
+    this.wide = Math.max(...heights.map(r => r.length))
+    this.deep = heights.length
+    this.levels = Math.max(...heights.map(r => Math.max(...r)))
+    this.grid = new Array<Cell | null>(this.wide * this.deep * this.levels).fill(null)
+    for (let j = 0; j < this.deep; j++) {
+      for (let i = 0; i < this.wide; i++) {
+        const from = gaps.find(g => g[0] === i && g[1] === j)?.[2] ?? 0
+        for (let k = from; k < (heights[j]![i] ?? 0); k++) {
+          const max = typeof hp === 'number' ? hp : hp(k, this.levels)
+          const c: Cell = { id: this.cells.length, i, j, k, hp: max, max, cracked: false, state: 'stands', creak: 0 }
+          this.cells.push(c)
+          this.grid[this.at(i, j, k)] = c
+        }
+      }
+    }
+    this.total = this.cells.length
+  }
+
+  readonly wide: number
+  readonly deep: number
+
+  private at(i: number, j: number, k: number): number {
+    return (k * this.deep + j) * this.wide + i
+  }
+
+  /** The module standing there, or null. */
+  get(i: number, j: number, k: number): Cell | null {
+    if (i < 0 || j < 0 || k < 0 || i >= this.wide || j >= this.deep || k >= this.levels) return null
+    return this.grid[this.at(i, j, k)] ?? null
+  }
+
+  cx(c: { i: number }): number { return this.x + (c.i - (this.wide - 1) / 2) * U }
+  cy(c: { k: number }): number { return (c.k + 0.5) * U }
+  cz(c: { j: number }): number { return this.z - this.face * (c.j + 0.5) * U }
+
+  /** The module standing at a point of the world, or null. */
+  cellAt(x: number, y: number, z: number): Cell | null {
+    return this.get(
+      Math.floor((x - this.x) / U + this.wide / 2),
+      Math.floor((this.z - z) * this.face / U),
+      Math.floor(y / U))
+  }
+
+  /** Storeys standing in a column, from the ground up to the first gap. */
+  columnHeight(i: number, j: number): number {
+    let k = 0
+    while (this.get(i, j, k)) k++
+    return k
+  }
+
+  /** The highest module standing in a column, or null. */
+  topOf(i: number, j: number): Cell | null {
+    for (let k = this.levels - 1; k >= 0; k--) {
+      const c = this.get(i, j, k)
+      if (c) return c
+    }
+    return null
+  }
+
+  get standing(): number {
+    let n = 0
+    for (const c of this.cells) if (c.state === 'stands') n++
+    return n
+  }
+
+  /** How much of it stands (1: all). */
+  get share(): number { return this.total ? this.standing / this.total : 0 }
+
+  /**
+   * A blast at a point: `power` to the frame it goes off in, less to those
+   * around it, nothing past `radius`. Gives back every module it reached.
+   */
+  blast(x: number, y: number, z: number, power: number, radius: number): Hit[] {
+    const out: Hit[] = []
+    for (const c of this.cells) {
+      if (c.state !== 'stands') continue
+      // From the point to the module's box, not to its middle: a ball between two hurts both.
+      const dx = Math.max(0, Math.abs(x - this.cx(c)) - U / 2)
+      const dy = Math.max(0, Math.abs(y - this.cy(c)) - U / 2)
+      const dz = Math.max(0, Math.abs(z - this.cz(c)) - U / 2)
+      const d = Math.hypot(dx, dy, dz)
+      if (d >= radius) continue
+      const near = 1 - d / radius
+      // (Inside the box: all of it. Outside: at most 70 %, falling with the way.)
+      const damage = power * (d < 0.01 ? 1 : 0.7 * near)
+      if (damage < 1) continue
+      out.push(this.hurt(c, damage))
+    }
+    return out
+  }
+
+  /** Take strength from one frame. At nothing it is gone. */
+  hurt(c: Cell, damage: number): Hit {
+    c.hp -= damage
+    if (damage > c.max * 0.18) c.cracked = true
+    const killed = c.hp <= 0
+    if (killed) this.remove(c, 'gone')
+    return { cell: c, damage, killed }
+  }
+
+  /** It no longer stands: gone, or on its way down. */
+  remove(c: Cell, state: 'falls' | 'gone'): void {
+    c.state = state
+    const at = this.at(c.i, c.j, c.k)
+    if (this.grid[at] === c) this.grid[at] = null
+  }
+
+  /** Storeys standing without a gap on top of this one. */
+  loadOn(c: Cell): number {
+    let n = 0
+    for (let k = c.k + 1; this.get(c.i, c.j, k); k++) n++
+    return n
+  }
+
+  /** Storeys a frame can still carry. */
+  bears(c: Cell): number {
+    return BEARS_BROKEN + BEARS_WHOLE * Math.max(0, c.hp / c.max)
+  }
+
+  /** Weakened frames with more above them than they carry. */
+  overloaded(): Cell[] {
+    return this.cells.filter(c => c.state === 'stands' && c.hp < c.max * 0.7 && this.loadOn(c) > this.bears(c))
+  }
+
+  /** The modules nothing holds, and no more: they still stand (see `loosen`). */
+  unheld(): Cell[] {
+    const held = new Set<Cell>()
+    interface Run { cells: Cell[] }
+    const runs: Run[] = []
+    for (let j = 0; j < this.deep; j++) {
+      for (let i = 0; i < this.wide; i++) {
+        let k = 0
+        for (; this.get(i, j, k); k++) held.add(this.get(i, j, k)!)
+        let run: Cell[] = []
+        for (; k <= this.levels; k++) {
+          const c = this.get(i, j, k)
+          if (c) run.push(c)
+          else if (run.length) { runs.push({ cells: run }); run = [] }
+        }
+      }
+    }
+    // Runs over a gap: they hang on what stands, or on runs that hang themselves.
+    let open = runs
+    for (;;) {
+      const next: Run[] = []
+      const now: Cell[] = []
+      for (const r of open) {
+        const joined = r.cells.filter(c => SIDES.some(([a, b]) => {
+          const n = this.get(c.i + a, c.j + b, c.k)
+          return !!n && held.has(n)
+        })).length
+        if (joined * HANG >= r.cells.length) now.push(...r.cells)
+        else next.push(r)
+      }
+      if (!now.length) break
+      for (const c of now) held.add(c)
+      open = next
+    }
+    return open.flatMap(r => r.cells)
+  }
+
+  /** Take what nothing holds out of the castle, in pieces that hang together. */
+  loosen(): Cell[][] {
+    const loose = new Set(this.unheld())
+    const out: Cell[][] = []
+    for (const first of loose) {
+      loose.delete(first)
+      const piece = [first]
+      for (let n = 0; n < piece.length; n++) {
+        const c = piece[n]!
+        for (const [a, b, h] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+          const o = this.get(c.i + a, c.j + b, c.k + h)
+          if (o && loose.has(o)) { loose.delete(o); piece.push(o) }
+        }
+      }
+      out.push(piece)
+    }
+    for (const p of out) for (const c of p) this.remove(c, 'falls')
+    return out
+  }
+
+  /**
+   * The first module on the way from a to b, and where the way enters it.
+   * Steps finely enough that no corner is jumped (a ball moves ~1 unit a step).
+   */
+  strike(ax: number, ay: number, az: number, bx: number, by: number, bz: number): { cell: Cell; x: number; y: number; z: number } | null {
+    const len = Math.hypot(bx - ax, by - ay, bz - az)
+    const n = Math.max(1, Math.ceil(len / 0.25))
+    for (let s = 0; s <= n; s++) {
+      const t = s / n
+      const x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t
+      const cell = this.cellAt(x, y, z)
+      if (cell) return { cell, x, y, z }
+    }
+    return null
+  }
+}

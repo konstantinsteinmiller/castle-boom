@@ -1,21 +1,16 @@
 /**
- * ─── Mega Droid video configuration ─────────────────────────────────────────
+ * ─── Castle Boom video configuration ─────────────────────────────────────────
  *
- *   pnpm cinematic-trailer                      # the whole trailer (tools/cinematic-trailer)
- *   TRAILER_SHOT=rooftops node tools/preview-video/record.mjs --formats trailer --scenarios trailer-shot
- *                                               # one shot of it, as the trailer records it
+ *   pnpm preview:video --formats preview        # the two portal clips, both ways up
  *   node tools/preview-video/record.mjs --help
  *
  * The recorder (`record.mjs` + `lib/`) is the gameplay-video-pipeline skill's,
- * verbatim. This file and `scenarios/*` are the game's half. The trailer is cut
- * from SHOTS: each shot is its own take on its own page (`scenarios/trailer-shot.mjs`
- * stages it in real time, then records it on the virtual clock), and
- * `tools/cinematic-trailer/make.mjs` records every shot, renders the sound and
- * cuts them together.
+ * verbatim. This file and `scenarios/*` are the game's half. The scenarios
+ * still stage the earlier game: they have to be written anew for Castle Boom.
  */
 export default {
   // The port-ownership check: a stale server from another game answers too.
-  title: 'Mega Droid',
+  title: 'Castle Boom',
 
   // The DEV server: `window.__game` / `window.__trailer` and the clean flag are
   // `import.meta.env.DEV` only. Port 2091 is the recorder's own (5173 is
@@ -60,22 +55,10 @@ export default {
         landscape: { width: 1280, height: 720, dpr: 1.6, isMobile: false, hasTouch: false },
         tall: { width: 1080, height: 1620, dpr: 2, isMobile: true, hasTouch: true }
       }
-    },
-    // One trailer shot. Its length is the shot's, passed as --duration by
-    // make.mjs (which also picks the one orientation). 1920x1080 at dpr 2 is a
-    // 960x540 CSS desktop: `dprCap()` is 2 on a fine pointer, so the canvas is
-    // drawn at the full 1920x1080. Portrait (the Shorts cut) is a phone.
-    trailer: {
-      durationMs: 4_000,
-      quality: ['lossless', 'high'],
-      orientations: {
-        landscape: { width: 1920, height: 1080, dpr: 2, isMobile: false, hasTouch: false },
-        portrait: { width: 720, height: 1280, dpr: 2, isMobile: true, hasTouch: true }
-      }
     }
   },
 
-  scenarios: ['trailer-shot', 'pv-shot'],
+  scenarios: ['pv-shot'],
   fps: 30,
   outDir: 'preview-videos',
   capture: 'virtual',

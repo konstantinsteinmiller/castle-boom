@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const STATE_KEY = 'mega_droid_state'
+const STATE_KEY = 'castle_boom_state'
 const META_KEY = '__save_meta__'
 const BLOB = 'spin_and_mow_blob'
 
@@ -26,8 +26,8 @@ const makeLocal = (seed: Record<string, string> = {}) => {
   }
 }
 
-const save = (level: number, story: number): string =>
-  JSON.stringify({ ma_level: level, ma_story: story })
+const save = (castle: number, battles: number): string =>
+  JSON.stringify({ cb_castle: castle, cb_battles: battles })
 
 const load = async () => (await import('@/utils/save/YandexStrategy')).YandexStrategy
 

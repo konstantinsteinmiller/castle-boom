@@ -7,40 +7,29 @@
 import { describe, expect, it } from 'vitest'
 import { SAVE_KEYS, isPayloadKey, META_KEY } from '@/utils/save/SaveMergePolicy'
 import { STATE_KEY } from '@/use/useGameState'
-import { LEGACY_KEYS } from '@/legacyKeys'
 
 describe('SAVE_KEYS values are stable', () => {
-  it('LEVEL key is the literal "ma_level"', () => {
-    expect(SAVE_KEYS.LEVEL).toBe('ma_level')
+  it('CASTLE key is the literal "cb_castle"', () => {
+    expect(SAVE_KEYS.CASTLE).toBe('cb_castle')
   })
-  it('STORY key is the literal "ma_story"', () => {
-    expect(SAVE_KEYS.STORY).toBe('ma_story')
+  it('BATTLES key is the literal "cb_battles"', () => {
+    expect(SAVE_KEYS.BATTLES).toBe('cb_battles')
   })
-  it('QUESTS_DONE key is the literal "ma_quests_done"', () => {
-    expect(SAVE_KEYS.QUESTS_DONE).toBe('ma_quests_done')
-  })
-  it('the currency key is the literal "ma_bolts"', () => {
-    expect(SAVE_KEYS.COINS).toBe('ma_bolts')
+  it('the currency key is the literal "cb_coins"', () => {
+    expect(SAVE_KEYS.COINS).toBe('cb_coins')
   })
 })
 
 describe('the persisted surface is exactly one state blob plus the meta blob', () => {
   it('accepts the state blob and the meta blob', () => {
-    // Renamed with the game (Mega Adventure → Mega Droid). Changing it again
-    // would strand every existing save unless `src/legacyKeys.ts` gains the old
-    // name — see tests/save/LegacyKeyMigration.test.ts.
-    expect(STATE_KEY).toBe('mega_droid_state')
+    expect(STATE_KEY).toBe('castle_boom_state')
     expect(isPayloadKey(STATE_KEY)).toBe(true)
     expect(isPayloadKey(META_KEY)).toBe(true)
   })
 
-  it('never mirrors the pre-rename state key, so nothing can write it back', () => {
-    expect(isPayloadKey(LEGACY_KEYS.STATE)).toBe(false)
-  })
-
-  it('accepts stray per-field ma_* writes so nothing is silently dropped', () => {
+  it('accepts stray per-field cb_* writes so nothing is silently dropped', () => {
     expect(isPayloadKey(SAVE_KEYS.COINS)).toBe(true)
-    expect(isPayloadKey('ma_anything_new')).toBe(true)
+    expect(isPayloadKey('cb_anything_new')).toBe(true)
   })
 
   it('rejects foreign keys so ad-tech / dev scribbles never reach the cloud', () => {

@@ -10,6 +10,7 @@
 // Tap-to-dismiss for both states. Mounted from App.vue.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import GameIcon from '@/components/icons/GameIcon.vue'
 import {
   acknowledgeBonus,
   bonusCoinsAwarded,
@@ -77,10 +78,10 @@ watch(hasBonusToShow, (on) => {
     //- Bonus banner — green / celebratory
     div.status-plate.is-ok.pointer-events-auto.text-sm.flex.items-center.gap-3.cursor-pointer(
       v-if="showBonus"
-      class="px-3 py-2 mb-2"
+      class="mb-2"
       @click="onDismissBonus"
     )
-      span.text-xl 🎉
+      GameIcon.status-icon(name="party")
       div.flex-1
         div.font-bold {{ t('saveStatus.restoredTitle') }}
         div.text-xs.status-dim {{ t('saveStatus.restoredBody', { n: bonusCoinsAwarded }) }}
@@ -89,14 +90,13 @@ watch(hasBonusToShow, (on) => {
     //- Offline banner — amber / informational
     div.status-plate.is-warn.pointer-events-auto.text-sm.flex.items-center.gap-3(
       v-else-if="showOffline"
-      class="px-3 py-2"
     )
-      span.text-xl ☁️
+      GameIcon.status-icon(name="warning")
       div.flex-1
         div.font-bold {{ t('saveStatus.pausedTitle') }}
         div.text-xs.status-dim {{ t('saveStatus.pausedBody') }}
       button.status-retry.text-xs.font-bold(
-        class="px-2 py-1 disabled:opacity-50"
+        class="disabled:opacity-50"
         :disabled="retryInFlight"
         @click="onRetry"
       ) {{ retryInFlight ? '…' : t('saveStatus.retry') }}
@@ -107,23 +107,21 @@ watch(hasBonusToShow, (on) => {
 </template>
 
 <style scoped lang="sass">
-@use '@/assets/css/tech' as *
-// The banners are plates too: a cut, an edge, the tone mixed into the deep panel.
+@use '@/assets/css/kit' as *
 .status-plate
   box-sizing: border-box
-  color: var(--ui-text)
+  padding: 0.7rem 0.9rem
   font-family: var(--font-ui)
   filter: drop-shadow(0 0.3em 0.6em rgba(0, 0, 0, 0.5))
-  // A banner is a strip, not a button: the cut is small, no brackets.
-  &.is-ok
-    +tech-plate(var(--ui-ok), tech-fill(var(--ui-ok), 30%), 0.6rem, var(--ui-edge), false)
-  &.is-warn
-    +tech-plate(var(--ui-gold), tech-fill(var(--ui-gold), 30%), 0.6rem, var(--ui-edge), false)
+  +tip
+.status-plate .status-icon
+  width: 2rem
+  height: 2rem
 .status-dim
   color: var(--ui-dim)
 .status-retry
-  min-height: 2rem
-  color: var(--ui-ink)
-  background: var(--ui-gold)
-  clip-path: polygon(0.35rem 0, 100% 0, 100% calc(100% - 0.35rem), calc(100% - 0.35rem) 100%, 0 100%, 0 0.35rem)
+  min-height: 2.2rem
+  padding: 0.3rem 0.9rem
+  +plate('gold', 2.2rem)
+  +on-gold
 </style>

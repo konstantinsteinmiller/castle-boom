@@ -255,7 +255,7 @@ export default {
 }
 ```
 
-## Game-side seams this project provides (Mega Droid; not part of the generic core)
+## Game-side seams this project provides (Castle Boom; not part of the generic core)
 
 | seam | where | what |
 |---|---|---|

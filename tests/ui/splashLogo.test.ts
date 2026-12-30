@@ -67,9 +67,8 @@ const only = (rule: Record<string, string>, keys: string[]): Record<string, stri
   Object.fromEntries(keys.map((k) => [k, rule[k]]))
 
 describe('the splash logo', () => {
-  // Both loaders show the square lockup (Flux's rendered head over MEGA /
-  // DROID), written by store-art/brand/logo.mjs --raster, as one <img>.
-  const SQUARE = /\/images\/logo\/mega-droid-logo-square-256\.webp/
+  // Both loaders show the square lockup (tools/brand/logo.mjs), as one <img>.
+  const SQUARE = /\/images\/logo\/castle-boom-logo-square-256\.webp/
   const staticImg = /<img class="s-logo" [^>]*>/.exec(html)?.[0] ?? ''
   const loaderImg = /h1\.logo\n\s*img\(([^\n]*)\)\n/.exec(vue)?.[1] ?? ''
   const attr = (s: string, a: string) => new RegExp(`(?:^|\\s)${a}="([^"]*)"`).exec(s)?.[1]
@@ -89,11 +88,11 @@ describe('the splash logo', () => {
       expect(m.width, f).toBe(m.height)
       expect(m.hasAlpha, f).toBe(true)
     }
-    expect(readFileSync(resolve(__dirname, '../../public/images/logo/mega-droid-logo-square-256.webp')).length).toBeLessThan(40 * 1024)
+    expect(readFileSync(resolve(__dirname, '../../public/images/logo/castle-boom-logo-square-256.webp')).length).toBeLessThan(40 * 1024)
   })
 
   it('carries the game name as its alt text in both places', () => {
-    expect(attr(staticImg, 'alt')).toBe('Mega Droid')
+    expect(attr(staticImg, 'alt')).toBe('Castle Boom')
     expect(loaderImg).toContain(`:alt="t('gameName')"`)
   })
 
@@ -102,28 +101,12 @@ describe('the splash logo', () => {
     // accessible name are one string. scripts/render-thumbnail.mjs also
     // checks the served <title> against its own TITLE before trusting a port.
     const title = /<title>([^<]*)<\/title>/.exec(html)?.[1]
-    expect(title).toBe('Mega Droid')
+    expect(title).toBe('Castle Boom')
     expect(/<meta name="apple-mobile-web-app-title" content="([^"]*)">/.exec(html)?.[1]).toBe(title)
     expect(attr(staticImg, 'alt')).toBe(title)
     expect(manifest.name).toBe(title)
     expect(manifest.short_name).toBe(title)
     expect(read('scripts/render-thumbnail.mjs')).toContain(`const TITLE = '${title}'`)
-  })
-})
-
-describe('the intro lockup (logoLockup.ts: the start gate and the intro flash)', () => {
-  const introSvg = /`(<svg[\s\S]*?<\/svg>)`/.exec(read('src/components/story/logoLockup.ts'))?.[1] ?? ''
-
-  it('is the generated flat wordmark, pasted as it is (node store-art/brand/logo.mjs)', () => {
-    expect(introSvg).toBe(read('store-art/brand/logo-lockup.svg'))
-  })
-
-  it('carries no id, is paths not text, requests nothing and stays small', () => {
-    expect(introSvg).not.toMatch(/\sid=|url\(|href=|<use\b/)
-    expect(introSvg).not.toMatch(/<text\b|font-family|font-size/)
-    expect(introSvg.replace('xmlns="http://www.w3.org/2000/svg"', '')).not.toMatch(/https?:|<image\b|@import/)
-    expect(introSvg.length).toBeLessThan(5000)
-    expect(introSvg).toMatch(/^<svg [^>]*aria-hidden="true"/)
   })
 })
 
@@ -152,17 +135,15 @@ describe('the two layouts are the same, rule for rule', () => {
     for (const sel of ['.hp-bar', '.hp-cells, .hp-lit', '.hp-cells', '.hp-lit', '.hp-fill']) expect(() => cssRule(sel)).not.toThrow()
   })
 
-  it("the mission beam draws the same bar: the same hp-* classes, restyling only its layout", () => {
-    const mission = read('src/components/hud/MissionLoading.vue').replace(/\r\n/g, '\n')
-    expect(mission).toMatch(/div\.hp-bar\(\n\s+role="progressbar"[\s\S]*?:aria-valuenow="Math\.round\(flow\.loadProgress \* 100\)"[\s\S]*?\)\n\s+div\.hp-cells\(aria-hidden="true"\)\n\s+div\.hp-lit\(aria-hidden="true"\)\n\s+div\.hp-fill\(:style=/)
-    const style = /<style[^>]*lang="sass">([\s\S]*?)<\/style>/.exec(mission)?.[1] ?? ''
-    // No private copy of the bar left behind…
-    expect(style).not.toMatch(/^\.(bar|cells|lit|fill)\b/m)
-    // …and its own hp-* rules touch layout only, never the look.
+  it('the screen between two castles draws the same bar, restyling only its layout', () => {
+    const between = read('src/components/battle/BattleLoading.vue').replace(/\r\n/g, '\n')
+    expect(between).toMatch(/div\.hp-bar\(role="progressbar"[^\n]*:aria-valuenow="Math\.round\(flow\.loadProgress \* 100\)"[^\n]*\)\n\s+div\.hp-cells\(aria-hidden="true"\)\n\s+div\.hp-lit\(aria-hidden="true"\)\n\s+div\.hp-fill\(:style=/)
+    const style = /<style[^>]*lang="sass">([\s\S]*?)<\/style>/.exec(between)?.[1] ?? ''
+    // No private copy of the bar, and its own hp-* rules touch layout only, never the look.
     const own = (sel: string) => (style.split(`\n${sel}\n`)[1] ?? '').split(/\n(?! )/)[0]!.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.slice(0, l.indexOf(':')))
     expect(own('.hp-bar')).toEqual(['width'])
     expect(own('.hp-fill')).toEqual(['transition-duration'])
-    expect(style).not.toMatch(/^\.hp-(cells|lit)/m)
+    expect(style).not.toMatch(/^\.(hp-cells|hp-lit|bar|cells|lit|fill)/m)
   })
 
   it('hang the same mini-game box under the column', () => {
@@ -174,13 +155,17 @@ describe('the two layouts are the same, rule for rule', () => {
     expect(vue).toMatch(/\n {8}LoaderMiniGame\n/)
   })
 
-  it('paint the same backdrop and the same grid', () => {
+  it('paint the same sky and the same siege over it', () => {
     expect(sassRule('.splash-backdrop').background).toBe(cssRule('#static-splash').background)
-    const grid = ['inset', 'background-image', 'background-size']
-    expect(only(sassRule('.backdrop-grid'), grid)).toEqual(only(cssRule('.s-grid'), grid))
-    // Same loop (duration, easing), under each file's own keyframes name.
-    const loop = (a: string) => a.split(' ').slice(1).join(' ')
-    expect(loop(sassRule('.backdrop-grid').animation)).toBe(loop(cssRule('.s-grid').animation))
+    expect(sassRule('.backdrop-scene')).toEqual(cssRule('.s-scene'))
+    const src = (s: string) => /src="([^"]*siege\.webp)"/.exec(s)?.[1]
+    expect(src(html)).toBeTruthy()
+    expect(src(vue)).toBe(src(html))
+    const other = read('src/components/atoms/SplashBackdrop.vue')
+    expect(src(other)).toBe(src(html))
+    expect(other).toContain(cssRule('#static-splash').background)
+    // It is a big first download: never more than a small photo.
+    expect(readFileSync(resolve(__dirname, '../../public', src(html)!.slice(1))).length).toBeLessThan(170 * 1024)
   })
 
   it('end the backdrop in the page colour, so nothing flashes at the edges', () => {
@@ -206,23 +191,15 @@ describe('the loader mechanics survive the restyle', () => {
     expect(creepTo).toBeGreaterThan(staticEnd)
   })
 
-  it('the grid pan continues in phase instead of restarting under the cross-fade', () => {
-    expect(vue).toMatch(/continuePan\(staticSplash\.querySelector\('\.s-grid'\), gridEl\.value\)/)
-    expect(vue).toMatch(/div\.backdrop-grid\(ref="gridEl"/)
-  })
-
   it('the old amber plasma capsule is gone (the bar is the HP bar now)', () => {
     for (const src of [html, vue]) expect(src).not.toMatch(/\bs-(bar|track|lit|fill)\b|skewX/)
   })
 })
 
-describe('the store copy describes the new hero', () => {
+describe('the store copy describes this game', () => {
   const meta = /<meta name="description" content="([^"]*)">/.exec(html)?.[1] ?? ''
-
-  it.each([['index.html meta description', meta], ['manifest description', manifest.description]])('%s names Flux and no longer the blue android', (_, text) => {
-    expect(text).toContain('Flux')
-    expect(text).not.toMatch(/\bblue\b|Cobalt/i)
-    // "Buster" is MegaMan's word for the arm cannon; store copy says cannon.
-    expect(text).not.toMatch(/buster/i)
+  it.each([['index.html meta description', meta], ['manifest description', manifest.description]])('%s: castles, not robots', (_, text) => {
+    expect(text).toMatch(/castle/i)
+    expect(text).not.toMatch(/Flux|droid|robot|buster/i)
   })
 })

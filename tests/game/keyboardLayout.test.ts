@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
-// Keyboard layout + key bindings (src/game/engine/keyBindings.ts, keyLabels.ts,
-// input.ts): keys are PHYSICAL and rebindable; what they are CALLED follows
+// Keyboard layout + key bindings (src/game/engine/keyBindings.ts, keyLabels.ts): keys are PHYSICAL and rebindable; what they are CALLED follows
 // the detected layout (the Keyboard API, else the keys the player types, else
 // the browser language), or the layout the player picked with detection off.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   ACTIONS, DEFAULT_BINDINGS, actionForCode, bindKey, bindingsChanged, boundCode, codesFor, isBindable,
-  primaryCode, resetBindings, shownAltCode, __resetBindingsForTests
+  primaryCode, resetBindings, __resetBindingsForTests
 } from '@/game/engine/keyBindings'
 import {
   activeLayout, actionKeyLabel, classify, guessFromLanguage, keyboard, keyLabel, LAYOUTS, loadKeyboardLayout,
   observeKey, setAutoLayout, setManualLayout, __resetKeyboardForTests, type Layout
 } from '@/game/engine/keyLabels'
-import { attachInput, createInput, type Input } from '@/game/engine/input'
 import { computed } from 'vue'
 
 const press = (code: string, key: string) =>
@@ -26,72 +24,49 @@ beforeEach(() => {
 
 describe('key bindings', () => {
   it('defaults: WASD, arrows as alternates, every action bound', () => {
-    expect(primaryCode('forward')).toBe('KeyW')
-    expect(codesFor('forward')).toEqual(['KeyW', 'ArrowUp'])
+    expect(primaryCode('aimUp')).toBe('KeyW')
+    expect(codesFor('aimUp')).toEqual(['KeyW', 'ArrowUp'])
     for (const a of ACTIONS) expect(codesFor(a).length, a).toBeGreaterThan(0)
-    expect(actionForCode('KeyE')).toBe('fire')
-    expect(actionForCode('KeyF')).toBe('interact')
+    expect(actionForCode('Space')).toBe('fire')
+    expect(actionForCode('Enter')).toBe('fire')
     expect(actionForCode('Escape')).toBeNull()
     expect(bindingsChanged()).toBe(false)
   })
 
   it('rebinding onto another action\'s key swaps them: nothing is left unbound', () => {
-    expect(bindKey('forward', 'KeyE')).toBe(true)
-    expect(primaryCode('forward')).toBe('KeyE')
+    expect(bindKey('aimUp', 'Space')).toBe(true)
+    expect(primaryCode('aimUp')).toBe('Space')
     expect(primaryCode('fire')).toBe('KeyW')
-    expect(actionForCode('KeyE')).toBe('forward')
+    expect(actionForCode('Space')).toBe('aimUp')
     expect(actionForCode('KeyW')).toBe('fire')
     for (const a of ACTIONS) expect(codesFor(a).length, a).toBeGreaterThan(0)
   })
 
   it('a rebinding that takes an alternate removes it from its old action', () => {
-    bindKey('beam', 'ArrowUp')
-    expect(codesFor('forward')).toEqual(['KeyW'])
-    expect(actionForCode('ArrowUp')).toBe('beam')
+    bindKey('fire', 'ArrowUp')
+    expect(codesFor('aimUp')).toEqual(['KeyW'])
+    expect(actionForCode('ArrowUp')).toBe('fire')
   })
 
   it('reserved keys are refused', () => {
     for (const c of ['Escape', 'F1', 'F2', 'MetaLeft', '']) {
       expect(isBindable(c), c).toBe(false)
-      expect(bindKey('slide', c)).toBe(false)
+      expect(bindKey('fire', c)).toBe(false)
     }
-    expect(primaryCode('slide')).toBe('Space')
+    expect(primaryCode('fire')).toBe('Space')
   })
 
   it('the HUD asks for a DEFAULT key and gets the key as bound now', () => {
-    bindKey('fire', 'KeyG')
-    expect(boundCode('KeyE')).toBe('KeyG')
-    expect(boundCode('KeyW')).toBe('KeyW')
+    bindKey('aimUp', 'KeyG')
+    expect(boundCode('KeyW')).toBe('KeyG')
+    expect(boundCode('KeyA')).toBe('KeyA')
     expect(boundCode('MouseRight')).toBe('MouseRight')
-    expect(actionKeyLabel('KeyE')).toBe('G')
-  })
-
-  // #174: Q fires the first special weapon (it used to be a second slide key).
-  it('Q is the first special weapon\'s taught alternate, no longer a slide key', () => {
-    expect(actionForCode('KeyQ')).toBe('weapon1')
-    expect(actionForCode('Digit1')).toBe('weapon1')
-    expect(codesFor('slide')).toEqual(['Space'])
-    expect(shownAltCode('Digit1')).toBe('KeyQ')
-    expect(shownAltCode('Digit2')).toBeNull()
-    expect(shownAltCode('KeyE')).toBeNull()
-    // AZERTY prints A on the Q key: the hint says so.
-    setManualLayout('azerty')
-    setAutoLayout(false)
-    expect(keyLabel(shownAltCode('Digit1')!)).toBe('A')
-  })
-
-  it('the Q alternate leaves the hints once a rebinding takes it', () => {
-    bindKey('beam', 'KeyQ')
-    expect(actionForCode('KeyQ')).toBe('beam')
-    expect(shownAltCode('Digit1')).toBeNull()
-    resetBindings()
-    bindKey('weapon1', 'KeyQ')
-    expect(shownAltCode('Digit1')).toBeNull()
+    expect(actionKeyLabel('KeyW')).toBe('G')
   })
 
   it('reset puts every default back', () => {
-    bindKey('forward', 'KeyI')
-    bindKey('slide', 'KeyC')
+    bindKey('aimUp', 'KeyI')
+    bindKey('fire', 'KeyC')
     expect(bindingsChanged()).toBe(true)
     resetBindings()
     for (const a of ACTIONS) expect(primaryCode(a)).toBe(DEFAULT_BINDINGS[a][0])
@@ -167,16 +142,14 @@ describe('layout detection', () => {
 })
 
 /** Every action's main key as each layout prints it (the HUD's keycaps). */
-const PRINTED: Record<Layout, Partial<Record<(typeof ACTIONS)[number], string>>> = {
-  qwerty: { forward: 'W', back: 'S', left: 'A', right: 'D', fire: 'E', interact: 'F', beam: 'B', tank: 'H', map: 'M' },
-  qwertz: { forward: 'W', back: 'S', left: 'A', right: 'D', fire: 'E', interact: 'F', beam: 'B', tank: 'H', map: 'M' },
-  azerty: { forward: 'Z', back: 'S', left: 'Q', right: 'D', fire: 'E', interact: 'F', beam: 'B', tank: 'H', map: ',' },
-  dvorak: { forward: ',', back: 'O', left: 'A', right: 'E', fire: '.', interact: 'U', beam: 'X', tank: 'D', map: 'M' },
-  colemak: { forward: 'W', back: 'R', left: 'A', right: 'S', fire: 'F', interact: 'T', beam: 'B', tank: 'H', map: 'M' },
-  turkishF: { forward: 'G', back: 'İ', left: 'U', right: 'E', fire: 'Ğ', interact: 'A', beam: 'Ç', tank: 'T', map: 'S' }
+const PRINTED: Record<Layout, Record<(typeof ACTIONS)[number], string>> = {
+  qwerty: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣' },
+  qwertz: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣' },
+  azerty: { aimUp: 'Z', aimDown: 'S', aimLeft: 'Q', aimRight: 'D', fire: '␣' },
+  dvorak: { aimUp: ',', aimDown: 'O', aimLeft: 'A', aimRight: 'E', fire: '␣' },
+  colemak: { aimUp: 'W', aimDown: 'R', aimLeft: 'A', aimRight: 'S', fire: '␣' },
+  turkishF: { aimUp: 'G', aimDown: 'İ', aimLeft: 'U', aimRight: 'E', fire: '␣' }
 }
-/** Keys no layout renames: named keys and digits. */
-const SAME = { slide: '␣', block: '⇧', turnLeft: '←', turnRight: '→', target: '⇥', weapon1: '1', weapon2: '2', weapon3: '3' }
 
 describe('every layout names every action\'s key', () => {
   for (const l of LAYOUTS) {
@@ -184,8 +157,7 @@ describe('every layout names every action\'s key', () => {
       setAutoLayout(false)
       setManualLayout(l)
       for (const a of ACTIONS) {
-        const want = PRINTED[l][a] ?? SAME[a as keyof typeof SAME]
-        expect(actionKeyLabel(DEFAULT_BINDINGS[a][0]!), `${l} ${a}`).toBe(want)
+        expect(actionKeyLabel(DEFAULT_BINDINGS[a][0]!), `${l} ${a}`).toBe(PRINTED[l][a])
       }
     })
   }
@@ -307,80 +279,25 @@ describe('the Keyboard API layout map', () => {
 
 describe('labels are live: what is drawn follows the detection as it lands', () => {
   it('a keycap computed before any detection re-reads when a key is typed, the map lands or a key is rebound', async () => {
-    const forward = computed(() => actionKeyLabel('KeyW'))
-    const slide = computed(() => actionKeyLabel('Space'))
-    expect(forward.value).toBe('W')
+    const up = computed(() => actionKeyLabel('KeyW'))
+    const fire = computed(() => actionKeyLabel('Space'))
+    expect(up.value).toBe('W')
     press('KeyW', 'z')
-    expect(forward.value).toBe('Z')
+    expect(up.value).toBe('Z')
     __resetKeyboardForTests()
-    expect(forward.value).toBe('W')
+    expect(up.value).toBe('W')
     Object.defineProperty(navigator, 'keyboard', {
       configurable: true, value: { getLayoutMap: () => Promise.resolve(new Map([['KeyW', ','], ['KeyS', 'o']])) }
     })
     await loadKeyboardLayout()
     Object.defineProperty(navigator, 'keyboard', { configurable: true, value: undefined })
-    expect(forward.value).toBe(',')
-    bindKey('forward', 'ArrowUp')
-    expect(forward.value).toBe('↑')
-    bindKey('slide', 'KeyC')
-    expect(slide.value).toBe('J')
+    expect(up.value).toBe(',')
+    bindKey('aimUp', 'ArrowUp')
+    expect(up.value).toBe('↑')
+    bindKey('fire', 'KeyC')
+    expect(fire.value).toBe('J')
     setAutoLayout(false)
     setManualLayout('qwerty')
-    expect(slide.value).toBe('C')
-  })
-})
-
-describe('input follows the bindings', () => {
-  let surface: HTMLDivElement
-  let input: Input
-  let detach: () => void
-  const key = (type: 'keydown' | 'keyup', code: string, k = '') =>
-    window.dispatchEvent(new KeyboardEvent(type, { code, key: k, bubbles: true }))
-
-  beforeEach(() => {
-    surface = document.createElement('div')
-    document.body.appendChild(surface)
-    input = createInput()
-    detach = attachInput(surface, input, { fireMode: () => false, canLock: () => true })
-  })
-  afterEach(() => {
-    detach()
-    surface.remove()
-  })
-
-  it('a rebound key drives the action, and the old key no longer does', () => {
-    bindKey('interact', 'KeyG')
-    key('keydown', 'KeyG', 'g')
-    expect(input.interactQueued).toBe(true)
-    input.interactQueued = false
-    key('keyup', 'KeyG')
-    key('keydown', 'KeyE', 'e')
-    expect(input.interactQueued).toBe(false)
-  })
-
-  it('rebound movement moves', () => {
-    bindKey('forward', 'KeyI')
-    key('keydown', 'KeyI', 'i')
-    expect(input.moveY).toBeGreaterThan(0)
-    key('keyup', 'KeyI')
-    expect(input.moveY).toBe(0)
-  })
-
-  it('Q fires the first special weapon (#174)', () => {
-    key('keydown', 'KeyQ', 'q')
-    expect(input.weaponQueued).toBe(1)
-    expect(input.slideQueued).toBe(false)
-  })
-
-  it('P pauses; Esc does not (it is the browser fullscreen exit)', () => {
-    key('keydown', 'Escape', 'Escape')
-    expect(input.pauseQueued).toBe(false)
-    key('keydown', 'KeyP', 'p')
-    expect(input.pauseQueued).toBe(true)
-  })
-
-  it('a key press in the game teaches the layout', () => {
-    key('keydown', 'KeyW', 'z')
-    expect(keyLabel('KeyW')).toBe('Z')
+    expect(fire.value).toBe('C')
   })
 })

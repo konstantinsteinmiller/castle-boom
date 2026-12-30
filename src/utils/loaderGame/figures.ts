@@ -1,12 +1,12 @@
-import type { Machine } from './logic'
+import type { Foe } from './logic'
 
 /**
- * The loader's figures: the game's own models (Flux's sculpt, the machines built in code), thinned, with a few key poses, written as short
+ * The loader's figures: the game's own cast (the sculpted people, the gun, the castle's parts), thinned, with a few key poses, written as short
  * text by `tools/loader-figures` (one printable character a value) so they travel inside index.html. This reads them back.
  * No DOM, no GL: unit-tested alone.
  */
-export type FigureName = 'hero' | Machine
-/** `[triangles, points, bones, poses, …a rotor each: its bone, where its axis stands (x, z); or the cannon's mouth: its bone, x, y, z]`, then the streams: indices, x, y, z, two bones and their share, colours, the poses, the palette. */
+export type FigureName = 'hero' | Foe
+/** `[triangles, points, bones, poses, …the cannon's mouth: its bone, x, y, z]`, then the streams: indices, x, y, z, two bones and their share, colours, the poses, the joints, the palette. */
 export type FigureData = [number[], ...string[]]
 
 export interface Figure {
@@ -14,11 +14,12 @@ export interface Figure {
   /** Fifteen floats a corner: place, normal, the ink's normal, two bones and the second one's share, colour. */
   corners: Float32Array
   count: number
-  /** A pose: seven floats a bone (its turn as a quaternion, its shift). */
+  /** Which bone each hangs on (-1: none; always one before it), and where its joint is in the first pose. */
+  hangs: Int8Array
+  joints: Float32Array
+  /** A pose: seven floats a bone (its turn as a quaternion; how far its joint has moved off its place on the bone it hangs on). */
   poses: Float32Array[]
-  /** What turns all the time (a rotor): its bone, its upright axis (x, z). */
-  spins: [number, number, number][]
-  /** The cannon's mouth (Flux): its bone, its place in the first pose. */
+  /** The gun's mouth (the hero's figure): its bone, its place in the first pose. */
   tip: [number, number, number, number] | null
 }
 
@@ -42,15 +43,32 @@ const values = (s: string): Uint16Array => {
 }
 const signed = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2)
 
-const readPoses = (bones: number, n: number, streams: string[]): Float32Array[] => {
+type Bones = Pick<Figure, 'hangs' | 'joints'>
+const held = new Float32Array(25 * 12)
+/** A point carried along by bone `b` of a pose made into rows. */
+const carried = (m: Float32Array, b: number, r: number, x: number, y: number, z: number): number => { const o = b * 12 + r * 4; return m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]! }
+
+/** The poses as written (every joint's place) made into what can be mixed: a hand hangs on its arm, whatever the arm does in between. */
+const readPoses = (bones: number, n: number, streams: string[], { hangs, joints }: Bones): Float32Array[] => {
   const q = streams.map(values)
   const poses = Array.from({ length: n }, () => new Float32Array(bones * 7))
   for (let b = 0, i = 0; b < bones; b++) {
     const at = [0, 0, 0, 0, 0, 0]
     for (let k = 0; k < n; k++, i++) {
       for (let c = 0; c < 6; c++) at[c]! += signed(q[c]![i]!)
-      const [x, y, z] = [at[0]! / 110, at[1]! / 110, at[2]! / 110]
-      poses[k]!.set([x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)), at[3]! / 200, at[4]! / 200, at[5]! / 200], b * 7)
+      const [x, y, z] = [at[0]! / 180, at[1]! / 180, at[2]! / 180]
+      poses[k]!.set([x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)), at[3]! / 300, at[4]! / 300, at[5]! / 300], b * 7)
+    }
+  }
+  // (From the last bone to the first: each still finds the one it hangs on as it was written.)
+  const free = { hangs: new Int8Array(bones).fill(-1), joints }
+  for (const p of poses) {
+    rows(free, p, held)
+    for (let b = bones - 1; b >= 0; b--) {
+      const h = hangs[b]! * 12, j = b * 3, i = b * 7 + 4
+      if (h < 0) continue
+      const d = [0, 1, 2].map(c => p[i + c]! + joints[j + c]! - held[h + c * 4 + 3]!)
+      for (let c = 0; c < 3; c++) p[i + c] = held[h + c]! * d[0]! + held[h + 4 + c]! * d[1]! + held[h + 8 + c]! * d[2]! - joints[j + c]!
     }
   }
   return poses
@@ -113,7 +131,7 @@ export const readFigure = (data: FigureData): Figure => {
     }
   }
   const [B0, B1, W, C] = [values(b0s!), values(b1s!), values(shares!), values(colours!)]
-  const palette = Float32Array.from(rest[6]!, h => parseInt(h, 16) / 15)
+  const palette = Float32Array.from(rest[7]!, h => parseInt(h, 16) / 15)
   const corners = new Float32Array(n3 * 15)
   for (let i = 0, o = 0; i < n3; i++, o += 15) {
     const v = T[i]!
@@ -135,15 +153,15 @@ export const readFigure = (data: FigureData): Figure => {
     }
     corners[o + 9] = B0[v]!; corners[o + 10] = B1[v]!; corners[o + 11] = W[v]! / 8
   }
-  const spins: Figure['spins'] = []
   const tip = turning.length === 4 ? [turning[0]!, turning[1]! / 360, turning[2]! / 360, turning[3]! / 360] as Figure['tip'] : null
-  for (let i = 0; !tip && i < turning.length; i += 3) spins.push([turning[i]!, turning[i + 1]! / 360, turning[i + 2]! / 360])
-  return { bones: bones!, corners, count: n3, poses: readPoses(bones!, poses!, rest.slice(0, 6)), spins, tip }
+  const frame = values(rest[6]!)
+  const b: Bones = { hangs: Int8Array.from(frame.subarray(0, bones), v => v - 1), joints: Float32Array.from(frame.subarray(bones), v => signed(v) / 360) }
+  return { ...b, bones, corners, count: n3, poses: readPoses(bones, poses, rest.slice(0, 6), b), tip }
 }
 
 /** A pose between two (`out` may be one of them). */
 export const mix = (a: Float32Array, b: Float32Array, t: number, out: Float32Array): Float32Array => {
-  for (let i = 0; i < a.length; i += 7) {
+  for (let i = 0; i < b.length; i += 7) {
     // The shorter way round.
     const s = a[i]! * b[i]! + a[i + 1]! * b[i + 1]! + a[i + 2]! * b[i + 2]! + a[i + 3]! * b[i + 3]! < 0 ? -t : t
     let l = 0
@@ -154,28 +172,23 @@ export const mix = (a: Float32Array, b: Float32Array, t: number, out: Float32Arr
   return out
 }
 
-/** A pose as the shader takes it: three rows of a matrix a bone. */
-export const rows = (p: Float32Array, out: Float32Array): Float32Array => {
-  for (let i = 0, o = 0; i < p.length; i += 7, o += 12) {
+/** A pose as the shader takes it: three rows of a matrix a bone. Every bone turns about its joint, which the bone it hangs on carries along. */
+export const rows = ({ hangs, joints }: Bones, p: Float32Array, out: Float32Array): Float32Array => {
+  for (let i = 0, o = 0, b = 0; b < hangs.length; i += 7, o += 12, b++) {
     const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!, w = p[i + 3]!
-    out[o] = 1 - 2 * (y * y + z * z); out[o + 1] = 2 * (x * y - z * w); out[o + 2] = 2 * (x * z + y * w); out[o + 3] = p[i + 4]!
-    out[o + 4] = 2 * (x * y + z * w); out[o + 5] = 1 - 2 * (x * x + z * z); out[o + 6] = 2 * (y * z - x * w); out[o + 7] = p[i + 5]!
-    out[o + 8] = 2 * (x * z - y * w); out[o + 9] = 2 * (y * z + x * w); out[o + 10] = 1 - 2 * (x * x + y * y); out[o + 11] = p[i + 6]!
+    out[o] = 1 - 2 * (y * y + z * z); out[o + 1] = 2 * (x * y - z * w); out[o + 2] = 2 * (x * z + y * w)
+    out[o + 4] = 2 * (x * y + z * w); out[o + 5] = 1 - 2 * (x * x + z * z); out[o + 6] = 2 * (y * z - x * w)
+    out[o + 8] = 2 * (x * z - y * w); out[o + 9] = 2 * (y * z + x * w); out[o + 10] = 1 - 2 * (x * x + y * y)
+    const jx = joints[b * 3]!, jy = joints[b * 3 + 1]!, jz = joints[b * 3 + 2]!, h = hangs[b]!
+    const px = jx + p[i + 4]!, py = jy + p[i + 5]!, pz = jz + p[i + 6]!
+    for (let r = 0; r < 3; r++) {
+      const q = o + r * 4
+      out[q + 3] = (h < 0 ? r ? r > 1 ? pz : py : px : carried(out, h, r, px, py, pz)) - out[q]! * jx - out[q + 1]! * jy - out[q + 2]! * jz
+    }
   }
   return out
 }
 
 /** Where the cannon's mouth is, in a pose already made into rows. */
 export const tipOf = (m: Float32Array, [bone, x, y, z]: NonNullable<Figure['tip']>): [number, number, number] =>
-  [0, 4, 8].map((r) => { const o = bone * 12 + r; return m[o]! * x + m[o + 1]! * y + m[o + 2]! * z + m[o + 3]! }) as [number, number, number]
-
-/** Turns a rotor by `a` about its axis, on top of its pose. */
-export const spin = (m: Float32Array, [bone, x, z]: Figure['spins'][number], a: number): void => {
-  const c = Math.cos(a), s = Math.sin(a)
-  for (let o = bone * 12; o < bone * 12 + 12; o += 4) {
-    const p = m[o]!, q = m[o + 2]!
-    m[o] = p * c - q * s
-    m[o + 2] = p * s + q * c
-    m[o + 3]! += (p - m[o]!) * x + (q - m[o + 2]!) * z
-  }
-}
+  [0, 1, 2].map(r => carried(m, bone, r, x, y, z)) as [number, number, number]

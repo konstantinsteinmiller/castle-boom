@@ -14,9 +14,7 @@
 //    Nothing survives a reload on the device itself, so the in-memory state at
 //    boot is fresh defaults; pushing before the read would put defaults over
 //    the player's save. Writes are held until the read has run.
-// 2. ONLY THE SAVE CROSSES: `mega_droid_state` + `__save_meta__`. A pre-rename
-//    blob (`LEGACY_KEYS.STATE`) is adopted on read and removed after the first
-//    write under the new key — "must restore saves from previous versions".
+// 2. ONLY THE SAVE CROSSES: `castle_boom_state` + `__save_meta__`.
 // 3. COALESCED WRITES. The game writes its state blob on every change; the host
 //    gets one `setItem` per burst (debounced), plus an immediate flush on the
 //    platform's onPause (`main.ts`) and on every checkpoint.
@@ -33,7 +31,6 @@ import type {
 } from './types'
 import { isInternalKey } from './types'
 import { STATE_KEY } from '@/use/useGameState'
-import { LEGACY_KEYS, adoptLegacyField } from '@/legacyKeys'
 import { META_KEY, computeMeta, decideMerge, parseMeta, serializeMeta } from './SaveMergePolicy'
 import { isDebug } from '@/use/useMatch'
 import { getGameSnacks, type GameSnacksStorageApi } from '@/utils/gamesnacksPlugin'
@@ -66,7 +63,6 @@ export class GameSnacksStrategy implements SaveStrategy {
   private dirty = new Map<string, string | null>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private local: LocalStorageAccessor | null = null
-  private legacyInStore = false
   private warnedSize = false
 
   /** Injected in tests; production reads the live SDK. */
@@ -89,9 +85,6 @@ export class GameSnacksStrategy implements SaveStrategy {
     let remoteMetaRaw: string | null
     try {
       const remote: Record<string, string | null> = { [STATE_KEY]: store.getItem(STATE_KEY) }
-      const legacy = store.getItem(LEGACY_KEYS.STATE)
-      if (legacy !== null && legacy !== '') remote[LEGACY_KEYS.STATE] = legacy
-      this.legacyInStore = adoptLegacyField(remote, LEGACY_KEYS.STATE, STATE_KEY)
       remoteState = remote[STATE_KEY] || null
       remoteMetaRaw = store.getItem(META_KEY) || null
     } catch (e) {
@@ -120,7 +113,6 @@ export class GameSnacksStrategy implements SaveStrategy {
       this.dirty.clear()
       local.set(STATE_KEY, remoteState)
       if (remoteMeta) local.set(META_KEY, serializeMeta(remoteMeta))
-      if (this.legacyInStore) this.dirty.set(STATE_KEY, remoteState)
       dlog(`${TAG} hydrate: ${resolution.kind}`)
       this.setState('success-with-data')
       return
@@ -217,10 +209,6 @@ export class GameSnacksStrategy implements SaveStrategy {
           if (k === STATE_KEY) this.checkSize(v)
           store.setItem(k, v)
         }
-      }
-      if (this.legacyInStore && batch.has(STATE_KEY) && batch.get(STATE_KEY) !== null) {
-        this.legacyInStore = false
-        try { store.removeItem?.(LEGACY_KEYS.STATE) } catch { /* left for the next read to adopt */ }
       }
       dlog(`${TAG} wrote ${batch.size} key(s)`)
     } catch (e) {

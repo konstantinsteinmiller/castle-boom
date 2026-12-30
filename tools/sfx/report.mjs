@@ -55,7 +55,7 @@ for (const [name, p] of Object.entries(SFX_PROMPTS)) {
   cards.push({ stars: ROUND1[name] ?? 0, name, use: USE[name] ?? '', prompt: p.text, img, shot: hit?.shot ?? '' })
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mega Droid sound effects</title>
+const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Castle Boom sound effects</title>
 <style>:root{--bg:#0e1424;--card:#18213a;--fg:#e8eefc;--mut:#8fa0c8;--acc:#4fe3ff}
 @media(prefers-color-scheme:light){:root{--bg:#f2f5fb;--card:#fff;--fg:#14203a;--mut:#56648a;--acc:#0a7fa3}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;padding:24px 16px}
@@ -65,7 +65,7 @@ h1{margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
 .card img,.noimg{width:100%;aspect-ratio:16/9;object-fit:cover;background:#0006;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px}
 .stars{display:flex;gap:2px}.stars button{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--mut);padding:2px}.stars button.on{color:#ffc933}textarea{width:100%;box-sizing:border-box;min-height:54px;background:#0003;color:var(--fg);border:1px solid #8884;border-radius:8px;padding:6px;font:inherit}.bar{position:sticky;top:0;background:var(--bg);padding:8px 0;display:flex;gap:10px;align-items:center;z-index:2}.bar button{background:var(--acc);color:#001;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
 .b{padding:12px;display:flex;flex-direction:column;gap:6px}.n{font-weight:700;color:var(--acc)}.m{color:var(--mut);font-size:13px}audio{width:100%}</style>
-<h1>Mega Droid sound effects</h1><p class="sub">${cards.length} ElevenLabs sounds. The picture is the trailer moment where the sound is first heard (draft frame); sounds without a picture did not occur in the trailer.</p>
+<h1>Castle Boom sound effects</h1><p class="sub">${cards.length} ElevenLabs sounds. The picture is the trailer moment where the sound is first heard (draft frame); sounds without a picture did not occur in the trailer.</p>
 <div class="bar"><button id="exp">Download ratings (sfx-ratings.json)</button><span class="m" id="cnt"></span></div><div class="grid">${cards.map(c => `<div class="card">${c.img ? `<img loading="lazy" src="${c.img}" alt="${c.name} in the ${c.shot} shot">` : '<div class="noimg">not in the trailer</div>'}<div class="b"><span class="n">${c.name}</span><span>${esc(c.use)}</span>${c.shot ? `<span class="m">Trailer shot: ${c.shot}</span>` : ''}<audio controls preload="none" src="snd/${c.name}.mp3"></audio><div class="stars" data-n="${c.name}" data-s="${c.stars}">${[1,2,3,4,5].map(i => `<button data-v="${i}" aria-label="${i} stars">★</button>`).join('')}</div><textarea data-n="${c.name}" placeholder="Feedback (what is wrong, what you want instead)"></textarea><span class="m">Prompt: ${esc(c.prompt)}</span></div></div>`).join('')}</div><script>
 const K='sfx-ratings-v3';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch{}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch{}

@@ -25,7 +25,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${URL_.replace(/\/$/, '')}/#/models?m=thumb&v=${VARIANT}`, { waitUntil: 'load', timeout: 180000 })
-  if (!/Mega Droid/.test(await page.title())) throw new Error(`wrong app at ${URL_}: "${await page.title()}"`)
+  if (!/Castle Boom/.test(await page.title())) throw new Error(`wrong app at ${URL_}: "${await page.title()}"`)
   await page.waitForFunction(() => window.__lab?.thumbReady === true, null, { timeout: 180000 })
   const over = OVER ? JSON.parse(OVER) : null
   const data = await page.evaluate((o) => {

@@ -6,18 +6,18 @@ import { resolve } from 'node:path'
 import { createI18n } from 'vue-i18n'
 import en from '@/i18n/locales/en'
 import InputGlyph from '@/components/hud/InputGlyph.vue'
-import ControlHints from '@/components/hud/ControlHints.vue'
+import BattleLesson from '@/components/battle/BattleLesson.vue'
 import ControlsPanel from '@/components/hud/ControlsPanel.vue'
 import {
   FINGERTIP, FINGER_HOLD, HAND, INFINITY, INF_HAND_SCALE, INF_MS, INF_POINTS, INF_SAMPLES, MOUSE_BUTTONS, MOUSE_HOLD, MOUSE_HOLD_R, MOUSE_PRESS, onMouseButton
 } from '@/components/hud/glyphGeometry'
 import { infinityAt, rideInfinity, streakAt } from '@/components/hud/glyphMotion'
-import { hud } from '@/game/state/hud'
+import { device } from '@/game/battle/input'
 
-// The legend asks the game which hand is on the controls; the game itself
-// (renderer, missions) has no business in a glyph test.
-const device = vi.hoisted(() => ({ value: 'touch' as 'touch' | 'mouse' }))
-vi.mock('@/game/boot', () => ({ input: { get device() { return device.value } } }))
+// (The game itself, renderer and battles, has no business in a glyph test.)
+vi.mock('@/game/boot', () => ({ currentBattle: () => null }))
+vi.mock('@/game/state/lessons', async () => { const { ref } = await import('vue'); return { lesson: ref(null), flash: ref(0) } })
+import { lesson as now } from '@/game/state/lessons'
 
 /**
  * ─── The coach's glyphs must read in one frozen frame ───────────────────────
@@ -182,17 +182,6 @@ describe('the hold ring', () => {
 })
 
 describe('InputGlyph in a frozen frame', () => {
-  // #174: the first special weapon's key is drawn with its Q alternate.
-  it('draws a key with a taught alternate as two caps and a slash', () => {
-    const w = mount(InputGlyph, { props: { kind: 'key', code: 'Digit1' } })
-    expect(w.findAll('path.cap')).toHaveLength(2)
-    expect(w.findAll('text.label').map(e => e.text())).toEqual(['1', 'Q'])
-    expect(w.find('path.or').exists()).toBe(true)
-    const one = mount(InputGlyph, { props: { kind: 'key', code: 'Digit2' } })
-    expect(one.findAll('path.cap')).toHaveLength(1)
-    expect(one.find('path.or').exists()).toBe(false)
-  })
-
   const classes = (w: ReturnType<typeof mount>) => w.findAll('[class]').flatMap(e => e.classes())
 
   it('draws touch "move" as a finger on an ∞, one drawing that moves and rests', () => {
@@ -393,9 +382,9 @@ describe('the mouse says which button, and click or hold', () => {
     expect(src).not.toMatch(/#fff3a8/i)
     // The top-level .hot rule is not animated…
     const hot = src.match(/\n\.hot\n((?:  .*\n)+)/)?.[1] ?? ''
-    expect(hot).toMatch(/fill: #ffd84a/)
+    expect(hot).toMatch(/fill: #f7b52c/)
     expect(hot).not.toMatch(/animation/)
-    // …and the press keyframes only move between the lit yellow and its darker press.
+    // …and the press keyframes only move between the lit gold and its darker press.
     for (const name of ['m-click', 'm-hold']) {
       const kf = src.match(new RegExp(`@keyframes ${name}\\n((?:  .*\\n)+)`))?.[1] ?? ''
       expect(kf, name).toMatch(/translateY\(2\.68%\)/)
@@ -403,7 +392,7 @@ describe('the mouse says which button, and click or hold', () => {
     }
     // (3 of the drawing's 112 units, under the seam line; the darker face fades in over it)
     expect(Math.abs(2.68 - (MOUSE_PRESS / 112) * 100)).toBeLessThan(0.01)
-    expect(src.match(/\n\.hot-dark\n((?:  .*\n)+)/)?.[1]).toMatch(/fill: #f0ae22/)
+    expect(src.match(/\n\.hot-dark\n((?:  .*\n)+)/)?.[1]).toMatch(/fill: #d8881c/)
     // At rest (reduced motion, or a weak device after its five seconds) the
     // plain style shows: a hold keeps the button down inside the standing ring.
     const hold = src.match(/\n\.m-hold\n((?:  .*\n)+)/)?.[1] ?? ''
@@ -431,137 +420,41 @@ describe('the mouse says which button, and click or hold', () => {
   })
 })
 
-describe('where the coach and the pause menu draw it', () => {
-  const phase = hud.phase
+describe('where the lessons and the controls panel draw it', () => {
   const i18n = () => createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages: { en } })
+  const panel = (d: 'touch' | 'mouse') => { device.value = d; return mount(ControlsPanel, { global: { plugins: [i18n()] } }) }
+  const lesson = (d: 'touch' | 'mouse', id: 'aim' | 'fire' | 'guard') => { device.value = d; (now as unknown as { value: string }).value = id; return mount(BattleLesson, { global: { plugins: [i18n()], stubs: { Transition: false } } }) }
+  const kinds = (w: { findAllComponents: (c: typeof InputGlyph) => { props: () => { kind: string } }[] }) => w.findAllComponents(InputGlyph).map(g => g.props().kind)
 
-  afterEach(() => {
-    hud.hints = []
-    hud.phase = phase
-    device.value = 'touch'
+  it('a finger: ∞ to aim, a tap to fire, a tap on the shot that comes', () => {
+    expect(kinds(lesson('touch', 'aim'))).toEqual(['infinity'])
+    expect(kinds(lesson('touch', 'fire'))).toEqual(['finger'])
+    const guard = lesson('touch', 'guard')
+    expect(kinds(guard)).toEqual(['finger'])
+    expect(guard.find('.on-shot .glyph').exists()).toBe(true)
   })
 
-  it('the coach teaches touch "move" with the ∞ finger, pips and all', () => {
-    hud.phase = 'play'
-    hud.pointerFree = false
-    hud.hints = [{ id: 'move', family: 'touch', count: 1, goal: 3, flash: 0, done: false }]
-    const w = mount(ControlHints, { global: { plugins: [i18n()] } })
-    const hint = w.find('.hint.move.touch')
-    expect(hint.exists()).toBe(true)
-    expect(hint.find('path.inf-guide').exists()).toBe(true)
-    expect(hint.find('.stick-rim').exists()).toBe(false)
-    expect(hint.findAll('.pip')).toHaveLength(3)
-    expect(hint.findAll('.pip.on')).toHaveLength(1)
-    expect(hint.attributes('aria-label')).toBe(en.tips.moveTouch)
+  it('a mouse: moved to aim (no button lit), clicked left to fire', () => {
+    const aim = lesson('mouse', 'aim')
+    expect(aim.find('.sway').exists()).toBe(true)
+    expect(aim.find('.glyph').attributes('data-lit')).toBe('none')
+    const fire = lesson('mouse', 'fire').find('.glyph')
+    expect(fire.attributes('data-lit')).toBe('left')
+    expect(fire.classes()).toContain('m-click')
   })
 
-  it('the pause legend opens on the same ∞ for touch, and on WASD for keys', () => {
-    device.value = 'touch'
-    const touch = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    const first = touch.find('.row')
-    expect(first.attributes('data-row')).toBe('move')
-    expect(first.find('.input.infinity path.inf-guide').exists()).toBe(true)
-    // Charge is a hold: its row shows the standing ring, fire's tap does not.
-    expect(touch.find('[data-row="charge"] .hold-arc').exists()).toBe(true)
-    expect(touch.find('[data-row="fire"] .hold-arc').exists()).toBe(false)
-
-    device.value = 'mouse'
-    const keys = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    expect(keys.find('[data-row="move"] .input.wasd').exists()).toBe(true)
-    expect(keys.find('[data-row="charge"] .hold-arc').exists()).toBe(true)
-  })
-
-  it('the touch legend has no look row — the ∞ stands for it; keys keep the swaying mouse', () => {
-    device.value = 'touch'
-    const touch = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    expect(touch.find('[data-row="look"]').exists()).toBe(false)
-    expect(touch.find('.sway').exists()).toBe(false)
-    expect(touch.find('[data-row="move"] .input.infinity').exists()).toBe(true)
-
-    device.value = 'mouse'
-    const keys = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    expect(keys.find('[data-row="look"] .input.mouse .sway').exists()).toBe(true)
-  })
-
-  it('the coach still teaches the desktop camera with the swaying mouse', () => {
-    hud.phase = 'play'
-    hud.pointerFree = false
-    hud.hints = [{ id: 'look', family: 'mouse', count: 0, goal: 3, flash: 0, done: false }]
-    const w = mount(ControlHints, { global: { plugins: [i18n()] } })
-    const hint = w.find('.hint.look.mouse')
-    expect(hint.exists()).toBe(true)
-    expect(hint.find('.sway').exists()).toBe(true)
-    expect(hint.attributes('aria-label')).toBe(en.tips.lookMouse)
-    // Looking lights no button.
-    expect(hint.find('.glyph').attributes('data-lit')).toBe('none')
-  })
-
-  it('the coach\'s mouse cards: fire clicks left, charge holds left, block HOLDS right, parry clicks right', () => {
-    hud.phase = 'play'
-    hud.pointerFree = false
-    const card = (id: 'fire' | 'charge' | 'block' | 'parry') => {
-      hud.hints = [{ id, family: 'mouse', count: 0, goal: 2, flash: 0, done: false }]
-      return mount(ControlHints, { global: { plugins: [i18n()] } }).find(`.hint.${id}.mouse .glyph`)
+  it('a lesson shows no word, but says one to who cannot see it', () => {
+    for (const id of ['aim', 'fire', 'guard'] as const) {
+      const w = lesson('touch', id)
+      expect(w.text()).toBe('')
+      expect(w.find('[role=img]').attributes('aria-label')).toBe(en.lesson[id])
     }
-    const expectGlyph = (svg: ReturnType<typeof card>, side: 'left' | 'right', mode: 'm-click' | 'm-hold') => {
-      expect(svg.attributes('data-lit')).toBe(side)
-      expect(svg.classes()).toContain(mode)
-      expect(svg.find('path.hot').attributes('data-button')).toBe(side)
-    }
-    expectGlyph(card('fire'), 'left', 'm-click')
-    expectGlyph(card('charge'), 'left', 'm-hold')
-    // Block is held (input.ts: blockHeld): the right button stays down while
-    // the ring fills — the card read as "click right" without it.
-    const block = card('block')
-    expectGlyph(block, 'right', 'm-hold')
-    expect(block.find('.m-fill').exists()).toBe(true)
-    // A parry is one timed press, on the beat of the card's closing ring.
-    const parry = card('parry')
-    expectGlyph(parry, 'right', 'm-click')
-    expect(parry.find('.m-fill').exists()).toBe(false)
-    const src = readFileSync(resolve(__dirname, '../../src/components/hud/ControlHints.vue'), 'utf8').replace(/\r\n/g, '\n')
-    expect(src).toMatch(/\.parry \.glyph-box\n\s+--m-click-dur: 1\.1s\n\s+--m-click-delay: -0\.495s/)
-    // The capture glyph (before the mouse is captured) is a left click.
-    hud.pointerFree = true
-    hud.hints = []
-    const capture = mount(ControlHints, { global: { plugins: [i18n()] } }).find('.capture .glyph')
-    expectGlyph(capture, 'left', 'm-click')
-    hud.pointerFree = false
   })
 
-  it('the pause legend: block is a right-button hold, fire a left click, charge a left hold', () => {
-    device.value = 'mouse'
-    const keys = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-    const row = (k: string) => keys.find(`[data-row="${k}"] .glyph`)
-    expect(row('block').attributes('data-lit')).toBe('right')
-    expect(row('block').classes()).toContain('m-hold')
-    expect(row('fire').attributes('data-lit')).toBe('left')
-    expect(row('fire').classes()).toContain('m-click')
-    expect(row('charge').attributes('data-lit')).toBe('left')
-    expect(row('charge').classes()).toContain('m-hold')
-    expect(row('look').attributes('data-lit')).toBe('none')
-    // The parry: the same right button, clicked once on the beat.
-    expect(row('parry').attributes('data-lit')).toBe('right')
-    expect(row('parry').classes()).toContain('m-click')
-    expect(row('parry').find('.m-fill').exists()).toBe(false)
-  })
-
-  it('the pause legend writes each action\'s verb beside its icon, as the coach never does', () => {
-    for (const fam of ['touch', 'mouse'] as const) {
-      device.value = fam
-      const w = mount(ControlsPanel, { global: { plugins: [i18n()] } })
-      expect(w.get('[data-row="move"] .action .label').text(), fam).toBe(en.pause.label.move)
-      expect(w.get('[data-row="charge"] .action .label').text(), fam).toBe(en.hero.stat.charge)
-      expect(w.get('[data-row="block"] .action .label').text(), fam).toBe(en.combat.block)
-      expect(w.get('[data-row="slide"] .action .label').text(), fam).toBe(en.combat.slide)
-      w.unmount()
-    }
-    // The in-play coach stays wordless: the mouse and its key's letter (E,
-    // the left button's key for a trackpad), never a verb.
-    hud.phase = 'play'
-    hud.pointerFree = false
-    hud.hints = [{ id: 'charge', family: 'mouse', count: 0, goal: 2, flash: 0, done: false }]
-    const coach = mount(ControlHints, { global: { plugins: [i18n()] } })
-    expect(coach.find('.hint.charge').text()).toBe('E')
+  it('the controls panel draws the same glyphs, each with its name; keys for the mouse too', () => {
+    expect(kinds(panel('touch'))).toEqual(['infinity', 'finger', 'finger'])
+    const m = panel('mouse')
+    expect(kinds(m)).toEqual(['mouse', 'wasd', 'mouse', 'key', 'mouse', 'key'])
+    expect(m.findAll('.name').map(n => n.text())).toEqual([en.pause.label.aim, en.pause.label.fire, en.pause.label.guard])
   })
 })
