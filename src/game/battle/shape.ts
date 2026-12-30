@@ -14,9 +14,16 @@ export const S = 1024
 export const sheet = (x: number, y: number, w: number, h: number): Patch => [x / S, 1 - (y + h) / S, (x + w) / S, 1 - y / S]
 export const PLAIN: Patch = sheet(40, 940, 4, 4)
 
+/** How thick a castle's wall is, and how far the ledge stands out. */
+export const THICK = 0.45
+export const LEDGE = 0.26
+
 export class Shape {
   /** For weak devices: flat trims (boards, bands, shutters) are their front alone, not a box. */
   static lean = false
+  /** Which of the instance's colours the next faces take (the painted kit, `kitPainted.ts`); 2: its colour as it is. */
+  role = 2
+  private roles: number[] = []
   private pos: number[] = []
   private nor: number[] = []
   private col: number[] = []
@@ -38,6 +45,7 @@ export class Shape {
     for (const p of [a, b, c, d]) { this.pos.push(...p); this.nor.push(nx / l, ny / l, nz / l) }
     this.col.push(...col, ...col, ...top, ...top)
     this.uv.push(patch[0], patch[1], patch[2], patch[1], patch[2], patch[3], patch[0], patch[3])
+    this.roles.push(this.role, this.role, this.role, this.role)
     this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
     return this
   }
@@ -91,12 +99,13 @@ export class Shape {
     return this
   }
 
-  build(): BufferGeometry {
+  build(roles = false): BufferGeometry {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3))
     geo.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3))
     geo.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3))
     geo.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2))
+    if (roles) geo.setAttribute('aRole', new BufferAttribute(new Float32Array(this.roles), 1))
     geo.setIndex(this.idx)
     return geo
   }

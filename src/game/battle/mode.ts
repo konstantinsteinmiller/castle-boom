@@ -57,6 +57,8 @@ interface Ball {
   t: number
   life: number
   trail: number
+  /** How far it has come (m). */
+  ran: number
   /** An enemy shot: its number this turn, the column it is meant for. */
   n: number
   col: number
@@ -205,7 +207,7 @@ export class BattleMode implements GameMode {
     scene.fog = this.land.fog
     scene.background = this.land.fog.color
     this.fx = new Fx(rich ? 420 : weak ? 90 : 220, this.land.fog)
-    this.magic = new Magic(rich ? 72 : weak ? 34 : 54, this.land.fog, weak)
+    this.magic = new Magic(rich ? 72 : weak ? 34 : 54, this.land.fog, weak, rich)
     this.ballMesh = new InstancedMesh(ballGeometry(), ballMaterial(), 32)
     // (A colour now: with the first one set in play, its shader would be made anew there.)
     this.ballMesh.setColorAt(0, IRON)
@@ -473,7 +475,7 @@ export class BattleMode implements GameMode {
     const v = throwAt(v1, v3, T)
     this.balls.push({
       mine: true, kind: 'cannon', x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g: GRAVITY, t: 0, life: 4,
-      trail: this.fx.trailStart('#ffffff', 0.6, v1.x, v1.y, v1.z), n: k, col: 0, size: 0.8, from: NOWHERE, swerve: 0, hits: 1, marked: 0, seed: 0
+      trail: this.fx.trailStart('#ffffff', 0.6, v1.x, v1.y, v1.z), n: k, col: 0, size: 0.8, from: NOWHERE, swerve: 0, hits: 1, marked: 0, seed: 0, ran: 0
     })
     this.fx.muzzle(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, 1)
     this.gun.kick(10)
@@ -625,6 +627,7 @@ export class BattleMode implements GameMode {
         b.x = v1.x; b.y = v1.y; b.z = v1.z
       }
       if (b.trail >= 0) this.fx.trailTo(b.trail, b.x, b.y, b.z, dt)
+      if (b.kind === 'fire') b.ran = this.magic.stream(ox, oy, oz, b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * Math.min(1, 0.4 + b.t * 3), b.seed, b.ran)
       if (b.kind === 'fire' && Math.random() < dt * 70) {
         // Embers torn off it
         this.fx.bit(b.x, b.y, b.z, b.vx * 0.25 + (Math.random() - 0.5) * 7, b.vy * 0.25 + Math.random() * 5, b.vz * 0.25 + (Math.random() - 0.5) * 5, { kind: 2, life: 0.4 + Math.random() * 0.5, size: 0.26, grow: 0.2, color: EMBER, to: '#c02808', drag: 1.6, fall: 3 })
@@ -1045,7 +1048,7 @@ export class BattleMode implements GameMode {
     this.balls.push({
       mine: false, kind, x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g, t: 0, life: how.flight,
       trail: kind === 'fire' ? -1 : this.fx.trailStart(kind === 'ice' ? '#bfeaff' : '#ffffff', kind === 'ice' ? 0.7 : 0.55, v1.x, v1.y, v1.z), n: t.n, col: t.col, size: how.size,
-      from: { x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z }, swerve: how.swerve * (t.n % 2 ? 1 : -1), hits: how.hits, marked: 0, seed: Math.random()
+      from: { x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z }, swerve: how.swerve * (t.n % 2 ? 1 : -1), hits: how.hits, marked: 0, seed: Math.random(), ran: 0
     })
     const d = Math.hypot(v.x, v.y, v.z)
     if (kind === 'fire') { this.magic.explode(v1.x, v1.y, v1.z, 0.42); this.fx.burst(v1.x, v1.y, v1.z, EMBER, 0.6) }

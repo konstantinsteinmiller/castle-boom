@@ -1798,3 +1798,12 @@ A second weak run gave no result. Not measured on a real phone.
 - Decoding, 6x CPU brake in Chrome, off the main thread: 351 ms at 44.1 kHz (worst frame meanwhile 50 ms), 214 ms at 32 kHz (18 ms).
 - Loading: 1.6 MB a piece, asked for 1.5 s after the start at the earliest; the effects (0.3 MB in all) follow the first castle.
 - Not measured: a real phone.
+
+## 2026-12-30 — Painted castle blocks and a fire that leaves its flames behind (kept: no cost found)
+
+- Painted blocks (`VITE_APP_NEW_CASTLE_MODELS`) against the plain ones, castle 9, fort step 4, 844x390 at 2x, `tier=weak`, 4x CPU brake, Intel UHD,
+  one picture read back from the chip, median of 60, two rounds: 2.3 / 2.2 against 2.0 / 2.4 ms. 55 draws both; 100k against 105k triangles.
+- Strong tier: 134k-333k triangles a castle, before 162k-295k. The stones are painted on the one sheet (1024), not modelled; only some stand proud.
+- Fireball: one long quad before, now a head and up to 36 / 72 / 120 small flames (weak / medium / strong) in the same draw. 21 flames in the air on
+  weak, taken out and put back in turn: 3.0 against 3.0 ms.
+- Not measured: a real phone.

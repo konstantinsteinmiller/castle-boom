@@ -2,7 +2,9 @@ import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vec
 import { mulberry32, type Rng } from '../world/rng'
 import type { Chunk } from './chunks'
 import type { Debris } from './debris'
-import { BRICKS, BRICK_W, LEDGE, THICK, kitMaterial, part, type PartId } from './kit'
+import { BRICK_W, bricksOf, kitMaterial, models, part, type PartId } from './kit'
+import { deeper, stoneOf } from './kitPainted'
+import { LEDGE, THICK } from './shape'
 import { roomAt } from './rooms'
 import { Structure, U, type Cell } from './structure'
 import { FORT_COLOR, FORT_ROOF, GIRT_SHOWS, strengthAt, type CastlePlan, type FortPlan, type RoofKind, type Style } from '../data/castles'
@@ -118,11 +120,16 @@ export class Building {
   private readonly items: Item[][]
   private readonly framed = new Set<number>()
   private readonly base: Color
+  /** What its loose stones look like. */
+  private readonly stone: Color
+  private readonly bricks = bricksOf()
   private readonly roof: Color
   private readonly rng: Rng
 
   constructor(private readonly kit: Kit, readonly s: Structure, look: Look, private readonly debris: Debris, private readonly thrift: number) {
     this.base = new Color(look.color)
+    if (models.painted && look.stone) deeper(this.base)
+    this.stone = models.painted ? stoneOf(this.base.clone()) : this.base
     this.roof = new Color(look.style?.roof ?? look.color)
     this.rng = mulberry32(look.seed ?? 1)
     this.items = s.cells.map(() => [])
@@ -167,7 +174,7 @@ export class Building {
       else if (style?.slits && (c.k + c.i) % 2) put(side ? 'slitSide' : 'slit', d, 0, 0, 0)
       else put(side ? 'windowSide' : 'window', d, 0, 0, 0)
       const next = (d + 1) % 4
-      if (sides.includes(next) && !(style?.wall === 'plaster' && c.k > 0 && !girt && !look.stone)) put('ledgeCorner', d, U / 2, 0, 0)
+      if (sides.includes(next) && !(style?.wall === 'plaster' && c.k > 0 && !girt && !look.stone)) put('ledgeCorner', d, U / 2, models.painted ? -0.016 * (c.i % 2) : 0, 0) // (two towers that touch at a corner)
       if (c.k === 0 && isFront && !look.stone && c.j === 0 && !gated) {
         if (strong) put('buttress', d, 0, 0, 0)
         else {
@@ -227,6 +234,8 @@ export class Building {
 
   /** What a part is tinted with: most in the castle's colour, timber and plaster in their own. */
   private shade(id: AnyPart, v: number): Color {
+    // (The painted parts know for themselves what is stone, oak or cloth.)
+    if (models.painted) return id === 'banner' ? white : tint.copy(ROOFS.has(id) ? this.roof : this.base).multiplyScalar(v)
     if (id === 'banner' || id === 'vault' || id.startsWith('hoard')) return white
     if (ROOFS.has(id)) return tint.copy(this.roof).multiplyScalar(v)
     if (id.startsWith('plaster')) return tint.copy(this.base).lerp(CREAM, 0.74).multiplyScalar(v)
@@ -257,7 +266,7 @@ export class Building {
   }
 
   /** One brick (or a part's worth of stone) thrown off its place. */
-  private fling(at: Matrix4, b: { x: number; y: number; w: number; h: number; ledge: boolean }, ride: Matrix4 | null, v: number, px: number, py: number, pz: number, push: number, vel: Vector3 | null, of = this.base): void {
+  private fling(at: Matrix4, b: { x: number; y: number; w: number; h: number; ledge: boolean }, ride: Matrix4 | null, v: number, px: number, py: number, pz: number, push: number, vel: Vector3 | null, of = this.stone): void {
     m2.copy(at)
     if (ride) m2.premultiply(ride)
     p2.set(b.x, b.y, -THICK / 2).applyMatrix4(m2)
@@ -291,7 +300,7 @@ export class Building {
       const it = list[n]!
       if (it.side < 0 || it.id === 'floor' || it.id === 'vault' || ROOFS.has(it.id)) continue
       if (it.brick >= 0) {
-        const b = BRICKS[it.brick]!
+        const b = this.bricks[it.brick]!
         // (A brick's own matrix is already its middle.)
         p2.setFromMatrixPosition(it.at)
         if (p2.distanceTo(p1.set(x, y, z)) < radius * (0.7 + 0.45 * Math.random())) {
@@ -308,15 +317,15 @@ export class Building {
         for (let k = 0; k < 2; k++) this.fling(it.at, { x: (k - 0.5) * 0.9, y: 0, w: 0.8, h: 0.5, ledge: false }, null, it.v, x, y, z, push, null)
         continue
       }
-      for (let k = 0; k < BRICKS.length; k++) {
-        const b = BRICKS[k]!
+      for (let k = 0; k < this.bricks.length; k++) {
+        const b = this.bricks[k]!
         p2.set(b.x, b.y, 0).applyMatrix4(it.at)
         const flies = p2.distanceTo(p1.set(x, y, z)) < radius * (0.7 + 0.45 * Math.random())
         if (!flies) {
           const v = it.v * (0.88 + 0.12 * (((k * 7 + c.id * 3) % 11) / 10))
           const dz = b.ledge ? (LEDGE - THICK) / 2 : -THICK / 2
           m1.makeTranslation(b.x, b.y, dz).multiply(m2.makeScale(b.w - 0.05, b.h - 0.04, b.ledge ? THICK + LEDGE : THICK))
-          tint.copy(this.base).multiplyScalar(b.ledge ? v * 0.68 : v)
+          tint.copy(this.stone).multiplyScalar(b.ledge ? v * 0.68 : v)
           if (this.put(c, 'brick', it.side, it.at.clone().multiply(m1), tint, k, v)) continue
         }
         if (flies || k % 3 === 0) this.fling(it.at, b, null, it.v, x, y, z, push, null)
@@ -330,9 +339,9 @@ export class Building {
     while (list.length) {
       const it = this.takeItem(c, list.length - 1)
       if (it.brick >= 0) {
-        this.fling(this.place(c, it.side, new Matrix4()), BRICKS[it.brick]!, ride, it.v, x, y, z, push, vel)
+        this.fling(this.place(c, it.side, new Matrix4()), this.bricks[it.brick]!, ride, it.v, x, y, z, push, vel)
       } else if (WALLS.has(it.id)) {
-        for (let k = 0; k < BRICKS.length; k++) if (Math.random() < this.thrift) this.fling(it.at, BRICKS[k]!, ride, it.v, x, y, z, push, vel)
+        for (let k = 0; k < this.bricks.length; k++) if (Math.random() < this.thrift) this.fling(it.at, this.bricks[k]!, ride, it.v, x, y, z, push, vel)
       } else if (it.side < 0) this.timber(c, ride, x, y, z, push, vel)
       else if (ROOFS.has(it.id)) {
         for (let k = 0; k < 34 * this.thrift; k++) {
@@ -340,7 +349,7 @@ export class Building {
         }
         this.timber(c, ride, x, y, z, push, vel)
       } else if (TOPS.has(it.id)) {
-        for (let k = 0; k < 4; k++) this.fling(it.at, { x: -1.5 + k, y: 0.6, w: 0.85, h: 0.6, ledge: false }, ride, it.v, x, y, z, push, vel, it.id.startsWith('hoard') ? wood : this.base)
+        for (let k = 0; k < 4; k++) this.fling(it.at, { x: -1.5 + k, y: 0.6, w: 0.85, h: 0.6, ledge: false }, ride, it.v, x, y, z, push, vel, it.id.startsWith('hoard') ? wood : this.stone)
       } else if (it.id === 'vault') this.timber(c, ride, x, y, z, push * 0.6, vel)
       else if (it.id !== 'floor') {
         this.fling(it.at, { x: 0, y: 0, w: BRICK_W * 0.6, h: 0.4, ledge: false }, ride, it.v * 0.8, x, y, z, push, vel)

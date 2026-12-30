@@ -14,7 +14,7 @@ export default {
   // from a robot shooter and this field used to hold that game's id: an upload with
   // it would have landed in that game's Versions list, so that id is refused.
   // `--gates-only` (offline) needs no id.
-  gameId: '',
+  gameId: '19b05d9d-c9e4-447f-81be-1157c98e8d46',
   gameName: 'Castle Boom',
 
   build: 'pnpm build:poki',

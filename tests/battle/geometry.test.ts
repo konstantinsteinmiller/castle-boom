@@ -9,7 +9,7 @@ import { coplanarPairs } from '../game/coplanar'
 import { Building, Kit, castleOf, fortLook, lookOf, type AnyPart, type Look } from '@/game/battle/building'
 import { FORT_STEPS, castlePlan, fortPlan } from '@/game/data/castles'
 import { Debris } from '@/game/battle/debris'
-import { PARTS, type PartId } from '@/game/battle/kit'
+import { PARTS, models, type PartId } from '@/game/battle/kit'
 import { Land } from '@/game/battle/land'
 import { Structure, U } from '@/game/battle/structure'
 
@@ -52,7 +52,10 @@ const report = (parts: { id: string; g: BufferGeometry }[]) => {
   return [...by.values()]
 }
 
-describe('no faces in one plane', () => {
+// Both kits: the plain one and the painted one (VITE_APP_NEW_CASTLE_MODELS)
+describe.each([['plain', false], ['painted', true]] as const)('no faces in one plane, %s blocks', (_, painted) => {
+  beforeAll(() => { models.painted = painted })
+
   it('a small castle, storeys and steps', () => {
     const parts = build(new Structure([[2, 3, 2], [3, 4, 3]], 100), { color: '#ee4a5a', roofs: [[1, 0, 'roof']], seed: 1 })
     expect(parts.length).toBeGreaterThan(60)

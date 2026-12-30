@@ -2,7 +2,8 @@ import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFil
 import { getRenderer } from '../engine/renderer'
 import { mulberry32 } from '../world/rng'
 import { room } from './rooms'
-import { Shape, WOOD, grey as g, PLAIN, S, sheet as at, type Patch, type RGB } from './shape'
+import { PAINTED, ROLE_PARS, ROLE_VERTEX, STONES, paintSheet } from './kitPainted'
+import { LEDGE, PLAIN, S, Shape, THICK, WOOD, grey as g, sheet as at, type Patch, type RGB } from './shape'
 import { U } from './structure'
 
 /**
@@ -18,6 +19,14 @@ import { U } from './structure'
  * where the next begins, or stand a few centimetres off. `tests/battle/kit`
  * checks every part, and a whole castle put together.
  */
+
+/**
+ * Which blocks the castles are made of. `VITE_APP_NEW_CASTLE_MODELS=true`: the ones
+ * painted like the figures (`kitPainted.ts`); else the plain ones below. For a look
+ * at the other: `?castles=painted` or `?castles=plain`.
+ */
+const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('castles')
+export const models = { painted: asked ? asked === 'painted' : import.meta.env.VITE_APP_NEW_CASTLE_MODELS === 'true' }
 
 const BRICK: Patch = at(8, 8, 496, 434)
 const STONE: Patch = at(520, 8, 496, 434)
@@ -41,9 +50,8 @@ export const BRICKS: readonly { x: number; y: number; w: number; h: number; ledg
   for (let n = 0; n < 3; n++) out.push({ x: -U / 2 + (n + 0.5) * BRICK_W, y: 3.75, w: BRICK_W, h: 0.5, ledge: true })
   return out
 })()
-/** How thick a wall is, and how far the ledge stands out. */
-export const THICK = 0.45
-export const LEDGE = 0.26
+/** The stones a wall of today's kit breaks into. */
+export const bricksOf = (): typeof BRICKS => models.painted ? STONES : BRICKS
 
 /** The wall itself: its front on the sheet, a dark back, and thin ends that show once a neighbour is gone.
  *  `low`: a side's, its foot a hair higher, for front and side meet in the corners. */
@@ -442,12 +450,14 @@ const FRAMED: ReadonlySet<PartId> = new Set(['plaster', 'plasterSide', 'iron', '
 
 const made = new Map<string, BufferGeometry>()
 export const part = (id: PartId, lean = false): BufferGeometry => {
-  lean &&= FRAMED.has(id)
-  const key = lean ? id + '-' : id
+  const { painted } = models
+  // (The painted kit has trim on nearly everything.)
+  lean &&= painted || FRAMED.has(id)
+  const key = (painted ? '+' : '') + (lean ? id + '-' : id)
   let geo = made.get(key)
   if (!geo) {
     Shape.lean = lean
-    try { geo = PARTS[id]().build() } finally { Shape.lean = false }
+    try { geo = (painted && id in PAINTED ? PAINTED[id as keyof typeof PAINTED] : PARTS[id])().build(painted) } finally { Shape.lean = false }
     made.set(key, geo)
   }
   return geo
@@ -489,25 +499,37 @@ const bricks = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   c.restore()
 }
 
-let mat: MeshLambertMaterial | null = null
+const mats: { plain?: MeshLambertMaterial; painted?: MeshLambertMaterial } = {}
 /** The one material of everything built (and of every brick that flies). */
 export const kitMaterial = (): MeshLambertMaterial => {
-  if (mat) return mat
+  const { painted } = models
+  const had = painted ? mats.painted : mats.plain
+  if (had) return had
   const cv = document.createElement('canvas')
   cv.width = cv.height = S
   const c = cv.getContext('2d')!
   c.fillStyle = '#fff'
   c.fillRect(0, 0, S, S)
-  bricks(c, 8, 8, 496, 434, 11, 0.62)
-  bricks(c, 520, 8, 496, 434, 23, 1)
+  if (painted) paintSheet(c)
+  else {
+    bricks(c, 8, 8, 496, 434, 11, 0.62)
+    bricks(c, 520, 8, 496, 434, 23, 1)
+  }
   const map = new CanvasTexture(cv)
   map.colorSpace = SRGBColorSpace
   map.wrapS = map.wrapT = ClampToEdgeWrapping
   map.magFilter = LinearFilter
   map.minFilter = LinearMipmapLinearFilter
   map.anisotropy = getRenderer().capabilities.getMaxAnisotropy()
-  mat = new MeshLambertMaterial({ map, vertexColors: true })
+  const mat = new MeshLambertMaterial({ map, vertexColors: true })
   // (Walls stand upright and take the sun at a slant: they get a little more of it.)
   mat.color.setScalar(1.22)
+  if (painted) {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + ROLE_PARS).replace('#include <color_vertex>', ROLE_VERTEX)
+    }
+    mat.customProgramCacheKey = () => 'castle-painted'
+    mats.painted = mat
+  } else mats.plain = mat
   return mat
 }

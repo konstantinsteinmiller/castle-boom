@@ -27,6 +27,9 @@ The game starts right in a battle. There is no menu.
 - `dev/stage.html`: every character with every one of its moves.
 - `dev/battle.html?n=3&tier=weak`: any castle, on any tier.
 - `?tier=weak|medium|strong` pins how much is drawn, in the game too.
+- `VITE_APP_NEW_CASTLE_MODELS=true` (in `.env`, which is not in git): castles of hewn
+  stone, oak and iron in the style of the figures (`src/game/battle/kitPainted.ts`).
+  Anything else: the plain one-coloured blocks. `?castles=painted|plain` shows either.
 - `pnpm sfx:lab`: listen to three versions of each piece of music and five of each
   effect, choose, and put the choice into the game (`pnpm sfx:install` does it
   without the page).

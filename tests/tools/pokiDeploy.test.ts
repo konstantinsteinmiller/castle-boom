@@ -74,7 +74,7 @@ describe('gameId guard (lib/target.mjs)', () => {
 })
 
 describe('poki.config.mjs is Castle Boom\'s', () => {
-  it('names, packs and versions the right game, and has no gameId until it is registered', async () => {
+  it('names, packs and versions the right game, and its gameId is its own', async () => {
     const { default: cfg } = await load('poki.config.mjs')
     const { checkGameId } = await load('lib/target.mjs')
     expect(cfg.gameName).toBe('Castle Boom')
@@ -83,8 +83,8 @@ describe('poki.config.mjs is Castle Boom\'s', () => {
     expect(cfg.dist).toBe('dist')
     expect(cfg.build).toBe('pnpm build:poki')
     expect(cfg.versionName('0.1.1')).toBe('Castle Boom 0.1.1')
-    expect(cfg.gameId).toBe('')
-    expect(checkGameId(cfg.gameId).ok).toBe(false)
+    // Registered on 2026-12-30: a real id, and not the earlier game's (which is refused)
+    expect(checkGameId(cfg.gameId)).toEqual({ ok: true, gameId: cfg.gameId })
     expect(cfg.declares).toEqual({ usernames: false, chat: false })
     expect(cfg.allowHosts).toEqual([])
   })

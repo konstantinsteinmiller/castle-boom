@@ -8,15 +8,17 @@ import { Shape, grey, type RGB } from './shape'
  * ─── Fire and ice ────────────────────────────────────────────────────────────
  *
  * The mages' shots and what they leave behind. Fire is worked out in the shader:
- * noise that rises and is torn along its way, coloured by its heat from white
- * over orange to soot, so a fireball drags a real tail, bursts into a rolling
- * cloud and goes on licking at the wall. Ice is solid: cut crystals with a
+ * noise that is pushed about by noise, coloured by its heat from white over
+ * orange to soot. A fireball is a head that boils, and flames it leaves behind in
+ * the air: they stay where they were lit, rise, tear and end as smoke, so the
+ * tail follows every bend of the way. It bursts into a rolling cloud and goes on
+ * licking at the wall. Ice is solid: cut crystals with a
  * bright rim, veins and glints, that grow out of the stones where they strike.
  * One draw for all the flames, one for all the ice.
  */
 
-/** 0 a fireball with its tail, 1 a flame that burns on a wall, 2 an explosion, 3 frost: cold mist. */
-type FlameKind = 0 | 1 | 2 | 3
+/** 0 a fireball's head, 1 a flame that burns on a wall, 2 an explosion, 3 frost: cold mist, 4 a flame left behind on the way. */
+type FlameKind = 0 | 1 | 2 | 3 | 4
 
 const FLAME_VERT = /* glsl */`
 attribute vec4 aPos;  // where, size
@@ -27,17 +29,16 @@ void main() {
   vL = aLook;
   vec4 mv = modelViewMatrix * vec4(aPos.xyz, 1.0);
   vec2 p = position.xy;
-  if (aLook.x < 0.5) {
-    // Along its way on the screen: y -1 the end of the tail, 1 just before the head
+  if (aLook.x < 0.5 || aLook.x > 3.5) {
+    // y along its way on the screen. Coming straight at the eye it is round, across the picture it is long.
     vec3 v = (modelViewMatrix * vec4(aVel, 0.0)).xyz;
     float l = length(v.xy);
     vec2 d = l > 0.01 ? v.xy / l : vec2(0.0, 1.0);
-    // (Coming straight at the eye it is round, across the picture it is long.)
-    float far = 1.0 + 2.6 * smoothstep(1.0, 26.0, l);
-    float y = p.y > 0.0 ? 1.25 : -far * 1.25;
-    mv.xy += (d * y + vec2(d.y, -d.x) * p.x * 1.3) * aPos.w;
-    vP = vec2(p.x * 1.3, y);
-    vL.w = far;
+    float side = smoothstep(1.0, 26.0, l);
+    if (aLook.x < 0.5) vP = vec2(p.x * 1.5, p.y > 0.0 ? 1.4 : -1.4 - 1.3 * side);
+    else vP = p;
+    mv.xy += (d * vP.y * (aLook.x < 0.5 ? 1.0 : 1.0 + 0.75 * side * (1.0 - aLook.y)) + vec2(d.y, -d.x) * vP.x) * aPos.w;
+    vL.w = side;
   } else if (aLook.x < 1.5) {
     // Upright, its foot on the wall
     mv.xy += vec2(p.x * 0.8, p.y + 0.8) * aPos.w;
@@ -72,21 +73,17 @@ void main() {
   float seed = vL.z * 37.0, age = vL.y;
   float al, t; vec3 c;
   if (vL.x < 0.5) {
-    float far = vL.w;
-    // Behind the head (0) down the tail (1); the noise runs backwards and tears it
-    float down = clamp(-vP.y / (far * 1.25), 0.0, 1.0);
-    vec2 q = vec2(vP.x * 1.5, vP.y * 0.85 + uTime * 6.5) + seed;
-    float w = fbm(q), w2 = fbm(q * 1.9 + vec2(w * 1.6, uTime * 2.2));
-    float x = vP.x + (w - 0.5) * 1.5 * down;
-    float wide = mix(0.86, 0.16, pow(down, 0.62));
-    float body = vP.y > 0.0 ? length(vec2(x, vP.y)) / 0.86 : abs(x) / wide;
-    float dens = 1.18 - body - down * 0.62 + (w2 - 0.48) * (0.75 + 1.3 * down);
-    t = clamp(dens * 0.98 + 0.12, 0.0, 1.0);
-    al = smoothstep(0.02, 0.30, dens);
-    // The heart of it: a ball of light behind the flames
-    float core = smoothstep(0.62, 0.18, length(vP * vec2(1.0, 0.9)) + (w2 - 0.5) * 0.3);
-    t = max(t, core);
-    al = max(al, core);
+    // The head. Its fire streams off backwards while it boils: two noises that run against each other, and no edge that holds still
+    float side = vL.w, back = clamp(-vP.y / 2.7, 0.0, 1.0) * side;
+    vec2 q = vec2(vP.x * 1.35, vP.y * 0.95 + uTime * mix(1.6, 5.2, side)) + seed;
+    vec2 push = vec2(fbm(q), fbm(q * 1.2 + vec2(9.7 - uTime * 1.9, 3.1))) - 0.5;
+    float w = fbm(vP * 1.9 + push * 2.4 + vec2(uTime * 1.3, uTime * mix(1.0, 3.8, side)) - seed);
+    vec2 p = vec2(vP.x / mix(1.0, 0.6, back), vP.y < 0.0 ? vP.y / (1.0 + 0.75 * side) : vP.y);
+    float r = length(p + push * (0.7 + 1.5 * back));
+    float dens = 0.94 - r + (w - 0.48) * (1.0 + back);
+    dens -= smoothstep(0.72, 1.0, max(abs(vP.x) / 1.5, max(vP.y / 1.4, -vP.y / (1.4 + 1.3 * side)))) * 1.4;
+    t = clamp(1.16 - r * 0.92 + (w - 0.5) * 1.15, 0.0, 1.0);
+    al = smoothstep(0.0, 0.26, dens);
     c = heat(t);
   } else if (vL.x < 1.5) {
     float y = vP.y * 0.5 + 0.5;
@@ -118,6 +115,17 @@ void main() {
     // What is cold is smoke: every billow lit from above, dark in its folds
     vec3 smoke = vec3(0.34, 0.30, 0.31) * (0.35 + 0.85 * smoothstep(0.3, 0.72, puff) * (0.7 + 0.3 * vP.y));
     c = mix(c, smoke, smoothstep(0.30, 0.08, t));
+  } else if (vL.x > 3.5) {
+    // Left behind: eaten from its rim as it cools, the last of it is thin smoke
+    vec2 q = vec2(vP.x * 1.5, vP.y * 1.1 + uTime * 1.7) + seed;
+    vec2 push = vec2(fbm(q), fbm(q + 5.2)) - 0.5;
+    float w = fbm(vP * 2.2 + push * 2.6 - seed + vec2(0.0, uTime * 0.9)), r = length(vP + push * 1.1);
+    float dens = 0.86 - r - age * 0.55 + (w - 0.48) * 1.7;
+    dens -= smoothstep(0.62, 1.0, length(vP)) * 1.5;
+    t = clamp(1.02 - age * 1.05 - r * 0.5 + (w - 0.5) * 1.3, 0.0, 1.0);
+    float cold = smoothstep(0.32, 0.12, t);
+    al = smoothstep(0.0, 0.26, dens) * smoothstep(1.0, 0.6, age) * (1.0 - 0.62 * cold);
+    c = mix(heat(t), vec3(0.20, 0.17, 0.18) * (0.6 + w), cold);
   } else {
     float r = length(vP);
     vec2 q = vP * 1.7 + seed + vec2(uTime * 0.16, -age * 0.8);
@@ -212,16 +220,23 @@ const cluster = (): BufferGeometry => {
 
 const premultiplied = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const
 
-interface Flame { kind: FlameKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; seed: number }
+interface Flame { kind: FlameKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; seed: number; dx?: number; dy?: number; dz?: number }
 interface Grown { x: number; y: number; z: number; size: number; age: number; life: number; q: Quaternion }
 
 const m4 = new Matrix4(), sc = new Vector3(), ps = new Vector3(), fwd = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion()
 const AHEAD = new Vector3(0, 0, 1), UP = new Vector3(0, 1, 0)
 const LANCES = 12
+/** Whole number -> 0..1, always the same: a tail must not touch the dice the battle throws. */
+const dice = (n: number): number => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
 
 export class Magic {
   readonly root = new Group()
   private readonly flames: Flame[] = []
+  /** What the fireballs left behind, the oldest first. */
+  private readonly tail: Flame[] = []
+  private readonly tailMax: number
+  /** One flame every so many metres. */
+  private readonly gap: number
   private readonly pos: InstancedBufferAttribute
   private readonly look: InstancedBufferAttribute
   private readonly vel: InstancedBufferAttribute
@@ -234,11 +249,13 @@ export class Magic {
   private readonly time = { value: 0 }
   private nL = 0
 
-  constructor(readonly max: number, fog: Fog, weak: boolean) {
+  constructor(readonly max: number, fog: Fog, weak: boolean, rich = false) {
+    this.tailMax = weak ? 36 : rich ? 120 : 72
+    this.gap = weak ? 2.5 : rich ? 1.15 : 1.6
     this.geo.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
     this.geo.setIndex([0, 1, 2, 0, 2, 3])
     const make = (n: number, name: string): InstancedBufferAttribute => {
-      const a = new InstancedBufferAttribute(new Float32Array(max * n), n)
+      const a = new InstancedBufferAttribute(new Float32Array((max + this.tailMax) * n), n)
       a.setUsage(DynamicDrawUsage)
       this.geo.setAttribute(name, a)
       return a
@@ -288,9 +305,36 @@ export class Magic {
     this.mist(x, y + 0.3, z + 0.5, wide * 2.1, 2)
   }
 
+  /**
+   * A fireball went from a to b: it leaves flames behind on that way, evenly by
+   * the metre (not by the frame). `ran`: how far it had come; returns how far now.
+   */
+  stream(ax: number, ay: number, az: number, bx: number, by: number, bz: number, vx: number, vy: number, vz: number, size: number, seed: number, ran: number): number {
+    const d = Math.hypot(bx - ax, by - ay, bz - az), to = ran + d, { gap } = this
+    for (let n = Math.floor(ran / gap) + 1; n * gap <= to; n++) {
+      const k = (n * gap - ran) / d, r = dice(n + seed * 91), a = n * 1.9 * gap + seed * 6.28
+      if (this.tail.length >= this.tailMax) this.tail.shift()
+      // Thrown off to all sides in turn, dragged along a little, and up: hot air
+      this.tail.push({
+        kind: 4, x: ax + (bx - ax) * k, y: ay + (by - ay) * k, z: az + (bz - az) * k,
+        vx: vx * 0.1 + Math.cos(a) * 2.6, vy: vy * 0.1 + Math.sin(a) * 2 + 1.6, vz: vz * 0.1,
+        size: size * (0.86 + 0.42 * r), grow: 0.72, age: 0, life: 0.42 + 0.34 * dice(n * 3 + seed * 57), seed: dice(n * 7 + seed * 13), dx: vx, dy: vy, dz: vz
+      })
+    }
+    return to
+  }
+
   update(dt: number): void {
     this.time.value += dt
-    const f = this.flames
+    const f = this.flames, s = this.tail, slow = Math.exp(-3.2 * dt)
+    let keep = 0
+    for (const b of s) {
+      if ((b.age += dt) >= b.life) continue
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
+      b.vx *= slow; b.vy = b.vy * slow + 5.5 * dt; b.vz *= slow
+      s[keep++] = b
+    }
+    s.length = keep
     for (let n = f.length - 1; n >= 0; n--) {
       const b = f[n]!
       b.age += dt
@@ -302,9 +346,16 @@ export class Magic {
   }
 
   /** The shots in the air: called anew for each picture, `begin` first. */
-  begin(): void { this.nL = 0; this.nB = 0 }
+  begin(): void {
+    this.nL = 0; this.nB = 0
+    // The tails first: the heads lie over them
+    for (const b of this.tail) {
+      const k = b.age / b.life
+      this.write(this.nB++, 4, b.x, b.y, b.z, b.size * (0.8 + 0.5 * Math.min(1, k * 4)) * (1 + (b.grow - 1) * k), k, b.seed, b.dx!, b.dy!, b.dz!)
+    }
+  }
   private nB = 0
-  /** A fireball there, on its way. */
+  /** A fireball's head there, on its way (its tail: `stream`). */
   ball(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, seed: number): void {
     this.write(this.nB++, 0, x, y, z, size, 0, seed, vx, vy, vz)
   }
