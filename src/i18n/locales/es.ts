@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Arrastra para apuntar el cañón.',
     'fire': 'Toca para disparar. Tienes cinco balas por turno.',
-    'guard': 'Toca los disparos que vienen hacia ti para derribarlos.'
+    'guard': 'Toca los disparos que vienen hacia ti para derribarlos.',
+    'return': 'Toca cuando el anillo se vuelva dorado: tu artillero devuelve el disparo.'
   },
 
   'results': {

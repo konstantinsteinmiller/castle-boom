@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Vilk, kad nutaikytum patranką.',
     'fire': 'Bakstelėk, kad šautum. Per ėjimą turi penkis sviedinius.',
-    'guard': 'Bakstelėk į tave skriejančius šūvius, kad juos numuštum.'
+    'guard': 'Bakstelėk į tave skriejančius šūvius, kad juos numuštum.',
+    'return': 'Bakstelėk, kai žiedas taps auksinis: tavo kanonininkas atmuš šūvį atgal.'
   },
 
   'results': {

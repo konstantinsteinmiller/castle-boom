@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Seret untuk membidik meriam.',
     'fire': 'Ketuk untuk menembak. Kamu punya lima peluru per giliran.',
-    'guard': 'Ketuk tembakan yang datang untuk menjatuhkannya.'
+    'guard': 'Ketuk tembakan yang datang untuk menjatuhkannya.',
+    'return': 'Ketuk saat cincin menjadi emas: penembakmu memukul balik tembakan itu.'
   },
 
   'results': {

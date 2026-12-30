@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const b = vi.hoisted(() => ({ aiming: true, steer: { x: 0, y: 0 }, setAim: vi.fn(), moveAim: vi.fn(), fire: vi.fn(), tap: vi.fn(() => true) }))
 vi.mock('@/game/boot', () => ({ currentBattle: () => b }))
-import { attachBattleInput, device, releaseHeldInput, steered } from '@/game/battle/input'
+import { attachBattleInput, device, pressFire, releaseHeldInput, steered } from '@/game/battle/input'
 import { hud } from '@/game/battle/hud'
 import { bindKey, __resetBindingsForTests } from '@/game/engine/keyBindings'
 import { keyLabel, __resetKeyboardForTests } from '@/game/engine/keyLabels'
@@ -45,23 +45,51 @@ describe('the mouse', () => {
 })
 
 describe('a finger', () => {
-  it('pushes the reticle about, and letting go fires', () => {
+  it('pushes the reticle about, and neither that nor letting go fires', () => {
     pointer('pointerdown', 500, 400, 'touch')
     expect(b.fire).not.toHaveBeenCalled()
     pointer('pointermove', 600, 400, 'touch')
     expect(b.moveAim.mock.calls.at(-1)![0]).toBeGreaterThan(0)
     expect(steered.value).toBe(true)
     pointer('pointerup', 600, 400, 'touch')
-    expect(b.fire).toHaveBeenCalledTimes(1)
+    expect(b.fire).not.toHaveBeenCalled()
     expect(device.value).toBe('touch')
   })
 
-  it('a short tap puts it there and fires; a trembling one is still a tap', () => {
+  it('a short tap puts it there and does not fire; a trembling one is still a tap', () => {
     pointer('pointerdown', 250, 250, 'touch')
     pointer('pointermove', 256, 252, 'touch')
     pointer('pointerup', 256, 252, 'touch')
     expect(b.moveAim).not.toHaveBeenCalled()
     expect(b.setAim).toHaveBeenCalledTimes(1)
+    expect(b.fire).not.toHaveBeenCalled()
+  })
+
+  it('the button fires, while a finger goes on steering', () => {
+    pointer('pointerdown', 500, 400, 'touch')
+    pointer('pointermove', 600, 400, 'touch')
+    pressFire()
+    expect(b.fire).toHaveBeenCalledTimes(1)
+    expect(hooks.onFire).toHaveBeenCalledTimes(1)
+    b.moveAim.mockClear()
+    pointer('pointermove', 650, 400, 'touch')
+    expect(b.moveAim).toHaveBeenCalledTimes(1)
+  })
+
+  it('the button shoots in the enemy\'s turn too, and does nothing in a pause', () => {
+    hud.phase = 'enemy'; hud.guard = 2
+    b.fire.mockImplementation(() => { hud.guard = 1 })
+    pressFire()
+    expect(hooks.onGuard).toHaveBeenCalledWith(true)
+    live = false
+    pressFire()
+    expect(b.fire).toHaveBeenCalledTimes(1)
+  })
+
+  it('where there is only something to watch, a tap goes on', () => {
+    hud.phase = 'watch'; b.aiming = false
+    pointer('pointerdown', 250, 250, 'touch')
+    pointer('pointerup', 250, 250, 'touch')
     expect(b.fire).toHaveBeenCalledTimes(1)
   })
 

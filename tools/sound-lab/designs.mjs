@@ -158,6 +158,13 @@ export const CUES = [
     V('Shattered ball', R('br/breaking_03', { rate: 0.85, lp: 6500 }), thud(0, { rate: 0.9 }), R('br/metal_falling_01', { from: 0.07, at: 0.08, db: -9 })),
     V('Drum and chime', taiko(0, { rate: 1.1 }), crack(-6), harp([[83, 0.01, 0.8, 100], [88, 0.04, 0.8, 104]], -6))
   ], { len: 1, hall: 0.2 }),
+  cue('clang', 'Your defence', 'Struck back', 'the gunner strikes a shot back at them, and they at him', -10, () => [
+    V('Anvil and powder', R('anvil', { from: 0.05, len: 0.9, lp: 9000, out: 0.4 }), thud(1, { rate: 0.8 }), crack(-6)),
+    V('Smith of the guild', R('smith', { rate: 0.75, lp: 8000 }), R('br/metal_hit_04', { rate: 0.8, db: -3 }), thud(1, { rate: 0.75 })),
+    V('Bell of iron', R('anvil', { from: 0.05, rate: 0.8, len: 0.9, lp: 7000, out: 0.4 }), I('bells', [[76, 0, 0.8, 92]], { db: -9 }), deep(-1, { rate: 1.2 })),
+    V('Drum and steel', taiko(1, { rate: 1.15 }), R('br/metal_hit_05', { rate: 0.8 }), R('smith', { db: -4, lp: 8000 })),
+    V('Pan and thump', R('br/metal_hit_05', { rate: 0.6 }), R('br/metal_hit_04', { rate: 0.65, at: 0.012, db: -3 }), thud(1, { rate: 0.7 }))
+  ], { len: 1, hall: 0.18, bright: 1 }),
   cue('fortHit', 'Your defence', 'Your fort is hit', 'a ball gets through', -10, () => [
     V('Wall and timber', thud(1, { rate: 0.65 }), R('br/wood_breaking_04', { rate: 0.65, db: -2 }), R('br/rock_falling_01', { rate: 0.7, db: -4 }), deep(0)),
     V('Heavy blow', deep(1), thud(1, { rate: 0.55 }), R('br/rock_breaking_02', { rate: 0.6, lp: 5000, db: -4 })),

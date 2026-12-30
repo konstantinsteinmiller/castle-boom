@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'To\'pni nishonga olish uchun suring.',
     'fire': 'Otish uchun bosing. Har navbatda beshta o\'qingiz bor.',
-    'guard': 'Sizga uchayotgan o\'qlarni bosib urib tushiring.'
+    'guard': 'Sizga uchayotgan o\'qlarni bosib urib tushiring.',
+    'return': 'Halqa tilla rangga kirganda bosing: toʻpchingiz oʻqni qaytarib uradi.'
   },
 
   'results': {

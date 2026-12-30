@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Ziehe, um die Kanone auszurichten.',
     'fire': 'Tippe zum Feuern. Du hast fünf Kanonenkugeln pro Zug.',
-    'guard': 'Tippe auf die Geschosse, die auf dich zufliegen, um sie abzuschießen.'
+    'guard': 'Tippe auf die Geschosse, die auf dich zufliegen, um sie abzuschießen.',
+    'return': 'Tippe, wenn der Ring golden wird: Dein Kanonier schlägt das Geschoss zurück.'
   },
 
   'results': {

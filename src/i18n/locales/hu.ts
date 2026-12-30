@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Húzással célozz az ágyúval.',
     'fire': 'Koppints a tüzeléshez. Körönként öt ágyúgolyód van.',
-    'guard': 'Koppints a feléd repülő lövedékekre, hogy lelődd őket.'
+    'guard': 'Koppints a feléd repülő lövedékekre, hogy lelődd őket.',
+    'return': 'Koppints, amikor a gyűrű aranyszínű lesz: a tüzéred visszaüti a lövést.'
   },
 
   'results': {

@@ -18,6 +18,8 @@ import { Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGe
 export const TELE_ORANGE = new Color('#ffa21f')
 export const TELE_RED = new Color('#ff2d3f')
 export const TELE_WHITE = new Color('#ffffff')
+/** Strike it back, now. */
+export const TELE_GOLD = new Color('#ffd21f')
 
 /** The closed ring's radius for a ring of `size` 1 (m), and how much wider it opens. */
 const CLOSED = 0.42
@@ -121,11 +123,11 @@ export const makeTeleRing = (): Object3D => {
 }
 
 /** Update a tell: `k` = 0 at the start … 1 at the impact; the last `parryWindow01` of it is the perfect block. */
-export const setTeleRing = (ring: Object3D, k: number, red: boolean, parryWindow01: number, size: number): void => {
+export const setTeleRing = (ring: Object3D, k: number, red: boolean, parryWindow01: number, size: number, now = TELE_WHITE): void => {
   const u = (ring as Ring).material.uniforms
   const closing = Math.min(1, Math.max(0, k))
   const inParry = !red && closing >= 1 - parryWindow01
-  ;(u.uColor!.value as Color).copy(inParry ? TELE_WHITE : red ? TELE_RED : TELE_ORANGE)
+  ;(u.uColor!.value as Color).copy(inParry ? now : red ? TELE_RED : TELE_ORANGE)
   u.uK!.value = closing
   u.uRed!.value = red ? 1 : 0
   u.uHit!.value = inParry ? (parryWindow01 > 0 ? (closing - 1 + parryWindow01) / parryWindow01 : 1) : -1

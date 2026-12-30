@@ -6,6 +6,7 @@ import { deviceTier, noteBuilt, shadowsOn } from './engine/sceneTier'
 import { afterPaint, createBuildSlicer, yieldToBrowser, type Slice } from './engine/slicer'
 import { installSynth, loadSfxOverrides } from './audio/synth'
 import { BattleMode, type Figures } from './battle/mode'
+import { hud } from './battle/hud'
 import { readFigure } from './battle/rig'
 import { castlePlan } from './data/castles'
 import { battleBegun, battleDecided, createBootBattle, finishBattle, flow, registerBattleFactory } from './flow'
@@ -148,7 +149,7 @@ registerBattleFactory(async (castle, quick, onProgress) => {
   const mode = new BattleMode(castlePlan(castle, profile.stats.lostHere, useUser().userDifficulty.value, weak), profile.upgrades, { tier, calm: calmMotion(), quick })
   mode.onEnd = battleDecided
   mode.onResult = (r) => { void finishBattle(r) }
-  mode.onEnter = () => { noteBuilt(tier); battleBegun(castle) }
+  mode.onEnter = () => { hud.rallyBest = profile.stats.rally; noteBuilt(tier); battleBegun(castle) }
   await mode.build(figures, slice, (p) => onProgress?.(0.1 + p * 0.55))
   mode.resize(app.width, app.height)
   const r = getRenderer()

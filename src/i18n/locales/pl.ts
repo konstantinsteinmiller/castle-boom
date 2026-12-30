@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Przeciągnij, aby wycelować armatę.',
     'fire': 'Dotknij, aby strzelić. Masz pięć kul na turę.',
-    'guard': 'Dotykaj lecących w ciebie pocisków, aby je strącić.'
+    'guard': 'Dotykaj lecących w ciebie pocisków, aby je strącić.',
+    'return': 'Dotknij, gdy pierścień stanie się złoty: twój kanonier odbije pocisk.'
   },
 
   'results': {

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { createI18n } from 'vue-i18n'
 import en from '@/i18n/locales/en'
 import InputGlyph from '@/components/hud/InputGlyph.vue'
+import FireButton from '@/components/battle/FireButton.vue'
 import BattleLesson from '@/components/battle/BattleLesson.vue'
 import ControlsPanel from '@/components/hud/ControlsPanel.vue'
 import {
@@ -423,15 +424,24 @@ describe('the mouse says which button, and click or hold', () => {
 describe('where the lessons and the controls panel draw it', () => {
   const i18n = () => createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages: { en } })
   const panel = (d: 'touch' | 'mouse') => { device.value = d; return mount(ControlsPanel, { global: { plugins: [i18n()] } }) }
-  const lesson = (d: 'touch' | 'mouse', id: 'aim' | 'fire' | 'guard') => { device.value = d; (now as unknown as { value: string }).value = id; return mount(BattleLesson, { global: { plugins: [i18n()], stubs: { Transition: false } } }) }
+  const button = (id: 'aim' | 'fire') => { device.value = 'touch'; (now as unknown as { value: string }).value = id; return mount(FireButton, { global: { plugins: [i18n()] } }) }
+  const lesson = (d: 'touch' | 'mouse', id: 'aim' | 'fire' | 'guard' | 'return') => { device.value = d; (now as unknown as { value: string }).value = id; return mount(BattleLesson, { global: { plugins: [i18n()], stubs: { Transition: false } } }) }
   const kinds = (w: { findAllComponents: (c: typeof InputGlyph) => { props: () => { kind: string } }[] }) => w.findAllComponents(InputGlyph).map(g => g.props().kind)
 
-  it('a finger: ∞ to aim, a tap to fire, a tap on the shot that comes', () => {
+  it('a finger: ∞ to aim, a tap on the cannon\'s button to fire, a tap on the shot that comes', () => {
     expect(kinds(lesson('touch', 'aim'))).toEqual(['infinity'])
-    expect(kinds(lesson('touch', 'fire'))).toEqual(['finger'])
-    const guard = lesson('touch', 'guard')
-    expect(kinds(guard)).toEqual(['finger'])
-    expect(guard.find('.on-shot .glyph').exists()).toBe(true)
+    // (On the button itself, and nowhere else.)
+    expect(kinds(lesson('touch', 'fire'))).toEqual([])
+    expect(kinds(button('fire'))).toEqual(['finger'])
+    expect(kinds(button('aim'))).toEqual([])
+    expect(button('fire').attributes('aria-label')).toBe(en.lesson.fire)
+    expect(button('aim').attributes('aria-label')).toBe(en.pause.label.fire)
+    expect(button('aim').text(), 'a cannon, no word').toBe('')
+    for (const id of ['guard', 'return'] as const) {
+      const on = lesson('touch', id)
+      expect(kinds(on)).toEqual(['finger'])
+      expect(on.find('.on-shot .glyph').exists()).toBe(true)
+    }
   })
 
   it('a mouse: moved to aim (no button lit), clicked left to fire', () => {
@@ -457,7 +467,7 @@ describe('where the lessons and the controls panel draw it', () => {
   })
 
   it('a lesson shows no word, but says one to who cannot see it', () => {
-    for (const id of ['aim', 'fire', 'guard'] as const) {
+    for (const id of ['aim', 'guard', 'return'] as const) {
       const w = lesson('touch', id)
       expect(w.text()).toBe('')
       expect(w.find('[role=img]').attributes('aria-label')).toBe(en.lesson[id])
@@ -465,7 +475,8 @@ describe('where the lessons and the controls panel draw it', () => {
   })
 
   it('the controls panel draws the same glyphs, each with its name; keys for the mouse too', () => {
-    expect(kinds(panel('touch'))).toEqual(['infinity', 'finger', 'finger'])
+    expect(kinds(panel('touch'))).toEqual(['infinity', 'finger'])
+    expect(panel('touch').find('.trigger .game-icon').exists(), 'a small copy of the button').toBe(true)
     const m = panel('mouse')
     expect(kinds(m)).toEqual(['mouse', 'wasd', 'mouse', 'key', 'mouse', 'key'])
     expect(m.findAll('.name').map(n => n.text())).toEqual([en.pause.label.aim, en.pause.label.fire, en.pause.label.guard])

@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Trenu por celi per la kanono.',
     'fire': 'Tuŝu por pafi. Vi havas kvin kanonkuglojn en ĉiu vico.',
-    'guard': 'Tuŝu la pafojn, kiuj flugas al vi, por faligi ilin.'
+    'guard': 'Tuŝu la pafojn, kiuj flugas al vi, por faligi ilin.',
+    'return': 'Frapetu kiam la ringo iĝas ora: via kanonisto rebatas la pafon.'
   },
 
   'results': {

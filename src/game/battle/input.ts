@@ -9,9 +9,10 @@ import { hud } from './hud'
  * ─── Aiming and firing ───────────────────────────────────────────────────────
  *
  * Mouse: the reticle is where the mouse is, a click fires. Finger: it pushes
- * the reticle about (it never hides under the finger) and letting go fires; a
- * short tap puts it there and fires. Keys: arrows or WASD, Space. In the
- * enemy's turn a tap on a shot shoots it down. Five balls leave one after the
+ * the reticle about (it never hides under the finger), a short tap puts it
+ * there, and neither ever fires: the cannon's button does (`FireButton.vue`),
+ * under the other thumb. Keys: arrows or WASD, Space. In the enemy's turn a tap
+ * on a shot shoots it down, and so does the button. Five balls leave one after the
  * other, and the reticle can be walked along the wall while they do.
  */
 
@@ -46,6 +47,19 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     const aimed = hud.phase === 'aim'
     b.fire()
     if (aimed && hud.phase === 'volley') hooks.onFire()
+  }
+  /** The key's and the button's: fire, or in the enemy's turn at the shot nearest to landing. */
+  const act = (): void => {
+    if (hud.phase !== 'enemy') { fire(); return }
+    const before = hud.guard
+    currentBattle()?.fire()
+    hooks.onGuard(hud.guard < before)
+  }
+  pressed = () => {
+    if (!hooks.live()) return
+    device.value = 'touch'
+    noted()
+    act()
   }
   const tapAt = (e: PointerEvent): void => {
     const r = el.getBoundingClientRect()
@@ -97,10 +111,9 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     if (!hooks.live()) return
     const b = currentBattle()
     if (!b) return
-    if (f.moved) { if (hud.phase === 'aim') fire(); return }
-    if (performance.now() - f.at > TAP_MS * 2) return
-    if (hud.phase === 'aim') b.setAim(...share(e))
-    fire()
+    if (f.moved || performance.now() - f.at > TAP_MS * 2) return
+    // (Where there is only something to watch, a tap goes on.)
+    if (b.aiming) { b.setAim(...share(e)); steered.value = true } else fire()
   }
   const cancel = (e: PointerEvent): void => { if (finger?.id === e.pointerId) finger = null }
 
@@ -123,12 +136,7 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     e.preventDefault()
     noted()
     if (a !== 'fire') { held.add(a); steer(); return }
-    if (e.repeat) return
-    if (hud.phase === 'enemy') {
-      const before = hud.guard
-      currentBattle()?.fire()
-      hooks.onGuard(hud.guard < before)
-    } else fire()
+    if (!e.repeat) act()
   }
   const keyUp = (e: KeyboardEvent): void => {
     const a = actionForCode(e.code)
@@ -153,9 +161,13 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     window.removeEventListener('keyup', keyUp)
     window.removeEventListener('blur', release)
     releaseHeld = () => {}
+    pressed = () => {}
   }
 }
 
 /** Nothing held before a pause, an ad or a modal may still be held after it. */
 let releaseHeld: () => void = () => {}
+/** The button on a touch screen. */
+let pressed: () => void = () => {}
+export const pressFire = (): void => pressed()
 export const releaseHeldInput = (): void => releaseHeld()

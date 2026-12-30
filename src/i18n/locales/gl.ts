@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Arrastra para apuntar o canón.',
     'fire': 'Toca para disparar. Tes cinco balas por quenda.',
-    'guard': 'Toca os disparos que veñen cara a ti para derrubalos.'
+    'guard': 'Toca os disparos que veñen cara a ti para derrubalos.',
+    'return': 'Toca cando o anel se volva dourado: o teu artilleiro devolve o disparo.'
   },
 
   'results': {

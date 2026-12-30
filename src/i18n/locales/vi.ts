@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Kéo để ngắm đại bác.',
     'fire': 'Chạm để bắn. Bạn có năm viên đạn mỗi lượt.',
-    'guard': 'Chạm vào đạn đang bay tới để bắn hạ chúng.'
+    'guard': 'Chạm vào đạn đang bay tới để bắn hạ chúng.',
+    'return': 'Chạm khi vòng tròn chuyển sang màu vàng: pháo thủ của bạn đánh trả phát bắn.'
   },
 
   'results': {

@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Tähtää tykillä vetämällä.',
     'fire': 'Ammu napauttamalla. Sinulla on viisi tykinkuulaa vuorossa.',
-    'guard': 'Napauta sinua kohti lentäviä ammuksia ja ammu ne alas.'
+    'guard': 'Napauta sinua kohti lentäviä ammuksia ja ammu ne alas.',
+    'return': 'Napauta, kun rengas muuttuu kultaiseksi: tykkimiehesi lyö ammuksen takaisin.'
   },
 
   'results': {

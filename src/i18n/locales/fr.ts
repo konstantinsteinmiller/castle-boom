@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Glissez pour viser avec le canon.',
     'fire': 'Touchez pour tirer. Vous avez cinq boulets par tour.',
-    'guard': 'Touchez les tirs qui arrivent pour les abattre.'
+    'guard': 'Touchez les tirs qui arrivent pour les abattre.',
+    'return': 'Touchez quand l\'anneau devient doré : votre canonnier renvoie le tir.'
   },
 
   'results': {

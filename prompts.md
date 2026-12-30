@@ -28,3 +28,6 @@ pasted image.)
 - 23:02 do we maybe need to just use other, less big castles for weak devices? Can we build level 2+ with less progression and less castle blocks to not overwhelm the weak devices? e.g. capping characters to max 4 characters shown per castle(lower LOD level for smaller load and displace size) and castles in general consist less blocks and bigger brick (without beveled edges, just 6 planes making up a big brick)
 - 23:04 by only apply the less progression and character cap etc for weak and very weak devices only
 - 23:11 right now every castle block has a shooting hole[Image #24] (if that contributes a major amount to the triangles count, reduce the amount of them drawn by 50%, e.g. every second Castle block)
+- 23:33 commit and push
+- 23:46 build "Return to Sender" under the VITE_APP_RETURN_TO_SENDER=true feature flag, otherwise skip this feature. the mobile version is hard to steer the cannon, add a seperate fire button to not have to tap the screen before aiming, so screen movement steers the cannon, the button actives the cannon fire, button in the bottom right with a cannon icon only.
+- 23:49 continue

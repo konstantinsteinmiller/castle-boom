@@ -64,6 +64,10 @@ jobs:
         run: npm run build-github-main
         working-directory: main
         env:
+          # What `.env` (not in git) turns on for a local build
+          VITE_APP_NEW_CASTLE_MODELS: 'true'
+          VITE_APP_SHADOWS: 'true'
+          VITE_APP_RETURN_TO_SENDER: 'true'
           VITE_APP_TURN_USERNAME: ${{ secrets.VITE_APP_TURN_USERNAME }}
           VITE_APP_TURN_CREDENTIAL: ${{ secrets.VITE_APP_TURN_CREDENTIAL }}
 

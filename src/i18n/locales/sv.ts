@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Dra för att sikta med kanonen.',
     'fire': 'Tryck för att skjuta. Du har fem kanonkulor per tur.',
-    'guard': 'Tryck på skotten som flyger mot dig för att skjuta ner dem.'
+    'guard': 'Tryck på skotten som flyger mot dig för att skjuta ner dem.',
+    'return': 'Tryck när ringen blir guldfärgad: din skytt slår tillbaka skottet.'
   },
 
   'results': {

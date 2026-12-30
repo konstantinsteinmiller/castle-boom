@@ -1,19 +1,18 @@
 <template lang="pug">
   div.lesson-layer
     //- On the shot itself: a finger (or the mouse) that taps it.
-    div.on-shot(ref="shotEl" v-show="lesson === 'guard'")
-      div.tap(v-if="lesson === 'guard'" role="img" :aria-label="t('lesson.guard')")
+    div.on-shot(ref="shotEl" v-show="onShot")
+      div.tap(v-if="onShot" role="img" :aria-label="t(`lesson.${lesson}`)")
         InputGlyph(v-if="touch" kind="finger" mode="tap")
         InputGlyph(v-else kind="mouse" :click="true" :no-key="true")
     Transition(name="ls")
-      div.card(v-if="lesson === 'aim' || lesson === 'fire'" :key="lesson" role="img" :aria-label="t(`lesson.${lesson}`)" :class="{ hit: flashing }")
+      div.card(v-if="lesson === 'aim' || (lesson === 'fire' && !touch)" :key="lesson" role="img" :aria-label="t(`lesson.${lesson}`)" :class="{ hit: flashing, touch }")
         template(v-if="lesson === 'aim'")
           InputGlyph.g(v-if="touch" kind="infinity")
           InputGlyph.g(v-else kind="mouse" :move="true" button="none" :no-key="true")
         template(v-else)
-          div.lift.g(v-if="touch")
-            InputGlyph(kind="finger" mode="tap")
-          InputGlyph.g(v-else kind="mouse" :click="true")
+          //- (On a touch screen the finger is on the button itself: `FireButton`.)
+          InputGlyph.g(kind="mouse" :click="true")
 </template>
 
 <script setup lang="ts">
@@ -27,6 +26,7 @@ import { flash, lesson } from '@/game/state/lessons'
 /** The glyph of the move the player has not learned yet, where it is made. No words. */
 const { t } = useI18n()
 const touch = computed(() => device.value === 'touch')
+const onShot = computed(() => lesson.value === 'guard' || lesson.value === 'return')
 const shotEl = ref<HTMLElement | null>(null)
 onMounted(() => { link.shotEl = shotEl.value })
 onUnmounted(() => { if (link.shotEl === shotEl.value) link.shotEl = null; clearTimeout(timer) })
@@ -79,10 +79,6 @@ watch(flash, () => {
   max-width: 100%
   max-height: 100%
   width: 100%
-.lift
-  height: 100%
-  aspect-ratio: 140 / 130
-  width: auto
 .ls-enter-active, .ls-leave-active
   transition: opacity 0.2s, scale 0.2s ease-out
 .ls-enter-from, .ls-leave-to
@@ -95,4 +91,8 @@ watch(flash, () => {
     right: calc(env(safe-area-inset-right, 0px) + 12px)
     bottom: calc(env(safe-area-inset-bottom, 0px) + 12px)
     translate: none
+    // The right thumb's corner is the button's.
+    &.touch
+      right: auto
+      left: calc(var(--safe-left) + 12px)
 </style>

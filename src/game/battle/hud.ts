@@ -34,6 +34,13 @@ export const hud = shallowReactive({
   refusedId: 0,
   /** An enemy shot is in the air and can be shot down. */
   incoming: false,
+  /** The shot at our gunner can be struck back right now (`rally.ts`). */
+  gold: false,
+  /** Returns so far in the rally that is on (0: none is), and the most this player ever made. */
+  rally: 0,
+  rallyBest: 0,
+  /** Counts up with each of the player's returns. */
+  returnedId: 0,
   /** The end's banner is up. */
   ended: '' as '' | 'won' | 'lost',
   /** Volleys fired so far. */
@@ -53,6 +60,8 @@ export interface BattleResult {
   fort01: number
   /** How much of the castle was broken (0..1). */
   broken: number
+  /** The longest rally: how often the player struck one shot back. */
+  rally?: number
 }
 
 export const link: {
@@ -60,4 +69,6 @@ export const link: {
   aimEl: HTMLElement | null
   /** What goes with the enemy shot nearest to landing (the lesson's finger). */
   shotEl: HTMLElement | null
-} = { aimEl: null, shotEl: null }
+  /** Whether the player still has to learn to strike a shot back (the lessons know). */
+  learning: () => boolean
+} = { aimEl: null, shotEl: null, learning: () => false }

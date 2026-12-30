@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Arrasta para apontar o canhão.',
     'fire': 'Toca para disparar. Tens cinco balas por turno.',
-    'guard': 'Toca nos tiros que vêm na tua direção para os abater.'
+    'guard': 'Toca nos tiros que vêm na tua direção para os abater.',
+    'return': 'Toca quando o anel ficar dourado: o teu artilheiro devolve o tiro.'
   },
 
   'results': {

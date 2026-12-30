@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Dra for å sikte med kanonen.',
     'fire': 'Trykk for å skyte. Du har fem kanonkuler per tur.',
-    'guard': 'Trykk på skuddene som flyr mot deg for å skyte dem ned.'
+    'guard': 'Trykk på skuddene som flyr mot deg for å skyte dem ned.',
+    'return': 'Trykk når ringen blir gyllen: skytteren din slår skuddet tilbake.'
   },
 
   'results': {

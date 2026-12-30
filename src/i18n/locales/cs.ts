@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Tažením zamiř dělem.',
     'fire': 'Klepnutím vystřel. Máš pět koulí na kolo.',
-    'guard': 'Klepáním na letící střely je sestřelíš.'
+    'guard': 'Klepáním na letící střely je sestřelíš.',
+    'return': 'Klepni, když kruh zezlátne: tvůj dělostřelec střelu odpálí zpátky.'
   },
 
   'results': {

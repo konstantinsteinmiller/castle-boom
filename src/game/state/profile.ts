@@ -23,6 +23,8 @@ export interface StatsSave {
   /** Shooters knocked off their walls, enemy shots shot down. */
   felled: number
   shotDown: number
+  /** The longest rally (`battle/rally.ts`). */
+  rally: number
   lost: number
   /** Defeats at the castle to fight next. */
   lostHere: number
@@ -42,7 +44,7 @@ export interface Profile {
 
 const defaults = (): Profile => ({
   castle: 1, battles: 0, coins: 0, upgrades: noLevels(),
-  stats: { fame: 0, stars: 0, volleys: 0, felled: 0, shotDown: 0, lost: 0, lostHere: 0, playSeconds: 0 },
+  stats: { fame: 0, stars: 0, volleys: 0, felled: 0, shotDown: 0, rally: 0, lost: 0, lostHere: 0, playSeconds: 0 },
   tips: {}
 })
 

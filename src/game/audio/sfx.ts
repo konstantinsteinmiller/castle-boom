@@ -11,7 +11,7 @@ export type SfxName =
   // The people on the walls
   | 'horn' | 'wail' | 'charge' | 'cannonFar' | 'fireball' | 'iceCast' | 'ouch'
   // The enemy's turn
-  | 'swivel' | 'shotDown' | 'fortHit' | 'fireHit' | 'iceHit' | 'iceCrack' | 'denied'
+  | 'swivel' | 'shotDown' | 'fortHit' | 'fireHit' | 'iceHit' | 'iceCrack' | 'denied' | 'clang'
   // Coins and menus
   | 'coins' | 'upgrade' | 'uiClick' | 'uiOpen' | 'uiClose'
 

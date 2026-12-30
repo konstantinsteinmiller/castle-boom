@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Velc, lai notēmētu lielgabalu.',
     'fire': 'Pieskaries, lai šautu. Tev ir piecas lodes gājienā.',
-    'guard': 'Pieskaries šāvieniem, kas lido uz tevi, lai tos notriektu.'
+    'guard': 'Pieskaries šāvieniem, kas lido uz tevi, lai tos notriektu.',
+    'return': 'Pieskaries, kad gredzens kļūst zeltains: tavs lielgabalnieks atsit šāvienu atpakaļ.'
   },
 
   'results': {

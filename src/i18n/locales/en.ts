@@ -47,7 +47,8 @@ export default {
   'lesson': {
     'aim': 'Drag to aim the cannon.',
     'fire': 'Tap to fire. You have five cannonballs a turn.',
-    'guard': 'Tap the shots flying at you to shoot them down.'
+    'guard': 'Tap the shots flying at you to shoot them down.',
+    'return': 'Tap when the ring turns gold: your gunner strikes the shot back.'
   },
 
   // After a battle. {n} of `broken` is a percentage beside it.

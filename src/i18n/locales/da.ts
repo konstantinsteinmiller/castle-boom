@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Træk for at sigte med kanonen.',
     'fire': 'Tryk for at skyde. Du har fem kanonkugler pr. tur.',
-    'guard': 'Tryk på skuddene, der flyver mod dig, for at skyde dem ned.'
+    'guard': 'Tryk på skuddene, der flyver mod dig, for at skyde dem ned.',
+    'return': 'Tryk, når ringen bliver gylden: din skytte slår skuddet tilbage.'
   },
 
   'results': {

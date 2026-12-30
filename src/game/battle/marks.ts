@@ -1,12 +1,13 @@
 import { Color, Group, Quaternion, Vector3, type Camera, type Object3D } from 'three'
 import { FloorTell } from './floorTell'
 import { MOST_SHOOTERS, type ShooterKind } from '../data/castles'
-import { makeTeleRing, setTeleRing, TELE_RED } from './teleRing'
+import { makeTeleRing, setTeleRing, TELE_GOLD, TELE_RED } from './teleRing'
 
 /**
  * ─── The battle's marks ──────────────────────────────────────────────────────
  * One language (GDD, "What the marks say"): teeth pointing in = this will hit;
- * thin turning arcs = tap here. All made once, before the first shot.
+ * thin turning arcs = tap here; three guards closing, then gold = strike it back.
+ * All made once, before the first shot.
  */
 const COUNT = MOST_SHOOTERS
 /** The marks' pen is in metres; a man here is about twice that. */
@@ -24,10 +25,13 @@ export class Marks {
   readonly rings: Object3D[] = []
   readonly lands: FloorTell[] = []
   readonly taps: FloorTell[] = []
+  /** Round the shot that can be struck back. */
+  readonly back = makeTeleRing()
   /** A second ring round what takes two hits. */
   readonly twice: FloorTell[] = []
 
   constructor() {
+    this.root.add(this.back)
     for (let k = 0; k < COUNT; k++) {
       const r = makeTeleRing()
       this.rings.push(r)
@@ -50,6 +54,13 @@ export class Marks {
     if (!r) return
     r.position.copy(at)
     setTeleRing(r, k, true, 0, 5.2)
+  }
+
+  /** Round the shot that comes at the gunner: `k` 0..1 to the blow, gold in the last `now` of it. A tap too soon makes it shiver. */
+  strike(at: Vector3, k: number, now: number, size: number, shiver: number): void {
+    this.back.position.copy(at)
+    this.back.position.x += Math.sin(shiver * 40) * shiver * 1.6
+    setTeleRing(this.back, k, false, now, size, TELE_GOLD)
   }
 
   /** On the fort: where it comes down, `k` 0..1 to the blow. */
@@ -82,5 +93,5 @@ export class Marks {
     }
   }
 
-  clear(): void { for (let k = 0; k < COUNT; k++) { this.hide(k, 'ring'); this.hide(k, 'land'); this.hide(k, 'tap') } }
+  clear(): void { this.back.visible = false; for (let k = 0; k < COUNT; k++) { this.hide(k, 'ring'); this.hide(k, 'land'); this.hide(k, 'tap') } }
 }

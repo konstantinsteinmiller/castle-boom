@@ -5,10 +5,14 @@ import { Vector3, type Camera } from 'three'
 import { vi } from 'vitest'
 import { readFigure } from '@/game/battle/rig'
 import type { BattleMode, Figures } from '@/game/battle/mode'
+import { returns } from '@/game/battle/rally'
 import { hud, type BattleResult } from '@/game/battle/hud'
 import type { Cell, Structure } from '@/game/battle/structure'
 import type { CastlePlan } from '@/game/data/castles'
 import { noLevels, type Levels } from '@/game/data/upgrades'
+
+// (Whatever this machine's `.env` says: the tests of the rally turn it on themselves.)
+returns.on = false
 
 /** Call in `vi.mock('@/game/engine/renderer', …)`. */
 export const fakeRenderer = () => ({

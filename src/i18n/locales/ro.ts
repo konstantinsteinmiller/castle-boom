@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Trage cu degetul ca să țintești cu tunul.',
     'fire': 'Atinge ca să tragi. Ai cinci ghiulele pe tură.',
-    'guard': 'Atinge proiectilele care vin spre tine ca să le dobori.'
+    'guard': 'Atinge proiectilele care vin spre tine ca să le dobori.',
+    'return': 'Atinge când inelul devine auriu: tunarul tău trimite lovitura înapoi.'
   },
 
   'results': {

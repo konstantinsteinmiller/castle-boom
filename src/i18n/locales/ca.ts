@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Arrossega per apuntar el canó.',
     'fire': 'Toca per disparar. Tens cinc bales per torn.',
-    'guard': 'Toca els trets que et venen a sobre per abatre\'ls.'
+    'guard': 'Toca els trets que et venen a sobre per abatre\'ls.',
+    'return': 'Toca quan l\'anell es torni daurat: el teu artiller torna el tret.'
   },
 
   'results': {

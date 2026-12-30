@@ -19,6 +19,16 @@ Look: [`art-style.md`](./art-style.md). Build order: [`game-implementation-plan.
    shots come at once grows with the castles. Each shot is announced, and a tap
    sends a ball from one of our small guns to meet it. A small gun loads for
    1.7 s after each shot, so the count of guns is what we can answer at once.
+   **Return to Sender** (`VITE_APP_RETURN_TO_SENDER`): the first shot of each of
+   their turns, a mage's if there is one, comes alone and at our gunner. Early a
+   small gun shoots it down, as ever. In its last moment the ring locks in gold: a
+   tap, and he strikes it back. A mage strikes it back again, each time faster and
+   bigger, one or two times at the first castle, up to five later. Whoever
+   misses takes it at its size: she is off the wall and it ploughs on into the
+   castle, a blow for every return, or our fort pays up to 2.2 times the shot. A
+   cannoneer never strikes back; ice loses its shell to a first tap. The others
+   wait until it is over. The moment is 0.8 s long at first, 0.4 s in a long rally,
+   and a tap a little too soon still counts (`src/game/battle/rally.ts`).
 5. Again, until the castle or the fort is down.
 
 A castle has fallen when little more than a third of it stands; that rest
@@ -63,11 +73,12 @@ One language, shape first and colour second. Nobody has to tell red from blue.
 | **Teeth pointing in**, closing | he fires when it is shut | ring over a gunner or mage |
 | **Teeth pointing in**, filling from the middle | this will be hit, now, when it is full | disc on the fort; red for iron, orange for fire, blue for ice |
 | **Three thin turning arcs**, no fill | tap here; **two rings: twice** | round a shot in the air |
+| **Three smooth guards** closing, then a whole ring in **gold** with a glint on four points | strike it back, when it is gold | round the shot at our gunner |
 | **Four corners and four ticks** | you hit here; closed and gold: a defender | the reticle |
 
 - The disc on the fort **is** the reach of the blow (`BITE_R`, one number for both),
   stands for 1.4 s and longer before it, and is drawn over the battlements.
-- There is no block, so there is no orange "block" ring. A shot down does no
+- The guards are the orange "block" sign of the language: the gunner's stroke is our block. A shot down does no
   harm at all, whichever kind it was.
 - A tap that shoots nothing down shakes the row of small guns. A gun that loads
   stands on end, a frozen one sits in ice: the wait shows on the gun itself.
@@ -78,7 +89,7 @@ A new enemy speaks this language too: teeth where it hurts, arcs where to tap.
 
 | | Aim | Fire | Shoot down |
 | --- | --- | --- | --- |
-| Finger | push the reticle (it runs a little ahead, never under the finger) | let go; or a short tap on the wall | tap the shot |
+| Finger | push the reticle (it runs a little ahead, never under the finger); a short tap puts it there. Neither ever fires | the cannon's button, bottom right, under the other thumb | tap the shot, or the button |
 | Mouse | where the mouse is | click | click |
 | Keys | WASD or arrows | Space | Space |
 

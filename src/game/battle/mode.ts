@@ -25,6 +25,7 @@ import { FORT_Z, Land } from './land'
 import { EMBER, FROST, Magic } from './magic'
 import { BITE_R, Marks } from './marks'
 import { MOVES, type Move } from './moves'
+import { RALLY_ORDER, TOO_SOON, backFor, breaksFor, costsFor, holdsFor, momentFor, returns, sizeFor, slowFor, thereFor } from './rally'
 import { Rig, type Figure } from './rig'
 import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, ROOF_LANDS, SHOTS, WAVE, WIND_UP, WITHIN } from './rules'
 import { Structure, U, type Cell } from './structure'
@@ -36,6 +37,7 @@ import { Structure, U, type Cell } from './structure'
  * mage still on the castle's walls answers with one shot each, some of them at
  * the same time (the difficulty says how many). A tap on a shot sends a ball of
  * one of the small guns to meet it; while that gun loads, the others have to do.
+ * (With `rally.ts` the first of them comes at our gunner, who can strike it back.)
  * Whoever's walls give way first has lost. Everything moves in `render` with the picture's own
  * time (cut into steps of 1/40 s at most), so it is smooth on any screen.
  */
@@ -73,6 +75,22 @@ interface Ball {
   hits: number
   marked: number
   seed: number
+  duel: Duel | null
+}
+
+/** What a shot at our gunner has besides (`rally.ts`). */
+interface Duel {
+  foe: Shooter
+  /** Times our gunner struck it back, and how often the foe will. */
+  returned: number
+  holds: number
+  /** On its way to them; the player's tap has come and he swings; the foe swings. */
+  back: boolean
+  swing: boolean
+  foeSwings: boolean
+  /** The gold moment of this flight: its length in the battle's time, and how slow the battle runs in it. */
+  gold: number
+  slow: number
 }
 
 /** A small gun's ball on its way to meet a shot. */
@@ -91,7 +109,7 @@ interface Shooter {
   hurt: number
 }
 
-interface Threat { s: Shooter; at: number; col: number; fired: boolean; n: number; done: boolean }
+interface Threat { s: Shooter; at: number; col: number; fired: boolean; n: number; done: boolean; led: boolean; duel: boolean }
 
 const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3()
 const mat = new Matrix4(), quat = new Quaternion(), one = new Vector3()
@@ -276,7 +294,7 @@ export class BattleMode implements GameMode {
     r.shadowMap.enabled = shadowsOn(this.o.tier)
     Object.assign(hud, {
       castle: this.plan.n, color: this.plan.color, castle01: 1, fort01: 1, fort: this.fortMax, fortMax: this.fortMax, balls: VOLLEY,
-      guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, ended: ''
+      guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, gold: false, rally: 0, ended: ''
     })
     this.countShooters()
     this.onEnter?.()
@@ -314,7 +332,9 @@ export class BattleMode implements GameMode {
     const real = Math.min(0.1, dt)
     if (real > 0) {
       this.real += real
-      const to = this.real < this.slowUntil ? this.slowTo : 1
+      this.shiver = Math.max(0, this.shiver - real * 2.5)
+      const gold = this.goldNow()
+      const to = this.real < this.slowUntil ? this.slowTo : gold ? gold.duel!.slow : 1
       this.slow += (to - this.slow) * Math.min(1, real * (to < this.slow ? 22 : 5))
       let rest = real * this.slow
       while (rest > 1e-5) {
@@ -464,7 +484,7 @@ export class BattleMode implements GameMode {
       hud.volleys++
       this.gunner.play(MOVES.gunnerFire, 0.12, MOVES.gunnerIdle)
       for (let k = 0; k < VOLLEY; k++) this.after(FIRST + k * GAP, () => this.shoot(k))
-    } else if (this.phase === 'enemy') this.shootDown(this.nearest())
+    } else if (this.phase === 'enemy') { if (!this.swing()) this.shootDown(this.nearest()) }
     else this.skip()
   }
 
@@ -489,7 +509,7 @@ export class BattleMode implements GameMode {
     const v = throwAt(v1, v3, T)
     this.balls.push({
       mine: true, kind: 'cannon', x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g: GRAVITY, t: 0, life: 4,
-      trail: this.fx.trailStart('#ffffff', 0.6, v1.x, v1.y, v1.z), n: k, col: 0, size: 0.8, from: NOWHERE, swerve: 0, hits: 1, marked: 0, seed: 0, ran: 0
+      trail: this.fx.trailStart('#ffffff', 0.6, v1.x, v1.y, v1.z), n: k, col: 0, size: 0.8, from: NOWHERE, swerve: 0, hits: 1, marked: 0, seed: 0, ran: 0, duel: null
     })
     this.fx.muzzle(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, 1)
     this.gun.kick(10)
@@ -631,7 +651,8 @@ export class BattleMode implements GameMode {
       // (The blow before this one may have ended the battle and cleared the sky.)
       if (!b) continue
       const ox = b.x, oy = b.y, oz = b.z
-      b.t += dt
+      // (A swing that has begun does not wait for the ball: the clang follows the tap at once.)
+      b.t += b.duel?.swing ? dt * 2.6 : dt
       if (b.mine) {
         b.vy -= b.g * dt
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
@@ -641,7 +662,7 @@ export class BattleMode implements GameMode {
         b.x = v1.x; b.y = v1.y; b.z = v1.z
       }
       if (b.trail >= 0) this.fx.trailTo(b.trail, b.x, b.y, b.z, dt)
-      if (b.kind === 'fire') b.ran = this.magic.stream(ox, oy, oz, b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * Math.min(1, 0.4 + b.t * 3), b.seed, b.ran)
+      if (b.kind === 'fire') b.ran = this.magic.stream(ox, oy, oz, b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * grown(b), b.seed, b.ran)
       if (b.kind === 'fire' && Math.random() < dt * 70) {
         // Embers torn off it
         this.fx.bit(b.x, b.y, b.z, b.vx * 0.25 + (Math.random() - 0.5) * 7, b.vy * 0.25 + Math.random() * 5, b.vz * 0.25 + (Math.random() - 0.5) * 5, { kind: 2, life: 0.4 + Math.random() * 0.5, size: 0.26, grow: 0.2, color: EMBER, to: '#c02808', drag: 1.6, fall: 3 })
@@ -657,7 +678,11 @@ export class BattleMode implements GameMode {
           if (b.y < 1) { this.fx.dust(b.x, 0.6, b.z, this.land.look.groundLight, 1.6); sfx('thud', this.pan(b.x, b.z), 0.7); this.director.kick(0.15) }
           gone = true
         }
-      } else if (b.t >= b.life) { this.strikeFort(b); gone = true }
+      } else if (b.duel?.back) {
+        if (!b.duel.foeSwings && b.life - b.t < 0.14) this.foeSwings(b.duel)
+        if (b.t >= b.life) gone = this.reaches(b, b.duel)
+      } else if (b.duel?.swing && b.t >= b.life) this.strikeBack(b, b.duel)
+      else if (b.t >= b.life) { this.strikeFort(b); gone = true }
       if (gone) this.lift(b)
     }
   }
@@ -702,11 +727,11 @@ export class BattleMode implements GameMode {
     sfx('wail', this.pan(s.rig.root.position.x, 0), 0.8)
   }
 
-  private strikeWall(x: number, y: number, z: number, at?: Cell): void {
+  private strikeWall(x: number, y: number, z: number, at?: Cell, power = this.power, reach = this.reach): void {
     this.hits.push(new Vector3(x, y, z))
     let broke = 0
-    for (const h of this.castle.blast(x, y, z, this.power, this.reach)) {
-      if (h.killed) { broke++; this.wall.shatter(h.cell, x, y, z - 1, 13) } else if (h.cell.cracked) this.wall.crack(h.cell, x, y, z, this.reach * 0.75, 11)
+    for (const h of this.castle.blast(x, y, z, power, reach)) {
+      if (h.killed) { broke++; this.wall.shatter(h.cell, x, y, z - 1, 13) } else if (h.cell.cracked) this.wall.crack(h.cell, x, y, z, reach * 0.75, 11)
     }
     this.fx.impact(x, y, z, 1, at?.cap ? this.plan.style.roof : this.plan.color, 1)
     this.director.kick(0.42 + broke * 0.05)
@@ -721,7 +746,7 @@ export class BattleMode implements GameMode {
       if (s.out) continue
       const p = s.rig.root.position
       const d = Math.hypot(p.x - x, p.y - y, p.z - z)
-      if (d < this.reach + 1.4) {
+      if (d < reach + 1.4) {
         // Splinters: hurt they miss a turn, hurt again they are off
         if (--s.nerve <= 0) { this.throwOff(s, Math.sign(p.x - x) * 5); this.countShooters(); continue }
         s.hurt = 1
@@ -921,7 +946,7 @@ export class BattleMode implements GameMode {
   /** The enemy shot nearest to landing that nothing is on its way to yet. */
   private nearest(): Ball | null {
     let best: Ball | null = null
-    for (const b of this.balls) if (!b.mine && b.marked < b.hits && (!best || b.life - b.t < best.life - best.t)) best = b
+    for (const b of this.balls) if (comesAt(b) && b.marked < b.hits && (!best || b.life - b.t < best.life - best.t)) best = b
     return best
   }
 
@@ -954,6 +979,7 @@ export class BattleMode implements GameMode {
     }
     this.shotDown++
     this.lift(b)
+    if (b.duel) this.rallyOver(0.5)
     for (const t of this.threats) if (t.n === b.n) t.done = true
     this.slowDown(0.35, 0.22)
     sfx('shotDown', this.pan(x, z), 1)
@@ -982,23 +1008,25 @@ export class BattleMode implements GameMode {
   private startEnemy(): void {
     this.setPhase('enemy')
     this.turnOver = false
+    this.rally = null
+    this.holdUntil = 0
     const list = this.alive().filter(s => !s.hurt)
     const order = list.map((s, n) => ({ s, k: (n * 5 + this.turn) % list.length, n })).sort((a, b) => a.k - b.k || a.n - b.n)
     // Never the same wall twice in a wave, as long as there are walls enough
     const cols = Array.from({ length: this.fort.wide }, (_, i) => (i * 5 + this.turn * 3) % this.fort.wide)
     const walls = [...new Set([...cols, ...cols.map((_, i) => i)])].sort((a, b) => Number(this.mid(a)) - Number(this.mid(b)))
     const { together } = this.plan
-    this.threats = order.map(({ s }, n) => ({
-      s, at: this.clock + 0.55 + WIND_UP + Math.floor(n / together) * WAVE + (n % together) * WITHIN, col: walls[(n % together + Math.floor(n / together) * 2) % walls.length]!, fired: false, n, done: false
-    }))
-    for (const t of this.threats) {
-      const lead = t.s.kind === 'cannon' ? MOVES.cannoneerAim.dur : MOVES.mageCast.dur
-      this.after(Math.max(0, t.at - this.clock - lead), () => {
-        if (t.s.out || t.s.hurt) return
-        t.s.rig.play(t.s.kind === 'cannon' ? MOVES.cannoneerAim : MOVES.mageCast, 0.25)
-        sfx(t.s.kind === 'cannon' ? 'fuse' : t.s.kind === 'ice' ? 'iceCast' : 'charge', this.pan(t.s.rig.root.position.x, 0), 0.6)
-      })
-    }
+    // With `rally.ts`: one of them, a mage if there is one, shoots at our gunner first and alone
+    const duel = returns.on ? RALLY_ORDER.map(k => order.findIndex(o => o.s.kind === k)).find(k => k >= 0)! : -1
+    if (duel > 0) order.unshift(...order.splice(duel, 1))
+    const alone = duel < 0 ? 0 : 1, wait = alone ? SHOTS[order[0]!.s.kind].flight + 0.35 : 0
+    this.threats = order.map(({ s }, i) => {
+      const n = Math.max(0, i - alone), first = i < alone
+      return {
+        s, at: this.clock + 0.55 + WIND_UP + (first ? 0 : wait) + Math.floor(n / together) * WAVE + (n % together) * WITHIN,
+        col: first ? this.midL : walls[(n % together + Math.floor(n / together) * 2) % walls.length]!, fired: false, n: i, done: false, led: false, duel: first
+      }
+    })
     const first = this.threats[0]!.s.rig.root.position
     const fx = first.x, fy = first.y, fz = first.z
     const side = fx > 0 ? -1 : 1
@@ -1035,7 +1063,19 @@ export class BattleMode implements GameMode {
 
   private colTop(i: number): number { return Math.max(0.1, this.fort.columnHeight(i, 0)) * U }
 
+  /** They wind up so long before their shot that it leaves the hand as the move ends. */
+  private lead(t: Threat): void {
+    t.led = true
+    t.s.rig.play(t.s.kind === 'cannon' ? MOVES.cannoneerAim : MOVES.mageCast, 0.25)
+    sfx(t.s.kind === 'cannon' ? 'fuse' : t.s.kind === 'ice' ? 'iceCast' : 'charge', this.pan(t.s.rig.root.position.x, 0), 0.6)
+  }
+
   private enemyStep(): void {
+    // What a rally broke over there may have been the last of it
+    if (this.rallied && this.castle.share <= FALLS_AT) { this.threats = []; hud.incoming = hud.gold = false; this.win(); return }
+    const held = this.rally !== null || this.clock < this.holdUntil
+    const gold = this.goldNow() !== null
+    if (hud.gold !== gold) hud.gold = gold
     let open = false
     let any = false
     for (const t of this.threats) {
@@ -1045,11 +1085,13 @@ export class BattleMode implements GameMode {
         if (t.s.out || t.s.hurt) { t.done = true; continue }
         // (A tower that is down: the wall between takes it, and the mark says so.)
         if (this.fort.columnHeight(t.col, 0) === 0) t.col = Array.from({ length: this.fort.wide }, (_, i) => i).find(i => this.fort.columnHeight(i, 0) > 0) ?? this.midL
+        if (held) continue
+        if (!t.led && this.clock >= t.at - (t.s.kind === 'cannon' ? MOVES.cannoneerAim : MOVES.mageCast).dur) this.lead(t)
         if (this.clock >= t.at) this.enemyShoot(t)
       } else any = true
     }
     if (hud.incoming !== any) hud.incoming = any
-    if (!open && !this.balls.length) {
+    if (!open && !held && !this.balls.length && !(this.rallied && this.chunks.length)) {
       if (this.fortHp <= 0) return
       if (this.turnOver) return
       this.turnOver = true
@@ -1064,13 +1106,15 @@ export class BattleMode implements GameMode {
     s.rig.play(kind === 'cannon' ? MOVES.cannoneerShot : MOVES.mageThrown, 0.06, idleOf(s))
     if (s.gun) { s.gun.muzzle(v1, v2); s.gun.kick(8) } else s.rig.at('weapon', v1, v2.set(0, 0, 0.7))
     const x = this.fort.cx({ i: t.col }), y = this.colTop(t.col) + 0.2, z = FORT_Z + (this.mid(t.col) ? 0.3 : 1.6)
+    if (t.duel) this.gunner.play(MOVES.batReady, 0.35)
     const g = kind === 'ice' ? 13 : 15
-    const v = throwAt(v1, v3.set(x, y, z), how.flight, g)
+    const v = throwAt(v1, t.duel ? v3.set(...AT_HIM) : v3.set(x, y, z), how.flight, g)
     if (s.gun) { const b = barrelFor(v); s.gun.yaw = b.yaw; s.gun.pitch = b.pitch }
     this.balls.push({
       mine: false, kind, x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g, t: 0, life: how.flight,
       trail: kind === 'fire' ? -1 : this.fx.trailStart(kind === 'ice' ? '#bfeaff' : '#ffffff', kind === 'ice' ? 0.7 : 0.55, v1.x, v1.y, v1.z), n: t.n, col: t.col, size: how.size,
-      from: { x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z }, swerve: how.swerve * (t.n % 2 ? 1 : -1), hits: how.hits, marked: 0, seed: Math.random(), ran: 0
+      from: { x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z }, swerve: how.swerve * (t.n % 2 ? 1 : -1), hits: how.hits, marked: 0, seed: Math.random(), ran: 0,
+      duel: t.duel ? { foe: s, returned: 0, holds: holdsFor(kind, this.plan.n, Math.random()), back: false, swing: false, foeSwings: false, ...this.moment(0) } : null
     })
     const d = Math.hypot(v.x, v.y, v.z)
     if (kind === 'fire') { this.magic.explode(v1.x, v1.y, v1.z, 0.42); this.fx.burst(v1.x, v1.y, v1.z, EMBER, 0.6) }
@@ -1082,9 +1126,11 @@ export class BattleMode implements GameMode {
   /** A tap in their turn: a small gun shoots at the shot under it, if one is loaded. */
   tap(px: number, py: number): boolean {
     if (this.phase !== 'enemy') return false
+    // (Nothing else is in the air with it: anywhere on the screen is on it.)
+    if (this.swing()) return false
     let best: Ball | null = null, far = Math.max(74, Math.min(this.w, this.h) * 0.15)
     for (const b of this.balls) {
-      if (b.mine || b.marked >= b.hits) continue
+      if (!comesAt(b) || b.marked >= b.hits) continue
       v1.set(b.x, b.y, b.z).project(this.camera)
       const d = Math.hypot((v1.x * 0.5 + 0.5) * this.w - px, (0.5 - v1.y * 0.5) * this.h - py)
       if (d < far) { far = d; best = b }
@@ -1094,6 +1140,8 @@ export class BattleMode implements GameMode {
 
   private shootDown(best: Ball | null): boolean {
     if (!best) return false
+    // Still to be learned: too soon, and it says so
+    if (best.duel && link.learning()) { this.shiver = 0.4; sfx('denied'); return false }
     // The loaded gun nearest to where it comes down
     let gun: Swivel | null = null
     for (const g of this.guns) if (g.ready && (!gun || Math.abs(g.root.position.x - best.x) < Math.abs(gun.root.position.x - best.x))) gun = g
@@ -1117,16 +1165,176 @@ export class BattleMode implements GameMode {
     return true
   }
 
+  // ─── A shot struck back (`rally.ts`) ───────────────────────────────────────
+
+  /** The ball of the rally that is on: from the first return to the miss. */
+  private rally: Ball | null = null
+  /** Something was struck back in this battle: walls may fall in their turn too. */
+  private rallied = false
+  private rallyMost = 0
+  /** The other shots wait until then (battle clock). */
+  private holdUntil = 0
+  /** A tap too soon, 0.4 → 0. */
+  private shiver = 0
+
+  private moment(returned: number): { gold: number; slow: number } {
+    const learning = link.learning(), slow = slowFor(learning, this.o.calm)
+    return { slow, gold: momentFor(returned, learning) * slow }
+  }
+
+  /** The shot that can be struck back at this moment; `early`: or as good as. */
+  private goldNow(early = 0): Ball | null {
+    if (!returns.on || this.phase !== 'enemy') return null
+    for (const b of this.balls) if (b.duel && comesAt(b) && b.marked < b.hits && b.life - b.t <= b.duel.gold + early * b.duel.slow) return b
+    return null
+  }
+
+  /** The player's tap in the gold moment. */
+  private swing(): boolean {
+    const b = this.goldNow(TOO_SOON)
+    if (!b) return false
+    if (b.hits > 1) {
+      // Ice: the first blow takes only its shell
+      b.hits--
+      b.size *= 0.75
+      this.shards(b.x, b.y, b.z, 14, b)
+      sfx('iceCrack', this.pan(b.x, b.z), 1)
+      this.director.kick(0.2)
+      return true
+    }
+    b.duel!.swing = true
+    hud.gold = false
+    this.gunner.play(MOVES.batSwing, 0.05, MOVES.batReady)
+    if (!this.rally) {
+      this.rally = b
+      this.director.go(this.rallyShot, 0.45)
+    }
+    return true
+  }
+
+  /** Clang. */
+  private strikeBack(b: Ball, d: Duel): void {
+    d.returned++
+    this.rallied = true
+    this.rallyMost = Math.max(this.rallyMost, d.returned)
+    hud.rally = d.returned
+    hud.returnedId++
+    d.swing = d.foeSwings = false
+    d.back = true
+    b.size = SHOTS[b.kind].size * sizeFor(d.returned)
+    this.clang(b, 1)
+    // (A moment's stop in the blow itself.)
+    this.slowDown(0.1, 0.09)
+    haptic('impact')
+    const p = d.foe.rig.root.position
+    this.send(b, v3.set(p.x, p.y + 2, p.z + 1.4), thereFor(d.returned))
+  }
+
+  private clang(b: Ball, k: number): void {
+    const pan = this.pan(b.x, b.z)
+    this.fx.burst(b.x, b.y, b.z, '#ffe27a', 1.1 + k * 0.4)
+    if (b.kind === 'fire') { this.magic.explode(b.x, b.y, b.z, 0.35); this.fx.burst(b.x, b.y, b.z, EMBER, 1) } else if (b.kind === 'ice') this.shards(b.x, b.y, b.z, 10, b)
+    this.director.kick(0.45 * k)
+    sfx('clang', pan, k)
+    if (b.kind !== 'cannon') sfx(b.kind === 'fire' ? 'fireball' : 'iceCast', pan, 0.7 * k)
+  }
+
+  /** Off again from where it is, to be there in `life` seconds. */
+  private send(b: Ball, to: Vector3, life: number): void {
+    const v = throwAt(b, to, life, b.g)
+    Object.assign(b.from, { x: b.x, y: b.y, z: b.z, vx: v.x, vy: v.y, vz: v.z })
+    Object.assign(b, { vx: v.x, vy: v.y, vz: v.z, t: 0, life, swerve: -b.swerve })
+  }
+
+  private foeSwings(d: Duel): void {
+    d.foeSwings = true
+    if (d.foe.kind !== 'cannon') d.foe.rig.play(MOVES.batSwing, 0.05, MOVES.batReady)
+    else d.foe.rig.play(MOVES.panic, 0.1)
+  }
+
+  /** It is over there: struck back once more (false), or it strikes (true). */
+  private reaches(b: Ball, d: Duel): boolean {
+    const { foe } = d
+    if (!foe.out && d.returned <= d.holds) {
+      this.clang(b, 0.7)
+      d.back = false
+      Object.assign(d, this.moment(d.returned))
+      this.send(b, v3.set(...AT_HIM), backFor(d.returned))
+      return false
+    }
+    const { blows, power, reach } = breaksFor(d.returned)
+    const { x, y, z } = b
+    this.fx.burst(x, y, z, b.kind === 'ice' ? FROST : EMBER, 1.6)
+    if (b.kind === 'ice') { this.shards(x, y, z, 30, b); this.magic.mist(x, y, z, 4) }
+    sfx(b.kind === 'ice' ? 'iceHit' : 'fireHit', this.pan(x, z), 1)
+    if (!foe.out) { this.throwOff(foe, (Math.random() - 0.5) * 8); this.countShooters() }
+    // First the storey they stood on, then on towards the castle's middle
+    for (let k = 0; k < blows; k++) {
+      const e = k / 5, bx = mix(x, 0, e), by = y - 3.2 + (k % 2) * 2.6, bz = z - 1.4 - k * 1.5
+      this.after(k * 0.13, () => {
+        if (this.phase !== 'enemy') return
+        this.magic.explode(bx, by + 1.5, bz + 1.5, 1.05)
+        this.strikeWall(bx, by, bz, undefined, this.power * power, this.reach * reach)
+      })
+    }
+    this.director.kick(0.7)
+    this.slowDown(0.3, 0.7)
+    haptic('reward')
+    this.gunner.play(MOVES.cheer, 0.25)
+    const side = x > 0 ? -1 : 1
+    this.director.go((t, p) => {
+      p.px = x + side * (15 + t); p.py = y + 5 + t * 0.6; p.pz = 34 + t * 1.5
+      p.lx = x * 0.8; p.ly = y - 2 - t * 0.8; p.lz = -2
+      p.fov = this.lens(46)
+    }, 0.4)
+    this.rallyOver(2.5)
+    this.after(2.2, () => { if (this.phase === 'enemy') { this.director.go(this.homeShot, 0.8); this.gunner.play(MOVES.gunnerIdle, 0.4) } })
+    return true
+  }
+
+  /** Popped, missed or struck home: the others go on after `wait` seconds. */
+  private rallyOver(wait: number): void {
+    for (const t of this.threats) if (t.duel) t.done = true
+    if (this.rally) {
+      this.holdUntil = this.clock + wait
+      const rest = this.threats.filter(t => !t.fired && !t.done)
+      const late = this.holdUntil + 0.2 + WIND_UP - Math.min(...rest.map(t => t.at))
+      for (const t of rest) {
+        t.at += late
+        if (t.led && !t.s.out && !t.s.hurt) t.s.rig.play(idleOf(t.s), 0.3)
+        t.led = false
+      }
+      const over = this.rally
+      this.after(wait + 0.4, () => { if (!this.rally || this.rally === over) hud.rally = 0 })
+    }
+    this.rally = null
+    hud.gold = false
+  }
+
+  /** Behind our gunner, over his shoulder: the two of them and the ball between. */
+  private readonly rallyShot: Shot = (_t, p) => {
+    // (Between our own two towers, or one of them hides the ball.)
+    const up = this.w / this.h < 0.9
+    const g = this.gunner.root.position, foe = this.rally?.duel?.foe.rig.root.position
+    p.px = g.x + (up ? 2.4 : 1.2); p.py = g.y + (up ? 7.5 : 7); p.pz = g.z + (up ? 14 : 12)
+    p.lx = foe ? foe.x * 0.45 : 0; p.ly = foe ? Math.max(6, foe.y * 0.62) : 9; p.lz = 0
+    p.fov = this.lens(up ? 52 : 48)
+  }
+
   private strikeFort(b: Ball): void {
     for (const t of this.threats) if (t.n === b.n) t.done = true
+    if (b.duel) {
+      if (this.rally) this.after(0.6, () => { if (this.phase === 'enemy') this.director.go(this.homeShot, 0.7) })
+      this.rallyOver(0.9)
+    }
     const x = b.x, y = b.y, z = b.z
     const how = SHOTS[b.kind], whole = b.hits === how.hits
-    this.fortHp = Math.max(0, this.fortHp - this.plan.bite * how.bite * (whole ? 1 : BROKEN_ICE))
+    this.fortHp = Math.max(0, this.fortHp - this.plan.bite * how.bite * (whole ? 1 : BROKEN_ICE) * costsFor(b.duel?.returned ?? 0))
     hud.fort = this.fortHp
     hud.fort01 = this.fortHp / this.fortMax
     this.fx.impact(x, y, z, -1, b.kind === 'ice' ? FROST : FORT_COLOR, b.kind === 'cannon' ? 1.1 : 0.7)
     if (b.kind === 'fire') {
-      this.magic.explode(x, y, z, 1.25)
+      this.magic.explode(x, y, z, 1.25 * Math.min(1.8, costsFor(b.duel?.returned ?? 0)))
       this.fx.burst(x, y, z, EMBER, 1)
       this.burning += this.plan.bite * how.after
       this.burnFor = 2.6
@@ -1325,7 +1533,7 @@ export class BattleMode implements GameMode {
     this.setPhase('over')
     const f = this.fortHp / this.fortMax
     this.onResult?.({
-      won, castle: this.plan.n, difficulty: this.plan.difficulty, stars: won ? (f >= 0.7 ? 3 : f >= 0.35 ? 2 : 1) : 0, volleys: hud.volleys, felled: this.felled, shotDown: this.shotDown,
+      won, castle: this.plan.n, difficulty: this.plan.difficulty, stars: won ? (f >= 0.7 ? 3 : f >= 0.35 ? 2 : 1) : 0, volleys: hud.volleys, felled: this.felled, shotDown: this.shotDown, rally: this.rallyMost,
       fort01: f, broken: won ? 1 : (1 - this.castle.share) / (1 - FALLS_AT)
     })
   }
@@ -1344,7 +1552,7 @@ export class BattleMode implements GameMode {
     this.magic.begin()
     for (const b of this.balls) {
       if (b.kind === 'cannon') put(b.x, b.y, b.z, b.size)
-      else if (b.kind === 'fire') this.magic.ball(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * Math.min(1, 0.4 + b.t * 3), b.seed)
+      else if (b.kind === 'fire') this.magic.ball(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size * grown(b), b.seed)
       else this.magic.lance(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.size, b.t * (b.hits > 1 ? 2.4 : 9))
     }
     for (const f of this.flak) { const k = Math.min(1, f.t / f.life); put(mix(f.ax, f.bx, k), mix(f.ay, f.by, k), mix(f.az, f.bz, k), 0.34) }
@@ -1360,14 +1568,20 @@ export class BattleMode implements GameMode {
     for (const t of this.threats) {
       if (t.done || (!t.fired && (t.s.out || t.s.hurt))) continue
       const k = (this.clock - (t.at - WIND_UP)) / WIND_UP
-      const x = this.fort.cx({ i: t.col }), y = this.colTop(t.col) + 1.3, z = FORT_Z + 2
+      // (A rally: those who wait are not coming yet, and the ball itself says when it does.)
+      if (this.rally) continue
+      const x = t.duel ? AT_HIM[0] : this.fort.cx({ i: t.col }), y = this.colTop(t.col) + 1.3, z = FORT_Z + 2
       // One clock for the mark on our wall: from the wind-up to the blow
       const all = (this.clock - (t.at - WIND_UP)) / (WIND_UP + SHOTS[t.s.kind].flight)
       if (k > 0) marks.land(t.n, x, y, z, all, this.real, t.s.kind, Math.min(1, k * 8))
       if (!t.fired && k > 0) marks.ring(t.n, v1.copy(t.s.rig.root.position).setY(t.s.rig.root.position.y + 1.9), k)
     }
     for (const b of this.balls) {
-      if (b.mine) continue
+      if (!comesAt(b)) continue
+      if (b.duel) {
+        if (b.t > 0.05 && b.marked < b.hits) marks.strike(v1.set(b.x, b.y, b.z), b.t / b.life, b.duel.gold / b.life, 4.4 + b.size, this.shiver)
+        continue
+      }
       if (hud.guard > 0 && b.t > 0.12 && b.marked < b.hits) marks.tap(b.n, v1.set(b.x, b.y, b.z), this.real, this.camera, b.hits - b.marked)
     }
   }
@@ -1391,6 +1605,12 @@ const SCRAP = new Color('#343a4c')
 /** An ice mage wears the cold. */
 const ICE_ROBE = '#8fd0ff'
 const NOWHERE = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }
+/** Where a shot at our gunner meets him: before his chest, within the swing. */
+const AT_HIM: [number, number, number] = [GUNNER[0] - 0.3, FORT_TOP + 1.9, GUNNER[2] - 1.5]
+/** A shot that is on its way to us, and nobody is dealing with yet. */
+const comesAt = (b: Ball): boolean => !b.mine && !b.duel?.back && !b.duel?.swing
+/** Magic swells as it leaves the hand; what has been struck back has its size. */
+const grown = (b: Ball): number => b.duel?.returned ? 1 : Math.min(1, 0.4 + b.t * 3)
 const idleOf = (s: Shooter): Move => s.hurt ? MOVES.wounded : s.kind === 'cannon' ? MOVES.cannoneerIdle : MOVES.mageIdle
 /** Where an enemy shot is at a moment of its flight: a throw, and magic swings out of its line and back before it lands. */
 const flightOf = (b: Ball, t: number, out: Vector3): Vector3 => {

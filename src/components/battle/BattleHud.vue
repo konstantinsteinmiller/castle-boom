@@ -19,6 +19,13 @@
       div.pips-wrap
         PipRow(v-if="hud.phase === 'enemy'" kind="guard" :left="hud.guard" :max="hud.guardMax" :refused-id="hud.refusedId" :label="t('battle.guard', { n: hud.guard })")
         PipRow(v-else-if="hud.phase === 'aim' || hud.phase === 'volley'" kind="balls" :left="hud.balls" :max="VOLLEY" :label="t('battle.balls', { n: hud.balls })")
+    div.trigger(v-if="!desk" :class="{ out: quiet }")
+      FireButton
+    //- How often one shot has gone back over the river; with a crown when never so often before.
+    Transition(name="burst")
+      div.rally(v-if="hud.rally > 0" :key="hud.rally" :class="{ big: record }" aria-hidden="true")
+        GameIcon(v-if="record" name="crown")
+        | ×{{ hud.rally }}
     div.top-right(@pointerdown="registerQaAdTap()")
       FHudButton(v-if="ownMuteShown" tone="slate" :icon="gameMuted ? 'sound-off' : 'sound'" :aria-label="t(gameMuted ? 'hud.unmute' : 'hud.mute')" @click="toggleGameMute()")
         template(v-if="desk" #badge)
@@ -37,6 +44,7 @@ import { useI18n } from 'vue-i18n'
 import AimReticle from './AimReticle.vue'
 import BattleBanner from './BattleBanner.vue'
 import BattleLesson from './BattleLesson.vue'
+import FireButton from './FireButton.vue'
 import PipRow from './PipRow.vue'
 import StatBar from './StatBar.vue'
 import FHudButton from '@/components/atoms/FHudButton.vue'
@@ -55,6 +63,8 @@ defineEmits<{ pause: [] }>()
 const { t, locale } = useI18n()
 const desk = computed(() => device.value === 'mouse')
 const quiet = computed(() => hud.phase === 'none' || hud.phase === 'intro' || hud.phase === 'won' || hud.phase === 'lost' || hud.phase === 'over')
+
+const record = computed(() => hud.rallyBest > 0 && hud.rally > hud.rallyBest)
 
 const percent = computed(() => new Intl.NumberFormat(bcp47For(String(locale.value)), { style: 'percent', numberingSystem: 'latn' }).format(-hud.burst / 100))
 const burstShown = ref(false)
@@ -107,6 +117,17 @@ onUnmounted(() => clearTimeout(timer))
   left: 50%
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m))
   translate: -50% 0
+.trigger
+  position: absolute
+  right: calc(env(safe-area-inset-right, 0px) + var(--m))
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m))
+  transition: opacity 0.3s
+  &.out
+    visibility: hidden
+    opacity: 0
+  // Upright: over the row of cannonballs, where the thumb is.
+  @media (orientation: portrait)
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m) + clamp(52px, 13vmin, 90px))
 .top-right
   position: absolute
   right: calc(env(safe-area-inset-right, 0px) + var(--m))
@@ -115,6 +136,30 @@ onUnmounted(() => clearTimeout(timer))
   gap: clamp(6px, 1.4vmin, 10px)
 .kc
   font-size: clamp(9px, 1.9vmin, 12px)
+.rally
+  position: absolute
+  left: 50%
+  top: 13%
+  translate: -50% 0
+  rotate: -4deg
+  display: flex
+  align-items: center
+  gap: 0.2em
+  padding: 0.16em 0.9em 0.2em
+  font-family: var(--font-ui)
+  font-weight: 700
+  font-size: clamp(34px, 10vmin, 80px)
+  line-height: 1.1
+  +plate('red', 1.5em)
+  +on-gold
+  &.big
+    +swap('btn-gold')
+  // Upright: under the counters.
+  @media (orientation: portrait)
+    top: 23%
+  .game-icon
+    width: 1em
+    height: 1em
 // What the volley broke, on an enamel plate: blue, and gold for a great one.
 .burst
   position: absolute

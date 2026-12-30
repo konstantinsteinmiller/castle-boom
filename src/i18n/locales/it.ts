@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Trascina per puntare il cannone.',
     'fire': 'Tocca per sparare. Hai cinque palle di cannone per turno.',
-    'guard': 'Tocca i colpi in arrivo per abbatterli.'
+    'guard': 'Tocca i colpi in arrivo per abbatterli.',
+    'return': 'Tocca quando l\'anello diventa dorato: il tuo cannoniere rispedisce il colpo.'
   },
 
   'results': {

@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Povuci za ciljanje topom.',
     'fire': 'Dodirni za pucanje. Imaš pet kugli po potezu.',
-    'guard': 'Dodirni hice koji lete prema tebi da ih srušiš.'
+    'guard': 'Dodirni hice koji lete prema tebi da ih srušiš.',
+    'return': 'Dodirni kad prsten postane zlatan: tvoj topnik vraća hitac.'
   },
 
   'results': {

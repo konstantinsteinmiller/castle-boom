@@ -126,6 +126,7 @@ export const finishBattle = async (r: BattleResult): Promise<void> => {
   s.volleys += r.volleys
   s.felled += r.felled
   s.shotDown += r.shotDown
+  s.rally = Math.max(s.rally, r.rally ?? 0)
   const seconds = Math.min(3600, Math.round((Date.now() - startedAt) / 1000))
   s.playSeconds += seconds
   if (r.won) { profile.castle = Math.max(profile.castle, r.castle + 1); s.lostHere = 0 } else { s.lost++; s.lostHere++ }

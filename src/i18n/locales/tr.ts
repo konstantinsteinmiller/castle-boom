@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Topu nişanlamak için sürükle.',
     'fire': 'Ateş etmek için dokun. Her turda beş güllen var.',
-    'guard': 'Sana gelen atışlara dokunup onları düşür.'
+    'guard': 'Sana gelen atışlara dokunup onları düşür.',
+    'return': 'Halka altın rengine dönünce dokun: topçun atışı geri gönderir.'
   },
 
   'results': {

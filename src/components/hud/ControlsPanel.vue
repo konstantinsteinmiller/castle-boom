@@ -2,6 +2,9 @@
   div.controls-panel
     div.row(v-for="r in rows" :key="r.id")
       div.glyphs
+        //- (A small copy of the button itself.)
+        span.trigger(v-if="r.id === 'fire' && device === 'touch'")
+          GameIcon(name="cannon")
         InputGlyph(v-for="(g, i) in r.glyphs" :key="i" v-bind="g")
       span.name {{ t(`pause.label.${r.id}`) }}
 </template>
@@ -9,6 +12,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import GameIcon from '@/components/icons/GameIcon.vue'
 import InputGlyph from './InputGlyph.vue'
 import { device } from '@/game/battle/input'
 
@@ -18,7 +22,7 @@ type Glyph = InstanceType<typeof InputGlyph>['$props']
 const rows = computed<{ id: 'aim' | 'fire' | 'guard'; glyphs: Glyph[] }[]>(() => device.value === 'touch'
   ? [
     { id: 'aim', glyphs: [{ kind: 'infinity', still: true }] },
-    { id: 'fire', glyphs: [{ kind: 'finger', mode: 'tap' }] },
+    { id: 'fire', glyphs: [] },
     { id: 'guard', glyphs: [{ kind: 'finger', mode: 'tap' }] }
   ]
   : [
@@ -57,6 +61,15 @@ const rows = computed<{ id: 'aim' | 'fire' | 'guard'; glyphs: Glyph[] }[]>(() =>
     min-width: 0
     max-width: 92px
     height: 100%
+.trigger
+  flex: 0 0 auto
+  display: grid
+  place-items: center
+  aspect-ratio: 1
+  +square('sq-red')
+  .game-icon
+    width: 66%
+    height: 66%
 .name
   color: var(--ui-text)
   font-weight: 700

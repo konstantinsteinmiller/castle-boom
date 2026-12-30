@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Sleep om het kanon te richten.',
     'fire': 'Tik om te vuren. Je hebt vijf kanonskogels per beurt.',
-    'guard': 'Tik op de schoten die op je afkomen om ze neer te halen.'
+    'guard': 'Tik op de schoten die op je afkomen om ze neer te halen.',
+    'return': 'Tik als de ring goud wordt: je kanonnier slaat het schot terug.'
   },
 
   'results': {

@@ -41,7 +41,8 @@ export default {
   'lesson': {
     'aim': 'Topu nişan almaq üçün sürüşdür.',
     'fire': 'Atəş açmaq üçün toxun. Hər növbədə beş güllən var.',
-    'guard': 'Sənə uçan mərmilərə toxunub onları vur.'
+    'guard': 'Sənə uçan mərmilərə toxunub onları vur.',
+    'return': 'Halqa qızılı olanda toxun: topçun mərmini geri qaytarır.'
   },
 
   'results': {

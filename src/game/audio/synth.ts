@@ -165,7 +165,7 @@ const CAP = 24
 const CAP_WINDOW = 0.25
 const recent: number[] = []
 const NEVER_DROP: ReadonlySet<SfxName> = new Set<SfxName>([
-  'cannon', 'wallHit', 'bigFall', 'horn', 'fortHit', 'shotDown', 'swivel', 'denied', 'coins', 'upgrade', 'uiClick', 'uiOpen', 'uiClose'
+  'cannon', 'wallHit', 'bigFall', 'horn', 'fortHit', 'shotDown', 'swivel', 'denied', 'clang', 'coins', 'upgrade', 'uiClick', 'uiOpen', 'uiClose'
 ])
 
 /** Open (a muffle of 0 has no filter at all) and fully muffled cutoffs (Hz). */
@@ -290,6 +290,13 @@ export const RECIPES: Record<SfxName, (pan: number, g: number) => void> = {
   ouch: (p, g) => {
     tone({ wave: 'p25', f0: 420, f1: 250, dur: 0.17, vol: 0.08 * g, vib: 18, vibRate: 16, attack: 0.012, pan: p })
     tone({ wave: 'sine', f0: 430, f1: 250, dur: 0.17, vol: 0.09 * g, attack: 0.012, pan: p })
+  },
+  // Iron struck with all of the arm: a crack, and a bell that is not in tune
+  clang: (p, g) => {
+    burst({ dur: 0.05, vol: 0.42 * g, type: 'highpass', f0: 2600, pan: p })
+    burst({ dur: 0.16, vol: 0.34 * g, f0: 2400, f1: 180, pan: p })
+    tone({ wave: 'sine', f0: 170, f1: 52, dur: 0.24, vol: 0.5 * g, pan: p })
+    for (const [f, v, d] of [[523, 0.16, 0.7], [1249, 0.13, 0.55], [2093, 0.1, 0.42], [3301, 0.06, 0.3]] as const) tone({ wave: 'sine', f0: f, f1: f * 0.985, dur: d, vol: v * g, attack: 0.002, pan: p })
   },
   denied: (_p, g) => tone({ wave: 'p50', f0: 140, f1: 110, dur: 0.14, vol: 0.18 * g }),
 
