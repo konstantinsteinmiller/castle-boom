@@ -41,12 +41,13 @@ Wait for my "go" to start implementation, ask to review the decisions first.
   Done: four new scenarios painted and compared blind at tile size with the old covers (scores out of 100: neon "the face" 79, blaze 78, vex 72, the first painted cover 67, frost 63, the old unpainted renders 54 and 47); neon ships in all eleven sizes, jpg and webp, with and without the logo (logo never top-left). The record and which file goes to which portal: store-art/cover-comparison.md. Note: no source supports 20 % CTR for a grid tile (stated levels are low single digits); a live A/B test (Poki takes three thumbnails; blaze is the second candidate) is the real judge.
   Done again (after the community vote, #176): **blaze-clash** now ships — Flux and the Blaze Master clashing mid-air in the furnace (the vote's winner, blaze, reworked), in the same eleven sizes and file names (jpg and webp, bare and `-logo`; the compact two-line logo without the head, ~60 % larger than before, in a calm corner, never top-left, on the floor on the squares). Nothing is cropped through a fighter: 4:3 is outpainted around the 16:9 master; on square and tall the duo band is laid at full width over a scene painted around it, so both fighters read at 140 px. Sharpened with Real-ESRGAN, and every file passes blur-probe. The old neon set is in promotion/old neon/. Tool: tools/promotion/blaze-clash-formats.mjs; record: store-art/cover-comparison.md.
 
-- [x] #121 
-- [ ] #263 
-- [ ] #264 
-- [ ] #265 
-- [ ] #266 
-- [ ] #267
+- [ ] #121 moving fortresses (battle engines), flying fortresses instead of on a fixed landscape all the time.
+- [ ] #263 another scenario could be to defend against big hordes of monsters
+- [ ] #264 is the rewarded ads and interstitial ads already wired? or did you remove them? 
+- [ ] #265 upgrading shots fired 3 -> 10 (very costly from 5+)
+- [ ] #266 rip it out, but instead of placing on our own castle, just make weakly hanging tower be attackable by a harpoon attack during the enemies retaliation step, player can aim with the harpoon for towers that are sitting on a weak construction. 
+- [ ] #267 comedic cutscenes like, the king insulted you, or the food was bad in the castle, or 
+  someone spit on your shoes, so you have to destroy the castle.
 - [ ] #268 
 - [ ] #269
 
