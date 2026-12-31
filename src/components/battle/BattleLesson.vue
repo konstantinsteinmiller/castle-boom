@@ -1,6 +1,6 @@
 <template lang="pug">
   div.lesson-layer
-    //- On the shot itself: a finger (or the mouse) that taps it.
+    //- On the shot itself, or the tower for the harpoon: a finger (or the mouse) that taps it.
     div.on-shot(ref="shotEl" v-show="onShot")
       div.tap(v-if="onShot" role="img" :aria-label="t(`lesson.${lesson}`)")
         InputGlyph(v-if="touch" kind="finger" mode="tap")
@@ -26,7 +26,7 @@ import { flash, lesson } from '@/game/state/lessons'
 /** The glyph of the move the player has not learned yet, where it is made. No words. */
 const { t } = useI18n()
 const touch = computed(() => device.value === 'touch')
-const onShot = computed(() => lesson.value === 'guard' || lesson.value === 'return')
+const onShot = computed(() => lesson.value === 'guard' || lesson.value === 'return' || lesson.value === 'harpoon')
 const shotEl = ref<HTMLElement | null>(null)
 onMounted(() => { link.shotEl = shotEl.value })
 onUnmounted(() => { if (link.shotEl === shotEl.value) link.shotEl = null; clearTimeout(timer) })

@@ -613,7 +613,7 @@ export default defineConfig(({ mode, command }) => {
     // the deps under a `pnpm dev` that is already open.
     cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
     server: {
-      port: 2194
+      port: 2022
     },
     define: {
       APP_VERSION: JSON.stringify(appVersion),

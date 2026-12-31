@@ -1,5 +1,5 @@
 import {
-  Color, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3
+  Color, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3, type Object3D
 } from 'three'
 import type { GameMode } from '../engine/app'
 import { shadowsOn, type DeviceTier } from '../engine/sceneTier'
@@ -9,7 +9,7 @@ import { getRenderer } from '../engine/renderer'
 import { sfx } from '../audio/sfx'
 import { haptic } from '@/use/useHaptics'
 import { FORT_COLOR, fortPlan, type CastlePlan, type FortPlan, type ShooterKind } from '../data/castles'
-import { VOLLEY, statOf, strengthOf, type Levels } from '../data/upgrades'
+import { FIRST_BALLS, statOf, strengthOf, type Levels } from '../data/upgrades'
 import { barrelFor, flightTime, throwAt } from './ballistics'
 import { makeBanner } from './banner'
 import { Building, Kit, castleOf, fortLook, fortOf, lookOf, type AnyPart } from './building'
@@ -20,6 +20,8 @@ import { collide } from './collide'
 import { Debris } from './debris'
 import { Director, lens, mix, smooth, type Shot } from './director'
 import { Fx } from './fx'
+import { GAG_AT, GAG_FOR, gagFor, gags } from './gags'
+import { Harpoon, RIP_BLOW, RIP_CLEARS, RIP_FROM, RIP_HEAVE, RIP_LEARNING, RIP_SLOW, RIP_SPEED, RIP_TIME, RIP_WAIT, Sway, rips, weakest } from './harpoon'
 import { hud, link, type BattleResult } from './hud'
 import { FORT_Z, Land } from './land'
 import { EMBER, FROST, Magic } from './magic'
@@ -27,23 +29,23 @@ import { BITE_R, Marks } from './marks'
 import { MOVES, type Move } from './moves'
 import { RALLY_ORDER, TOO_SOON, backFor, breaksFor, costsFor, holdsFor, momentFor, returns, sizeFor, slowFor, thereFor } from './rally'
 import { Rig, type Figure } from './rig'
-import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, ROOF_LANDS, SHOTS, WAVE, WIND_UP, WITHIN } from './rules'
+import { BROKEN_ICE, FALLS_AT, FREEZE, LANDS, NERVE, ROOF_LANDS, SHOTS, SPREAD, WAVE, WIND_UP, WITHIN, gapFor } from './rules'
 import { Structure, U, type Cell } from './structure'
 
 /**
  * ─── A battle ────────────────────────────────────────────────────────────────
  *
- * The player fires five balls, the camera goes with them; then every gunner and
+ * The player fires a volley (three balls, up to ten with the workshop's help), the camera goes with them; then every gunner and
  * mage still on the castle's walls answers with one shot each, some of them at
  * the same time (the difficulty says how many). A tap on a shot sends a ball of
  * one of the small guns to meet it; while that gun loads, the others have to do.
- * (With `rally.ts` the first of them comes at our gunner, who can strike it back.)
+ * (With `rally.ts` the first of them comes at our gunner, who can strike it back; with
+ * `harpoon.ts` he may tear a weak tower down after the last of them.)
  * Whoever's walls give way first has lost. Everything moves in `render` with the picture's own
  * time (cut into steps of 1/40 s at most), so it is smooth on any screen.
  */
 
-/** Between two balls of a volley (s), and before the first. */
-const GAP = 0.21
+/** Before the first ball of a volley (s). */
 const FIRST = 0.24
 const FORT_TOP = 2 * U
 const GUNNER: readonly [number, number, number] = [0.75, FORT_TOP, FORT_Z + 2.7]
@@ -131,6 +133,8 @@ export class BattleMode implements GameMode {
   /** Which way held keys push the reticle (-1..1 each way). */
   readonly steer = { x: 0, y: 0 }
 
+  /** Balls in one volley. */
+  private readonly volley: number
   private readonly power: number
   private readonly reach: number
   private readonly fortMax: number
@@ -179,7 +183,7 @@ export class BattleMode implements GameMode {
   /** Where the reticle is (share of the screen from its middle, y up). */
   private readonly aim = { x: 0, y: 0 }
   private readonly aimAt = new Vector3()
-  private left = VOLLEY
+  private left = FIRST_BALLS
   private readonly hits: Vector3[] = []
   private shareBefore = 1
   private turn = 0
@@ -200,6 +204,7 @@ export class BattleMode implements GameMode {
     this.keep = fortPlan(levels.fort)
     this.fort = fortOf(this.keep, FORT_Z)
     this.midL = this.fort.wide / 2 - 1
+    this.left = this.volley = statOf('balls', levels.balls)
     this.power = statOf('powder', levels.powder)
     this.reach = statOf('shell', levels.shell)
     this.fortMax = this.fortHp = strengthOf(levels)
@@ -275,6 +280,7 @@ export class BattleMode implements GameMode {
       this.shooters.push(s)
       await slice()
     }
+    if (rips.on && plan.n >= RIP_FROM) scene.add((this.harpoon = new Harpoon()).root)
     this.kingCell = this.castle.topOf(...plan.king)
     this.king = new Rig(figures.king, MOVES.kingIdle, 2.8)
     if (this.kingCell) this.king.root.position.set(this.castle.cx(this.kingCell), (this.kingCell.k + 1) * U, this.castle.cz(this.kingCell) + 0.7)
@@ -293,8 +299,8 @@ export class BattleMode implements GameMode {
     const r = getRenderer()
     r.shadowMap.enabled = shadowsOn(this.o.tier)
     Object.assign(hud, {
-      castle: this.plan.n, color: this.plan.color, castle01: 1, fort01: 1, fort: this.fortMax, fortMax: this.fortMax, balls: VOLLEY,
-      guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, gold: false, rally: 0, ended: ''
+      castle: this.plan.n, color: this.plan.color, castle01: 1, fort01: 1, fort: this.fortMax, fortMax: this.fortMax, balls: this.volley, ballsMax: this.volley,
+      guard: this.guns.length, guardMax: this.guns.length, volleys: 0, burst: 0, incoming: false, gold: false, rally: 0, hook: false, gag: '', ended: ''
     })
     this.countShooters()
     this.onEnter?.()
@@ -302,7 +308,7 @@ export class BattleMode implements GameMode {
     this.intro()
   }
 
-  get measured(): boolean { return this.phase === 'aim' || this.phase === 'volley' || this.phase === 'watch' || this.phase === 'enemy' }
+  get measured(): boolean { return this.phase === 'aim' || this.phase === 'volley' || this.phase === 'watch' || this.phase === 'enemy' || this.phase === 'hook' }
   /** Too slow for this device: the shadows go (one short hitch, then every frame is cheaper). */
   lighten(): void { this.sun.castShadow = false }
 
@@ -319,6 +325,8 @@ export class BattleMode implements GameMode {
     this.phase = p
     this.phaseAt = this.real
     hud.phase = p
+    // (Nobody goes on talking into the next scene.)
+    hud.gag = ''
   }
 
   private slowDown(to: number, forReal: number): void {
@@ -334,7 +342,7 @@ export class BattleMode implements GameMode {
       this.real += real
       this.shiver = Math.max(0, this.shiver - real * 2.5)
       const gold = this.goldNow()
-      const to = this.real < this.slowUntil ? this.slowTo : gold ? gold.duel!.slow : 1
+      const to = this.real < this.slowUntil ? this.slowTo : gold ? gold.duel!.slow : this.hook?.does === 'aim' && !this.o.calm ? RIP_SLOW : 1
       this.slow += (to - this.slow) * Math.min(1, real * (to < this.slow ? 22 : 5))
       let rest = real * this.slow
       while (rest > 1e-5) {
@@ -343,6 +351,7 @@ export class BattleMode implements GameMode {
         rest -= s
       }
       this.figures(real * Math.max(0.35, this.slow))
+      this.swayStep()
       this.director.update(real, this.w / this.h)
       if (this.aiming && (this.steer.x || this.steer.y)) this.moveAim(this.steer.x * real * 0.95, this.steer.y * real * 1.1)
       this.placeAim()
@@ -375,10 +384,12 @@ export class BattleMode implements GameMode {
       this.lastCrumble = this.clock
       sfx('brickFall', this.pan(this.debris.thudX, 0), Math.min(1, this.debris.thud / 12))
     }
-    this.fx.update(dt)
+    // (The smoke of their last hit must not hide the tower from the harpoon.)
+    this.fx.update(this.hook?.does === 'aim' ? dt * RIP_CLEARS : dt)
     this.magic.update(dt)
     if (this.phase === 'enemy') this.enemyStep()
     else if (this.phase === 'watch') this.watchStep()
+    else if (this.phase === 'hook') this.hookStep()
   }
 
   // ─── The player's turn ─────────────────────────────────────────────────────
@@ -390,8 +401,7 @@ export class BattleMode implements GameMode {
 
   private startAim(): void {
     this.rest()
-    this.left = VOLLEY
-    hud.balls = VOLLEY
+    this.left = hud.balls = this.volley
     this.shareBefore = this.castle.share
     this.hits.length = 0
     this.setPhase('aim')
@@ -416,27 +426,30 @@ export class BattleMode implements GameMode {
   private placeAim(): void {
     const el = link.aimEl
     if (el) {
-      const on = this.phase === 'aim' || this.phase === 'volley'
+      const on = this.aiming
       el.style.transform = `translate3d(${((this.aim.x * 0.5 + 0.5) * this.w).toFixed(1)}px, ${((0.5 - this.aim.y * 0.5) * this.h).toFixed(1)}px, 0)`
       el.style.opacity = on ? '1' : '0'
     }
     const shot = link.shotEl
     if (shot) {
-      const b = this.nearest()
+      const b = this.hook?.does === 'aim' ? this.weakAt(v1) : this.nearest()
       if (b) {
         v1.set(b.x, b.y, b.z).project(this.camera)
         shot.style.transform = `translate3d(${((v1.x * 0.5 + 0.5) * this.w).toFixed(1)}px, ${((0.5 - v1.y * 0.5) * this.h).toFixed(1)}px, 0)`
       }
       shot.style.opacity = b ? '1' : '0'
     }
-    if (this.phase !== 'aim' && this.phase !== 'volley') return
+    this.placeGag()
+    if (!this.aiming) return
     this.findAim()
     if (el && this.spot !== (el.dataset.spot === '1')) el.dataset.spot = this.spot ? '1' : '0'
     this.muzzle(v1, v2)
-    const v = throwAt(GUN_MOUTH(v3, this.gun), this.aimAt, this.shotTime())
+    // (The harpoon flies straight.)
+    const v = this.hook ? v3.copy(this.aimAt).sub(GUN_MOUTH(v2, this.gun)) : throwAt(GUN_MOUTH(v3, this.gun), this.aimAt, this.shotTime())
     const b = barrelFor(v)
     this.gun.yaw += (b.yaw - this.gun.yaw) * 0.35
     this.gun.pitch += (b.pitch - this.gun.pitch) * 0.35
+    if (this.hook) { this.muzzle(v1, v2); this.harpoon!.put(v3.copy(v1).addScaledVector(v2, 1.7), v2, v1, 0) }
   }
 
   private muzzle(at: Vector3, way: Vector3): void { this.gun.muzzle(at, way) }
@@ -448,10 +461,15 @@ export class BattleMode implements GameMode {
     const o = this.camera.position
     const near = (o.z - 3) / -v1.z
     const hit = this.castle.strike(o.x + v1.x * near, o.y + v1.y * near, o.z + v1.z * near, o.x + v1.x * (near + 60), o.y + v1.y * (near + 60), o.z + v1.z * (near + 60))
-    // Somebody on the walls: the shot goes at them, not at what is behind
     this.spot = false
+    if (this.hook) {
+      // The weak tower draws the harpoon to it
+      const weak = this.weakAt(v2)
+      if (weak && ((hit && this.sway!.cells.includes(hit.cell)) || this.fromAim(weak) < HOOKS * Math.min(this.w, this.h))) { this.spot = true; this.weakAt(this.aimAt); return }
+    }
+    // Somebody on the walls: the shot goes at them, not at what is behind
     let far = 1.7
-    for (const s of this.shooters) {
+    if (!this.hook) for (const s of this.shooters) {
       if (s.out) continue
       v2.copy(s.rig.root.position).setY(s.rig.root.position.y + 1.9).sub(o)
       const along = v2.dot(v1)
@@ -474,7 +492,7 @@ export class BattleMode implements GameMode {
   }
 
   moveAim(dx: number, dy: number): void { this.setAim(this.aim.x + dx, this.aim.y + dy) }
-  get aiming(): boolean { return this.phase === 'aim' || this.phase === 'volley' }
+  get aiming(): boolean { return this.phase === 'aim' || this.phase === 'volley' || this.hook?.does === 'aim' }
 
   /** The trigger. Also: on with it, where there is only something to watch. */
   fire(): void {
@@ -483,8 +501,10 @@ export class BattleMode implements GameMode {
       this.turn++
       hud.volleys++
       this.gunner.play(MOVES.gunnerFire, 0.12, MOVES.gunnerIdle)
-      for (let k = 0; k < VOLLEY; k++) this.after(FIRST + k * GAP, () => this.shoot(k))
+      const gap = gapFor(this.volley)
+      for (let k = 0; k < this.volley; k++) this.after(FIRST + k * gap, () => this.shoot(k))
     } else if (this.phase === 'enemy') { if (!this.swing()) this.shootDown(this.nearest()) }
+    else if (this.phase === 'hook') this.throwHook()
     else this.skip()
   }
 
@@ -503,9 +523,8 @@ export class BattleMode implements GameMode {
     this.gun.update(0)
     this.muzzle(v1, v2)
     const T = this.shotTime()
-    // Five balls, one ragged hole: each a little beside the last
-    const s = [[0, 0], [0.9, 0.5], [-0.8, 0.7], [0.4, -0.9], [-0.5, -0.4]][k]!
-    v3.set(this.aimAt.x + s[0]!, Math.max(0.6, this.aimAt.y + s[1]!), this.aimAt.z)
+    const s = SPREAD[k % SPREAD.length]!
+    v3.set(this.aimAt.x + s[0], Math.max(0.6, this.aimAt.y + s[1]), this.aimAt.z)
     const v = throwAt(v1, v3, T)
     this.balls.push({
       mine: true, kind: 'cannon', x: v1.x, y: v1.y, z: v1.z, vx: v.x, vy: v.y, vz: v.z, g: GRAVITY, t: 0, life: 4,
@@ -578,7 +597,7 @@ export class BattleMode implements GameMode {
   }
 
   private watchStep(): void {
-    const busy = this.balls.length > 0 || this.chunks.length > 0 || this.castle.cells.some(c => c.creak > 0 && c.state === 'stands')
+    const busy = this.balls.length > 0 || this.chunks.length > 0 || this.creaks()
     if (busy) this.quietAt = this.clock
     const quiet = this.clock - this.quietAt
     const long = this.real - this.phaseAt
@@ -586,7 +605,12 @@ export class BattleMode implements GameMode {
     if ((quiet > 1.5 && long > 2.6) || (this.hurry && !this.balls.length && !this.chunks.length) || long > 11) this.endVolley()
   }
 
+  /** Something is about to give way (what waits for the harpoon is not). */
+  private creaks(): boolean { return this.castle.cells.some(c => c.creak > 0 && c.creak < Infinity && c.state === 'stands') }
+
   private endVolley(): void {
+    // Nobody over there can shoot, so there is no harpoon either: what waited for it falls now
+    if (this.waits && !this.alive().some(s => !s.hurt)) { this.letGo(); this.hurry = false; this.quietAt = this.clock; if (this.real - this.phaseAt < 11) return }
     const lost = Math.round((this.shareBefore - this.castle.share) * 100)
     hud.burst = lost
     hud.burstId++
@@ -761,17 +785,11 @@ export class BattleMode implements GameMode {
 
   /** Whatever nothing holds any more comes loose; what carries too much starts to creak. */
   private give(hole: { x: number; z: number } | null): void {
-    for (const piece of this.castle.loosen()) {
-      this.wall.tear(piece)
-      this.chunks.push(new Chunk(this.castle, piece, hole, Math.random()))
-      v1.set(0, 0, 0)
-      for (const c of piece) v1.add(v2.set(this.castle.cx(c), this.castle.cy(c), this.castle.cz(c)))
-      this.fallAt.copy(v1.divideScalar(piece.length))
-      if (piece.length >= 3) { sfx('rumble', this.pan(this.fallAt.x, 0), Math.min(1, piece.length / 9)); this.director.kick(0.2) }
-    }
+    for (const piece of this.castle.loosen()) this.drop(piece, hole)
+    if (this.sway && this.sway.cell.state !== 'stands') this.endSway()
     for (const c of this.castle.overloaded()) {
       if (c.creak) continue
-      c.creak = this.clock + 0.35 + Math.random() * 0.9
+      c.creak = this.canWait(c) ? Infinity : this.clock + 0.35 + Math.random() * 0.9
       this.creaked = this.clock
       this.wall.crack(c, this.castle.cx(c), this.castle.cy(c), this.castle.cz(c) + 2, 1.4, 3)
       this.fx.dust(this.castle.cx(c), this.castle.cy(c), this.castle.cz(c) + 2.2, this.plan.color, 0.6)
@@ -780,6 +798,19 @@ export class BattleMode implements GameMode {
     this.debris.wake()
     this.checkFolk()
     hud.castle01 = Math.max(0, (this.castle.share - FALLS_AT) / (1 - FALLS_AT))
+  }
+
+  /** One piece on its way down. */
+  private drop(piece: Cell[], hole: { x: number; z: number } | null): Chunk {
+    this.wall.tear(piece)
+    const k = new Chunk(this.castle, piece, hole, Math.random())
+    if (this.sway && piece.some(c => this.sway!.cells.includes(c))) k.leaned(this.sway.turn, this.sway.foot)
+    this.chunks.push(k)
+    v1.set(0, 0, 0)
+    for (const c of piece) v1.add(v2.set(this.castle.cx(c), this.castle.cy(c), this.castle.cz(c)))
+    this.fallAt.copy(v1.divideScalar(piece.length))
+    if (piece.length >= 3) { sfx('rumble', this.pan(this.fallAt.x, 0), Math.min(1, piece.length / 9)); this.director.kick(0.2) }
+    return k
   }
 
   private fall(dt: number): void {
@@ -1020,6 +1051,7 @@ export class BattleMode implements GameMode {
     const duel = returns.on ? RALLY_ORDER.map(k => order.findIndex(o => o.s.kind === k)).find(k => k >= 0)! : -1
     if (duel > 0) order.unshift(...order.splice(duel, 1))
     const alone = duel < 0 ? 0 : 1, wait = alone ? SHOTS[order[0]!.s.kind].flight + 0.35 : 0
+    this.findWeak()
     this.threats = order.map(({ s }, i) => {
       const n = Math.max(0, i - alone), first = i < alone
       return {
@@ -1095,7 +1127,7 @@ export class BattleMode implements GameMode {
       if (this.fortHp <= 0) return
       if (this.turnOver) return
       this.turnOver = true
-      this.after(0.9, () => { if (this.phase === 'enemy') this.startAim() })
+      this.after(this.sway ? 0.55 : 0.9, () => { if (this.phase === 'enemy' && !this.startHook()) this.startAim() })
     }
   }
 
@@ -1406,7 +1438,273 @@ export class BattleMode implements GameMode {
     }
   }
 
+  // ─── The harpoon (`harpoon.ts`) ────────────────────────────────────────────
+
+  private harpoon: Harpoon | null = null
+  /** The weak tower as it sways, and who stands on it. */
+  private sway: Sway | null = null
+  private riders: { root: Object3D; at: Vector3; out: () => boolean }[] = []
+  /** A frame that would have given way, and waits for the harpoon. */
+  private waits: Cell | null = null
+  /** What the harpoon does, since when (battle clock), from where to where; `hits`: it goes for the weak tower. */
+  private hook: { does: 'aim' | 'flies' | 'heaves' | 'home' | 'settles'; at: number; until: number; from: Vector3; to: Vector3; life: number; hits: boolean; share: number } | null = null
+  private heave = 0
+
+  /** Whether the gun can hit a storey: nothing stands before it. */
+  private readonly inReach = (c: Cell): boolean => {
+    const x = this.castle.cx(c), y = this.castle.cy(c), z = this.castle.cz(c) + U / 2 - 0.1
+    const k = Math.min(1, 12 / (GUN[2] - z)), gy = GUN[1] + TRUNNION
+    return this.castle.strike(mix(x, GUN[0], k), mix(y, gy, k), mix(z, GUN[2], k), x, y, z)?.cell === c
+  }
+
+  /** May this creaking frame wait for the harpoon? One of them, if it brings something down, and never the last blow. */
+  private canWait(c: Cell): boolean {
+    if (!this.harpoon || this.waits || (this.phase !== 'watch' && this.phase !== 'volley') || this.castle.loadOn(c) < 2) return false
+    if (!this.alive().some(s => !s.hurt) || !this.inReach(c)) return false
+    if ((this.castle.standing - this.castle.fallsWith(c).length) / this.castle.total <= FALLS_AT) return false
+    this.waits = c
+    this.swayOn(c)
+    return true
+  }
+
+  /** As their turn begins: the tower the harpoon will be for sways from now on. */
+  private findWeak(): void {
+    if (!this.harpoon || this.waits) return
+    const w = weakest(this.castle, this.inReach)
+    if (w) this.swayOn(w.cell)
+  }
+
+  private swayOn(cell: Cell): void {
+    this.endSway()
+    const s = this.sway = new Sway(this.castle, cell, this.castle.fallsWith(cell, true))
+    const ride = (root: Object3D, out: () => boolean): void => { this.riders.push({ root, at: root.position.clone(), out }) }
+    for (const o of this.shooters) if (!o.out && s.cells.includes(o.cell)) { ride(o.rig.root, () => o.out); if (o.gun) ride(o.gun.root, () => o.out) }
+    if (this.kingCell && !this.kingOff && s.cells.includes(this.kingCell)) ride(this.king.root, () => !!this.kingOff)
+    this.trickle = 0
+    sfx('creak', this.pan(this.castle.cx(cell), 0), 0.7)
+  }
+
+  private trickle = 0
+  private swayStep(): void {
+    const s = this.sway
+    if (!s) return
+    if (s.cell.state !== 'stands') { this.endSway(); return }
+    s.at(this.real, this.heave, this.o.calm)
+    this.moveSway(s)
+    if (this.clock < this.trickle) return
+    // Mortar runs out of the weak storey
+    this.trickle = this.clock + 0.35 + Math.random() * 0.4
+    const x = this.castle.cx(s.cell), y = this.castle.cy(s.cell), z = this.castle.cz(s.cell) + U / 2
+    this.fx.dust(x + (Math.random() - 0.5) * 3, y + 1.4, z + 0.3, this.plan.color, 0.35)
+  }
+
+  private moveSway(s: Sway): void {
+    this.wall.carry({ cells: s.cells.filter(c => c.state === 'stands'), matrix: s.matrix })
+    for (const r of this.riders) if (!r.out()) r.root.position.copy(r.at).applyMatrix4(s.matrix)
+  }
+
+  /** It stands still again, or what is left of it does. */
+  private endSway(): void {
+    if (!this.sway) return
+    this.sway.still()
+    this.moveSway(this.sway)
+    this.sway = null
+    this.riders = []
+    this.heave = 0
+  }
+
+  /** What waited for the harpoon gives way by itself. */
+  private letGo(): void {
+    if (this.waits?.state === 'stands') this.waits.creak = this.clock + 0.12
+    else if (this.sway) this.endSway()
+    this.waits = null
+  }
+
+  /** Where the harpoon has to go: the weak storey's front, as it sways. */
+  private weakAt(out: Vector3): Vector3 | null {
+    const s = this.sway
+    if (!s) return null
+    return out.set(this.castle.cx(s.cell), this.castle.cy(s.cell) + 0.5, this.castle.cz(s.cell) + U / 2).applyMatrix4(s.matrix)
+  }
+
+  /** How far a place is from the reticle on the screen (px). */
+  private fromAim(at: Vector3): number {
+    const p = v3.copy(at).project(this.camera)
+    return Math.hypot((p.x - this.aim.x) * 0.5 * this.w, (p.y - this.aim.y) * 0.5 * this.h)
+  }
+
+  /** Their last shot is over. False: there is nothing to tear down. */
+  private startHook(): boolean {
+    const c = this.sway?.cell
+    if (!this.harpoon || !c || c.state !== 'stands' || (!this.waits && this.castle.loadOn(c) < 2)) { this.letGo(); return false }
+    this.setPhase('hook')
+    hud.hook = true
+    this.hook = { does: 'aim', at: this.clock, until: this.real + (link.hooking() ? RIP_LEARNING : RIP_TIME), from: new Vector3(), to: new Vector3(), life: 1, hits: false, share: this.castle.share }
+    this.director.go(this.aimShot, 0.5)
+    this.gunner.look = null
+    this.gunner.play(MOVES.gunnerAim, 0.3)
+    sfx('creak', this.pan(this.castle.cx(c), 0), 1)
+    return true
+  }
+
+  /** A finger on the tower itself throws at once. */
+  tapHook(px: number, py: number): boolean {
+    const at = this.hook?.does === 'aim' ? this.weakAt(v1) : null
+    if (!at) return false
+    this.setAim(px / this.w * 2 - 1, 1 - py / this.h * 2)
+    this.findAim()
+    return this.spot && this.throwHook()
+  }
+
+  private throwHook(): boolean {
+    const h = this.hook
+    if (h?.does !== 'aim' || this.real - this.phaseAt < RIP_WAIT) return false
+    this.findAim()
+    this.muzzle(h.from, v2)
+    h.to.copy(this.aimAt)
+    Object.assign(h, { does: 'flies', at: this.clock, life: Math.max(0.26, h.from.distanceTo(h.to) / RIP_SPEED), hits: this.spot })
+    hud.hook = false
+    this.gun.kick(8)
+    this.gunner.play(MOVES.gunnerFire, 0.08, MOVES.gunnerIdle)
+    this.fx.muzzle(h.from.x, h.from.y, h.from.z, v2.x, v2.y, v2.z, 0.7)
+    this.director.kick(0.25)
+    sfx('cannon', 0, 0.6)
+    const { x, y } = h.to, side = x > 0 ? -1 : 1, tip = this.harpoon!.tip
+    let near = 0
+    // Behind the harpoon as it flies, then beside the rope: it comes down towards us
+    this.director.go((t, p) => {
+      if (this.hook === h && h.does === 'flies') near = t
+      const k = smooth((t - near) / 0.7), far = Math.min(1, near ? 1 : 0)
+      const fx = far && k ? x : tip.x, fy = far && k ? y : tip.y, fz = far && k ? 3 : tip.z
+      p.px = mix(fx + side * 2.6, x + side * (17 + t * 0.6), k); p.py = mix(fy + 2.6, y + 6 + t * 0.4, k); p.pz = mix(fz + 11, 32 + t * 0.6, k)
+      p.lx = mix(fx, x * 0.8, k); p.ly = mix(fy - 0.4, Math.max(5, y - 1 - t * 0.4), k); p.lz = mix(fz - 6, 3, k)
+      p.fov = this.lens(mix(52, 48, k))
+    }, 0.22)
+    return true
+  }
+
+  private hookStep(): void {
+    const h = this.hook!, spear = this.harpoon!
+    if (h.does !== 'aim' && this.castle.share <= FALLS_AT) { this.win(); return }
+    const t = this.clock - h.at
+    if (h.does === 'aim') {
+      if (this.real < h.until) return
+      // Not thrown: it stays in the barrel, and what waited falls
+      this.hookOver()
+    } else if (h.does === 'flies') {
+      const k = Math.min(1, t / h.life), up = Math.sin(k * Math.PI) * 1.3
+      v2.copy(h.to).sub(h.from)
+      v2.y += Math.cos(k * Math.PI) * Math.PI * 1.3
+      v1.copy(h.from).lerp(h.to, k).setY(mix(h.from.y, h.to.y, k) + up)
+      spear.put(v1, v2, h.from, 0.4 + 1.6 * k)
+      if (k >= 1) this.bite(h.hits)
+    } else if (h.does === 'heaves') {
+      const k = Math.min(1, t / RIP_HEAVE)
+      // Two pulls
+      this.heave = 0.38 * smooth(k / 0.35) + 0.62 * smooth((k - 0.5) / 0.5)
+      this.sway?.at(this.real, this.heave, this.o.calm)
+      if (this.weakAt(v1)) spear.put(v1.addScaledVector(v2.copy(h.to).sub(h.from).normalize(), 1.1), v2, h.from, 2 * (1 - smooth(k / 0.25)))
+      if (k >= 0.5 && h.life) { h.life = 0; this.gunner.shove(1.6, 0.9); sfx('creak', this.pan(h.to.x, 0), 1); this.director.kick(0.2) }
+      if (k >= 1) this.tearOut()
+    } else if (h.does === 'home') {
+      // Hauled back in, over the river
+      const k = Math.min(1, t / 0.8), e = k * k
+      v2.copy(h.to).sub(h.from)
+      spear.put(v1.copy(h.to).lerp(h.from, e).setY(mix(h.to.y, h.from.y, e) - Math.sin(k * Math.PI) * 2.5), v2, h.from, 1.5 * Math.sin(k * Math.PI))
+      if (k >= 1) this.hookOver()
+    } else {
+      if (this.chunks.length || this.creaks()) this.quietAt = this.clock
+      if (this.clock - this.quietAt < 0.7 && t < 6) return
+      const lost = Math.round((h.share - this.castle.share) * 100)
+      if (lost > 0) { hud.burst = lost; hud.burstId++ }
+      this.unhook()
+      this.startAim()
+    }
+  }
+
+  /** The harpoon is home: what is still falling has its time. */
+  private hookOver(): void {
+    this.letGo()
+    this.harpoon!.hide()
+    hud.hook = false
+    Object.assign(this.hook!, { does: 'settles', at: this.clock })
+    this.quietAt = this.clock
+  }
+
+  /** It arrives: in the weak storey, or on a wall that does not mind. */
+  private bite(hits: boolean): void {
+    const h = this.hook!, { x, y, z } = h.to
+    hits &&= this.sway?.cell.state === 'stands'
+    Object.assign(h, { does: hits ? 'heaves' : 'home', at: this.clock })
+    if (!hits) {
+      this.fx.dust(x, y, z + 0.5, this.plan.color, 0.8)
+      this.director.kick(0.12)
+      sfx('clang', this.pan(x, z), 0.5)
+      return
+    }
+    hud.hookedId++
+    this.wall.crack(this.sway!.cell, x, y, z, 1.3, 6)
+    this.fx.impact(x, y, z, 1, this.plan.color, 0.6)
+    this.fx.burst(x, y, z, '#ffe27a', 0.8)
+    this.gunner.shove(1.3, 0.7)
+    this.director.kick(0.35)
+    sfx('wallHit', this.pan(x, z), 0.8)
+    sfx('creak', this.pan(x, z), 1)
+    haptic('impact')
+  }
+
+  /** The storey comes out of the wall, and the tower over it after the rope. */
+  private tearOut(): void {
+    const h = this.hook!, c = this.sway!.cell
+    const x = this.castle.cx(c), y = this.castle.cy(c), z = this.castle.cz(c)
+    this.waits = null
+    const piece = this.castle.tear(c)
+    this.castle.remove(c, 'gone')
+    // (From behind: it flies towards us.)
+    this.wall.shatter(c, x, y, z - 3, 13)
+    if (piece.length) {
+      const k = this.drop(piece, { x, z: z + 6 }), m = k.middle()
+      k.push([m[0], m[1] + k.reach * 0.3, m[2]], [0, 0.08, 1], k.mass * 5)
+    }
+    this.fx.dust(x, y, z + 2, this.plan.color, 2)
+    this.strikeWall(x, y, z + 1, undefined, this.power * RIP_BLOW)
+    h.to.copy(this.harpoon!.tip)
+    Object.assign(h, { does: 'home', at: this.clock })
+    this.slowDown(0.35, 0.8)
+    haptic('reward')
+    this.gunner.play(MOVES.cheer, 0.25)
+  }
+
+  /** No harpoon and no swaying tower any more. */
+  private unhook(): void {
+    this.letGo()
+    this.endSway()
+    this.harpoon?.hide()
+    this.hook = null
+    hud.hook = false
+  }
+
   // ─── Beginnings and ends ───────────────────────────────────────────────────
+
+  /** Where a speech bubble is: over the king, or beside our gunner. */
+  private placeGag(): void {
+    const el = link.gagEl
+    if (!el || !hud.gag) return
+    const p = (hud.gagPaid ? this.gunner : this.king).root.position
+    v1.set(p.x, p.y + 3.5, p.z).project(this.camera)
+    // (Never over the picture's edge: `GagBubble.vue` has the size.)
+    const size = Math.min(270, Math.max(118, 0.34 * Math.min(this.w, this.h)))
+    const x = Math.min(this.w - size * 0.9, Math.max(size * 0.22, (v1.x * 0.5 + 0.5) * this.w)), y = Math.max(size * 1.2 + 6, (0.5 - v1.y * 0.5) * this.h)
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+  }
+
+  private say(paid: boolean, seconds: number): void {
+    hud.gagPaid = paid
+    hud.gag = gagFor(this.plan.n)
+    sfx('uiOpen', 0, 0.8)
+    const { phase } = this
+    this.after(seconds, () => { if (this.phase === phase) hud.gag = '' })
+  }
 
   private intro(): void {
     const tall = this.castle.levels * U, half = this.castle.wide * U / 2
@@ -1414,7 +1712,14 @@ export class BattleMode implements GameMode {
     const kx = k.x, ky = k.y, kz = k.z
     const quick = this.o.quick
     // Up the castle to its king...
-    const a = quick ? 0 : 1.9
+    const a = quick ? 0 : gags.on ? GAG_AT + GAG_FOR : 1.9
+    if (gags.on && !quick) {
+      this.after(GAG_AT, () => {
+        if (this.phase !== 'intro') return
+        this.king.play(MOVES.laugh, 0.2, MOVES.kingIdle)
+        this.say(false, GAG_FOR - 0.1)
+      })
+    }
     if (!quick) {
       this.director.go((t, p) => {
         const e = smooth(t / 2.1)
@@ -1440,6 +1745,7 @@ export class BattleMode implements GameMode {
   }
 
   private win(): void {
+    this.unhook()
     this.setPhase('won')
     this.marks.clear()
     this.burnFor = 0
@@ -1482,6 +1788,7 @@ export class BattleMode implements GameMode {
         p.lx = g.x; p.ly = g.y + 2.1; p.lz = g.z
         p.fov = this.lens(40)
       }, 0)
+      if (gags.on) this.say(true, 2.05)
     })
     this.after(end + 3.6, () => this.finish(true))
   }
@@ -1490,6 +1797,7 @@ export class BattleMode implements GameMode {
   surrender(): void { if (this.measured || this.phase === 'intro') this.lose() }
 
   private lose(): void {
+    this.unhook()
     this.setPhase('lost')
     this.fortHp = 0
     hud.fort = hud.fort01 = 0
@@ -1564,6 +1872,13 @@ export class BattleMode implements GameMode {
   private drawMarks(): void {
     const { marks } = this
     marks.clear()
+    if (this.hook?.does === 'aim') {
+      const at = this.weakAt(v1)
+      if (at) marks.weak(at, this.real, this.camera)
+      const left = Math.max(0, (this.hook.until - this.real) / (this.hook.until - this.phaseAt))
+      if (link.hookEl) link.hookEl.style.transform = `scaleX(${left.toFixed(3)})`
+      return
+    }
     if (this.phase !== 'enemy') return
     for (const t of this.threats) {
       if (t.done || (!t.fired && (t.s.out || t.s.hurt))) continue
@@ -1589,6 +1904,8 @@ export class BattleMode implements GameMode {
   dispose(): void {
     link.aimEl?.style.setProperty('opacity', '0')
     hud.phase = 'none'
+    hud.gag = ''
+    this.harpoon?.dispose()
     this.kit.dispose()
     this.debris.dispose()
     this.land.dispose()
@@ -1600,6 +1917,8 @@ export class BattleMode implements GameMode {
   }
 }
 
+/** So near the weak tower (share of the screen's shorter side) the reticle is on it. */
+const HOOKS = 0.13
 const IRON = new Color('#ffffff')
 const SCRAP = new Color('#343a4c')
 /** An ice mage wears the cold. */

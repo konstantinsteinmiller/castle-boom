@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Ziehe, um die Kanone auszurichten.',
-    'fire': 'Tippe zum Feuern. Du hast fünf Kanonenkugeln pro Zug.',
+    'fire': 'Tippe zum Feuern.',
     'guard': 'Tippe auf die Geschosse, die auf dich zufliegen, um sie abzuschießen.',
-    'return': 'Tippe, wenn der Ring golden wird: Dein Kanonier schlägt das Geschoss zurück.'
+    'return': 'Tippe, wenn der Ring golden wird: Dein Kanonier schlägt das Geschoss zurück.',
+    'harpoon': 'Ziele auf den wankenden Turm und wirf die Harpune, um ihn herauszureißen.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Maximal verbessert',
     'buy': '{name} für {n} Münzen kaufen',
     'again': 'Nochmal',
+    'balls': {
+      'name': 'Mehr Kugeln',
+      'desc': 'Eine Kugel mehr in jeder Salve.'
+    },
     'powder': {
       'name': 'Schießpulver',
       'desc': 'Jede Kanonenkugel trifft härter.'

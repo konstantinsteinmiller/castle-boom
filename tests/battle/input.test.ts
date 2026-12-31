@@ -2,7 +2,7 @@
 // Mouse, finger and keys all come to the same three moves, on every keyboard.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const b = vi.hoisted(() => ({ aiming: true, steer: { x: 0, y: 0 }, setAim: vi.fn(), moveAim: vi.fn(), fire: vi.fn(), tap: vi.fn(() => true) }))
+const b = vi.hoisted(() => ({ aiming: true, steer: { x: 0, y: 0 }, setAim: vi.fn(), moveAim: vi.fn(), fire: vi.fn(), tapHook: vi.fn(), tap: vi.fn(() => true) }))
 vi.mock('@/game/boot', () => ({ currentBattle: () => b }))
 import { attachBattleInput, device, pressFire, releaseHeldInput, steered } from '@/game/battle/input'
 import { hud } from '@/game/battle/hud'
@@ -90,6 +90,21 @@ describe('a finger', () => {
     hud.phase = 'watch'; b.aiming = false
     pointer('pointerdown', 250, 250, 'touch')
     pointer('pointerup', 250, 250, 'touch')
+    expect(b.fire).toHaveBeenCalledTimes(1)
+  })
+
+  it('while the harpoon waits, a finger steers it, a tap is for the tower, and neither fires', () => {
+    hud.phase = 'hook'; b.aiming = true
+    pointer('pointerdown', 500, 400, 'touch')
+    pointer('pointermove', 600, 400, 'touch')
+    pointer('pointerup', 600, 400, 'touch')
+    expect(b.moveAim).toHaveBeenCalledTimes(1)
+    expect(b.tapHook).not.toHaveBeenCalled()
+    pointer('pointerdown', 250, 250, 'touch')
+    pointer('pointerup', 250, 250, 'touch')
+    expect(b.tapHook).toHaveBeenCalledWith(250, 250)
+    expect(b.fire).not.toHaveBeenCalled()
+    pressFire()
     expect(b.fire).toHaveBeenCalledTimes(1)
   })
 

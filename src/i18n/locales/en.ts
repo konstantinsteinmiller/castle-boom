@@ -46,9 +46,10 @@ export default {
   // The wordless control lessons, as sentences for a screen reader.
   'lesson': {
     'aim': 'Drag to aim the cannon.',
-    'fire': 'Tap to fire. You have five cannonballs a turn.',
+    'fire': 'Tap to fire.',
     'guard': 'Tap the shots flying at you to shoot them down.',
-    'return': 'Tap when the ring turns gold: your gunner strikes the shot back.'
+    'return': 'Tap when the ring turns gold: your gunner strikes the shot back.',
+    'harpoon': 'Aim at the swaying tower and throw the harpoon to tear it down.'
   },
 
   // After a battle. {n} of `broken` is a percentage beside it.
@@ -68,6 +69,10 @@ export default {
     'max': 'Fully upgraded',
     'buy': 'Buy {name} for {n} coins',
     'again': 'Try again',
+    'balls': {
+      'name': 'More cannonballs',
+      'desc': 'One more ball in every volley.'
+    },
     'powder': {
       'name': 'Gunpowder',
       'desc': 'Every cannonball hits harder.'

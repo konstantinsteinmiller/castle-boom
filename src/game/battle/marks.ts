@@ -29,9 +29,13 @@ export class Marks {
   readonly back = makeTeleRing()
   /** A second ring round what takes two hits. */
   readonly twice: FloorTell[] = []
+  /** Round the tower the harpoon is for. */
+  readonly hook = new FloorTell()
 
   constructor() {
-    this.root.add(this.back)
+    this.root.add(this.back, this.hook.mesh)
+    this.hook.mesh.material.depthTest = false
+    this.hook.mesh.renderOrder = 18
     for (let k = 0; k < COUNT; k++) {
       const r = makeTeleRing()
       this.rings.push(r)
@@ -77,6 +81,9 @@ export class Marks {
     if (hits > 1) this.round(this.twice[n], 1.42, at, -time, cam); else this.twice[n]?.hide()
   }
 
+  /** Round the storey the harpoon has to hit. */
+  weak(at: Vector3, time: number, cam: Camera): void { this.round(this.hook, 1.25, at, time, cam) }
+
   private round(t: FloorTell | undefined, r: number, at: Vector3, time: number, cam: Camera): void {
     if (!t) return
     t.mesh.position.copy(at)
@@ -93,5 +100,5 @@ export class Marks {
     }
   }
 
-  clear(): void { this.back.visible = false; for (let k = 0; k < COUNT; k++) { this.hide(k, 'ring'); this.hide(k, 'land'); this.hide(k, 'tap') } }
+  clear(): void { this.back.visible = false; this.hook.hide(); for (let k = 0; k < COUNT; k++) { this.hide(k, 'ring'); this.hide(k, 'land'); this.hide(k, 'tap') } }
 }

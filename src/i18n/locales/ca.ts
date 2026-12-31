@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Arrossega per apuntar el canó.',
-    'fire': 'Toca per disparar. Tens cinc bales per torn.',
+    'fire': 'Toca per disparar.',
     'guard': 'Toca els trets que et venen a sobre per abatre\'ls.',
-    'return': 'Toca quan l\'anell es torni daurat: el teu artiller torna el tret.'
+    'return': 'Toca quan l\'anell es torni daurat: el teu artiller torna el tret.',
+    'harpoon': 'Apunta a la torre que trontolla i llança l\'arpó per arrencar-la.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Millorat al màxim',
     'buy': 'Compra {name} per {n} monedes',
     'again': 'Torna-ho a provar',
+    'balls': {
+      'name': 'Més bales',
+      'desc': 'Una bala més a cada salva.'
+    },
     'powder': {
       'name': 'Pólvora',
       'desc': 'Cada bala pica més fort.'

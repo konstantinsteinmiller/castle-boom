@@ -1,7 +1,7 @@
 # Castle Boom
 
 A casual **castle-breaking** game for the web. You stand on a small fort behind
-an iron gun, fire five balls in quick succession at an enemy castle across the
+an iron gun, fire a volley in quick succession at an enemy castle across the
 river, and watch it come down: every storey is a timber frame with bricks round
 it, and what nothing holds up falls. Between your turns the gunners and the
 fire and ice mages still on its walls shoot back, and your small guns shoot
@@ -40,6 +40,10 @@ The game starts right in a battle. There is no menu.
 - `VITE_APP_RETURN_TO_SENDER=true` (in `.env` too): the first shot of an enemy turn can
   be struck back (`src/game/battle/rally.ts`). Anything else: the game without it.
   `?return=on|off` shows either.
+- `VITE_APP_RIP_OUT=true` (in `.env` too): after the enemy's last shot a harpoon tears a
+  weak tower down (`src/game/battle/harpoon.ts`). `?rip=on|off` shows either.
+- `VITE_APP_COMEDY_CUTSCENES=true` (in `.env` too): the king's speech bubble before a castle,
+  and the gunner's after it (`src/game/battle/gags.ts`). `?comedy=on|off` shows either.
 - `pnpm sfx:lab`: listen to three versions of each piece of music and five of each
   effect, choose, and put the choice into the game (`pnpm sfx:install` does it
   without the page).

@@ -6,15 +6,15 @@ import { countTip, profile, saveProfile } from './profile'
 /**
  * ─── Lessons without words ───────────────────────────────────────────────────
  *
- * Three moves: aim, fire, shoot a shot down (and a fourth with `battle/rally.ts`:
- * strike one back, once shooting them down is learned). Each shows its glyph where the
+ * Three moves: aim, fire, shoot a shot down (and with `battle/rally.ts` strike one
+ * back, once shooting them down is learned; with `battle/harpoon.ts` throw that). Each shows its glyph where the
  * move is made until the player has made it a few times, and never goes by a
  * clock. It is learned for each hand: a mouse player on a phone has not learned
  * to drag. A player who stands still for long sees the glyph again.
  */
-export type LessonId = 'aim' | 'fire' | 'guard' | 'return'
+export type LessonId = 'aim' | 'fire' | 'guard' | 'return' | 'harpoon'
 /** So often made is learned. */
-export const LEARNED_AFTER: Readonly<Record<LessonId, number>> = { aim: 2, fire: 3, guard: 2, return: 2 }
+export const LEARNED_AFTER: Readonly<Record<LessonId, number>> = { aim: 2, fire: 3, guard: 2, return: 2, harpoon: 2 }
 /** Idle this long (ms) in the player's own turn: the glyphs come back. */
 export const IDLE_MS = 12_000
 
@@ -32,6 +32,8 @@ export const made = (id: LessonId): void => {
 
 link.learning = () => learned('guard') && !learned('return')
 watch(() => hud.returnedId, () => made('return'))
+link.hooking = () => !learned('harpoon')
+watch(() => hud.hookedId, () => made('harpoon'))
 
 const idle = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -51,6 +53,7 @@ export const lesson = computed<LessonId | null>(() => {
     if (!steered.value && (!learned('aim') || idle.value)) return 'aim'
     return !learned('fire') || idle.value ? 'fire' : null
   }
+  if (hud.phase === 'hook') return hud.hook && !learned('harpoon') ? 'harpoon' : null
   if (hud.phase !== 'enemy') return null
   if (hud.gold && !learned('return')) return 'return'
   return hud.incoming && !hud.rally && hud.guard > 0 && !learned('guard') ? 'guard' : null

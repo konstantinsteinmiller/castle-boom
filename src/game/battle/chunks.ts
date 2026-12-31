@@ -71,6 +71,15 @@ export class Chunk {
     this.weigh()
   }
 
+  /** It leaned already before it came loose: turned by `q` about a point. It goes on from there. */
+  leaned(q: Quaternion, about: Vector3): void {
+    this.turned.copy(q)
+    tmp.copy(this.pivot).sub(about)
+    arm.copy(tmp).applyQuaternion(q)
+    this.offset.copy(arm).sub(tmp)
+    this.settle()
+  }
+
   private key(i: number, j: number, k: number): number { return (k * 64 + j + 1) * 64 + i + 1 }
   /** What is left of it: its boxes, its weight, its middle. */
   private weigh(): void {

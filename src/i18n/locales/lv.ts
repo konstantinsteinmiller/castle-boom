@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Velc, lai notēmētu lielgabalu.',
-    'fire': 'Pieskaries, lai šautu. Tev ir piecas lodes gājienā.',
+    'fire': 'Pieskaries, lai šautu.',
     'guard': 'Pieskaries šāvieniem, kas lido uz tevi, lai tos notriektu.',
-    'return': 'Pieskaries, kad gredzens kļūst zeltains: tavs lielgabalnieks atsit šāvienu atpakaļ.'
+    'return': 'Pieskaries, kad gredzens kļūst zeltains: tavs lielgabalnieks atsit šāvienu atpakaļ.',
+    'harpoon': 'Notēmē uz ļodzīgo torni un met harpūnu, lai to norautu.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Pilnībā uzlabots',
     'buy': 'Pirkt „{name}” par {n} monētām',
     'again': 'Mēģināt vēlreiz',
+    'balls': {
+      'name': 'Vairāk ložu',
+      'desc': 'Par vienu lodi vairāk katrā zalvē.'
+    },
     'powder': {
       'name': 'Šaujampulveris',
       'desc': 'Katra lode trāpa stiprāk.'

@@ -7,6 +7,7 @@ import { afterPaint, createBuildSlicer, yieldToBrowser, type Slice } from './eng
 import { installSynth, loadSfxOverrides } from './audio/synth'
 import { BattleMode, type Figures } from './battle/mode'
 import { hud } from './battle/hud'
+import { loadGag } from './battle/gags'
 import { readFigure } from './battle/rig'
 import { castlePlan } from './data/castles'
 import { battleBegun, battleDecided, createBootBattle, finishBattle, flow, registerBattleFactory } from './flow'
@@ -143,6 +144,7 @@ const calmMotion = (): boolean => {
 
 registerBattleFactory(async (castle, quick, onProgress) => {
   const tier = deviceTier(), weak = tier === 'weak'
+  if (!quick) loadGag(castle)
   const figures = await loadCast(weak ? 'lean' : 'full')
   onProgress?.(0.1)
   const slice = createBuildSlicer(12)

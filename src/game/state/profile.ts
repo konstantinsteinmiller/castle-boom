@@ -66,9 +66,11 @@ export const loadProfile = (): void => {
   profile.castle = whole(CASTLE_KEY, 1)
   profile.battles = whole(BATTLES_KEY, 0)
   profile.coins = whole(COINS_KEY, 0)
-  const up = obj(UPGRADES_KEY, d.upgrades)
+  const up = obj<Partial<Levels>>(UPGRADES_KEY, {})
+  // Whoever fought before the volley grew with the workshop had five balls, and keeps them.
+  if (up.balls === undefined && profile.battles > 0) up.balls = 2
   for (const u of UPGRADES) up[u.id] = Math.max(0, Math.min(u.max, Math.floor(Number(up[u.id]) || 0)))
-  profile.upgrades = up
+  profile.upgrades = { ...d.upgrades, ...up }
   const stats = obj(STATS_KEY, d.stats)
   for (const k of Object.keys(d.stats) as (keyof StatsSave)[]) stats[k] = Math.max(0, Number(stats[k]) || 0)
   profile.stats = stats

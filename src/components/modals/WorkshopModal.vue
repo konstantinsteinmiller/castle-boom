@@ -5,7 +5,7 @@
         GameIcon.coin(name="coin")
         span(aria-live="polite") {{ fmt(profile.coins) }}
       ul.cards
-        li.card(v-for="u in cards" :key="u.id" :class="{ can: u.can, bump: bumped === u.id }")
+        li.card(v-for="u in cards" :key="u.id" :class="[u.id, { can: u.can, bump: bumped === u.id }]")
           span.socket
             GameIcon(:name="u.icon")
           div.words
@@ -16,6 +16,9 @@
               template(v-if="u.next")
                 GameIcon.arrow(name="forward")
                 b {{ u.next }}
+            //- The volley as it leaves the barrel: a place for each ball there can be.
+            div.volley(v-if="u.id === 'balls'" aria-hidden="true" dir="ltr")
+              GameIcon.ball(v-for="n in MOST_BALLS" :key="n" name="ball" :class="{ mine: n <= volley, new: n === volley && bumped === 'balls' }")
           button.buy(
             type="button"
             :class="{ poor: !u.can, max: u.price === null, no: refused === u.id }"
@@ -48,7 +51,7 @@ import LeaderboardModal from '@/components/organisms/LeaderboardModal.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { flow, startBattle } from '@/game/flow'
 import { buyUpgrade, canBuy, lifetimeFame, priceOf, profile } from '@/game/state/profile'
-import { statOf, UPGRADES, type UpgradeId } from '@/game/data/upgrades'
+import { MOST_BALLS, statOf, UPGRADES, type UpgradeId } from '@/game/data/upgrades'
 import { bought } from '@/game/playtestLog'
 import { sfx } from '@/game/audio/sfx'
 import { haptic } from '@/use/useHaptics'
@@ -59,7 +62,7 @@ import { DIFFICULTIES } from '@/utils/enums'
 import { formatCount } from '@/utils/localeNumber'
 import { bcp47For } from '@/i18n/localeTag'
 
-/** Between two castles: six things to spend the coins on, and what each step brings. */
+/** Between two castles: seven things to spend the coins on, and what each step brings. */
 defineEmits<{ options: [] }>()
 const { t, locale } = useI18n()
 const open = computed(() => flow.modal === 'workshop')
@@ -76,6 +79,8 @@ const cards = computed(() => UPGRADES.map((u) => {
   const level = profile.upgrades[u.id], price = priceOf(u.id)
   return { id: u.id, icon: u.icon, price, can: canBuy(u.id), now: show(u.id, level), next: price === null ? '' : show(u.id, level + 1) }
 }))
+
+const volley = computed(() => statOf('balls', profile.upgrades.balls))
 
 const bumped = ref<UpgradeId | ''>('')
 const refused = ref<UpgradeId | ''>('')
@@ -175,6 +180,22 @@ onUnmounted(() => { window.removeEventListener('keydown', onKey); clearTimeout(t
 .arrow
   width: 1em
   height: 1em
+.volley
+  display: flex
+  gap: 2px
+  margin-top: 4px
+.ball
+  flex: 0 1 26px
+  width: auto
+  min-width: 0
+  height: auto
+  aspect-ratio: 1
+  // Not bought yet: only its place.
+  &:not(.mine)
+    opacity: 0.22
+    scale: 0.78
+  &.new
+    animation: ball-in 0.42s cubic-bezier(0.2, 1.9, 0.4, 1)
 .buy
   display: inline-flex
   align-items: center
@@ -213,14 +234,25 @@ onUnmounted(() => { window.removeEventListener('keydown', onKey); clearTimeout(t
   gap: 10px
   align-items: center
   justify-content: center
+// One under the other: seven of them are tall.
+@media (max-width: 619px)
+  .cards
+    gap: 5px
+  .card
+    padding: 7px 13px
 // Wide enough for two: no scrolling on a phone on its side.
 @media (min-width: 620px)
   .cards
     grid-template-columns: 1fr 1fr
-// A small upright phone: all six without scrolling.
+  // The volley over all the others: its own row.
+  .card.balls
+    grid-column: 1 / -1
+// A small upright phone: all seven without scrolling.
 @media (max-width: 380px) and (max-height: 720px)
   .shop
     gap: 5px
+  .actions
+    gap: 4px
   .desc
     display: none
   .card
@@ -258,20 +290,42 @@ onUnmounted(() => { window.removeEventListener('keydown', onKey); clearTimeout(t
   .buy
     grid-column: 1 / -1
     min-height: 34px
+  // Its own row: all of it side by side.
+  .card.balls
+    grid-template-columns: auto 1fr auto
+    .words
+      display: grid
+      grid-template-columns: auto 1fr
+      align-items: center
+      column-gap: 18px
+    .volley
+      grid-area: 1 / 2 / 3 / 3
+      margin: 0
+    .buy
+      grid-column: auto
+      min-width: 8em
 @keyframes card-bump
   40%
     transform: scale(1.04)
+@keyframes ball-in
+  0%
+    scale: 0.2
+    opacity: 0
 @keyframes buy-no
   20%, 60%
     translate: -6px 0
   40%, 80%
     translate: 6px 0
 @media (prefers-reduced-motion: reduce)
-  .card.bump, .buy.no
+  .card.bump, .buy.no, .ball.new
     animation: none
 </style>
 
 <style lang="sass">
 .f-modal.workshop-modal .f-modal__container
   max-width: min(52rem, 96vw)
+  // A small phone: all of its width, or the buttons below stick out in long languages.
+  @media (max-width: 380px)
+    width: calc(94vw / var(--ui-scale, 1))
+    max-width: none
 </style>

@@ -1,6 +1,5 @@
 import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3, type BufferGeometry, type Material } from 'three'
 import { mulberry32, type Rng } from '../world/rng'
-import type { Chunk } from './chunks'
 import type { Debris } from './debris'
 import { BRICK_W, bricksOf, isBig, kitMaterial, models, part, type PartId } from './kit'
 import { deeper, stoneOf } from './kitPainted'
@@ -518,10 +517,10 @@ export class Building {
     for (const c of piece) for (const o of this.around(c)) this.frame(o)
   }
 
-  /** The parts of a falling piece ride along. */
-  carry(chunk: Chunk): void {
-    for (const c of chunk.cells) {
-      for (const it of this.items[c.id]!) this.kit.pool(it.id)!.move(it.n, m1.multiplyMatrices(chunk.matrix, it.at))
+  /** The parts of a falling piece ride along (or of a tower that sways). */
+  carry(piece: { readonly cells: readonly Cell[]; readonly matrix: Matrix4 }): void {
+    for (const c of piece.cells) {
+      for (const it of this.items[c.id]!) this.kit.pool(it.id)!.move(it.n, m1.multiplyMatrices(piece.matrix, it.at))
     }
   }
 }

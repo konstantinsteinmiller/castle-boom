@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Dra for å sikte med kanonen.',
-    'fire': 'Trykk for å skyte. Du har fem kanonkuler per tur.',
+    'fire': 'Trykk for å skyte.',
     'guard': 'Trykk på skuddene som flyr mot deg for å skyte dem ned.',
-    'return': 'Trykk når ringen blir gyllen: skytteren din slår skuddet tilbake.'
+    'return': 'Trykk når ringen blir gyllen: skytteren din slår skuddet tilbake.',
+    'harpoon': 'Sikt på det svaiende tårnet og kast harpunen for å rive det ned.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Fullt oppgradert',
     'buy': 'Kjøp {name} for {n} mynter',
     'again': 'Prøv igjen',
+    'balls': {
+      'name': 'Flere kuler',
+      'desc': 'Én kule til i hver salve.'
+    },
     'powder': {
       'name': 'Krutt',
       'desc': 'Hver kanonkule treffer hardere.'

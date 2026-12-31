@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'To\'pni nishonga olish uchun suring.',
-    'fire': 'Otish uchun bosing. Har navbatda beshta o\'qingiz bor.',
+    'fire': 'Otish uchun bosing.',
     'guard': 'Sizga uchayotgan o\'qlarni bosib urib tushiring.',
-    'return': 'Halqa tilla rangga kirganda bosing: toʻpchingiz oʻqni qaytarib uradi.'
+    'return': 'Halqa tilla rangga kirganda bosing: toʻpchingiz oʻqni qaytarib uradi.',
+    'harpoon': 'Chayqalayotgan minorani nishonga ol va uni qulatish uchun garpunni ot.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Toʻliq yaxshilangan',
     'buy': '{name} sotib olish: {n} tanga',
     'again': 'Qayta urinish',
+    'balls': {
+      'name': 'Koʻproq oʻq',
+      'desc': 'Har bir yaylimda bitta oʻq koʻproq.'
+    },
     'powder': {
       'name': 'Porox',
       'desc': 'Har bir o\'q kuchliroq uradi.'

@@ -3,6 +3,18 @@ import type { ShooterKind } from '../data/castles'
 /** What of a castle must stand: with less it all comes down. */
 export const FALLS_AT = 0.36
 
+/**
+ * Where the balls of a volley land beside the reticle: one ragged hole. The first
+ * three go close together, the last ones round its edge, so that more balls make
+ * it wider too.
+ */
+export const SPREAD: readonly (readonly [number, number])[] = [
+  [0, 0], [0.9, 0.5], [-0.8, 0.7], [0.4, -0.9], [-0.5, -0.4],
+  [1.6, -0.5], [-1.7, 0.2], [0.2, 1.6], [-1.2, -1.4], [1.7, 1.2]
+]
+/** Between two balls of a volley (s): many follow each other faster, a full volley takes little more than a second. */
+export const gapFor = (balls: number): number => Math.min(0.21, 1.25 / Math.max(1, balls - 1))
+
 /** An enemy's wind-up (s), and between two waves of shots, and between the shots of one. */
 export const WIND_UP = 1.6
 export const WAVE = 1.9

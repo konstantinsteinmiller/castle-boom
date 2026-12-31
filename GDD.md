@@ -1,7 +1,7 @@
 # Castle Boom: game design
 
 You stand on a small blue fort behind an iron gun. Across the river stands an
-enemy castle, many times your size. Five balls leave the barrel in quick
+enemy castle, many times your size. A volley leaves the barrel in quick
 succession, land in one ragged hole, and what nothing holds up any more comes
 down. Then the gunners and mages who still stand on its walls shoot back.
 
@@ -10,8 +10,8 @@ Look: [`art-style.md`](./art-style.md). Build order: [`game-implementation-plan.
 ## A battle
 
 1. **The flight.** Up the castle to its king, back over the river behind our gun. A tap skips it.
-2. **Your turn.** Put the reticle on the wall and fire: one press, five balls
-   (0.2 s apart). The reticle can be walked along the wall while they leave.
+2. **Your turn.** Put the reticle on the wall and fire: one press, three
+   balls at first, up to ten (0.2 s apart, a big volley faster: never much over a second). The reticle can be walked along the wall while they leave.
 3. **The camera goes with them.** Behind the last ball, from the castle's flank
    or round the ruin, in turns; slow motion at the blow, a wide shot for what
    still falls. A tap hurries it on.
@@ -29,10 +29,27 @@ Look: [`art-style.md`](./art-style.md). Build order: [`game-implementation-plan.
    cannoneer never strikes back; ice loses its shell to a first tap. The others
    wait until it is over. The moment is 0.8 s long at first, 0.4 s in a long rally,
    and a tap a little too soon still counts (`src/game/battle/rally.ts`).
-5. Again, until the castle or the fort is down.
+5. **The harpoon** (`VITE_APP_RIP_OUT`, from castle 3 on). A tower on a storey that is
+   shot half to pieces, or one that hangs on its neighbours since its foot is gone,
+   sways and creaks all through the enemy's turn. After their last shot our
+   gunner has one harpoon and 3.4 s to throw it, in slow motion: it bites, two pulls on the
+   rope, and the tower is torn out towards us, whatever it hung on. A frame that
+   would have given way after the volley waits for it (one of them, never the last
+   blow), and falls by itself when nobody throws: missing costs nothing. No weak
+   tower, no harpoon: that is so in a third to half of the turns. A hit brings down 3 to 6 % of the
+   castle and saves one to five volleys a battle, which takes as long as without it
+   (`src/game/battle/harpoon.ts`).
+6. Again, until the castle or the fort is down.
 
 A castle has fallen when little more than a third of it stands; that rest
 collapses in one last, long shot. Stars count what is left of the fort.
+
+**Why it has to go** (`VITE_APP_COMEDY_CUTSCENES`): in the flight round a new castle its
+king boasts of what he did to our gunner, one picture in a speech bubble and no words: he
+called him a donkey, served him bad food, spat on his boot, ate his cake, emptied his
+purse, tore his love letter. When the castle is down, our gunner's bubble shows how he
+paid for it. It adds about a second to the flight, a tap skips it, and a castle played again
+does not repeat the boast (`src/game/battle/gags.ts`).
 
 ## What holds, what falls
 
@@ -72,9 +89,9 @@ One language, shape first and colour second. Nobody has to tell red from blue.
 | --- | --- | --- |
 | **Teeth pointing in**, closing | he fires when it is shut | ring over a gunner or mage |
 | **Teeth pointing in**, filling from the middle | this will be hit, now, when it is full | disc on the fort; red for iron, orange for fire, blue for ice |
-| **Three thin turning arcs**, no fill | tap here; **two rings: twice** | round a shot in the air |
+| **Three thin turning arcs**, no fill | tap here; **two rings: twice** | round a shot in the air, and round the weak storey the harpoon is for |
 | **Three smooth guards** closing, then a whole ring in **gold** with a glint on four points | strike it back, when it is gold | round the shot at our gunner |
-| **Four corners and four ticks** | you hit here; closed and gold: a defender | the reticle |
+| **Four corners and four ticks** | you hit here; closed and gold: a defender, or the harpoon will bite | the reticle |
 
 - The disc on the fort **is** the reach of the blow (`BITE_R`, one number for both),
   stands for 1.4 s and longer before it, and is drawn over the battlements.
@@ -103,12 +120,18 @@ broken. The workshop opens after every battle:
 
 | Upgrade | Per level |
 | --- | --- |
+| More cannonballs | one more ball in every volley: 3 at the start, 10 at most |
 | Gunpowder | each ball takes 10 % more |
 | Blast | wider hole |
 | Fort walls | the fort takes 11 % more |
 | Bigger fort | our own castle grows: more columns, towers, roofs, 25 % more to take (8 levels) |
 | Small guns | one more gun that shoots shots down (6 in all) |
 | Plunder | 12 % more coins |
+
+The fourth and fifth ball cost next to nothing (40 and 80 coins: after castle 1 and
+castle 2), so that something new comes at once. From the sixth on (600, 1,400, 3,200,
+7,500, 17,000) each is what a player saves up for: about castle 6 for the sixth, castle
+15 for the eighth. A save from before this keeps its five balls.
 
 ## How hard it is
 

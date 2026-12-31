@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Seret untuk membidik meriam.',
-    'fire': 'Ketuk untuk menembak. Kamu punya lima peluru per giliran.',
+    'fire': 'Ketuk untuk menembak.',
     'guard': 'Ketuk tembakan yang datang untuk menjatuhkannya.',
-    'return': 'Ketuk saat cincin menjadi emas: penembakmu memukul balik tembakan itu.'
+    'return': 'Ketuk saat cincin menjadi emas: penembakmu memukul balik tembakan itu.',
+    'harpoon': 'Bidik menara yang goyah dan lempar tombak seruit untuk merobohkannya.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Sudah maksimal',
     'buy': 'Beli {name} seharga {n} koin',
     'again': 'Coba lagi',
+    'balls': {
+      'name': 'Lebih banyak peluru',
+      'desc': 'Satu peluru lagi di setiap salvo.'
+    },
     'powder': {
       'name': 'Mesiu',
       'desc': 'Setiap peluru menghantam lebih keras.'

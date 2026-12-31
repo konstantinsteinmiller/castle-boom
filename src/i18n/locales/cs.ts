@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Tažením zamiř dělem.',
-    'fire': 'Klepnutím vystřel. Máš pět koulí na kolo.',
+    'fire': 'Klepnutím vystřel.',
     'guard': 'Klepáním na letící střely je sestřelíš.',
-    'return': 'Klepni, když kruh zezlátne: tvůj dělostřelec střelu odpálí zpátky.'
+    'return': 'Klepni, když kruh zezlátne: tvůj dělostřelec střelu odpálí zpátky.',
+    'harpoon': 'Zamiř na kymácející se věž a hoď harpunu, ať ji strhneš.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Plně vylepšeno',
     'buy': 'Koupit {name} za {n} mincí',
     'again': 'Zkusit znovu',
+    'balls': {
+      'name': 'Více koulí',
+      'desc': 'O jednu kouli víc v každé salvě.'
+    },
     'powder': {
       'name': 'Střelný prach',
       'desc': 'Každá koule udeří silněji.'

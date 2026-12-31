@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Povuci za ciljanje topom.',
-    'fire': 'Dodirni za pucanje. Imaš pet kugli po potezu.',
+    'fire': 'Dodirni za pucanje.',
     'guard': 'Dodirni hice koji lete prema tebi da ih srušiš.',
-    'return': 'Dodirni kad prsten postane zlatan: tvoj topnik vraća hitac.'
+    'return': 'Dodirni kad prsten postane zlatan: tvoj topnik vraća hitac.',
+    'harpoon': 'Naciljaj toranj koji se ljulja i baci harpun da ga srušiš.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Potpuno nadograđeno',
     'buy': 'Kupi {name} za {n} novčića',
     'again': 'Pokušaj ponovno',
+    'balls': {
+      'name': 'Više kugli',
+      'desc': 'Jedna kugla više u svakom plotunu.'
+    },
     'powder': {
       'name': 'Barut',
       'desc': 'Svaka kugla udara jače.'

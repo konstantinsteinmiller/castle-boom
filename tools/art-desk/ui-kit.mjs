@@ -51,6 +51,17 @@ the same set. Top row: a strong round grey stone BASTION tower with battlements,
 a silver hem, his face in shadow with two glowing cyan eyes and three sharp ice crystals growing from the hood; a single small WOODEN SHIELD with a cream dove feather on it, friendly and plain. Bottom row: a single SWORD
 standing upright in front of a royal blue shield with a gold rim; two crossed heavy AXES behind a dark iron HELMET with crimson horns, fierce; a short thick iron SWIVEL GUN on a wooden post, its barrel pointing to
 the upper right with a small puff of cream smoke at its mouth.`, [GLYPHS, KIT]),
+  gags: p(`Paint a sheet of exactly six small comic pictures for a funny medieval castle siege game, in a strict grid of three columns and two rows: what a mean king did to our knight. The first attached sheet shows finished
+icons of the same set. Top row: a brown leather BOOT with a big shiny green blob of SPIT running down its toe; a wooden plate with a mouldy green ROAST CHICKEN LEG, a bite taken out, two fat flies above it; a steel KNIGHT'S HELMET with a red
+plume and two big grey DONKEY EARS sticking out of it. Bottom row: a cream layered CAKE with a cherry, of which a huge bite is missing, crumbs beside it; an empty open leather PURSE turned inside out with one grey moth flying out of it;
+a torn cream LETTER with a red wax heart seal broken in two halves.`, [GLYPHS, KIT]),
+  paid: p(`Paint a sheet of exactly six small comic pictures for a funny medieval castle siege game, in a strict grid of three columns and two rows: a mean king gets what he deserves. The LAST attached picture shows THE KING as
+he looks in the game: white hair, white bushy eyebrows, a full white beard and moustache, a tan face, a low open gold crown with points and one red gem. Paint him as that same man in every picture, only his head, big and round and funny, in the
+painted style of the first attached sheet. Top row: the KING'S head with the sole of a big brown BOOT pressed into his squashed cheek; the KING'S head with an upturned iron cooking POT on it down to his eyebrows, green stew running down into his
+white beard; the KING'S head with two big grey DONKEY EARS and a very cross face. Bottom row: the KING'S head with a whole cream CAKE smashed on his face, a cherry on his nose; the KING'S head, crying, stuck in a wooden BARREL, his crown gone and a
+grey moth sitting on his bald top; the KING'S head with a bandage round his forehead, a black eye and a broken red heart above him.`, [GLYPHS, join(REF, 'king.png')]),
+  harpoon: p(`Paint one single icon for a medieval castle siege game, centred: a heavy iron HARPOON with a broad barbed three-pronged head pointing to the upper right, a thick wooden shaft with two gold bands, and a thick twisted cream
+ROPE tied to its lower end that lies in one loose loop. The first attached sheet shows finished icons of the same set.`, [GLYPHS, KIT]),
   emblem: p(`Paint one single emblem for the logo of a medieval castle siege game, centred, filling nearly the full height of the picture. Upper half: a proud red brick
 and grey stone castle keep with three towers, crimson pointed roofs and two golden flags, being struck in its middle tower by a big black iron cannonball in a jagged orange and yellow blast, with a few
 flying bricks. Lower half, in front of the castle's foot and a little wider than the castle: one large, broad, completely EMPTY plaque of smooth royal blue enamel in a thick sculpted gold rim with

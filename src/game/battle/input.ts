@@ -12,7 +12,8 @@ import { hud } from './hud'
  * the reticle about (it never hides under the finger), a short tap puts it
  * there, and neither ever fires: the cannon's button does (`FireButton.vue`),
  * under the other thumb. Keys: arrows or WASD, Space. In the enemy's turn a tap
- * on a shot shoots it down, and so does the button. Five balls leave one after the
+ * on a shot shoots it down, and so does the button. The harpoon after it (`harpoon.ts`) is aimed and
+ * thrown like a volley, and a finger on the swaying tower throws it too. The balls leave one after the
  * other, and the reticle can be walked along the wall while they do.
  */
 
@@ -112,6 +113,8 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     const b = currentBattle()
     if (!b) return
     if (f.moved || performance.now() - f.at > TAP_MS * 2) return
+    // (On the weak tower itself: the harpoon goes.)
+    if (hud.phase === 'hook') { const r = el.getBoundingClientRect(); b.tapHook(e.clientX - r.left, e.clientY - r.top); return }
     // (Where there is only something to watch, a tap goes on.)
     if (b.aiming) { b.setAim(...share(e)); steered.value = true } else fire()
   }

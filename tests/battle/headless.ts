@@ -6,13 +6,17 @@ import { vi } from 'vitest'
 import { readFigure } from '@/game/battle/rig'
 import type { BattleMode, Figures } from '@/game/battle/mode'
 import { returns } from '@/game/battle/rally'
+import { rips } from '@/game/battle/harpoon'
+import { gags } from '@/game/battle/gags'
 import { hud, type BattleResult } from '@/game/battle/hud'
 import type { Cell, Structure } from '@/game/battle/structure'
 import type { CastlePlan } from '@/game/data/castles'
 import { noLevels, type Levels } from '@/game/data/upgrades'
 
-// (Whatever this machine's `.env` says: the tests of the rally turn it on themselves.)
+// (Whatever this machine's `.env` says: the tests of these turn them on themselves.)
 returns.on = false
+rips.on = false
+gags.on = false
 
 /** Call in `vi.mock('@/game/engine/renderer', …)`. */
 export const fakeRenderer = () => ({
@@ -41,10 +45,11 @@ export const begin = async (plan: CastlePlan, levels: Levels = noLevels(), tier:
 
 /** Runs it to its end. `aim` puts the reticle; `guard01`: how often an enemy shot is shot down. */
 export const playThrough = (m: BattleMode, ended: BattleResult[], o: { aim?: (m: BattleMode) => void; guard01?: number; each?: () => void; seconds?: number } = {}): number => {
-  let t = 0
+  let t = 0, looked = 0
   while (!ended.length && t < (o.seconds ?? 600)) {
-    if (hud.phase === 'aim') { o.aim?.(m); m.fire() }
-    else if (hud.phase === 'enemy' && hud.incoming && hud.guard > 0 && Math.random() < (o.guard01 ?? 0) * 0.05) m.fire()
+    // (Aims as a person does: once the camera has come to rest behind the gun.)
+    if (hud.phase === 'aim') { o.aim?.(m); if ((looked += 1 / 30) > 1.1) m.fire() } else looked = 0
+    if (hud.phase === 'enemy' && hud.incoming && hud.guard > 0 && Math.random() < (o.guard01 ?? 0) * 0.05) m.fire()
     m.render(0, 1 / 30)
     o.each?.()
     t += 1 / 30
@@ -53,8 +58,20 @@ export const playThrough = (m: BattleMode, ended: BattleResult[], o: { aim?: (m:
 }
 
 /** A player who aims at what still stands: at those who shoot or low at what carries most, `off` units beside it at worst. */
-export const aimLikeAPlayer = (off: number, rng: () => number) => (m: BattleMode): void => {
-  const inner = m as unknown as { camera: Camera; castle: Structure; shooters: { cell: Cell; out: boolean }[] }
+export const aimLikeAPlayer = (off: number, rng: () => number) => {
+  // One spot a turn, held in the reticle while the camera still moves
+  let of: BattleMode | null = null, turn = -1, spot: Vector3 | null = null
+  return (m: BattleMode): void => {
+    if (of !== m || turn !== hud.volleys || !spot) { of = m; turn = hud.volleys; spot = pickSpot(m, off, rng) }
+    if (!spot) return
+    const { camera } = m as unknown as { camera: Camera }
+    camera.updateMatrixWorld()
+    const p = spot.clone().project(camera)
+    m.setAim(p.x, p.y)
+  }
+}
+const pickSpot = (m: BattleMode, off: number, rng: () => number): Vector3 | null => {
+  const inner = m as unknown as { castle: Structure; shooters: { cell: Cell; out: boolean }[] }
   const s = inner.castle
   const stand = s.cells.filter(c => c.state === 'stands')
   // What can be seen: nothing stands in front of it
@@ -64,9 +81,5 @@ export const aimLikeAPlayer = (off: number, rng: () => number) => (m: BattleMode
   const armed = inner.shooters.filter(o => !o.out && o.cell.state === 'stands').map(o => o.cell)
   const list = armed.length && rng() < 0.5 ? armed : heavy.length ? heavy : seen
   const c = list[Math.floor(rng() * list.length)]
-  if (!c) return
-  const p = new Vector3(s.cx(c) + (rng() - 0.5) * 2 * off, s.cy(c) + (rng() - 0.5) * 2 * off, s.cz(c) + 2)
-  inner.camera.updateMatrixWorld()
-  p.project(inner.camera)
-  m.setAim(p.x, p.y)
+  return c ? new Vector3(s.cx(c) + (rng() - 0.5) * 2 * off, s.cy(c) + (rng() - 0.5) * 2 * off, s.cz(c) + 2) : null
 }

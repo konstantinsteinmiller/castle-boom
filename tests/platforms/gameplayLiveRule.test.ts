@@ -28,7 +28,7 @@ const playing: GameplayLiveInputs = {
 
 describe('isGameplayLive', () => {
   it('is live through a whole turn: the aim, the volley, its flight, the answer', () => {
-    for (const phase of ['aim', 'volley', 'watch', 'enemy']) expect(isGameplayLive({ ...playing, phase }), phase).toBe(true)
+    for (const phase of ['aim', 'volley', 'watch', 'enemy', 'hook']) expect(isGameplayLive({ ...playing, phase }), phase).toBe(true)
   })
 
   it('is not live while the player has no control', () => {

@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Topu nişan almaq üçün sürüşdür.',
-    'fire': 'Atəş açmaq üçün toxun. Hər növbədə beş güllən var.',
+    'fire': 'Atəş açmaq üçün toxun.',
     'guard': 'Sənə uçan mərmilərə toxunub onları vur.',
-    'return': 'Halqa qızılı olanda toxun: topçun mərmini geri qaytarır.'
+    'return': 'Halqa qızılı olanda toxun: topçun mərmini geri qaytarır.',
+    'harpoon': 'Yırğalanan qülləni nişan al və onu uçurmaq üçün qarpunu at.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Tam təkmilləşdirilib',
     'buy': '{name} al: {n} sikkə',
     'again': 'Yenidən cəhd et',
+    'balls': {
+      'name': 'Daha çox güllə',
+      'desc': 'Hər yaylım atəşində bir güllə artıq.'
+    },
     'powder': {
       'name': 'Barıt',
       'desc': 'Hər güllə daha güclü vurur.'

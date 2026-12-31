@@ -1,13 +1,14 @@
 import { shallowReactive } from 'vue'
 import type { Difficulties } from '@/utils/enums'
-import { VOLLEY } from '../data/upgrades'
+import { FIRST_BALLS } from '../data/upgrades'
+import type { Gag } from './gags'
 
 /**
  * ─── What the screen shows of a battle ───────────────────────────────────────
  * Written when it changes, never per frame; what moves every frame (the reticle)
  * is an element the mode moves itself (`aimEl`).
  */
-export type BattlePhase = 'none' | 'intro' | 'aim' | 'volley' | 'watch' | 'enemy' | 'won' | 'lost' | 'over'
+export type BattlePhase = 'none' | 'intro' | 'aim' | 'volley' | 'watch' | 'enemy' | 'hook' | 'won' | 'lost' | 'over'
 
 export const hud = shallowReactive({
   phase: 'none' as BattlePhase,
@@ -19,7 +20,9 @@ export const hud = shallowReactive({
   fort01: 1,
   fort: 100,
   fortMax: 100,
-  balls: VOLLEY,
+  /** Balls still in the volley, and all of them. */
+  balls: FIRST_BALLS,
+  ballsMax: FIRST_BALLS,
   /** Small guns ready to shoot something down, and all of them. */
   guard: 1,
   guardMax: 1,
@@ -41,6 +44,12 @@ export const hud = shallowReactive({
   rallyBest: 0,
   /** Counts up with each of the player's returns. */
   returnedId: 0,
+  /** The harpoon can be thrown right now (`harpoon.ts`); counts up with each that bites. */
+  hook: false,
+  hookedId: 0,
+  /** What the speech bubble shows (`gags.ts`): the king's ('': there is none), or our gunner's of how he paid for it. */
+  gag: '' as '' | Gag,
+  gagPaid: false,
   /** The end's banner is up. */
   ended: '' as '' | 'won' | 'lost',
   /** Volleys fired so far. */
@@ -71,4 +80,10 @@ export const link: {
   shotEl: HTMLElement | null
   /** Whether the player still has to learn to strike a shot back (the lessons know). */
   learning: () => boolean
-} = { aimEl: null, shotEl: null, learning: () => false }
+  /** Whether they still have to learn the harpoon. */
+  hooking: () => boolean
+  /** The time left to throw it: the mode shortens it. */
+  hookEl: HTMLElement | null
+  /** The speech bubble. */
+  gagEl: HTMLElement | null
+} = { aimEl: null, shotEl: null, learning: () => false, hooking: () => false, hookEl: null, gagEl: null }

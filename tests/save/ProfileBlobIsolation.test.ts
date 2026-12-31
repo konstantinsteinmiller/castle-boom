@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { drainAndResetModules, drainPersist, holdGameState } from '../stubs/drainPersist'
 
 const STATE_KEY = 'castle_boom_state'
-const upgrades = () => ({ powder: 3, shell: 1, fort: 0, walls: 2, guard: 1, loot: 0 })
+const upgrades = () => ({ balls: 1, powder: 3, shell: 1, fort: 0, walls: 2, guard: 1, loot: 0 })
 const stats = () => ({ fame: 900, stars: 7, volleys: 40, felled: 9, shotDown: 12, rally: 4, lost: 1, lostHere: 0, playSeconds: 800 })
 const tips = () => ({ 'lesson:aim:mouse': 2 })
 /** A save well into the game, on disk before the game boots. */
@@ -78,7 +78,7 @@ describe('the profile never shares an object with the save blob', () => {
     const p = prof.profile
     expect([p.castle, p.battles, p.coins]).toEqual([1, 0, 0])
     const { UPGRADE_BY_ID } = await import('@/game/data/upgrades')
-    expect(p.upgrades).toEqual({ powder: UPGRADE_BY_ID.powder.max, shell: 0, fort: 0, walls: 0, guard: 0, loot: 0 })
+    expect(p.upgrades).toEqual({ balls: 0, powder: UPGRADE_BY_ID.powder.max, shell: 0, fort: 0, walls: 0, guard: 0, loot: 0 })
     expect(Object.values(p.stats)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0])
     expect(p.tips).toEqual({})
   })

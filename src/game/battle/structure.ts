@@ -262,6 +262,37 @@ export class Structure {
     return this.cells.filter(c => c.state === 'stands' && c.hp < c.max * 0.7 && this.loadOn(c) > this.bears(c))
   }
 
+  /** A storey and the ones standing without a gap on top of it. */
+  over(c: Cell): Cell[] {
+    const out: Cell[] = []
+    for (let o = this.get(c.i, c.j, c.k); o; o = this.get(o.i, o.j, o.k + 1)) out.push(o)
+    return out
+  }
+
+  /** Its foot was shot away: what is over it hangs on its neighbours. (A bridge was built that way.) */
+  hangs(c: Cell): boolean {
+    return c.k > 0 && !this.get(c.i, c.j, c.k - 1) && this.cells.some(o => o.i === c.i && o.j === c.j && o.k === c.k - 1)
+  }
+
+  /** What comes down when a storey gives way, itself first. `torn`: the tower over it is torn off its neighbours too. */
+  fallsWith(c: Cell, torn = false): Cell[] {
+    const away = torn ? this.over(c) : [c]
+    for (const a of away) this.grid[this.at(a.i, a.j, a.k)] = null
+    const rest = this.unheld()
+    for (const a of away) this.grid[this.at(a.i, a.j, a.k)] = a
+    return [...away, ...rest]
+  }
+
+  /** Tear the tower over a storey off its neighbours: one piece, with its roof. The storey itself is the caller's. */
+  tear(c: Cell): Cell[] {
+    const piece = this.over(c).slice(1)
+    if (!piece.length) return piece
+    const cap = this.capOn(piece[piece.length - 1]!)
+    if (cap) piece.push(cap)
+    for (const o of piece) this.remove(o, 'falls')
+    return piece
+  }
+
   /** The modules nothing holds, and no more: they still stand (see `loosen`). */
   unheld(): Cell[] {
     const held = new Set<Cell>()

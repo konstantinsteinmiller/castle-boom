@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Húzással célozz az ágyúval.',
-    'fire': 'Koppints a tüzeléshez. Körönként öt ágyúgolyód van.',
+    'fire': 'Koppints a tüzeléshez.',
     'guard': 'Koppints a feléd repülő lövedékekre, hogy lelődd őket.',
-    'return': 'Koppints, amikor a gyűrű aranyszínű lesz: a tüzéred visszaüti a lövést.'
+    'return': 'Koppints, amikor a gyűrű aranyszínű lesz: a tüzéred visszaüti a lövést.',
+    'harpoon': 'Célozd meg az ingadozó tornyot, és dobd el a szigonyt, hogy lerántsd.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Teljesen fejlesztve',
     'buy': '{name} megvétele {n} érméért',
     'again': 'Újra',
+    'balls': {
+      'name': 'Több ágyúgolyó',
+      'desc': 'Eggyel több golyó minden sortűzben.'
+    },
     'powder': {
       'name': 'Lőpor',
       'desc': 'Minden ágyúgolyó nagyobbat üt.'

@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Przeciągnij, aby wycelować armatę.',
-    'fire': 'Dotknij, aby strzelić. Masz pięć kul na turę.',
+    'fire': 'Dotknij, aby strzelić.',
     'guard': 'Dotykaj lecących w ciebie pocisków, aby je strącić.',
-    'return': 'Dotknij, gdy pierścień stanie się złoty: twój kanonier odbije pocisk.'
+    'return': 'Dotknij, gdy pierścień stanie się złoty: twój kanonier odbije pocisk.',
+    'harpoon': 'Wyceluj w chwiejącą się wieżę i rzuć harpunem, aby ją zerwać.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'W pełni ulepszone',
     'buy': 'Kup {name} za {n} monet',
     'again': 'Spróbuj ponownie',
+    'balls': {
+      'name': 'Więcej kul',
+      'desc': 'Jedna kula więcej w każdej salwie.'
+    },
     'powder': {
       'name': 'Proch',
       'desc': 'Każda kula uderza mocniej.'

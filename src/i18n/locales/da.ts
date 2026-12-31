@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Træk for at sigte med kanonen.',
-    'fire': 'Tryk for at skyde. Du har fem kanonkugler pr. tur.',
+    'fire': 'Tryk for at skyde.',
     'guard': 'Tryk på skuddene, der flyver mod dig, for at skyde dem ned.',
-    'return': 'Tryk, når ringen bliver gylden: din skytte slår skuddet tilbage.'
+    'return': 'Tryk, når ringen bliver gylden: din skytte slår skuddet tilbage.',
+    'harpoon': 'Sigt på det svajende tårn, og kast harpunen for at rive det ned.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Fuldt opgraderet',
     'buy': 'Køb {name} for {n} mønter',
     'again': 'Prøv igen',
+    'balls': {
+      'name': 'Flere kugler',
+      'desc': 'Én kugle mere i hver salve.'
+    },
     'powder': {
       'name': 'Krudt',
       'desc': 'Hver kanonkugle rammer hårdere.'

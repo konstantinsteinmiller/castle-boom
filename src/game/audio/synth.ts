@@ -137,7 +137,7 @@ const arp = (notes: number[], step: number, wave: Wave, vol: number, len = step 
 // Voice limiting: the same sound can only retrigger every `gap` seconds.
 const lastAt = new Map<string, number>()
 const GAP: Partial<Record<SfxName, number>> = {
-  // Five balls and what they bring down: a clatter, never a machine gun.
+  // A volley and what they bring down: a clatter, never a machine gun.
   brickFall: 0.045, thud: 0.06, wallHit: 0.05, crumble: 0.12, cannon: 0.05, cannonFar: 0.09, creak: 0.35, rumble: 0.5,
   wail: 0.14, fireball: 0.09, iceCast: 0.09, ouch: 0.16, fireHit: 0.1, iceHit: 0.1, charge: 0.2, bigFall: 0.5, uiClick: 0.03, coins: 0.2
 }

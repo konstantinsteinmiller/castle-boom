@@ -1,10 +1,10 @@
 <template lang="pug">
   button.fire(
-    type="button" :class="{ rest: resting, now: hud.gold, hit: flashing }" :aria-label="t(lesson === 'fire' ? 'lesson.fire' : 'pause.label.fire')"
+    type="button" :class="{ rest: resting, now: hud.gold || hud.hook, hit: flashing }" :aria-label="t(lesson === 'fire' ? 'lesson.fire' : 'pause.label.fire')"
     @pointerdown.stop.prevent="press" @click="byKey" @contextmenu.prevent
   )
     span.body
-      GameIcon.ico(name="cannon")
+      GameIcon.ico(:name="hud.hook ? 'harpoon' : 'cannon'")
     span.tap(v-if="lesson === 'fire'")
       InputGlyph(kind="finger" mode="tap")
 </template>
@@ -18,9 +18,9 @@ import { hud } from '@/game/battle/hud'
 import { pressFire } from '@/game/battle/input'
 import { flash, lesson } from '@/game/state/lessons'
 
-/** The trigger on a touch screen, under the right thumb: the other one steers. In the enemy's turn it is the small guns'. */
+/** The trigger on a touch screen, under the right thumb: the other one steers. In the enemy's turn it is the small guns', and after it the harpoon's. */
 const { t } = useI18n()
-const resting = computed(() => hud.phase === 'volley' || hud.phase === 'watch' || (hud.phase === 'enemy' && !hud.gold && !(hud.incoming && hud.guard > 0)))
+const resting = computed(() => hud.phase === 'volley' || hud.phase === 'watch' || (hud.phase === 'hook' && !hud.hook) || (hud.phase === 'enemy' && !hud.gold && !(hud.incoming && hud.guard > 0)))
 const press = (e: PointerEvent): void => { if (e.button === 0) pressFire() }
 /** (A screen reader's press has no pointer.) */
 const byKey = (e: MouseEvent): void => { if (e.detail === 0) pressFire() }
@@ -68,7 +68,7 @@ onUnmounted(() => clearTimeout(timer))
     +swap('sq-navy')
     scale: 0.9
     opacity: 0.72
-  // Strike it back, now.
+  // Strike it back, or tear it down, now.
   .now &
     +swap('sq-gold')
     scale: 1.08

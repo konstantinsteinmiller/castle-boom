@@ -1,10 +1,10 @@
 import { Chunk } from '@/game/battle/chunks'
 import { collide } from '@/game/battle/collide'
-import { FALLS_AT, LANDS, NERVE, ROOF_LANDS, SHOTS } from '@/game/battle/rules'
+import { FALLS_AT, LANDS, NERVE, ROOF_LANDS, SHOTS, SPREAD } from '@/game/battle/rules'
 import type { Cell } from '@/game/battle/structure'
 import { castleOf } from '@/game/battle/building'
 import type { CastlePlan } from '@/game/data/castles'
-import { VOLLEY, statOf, strengthOf, type Levels } from '@/game/data/upgrades'
+import { statOf, strengthOf, type Levels } from '@/game/data/upgrades'
 import { mulberry32 } from '@/game/world/rng'
 
 export interface Played { won: boolean; volleys: number; fort01: number; broken: number }
@@ -13,6 +13,7 @@ export interface Played { won: boolean; volleys: number; fort01: number; broken:
 export const playOut = (plan: CastlePlan, levels: Levels, skill: number, seed: number): Played => {
   const rng = mulberry32(seed)
   const s = castleOf(plan)
+  const balls = statOf('balls', levels.balls)
   const power = statOf('powder', levels.powder), reach = statOf('shell', levels.shell)
   const max = strengthOf(levels), guard = statOf('guard', levels.guard)
   let fort = max, volleys = 0, empty = 0
@@ -39,8 +40,8 @@ export const playOut = (plan: CastlePlan, levels: Levels, skill: number, seed: n
     const at = alive.length && rng() < 0.35 + 0.3 * skill ? alive[0]! : front[Math.floor(rng() * front.length * (1 - 0.8 * skill))]!
     const off = 5 * (1 - skill)
     const x = s.cx(at) + (rng() - 0.5) * off, y = Math.max(1, s.cy(at) + (rng() - 0.5) * off)
-    for (let k = 0; k < VOLLEY; k++) {
-      const d = [[0, 0], [0.9, 0.5], [-0.8, 0.7], [0.4, -0.9], [-0.5, -0.4]][k]!
+    for (let k = 0; k < balls; k++) {
+      const d = SPREAD[k]!
       const h = s.strike(x + d[0]!, y + d[1]! + 1.5, 20, x + d[0]!, Math.max(0.6, y + d[1]! - 1.5), -20)
       if (h) { s.blast(h.x, h.y, h.z, power, reach); settle(); for (const p of there()) if (Math.hypot(s.cx(p.c) - h.x, s.cy(p.c) + 3 - h.y, s.cz(p.c) - h.z) < reach + 1.4) { p.nerve--; p.hurt = true } }
     }
@@ -52,10 +53,10 @@ export const playOut = (plan: CastlePlan, levels: Levels, skill: number, seed: n
     }
     // Wave by wave: every small gun has one ball in each
     for (let w = 0; w < shots.length; w += plan.together) {
-      let balls = Array.from({ length: guard }).filter(() => rng() < 0.45 + 0.5 * skill).length
+      let flak = Array.from({ length: guard }).filter(() => rng() < 0.45 + 0.5 * skill).length
       for (const p of shots.slice(w, w + plan.together)) {
         const how = SHOTS[p.kind]
-        if (balls >= how.hits) { balls -= how.hits; continue }
+        if (flak >= how.hits) { flak -= how.hits; continue }
         fort -= plan.bite * (how.bite + how.after)
       }
     }

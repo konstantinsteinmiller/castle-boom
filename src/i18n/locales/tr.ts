@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Topu nişanlamak için sürükle.',
-    'fire': 'Ateş etmek için dokun. Her turda beş güllen var.',
+    'fire': 'Ateş etmek için dokun.',
     'guard': 'Sana gelen atışlara dokunup onları düşür.',
-    'return': 'Halka altın rengine dönünce dokun: topçun atışı geri gönderir.'
+    'return': 'Halka altın rengine dönünce dokun: topçun atışı geri gönderir.',
+    'harpoon': 'Sallanan kuleye nişan al ve onu devirmek için zıpkını fırlat.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Tamamen geliştirildi',
     'buy': '{name} satın al: {n} para',
     'again': 'Tekrar dene',
+    'balls': {
+      'name': 'Daha çok gülle',
+      'desc': 'Her yaylım ateşinde bir gülle daha.'
+    },
     'powder': {
       'name': 'Barut',
       'desc': 'Her gülle daha sert vurur.'

@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Tähtää tykillä vetämällä.',
-    'fire': 'Ammu napauttamalla. Sinulla on viisi tykinkuulaa vuorossa.',
+    'fire': 'Ammu napauttamalla.',
     'guard': 'Napauta sinua kohti lentäviä ammuksia ja ammu ne alas.',
-    'return': 'Napauta, kun rengas muuttuu kultaiseksi: tykkimiehesi lyö ammuksen takaisin.'
+    'return': 'Napauta, kun rengas muuttuu kultaiseksi: tykkimiehesi lyö ammuksen takaisin.',
+    'harpoon': 'Tähtää huojuvaan torniin ja heitä harppuuna repiäksesi sen alas.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Täysin päivitetty',
     'buy': 'Osta {name} hintaan {n} kolikkoa',
     'again': 'Yritä uudelleen',
+    'balls': {
+      'name': 'Lisää kuulia',
+      'desc': 'Yksi kuula lisää joka yhteislaukaukseen.'
+    },
     'powder': {
       'name': 'Ruuti',
       'desc': 'Jokainen kuula iskee kovempaa.'

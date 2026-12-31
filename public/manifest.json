@@ -1,7 +1,7 @@
 {
   "name": "Castle Boom",
   "short_name": "Castle Boom",
-  "description": "A battle of forts: fire volleys of five cannonballs, break the beams behind the bricks and bring the enemy's castle down before its cannons and fire mages bring down yours.",
+  "description": "A battle of forts: fire volleys of cannonballs, break the beams behind the bricks and bring the enemy's castle down before its cannons and fire mages bring down yours.",
   "display": "standalone",
   "display_override": [
     "fullscreen",

@@ -20,7 +20,7 @@ const get = async (who: string) => readFigure(await (await fetch(`/src/assets/mo
 const start = async () => {
   const [gunner, cannoneer, mage, king] = await Promise.all(['gunner', 'cannoneer', 'mage', 'king'].map(get))
   const n = Number(q.get('up') ?? 0)
-  const mode = new BattleMode(castlePlan(Number(q.get('n') ?? 1), 0, (q.get('d') ?? 'medium') as Difficulties, q.has('small') ? q.get('small') === '1' : weak), { ...noLevels(), powder: n, shell: Math.floor(n / 3), walls: n, guard: Number(q.get('guard') ?? Math.min(5, Math.floor(n / 2))), fort: Number(q.get('fort') ?? Math.min(8, Math.floor(n / 2))) }, {
+  const mode = new BattleMode(castlePlan(Number(q.get('n') ?? 1), 0, (q.get('d') ?? 'medium') as Difficulties, q.has('small') ? q.get('small') === '1' : weak), { ...noLevels(), balls: Number(q.get('balls') ?? 5) - 3, powder: n, shell: Math.floor(n / 3), walls: n, guard: Number(q.get('guard') ?? Math.min(5, Math.floor(n / 2))), fort: Number(q.get('fort') ?? Math.min(8, Math.floor(n / 2))) }, {
     tier: (q.get('tier') ?? 'strong') as DeviceTier, calm: false, quick: false
   })
   const t0 = performance.now()

@@ -31,3 +31,14 @@ pasted image.)
 - 23:33 commit and push
 - 23:46 build "Return to Sender" under the VITE_APP_RETURN_TO_SENDER=true feature flag, otherwise skip this feature. the mobile version is hard to steer the cannon, add a seperate fire button to not have to tap the screen before aiming, so screen movement steers the cannon, the button actives the cannon fire, button in the bottom right with a cannon icon only.
 - 23:49 continue
+
+## 2026-12-31
+
+- 00:20 commit and push, turn on all three flags for the website
+- 00:23 do #264
+- 00:24 I made the repo public
+- 00:35 /btw estimated time?
+- 00:36 evaluate each of the ideas in #262...#267 and rate them on how strong they are and how well they fit and weather they make the game better in terms of audience 10-20 average playtime and retention. or if the ideas would just take the player away from the actually fun gameplay with the new ideas. Do also web-searches for a more educated guess.
+- 00:36 evaluate each of the ideas in #262...#267 and rate them on how strong they are and how well they fit and weather they make the game better in terms of audience 10-20 average playtime and retention. or if the ideas would just take the player away from the actually fun gameplay with the new ideas. Do also web-searches for a more educated guess. Do open a report in brave when done
+- 02:21 commit and push the website fix, then start with #265
+- 03:43 do build #266 behind a feature flag VITE_APP_RIP_OUT=true, and #267 behind VITE_APP_COMEDY_CUTSCENES=true .

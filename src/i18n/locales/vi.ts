@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Kéo để ngắm đại bác.',
-    'fire': 'Chạm để bắn. Bạn có năm viên đạn mỗi lượt.',
+    'fire': 'Chạm để bắn.',
     'guard': 'Chạm vào đạn đang bay tới để bắn hạ chúng.',
-    'return': 'Chạm khi vòng tròn chuyển sang màu vàng: pháo thủ của bạn đánh trả phát bắn.'
+    'return': 'Chạm khi vòng tròn chuyển sang màu vàng: pháo thủ của bạn đánh trả phát bắn.',
+    'harpoon': 'Ngắm vào tòa tháp đang lung lay và phóng lao móc để kéo đổ nó.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Đã nâng cấp tối đa',
     'buy': 'Mua {name} với {n} xu',
     'again': 'Thử lại',
+    'balls': {
+      'name': 'Thêm đạn',
+      'desc': 'Thêm một viên đạn trong mỗi loạt.'
+    },
     'powder': {
       'name': 'Thuốc súng',
       'desc': 'Mỗi viên đạn đánh mạnh hơn.'

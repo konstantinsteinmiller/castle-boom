@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Arraste para mirar o canhão.',
-    'fire': 'Toque para atirar. Você tem cinco balas por turno.',
+    'fire': 'Toque para atirar.',
     'guard': 'Toque nos tiros que vêm até você para derrubá-los.',
-    'return': 'Toque quando o anel ficar dourado: seu artilheiro devolve o tiro.'
+    'return': 'Toque quando o anel ficar dourado: seu artilheiro devolve o tiro.',
+    'harpoon': 'Mire na torre que balança e lance o arpão para derrubá-la.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Totalmente melhorado',
     'buy': 'Comprar {name} por {n} moedas',
     'again': 'Tentar de novo',
+    'balls': {
+      'name': 'Mais balas',
+      'desc': 'Mais uma bala em cada salva.'
+    },
     'powder': {
       'name': 'Pólvora',
       'desc': 'Cada bala bate mais forte.'

@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Sleep om het kanon te richten.',
-    'fire': 'Tik om te vuren. Je hebt vijf kanonskogels per beurt.',
+    'fire': 'Tik om te vuren.',
     'guard': 'Tik op de schoten die op je afkomen om ze neer te halen.',
-    'return': 'Tik als de ring goud wordt: je kanonnier slaat het schot terug.'
+    'return': 'Tik als de ring goud wordt: je kanonnier slaat het schot terug.',
+    'harpoon': 'Richt op de wankelende toren en gooi de harpoen om hem neer te halen.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Volledig geüpgraded',
     'buy': 'Koop {name} voor {n} munten',
     'again': 'Opnieuw',
+    'balls': {
+      'name': 'Meer kogels',
+      'desc': 'Eén kogel extra in elk salvo.'
+    },
     'powder': {
       'name': 'Buskruit',
       'desc': 'Elke kanonskogel raakt harder.'

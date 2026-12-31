@@ -14,7 +14,7 @@ export const GAME_ICON_NAMES = [
   // What a battle brings
   'coin', 'star', 'star-empty', 'trophy', 'crown', 'party',
   // The battle: the enemy's castle, the player's fort, who shoots, what flies, what stops it
-  'castle', 'fort', 'cannon', 'mage', 'frost', 'ball', 'volley', 'stopped', 'helmet', 'ruin',
+  'castle', 'fort', 'cannon', 'mage', 'frost', 'ball', 'volley', 'stopped', 'helmet', 'ruin', 'harpoon',
   // The workshop
   'powder', 'blast', 'bastion', 'walls', 'swivel', 'plunder',
   // How hard it is

@@ -59,7 +59,7 @@ export interface GameplayLiveInputs {
 
 /** The battle is on: not the flight round the castle, nor the end's banner. */
 export const isBattleLive = (phase: string): boolean =>
-  phase === 'aim' || phase === 'volley' || phase === 'watch' || phase === 'enemy'
+  phase === 'aim' || phase === 'volley' || phase === 'watch' || phase === 'enemy' || phase === 'hook'
 
 /**
  * Is the player actually playing right now?

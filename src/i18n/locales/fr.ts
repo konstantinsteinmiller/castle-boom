@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Glissez pour viser avec le canon.',
-    'fire': 'Touchez pour tirer. Vous avez cinq boulets par tour.',
+    'fire': 'Touchez pour tirer.',
     'guard': 'Touchez les tirs qui arrivent pour les abattre.',
-    'return': 'Touchez quand l\'anneau devient doré : votre canonnier renvoie le tir.'
+    'return': 'Touchez quand l\'anneau devient doré : votre canonnier renvoie le tir.',
+    'harpoon': 'Visez la tour qui vacille et lancez le harpon pour l\'arracher.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Amélioration max',
     'buy': 'Acheter {name} pour {n} pièces',
     'again': 'Réessayer',
+    'balls': {
+      'name': 'Plus de boulets',
+      'desc': 'Un boulet de plus à chaque salve.'
+    },
     'powder': {
       'name': 'Poudre',
       'desc': 'Chaque boulet frappe plus fort.'

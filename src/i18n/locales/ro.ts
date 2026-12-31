@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Trage cu degetul ca să țintești cu tunul.',
-    'fire': 'Atinge ca să tragi. Ai cinci ghiulele pe tură.',
+    'fire': 'Atinge ca să tragi.',
     'guard': 'Atinge proiectilele care vin spre tine ca să le dobori.',
-    'return': 'Atinge când inelul devine auriu: tunarul tău trimite lovitura înapoi.'
+    'return': 'Atinge când inelul devine auriu: tunarul tău trimite lovitura înapoi.',
+    'harpoon': 'Țintește turnul care se clatină și aruncă harponul ca să-l dobori.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Complet îmbunătățit',
     'buy': 'Cumpără {name} cu {n} monede',
     'again': 'Încearcă din nou',
+    'balls': {
+      'name': 'Mai multe ghiulele',
+      'desc': 'O ghiulea în plus la fiecare salvă.'
+    },
     'powder': {
       'name': 'Praf de pușcă',
       'desc': 'Fiecare ghiulea lovește mai tare.'

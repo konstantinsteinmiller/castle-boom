@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Vilk, kad nutaikytum patranką.',
-    'fire': 'Bakstelėk, kad šautum. Per ėjimą turi penkis sviedinius.',
+    'fire': 'Bakstelėk, kad šautum.',
     'guard': 'Bakstelėk į tave skriejančius šūvius, kad juos numuštum.',
-    'return': 'Bakstelėk, kai žiedas taps auksinis: tavo kanonininkas atmuš šūvį atgal.'
+    'return': 'Bakstelėk, kai žiedas taps auksinis: tavo kanonininkas atmuš šūvį atgal.',
+    'harpoon': 'Nusitaikyk į svyruojantį bokštą ir mesk harpūną, kad jį nugriautum.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Visiškai patobulinta',
     'buy': 'Pirkti „{name}“ už {n} monetų',
     'again': 'Bandyti dar kartą',
+    'balls': {
+      'name': 'Daugiau sviedinių',
+      'desc': 'Vienu sviediniu daugiau kiekvienoje salvėje.'
+    },
     'powder': {
       'name': 'Parakas',
       'desc': 'Kiekvienas sviedinys smogia stipriau.'

@@ -2,7 +2,7 @@
   div.bb-root(ref="root" role="status" aria-live="polite" aria-atomic="true")
     div.bb-probe(ref="probe" aria-hidden="true")
     Transition(:name="calm ? 'bb-calm' : 'bb'")
-      div.bb-sign(v-if="kind" :key="kind + hud.castle" :class="[kind, { caseless }]" :style="{ fontSize: `${size}px` }")
+      div.bb-sign(v-if="kind" :key="kind + hud.castle" :class="[kind, { caseless, low: gags.on }]" :style="{ fontSize: `${size}px` }")
         div.bb-plate
           GameIcon.bb-icon(v-if="kind !== 'incoming'" :name="kind === 'won' ? 'crown' : kind === 'castle' ? 'castle' : 'flag'")
           span.bb-text(:lang="lang" :dir="dir" :data-t="text") {{ text }}
@@ -14,6 +14,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { hud } from '@/game/battle/hud'
+import { gags } from '@/game/battle/gags'
 import { BANNER_REF_SIZE, fitBannerFontSize } from '@/components/hud/bannerFit'
 
 /**
@@ -59,7 +60,8 @@ const fit = (): void => {
     viewportWidth: root.value?.clientWidth || window.innerWidth,
     viewportHeight: root.value?.clientHeight || window.innerHeight,
     insets: { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) },
-    designMax: MAX[kind.value] * (caseless.value ? 0.86 : 1)
+    // (A low sign keeps to the lowest quarter: a phone held sideways has little room under the figures.)
+    designMax: Math.min(MAX[kind.value], gags.on && (kind.value === 'castle' || kind.value === 'won') ? 0.09 * (root.value?.clientHeight || window.innerHeight) : Infinity) * (caseless.value ? 0.86 : 1)
   })
 }
 watch([kind, text], fit, { flush: 'post', immediate: true })
@@ -94,6 +96,9 @@ onUnmounted(() => {
   grid-area: 1 / 1
   margin-top: 20vh
   rotate: -3deg
+  // (Below the king and our gunner: their speech bubbles are above them.)
+  &.castle.low, &.won.low
+    margin-top: min(74vh, 100vh - 2.9em - env(safe-area-inset-bottom, 0px))
   &.incoming
     margin-top: 17vh
     rotate: 2deg

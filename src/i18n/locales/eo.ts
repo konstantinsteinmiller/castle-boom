@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Trenu por celi per la kanono.',
-    'fire': 'Tuŝu por pafi. Vi havas kvin kanonkuglojn en ĉiu vico.',
+    'fire': 'Tuŝu por pafi.',
     'guard': 'Tuŝu la pafojn, kiuj flugas al vi, por faligi ilin.',
-    'return': 'Frapetu kiam la ringo iĝas ora: via kanonisto rebatas la pafon.'
+    'return': 'Frapetu kiam la ringo iĝas ora: via kanonisto rebatas la pafon.',
+    'harpoon': 'Celu la ŝanceliĝantan turon kaj ĵetu la harpunon por detiri ĝin.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Plene plibonigita',
     'buy': 'Aĉeti {name} por {n} moneroj',
     'again': 'Reprovi',
+    'balls': {
+      'name': 'Pli da kugloj',
+      'desc': 'Unu plia kuglo en ĉiu salvo.'
+    },
     'powder': {
       'name': 'Pulvo',
       'desc': 'Ĉiu kanonkuglo batas pli forte.'

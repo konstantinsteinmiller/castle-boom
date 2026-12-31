@@ -18,7 +18,14 @@
             | {{ hud.frost }}
       div.pips-wrap
         PipRow(v-if="hud.phase === 'enemy'" kind="guard" :left="hud.guard" :max="hud.guardMax" :refused-id="hud.refusedId" :label="t('battle.guard', { n: hud.guard })")
-        PipRow(v-else-if="hud.phase === 'aim' || hud.phase === 'volley'" kind="balls" :left="hud.balls" :max="VOLLEY" :label="t('battle.balls', { n: hud.balls })")
+        PipRow(v-else-if="hud.phase === 'aim' || hud.phase === 'volley'" kind="balls" :left="hud.balls" :max="hud.ballsMax" :label="t('battle.balls', { n: hud.balls })")
+        //- The one harpoon, and how long the weak tower can still be torn down.
+        div.hook(v-else-if="hud.hook" aria-hidden="true")
+          span.spear
+            GameIcon(name="harpoon")
+          span.rope
+            span.well
+              span.left(ref="hookEl")
     div.trigger(v-if="!desk" :class="{ out: quiet }")
       FireButton
     //- How often one shot has gone back over the river; with a crown when never so often before.
@@ -35,6 +42,7 @@
           KeyCap.kc(code="KeyP")
     Transition(name="burst")
       div.burst(v-if="burstShown && (hud.phase === 'watch' || hud.phase === 'aim')" :key="hud.burstId" :class="{ big: hud.burst >= 18 }" aria-hidden="true") {{ percent }}
+    GagBubble(v-if="gags.on")
     BattleBanner
 </template>
 
@@ -45,14 +53,15 @@ import AimReticle from './AimReticle.vue'
 import BattleBanner from './BattleBanner.vue'
 import BattleLesson from './BattleLesson.vue'
 import FireButton from './FireButton.vue'
+import GagBubble from './GagBubble.vue'
 import PipRow from './PipRow.vue'
 import StatBar from './StatBar.vue'
 import FHudButton from '@/components/atoms/FHudButton.vue'
 import KeyCap from '@/components/hud/KeyCap.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
-import { hud } from '@/game/battle/hud'
+import { hud, link } from '@/game/battle/hud'
+import { gags } from '@/game/battle/gags'
 import { device } from '@/game/battle/input'
-import { VOLLEY } from '@/game/data/upgrades'
 import { gameMuted, ownMuteShown, toggleGameMute } from '@/use/useGameMute'
 import { registerQaAdTap } from '@/use/useQaAdTrigger'
 import { bcp47For } from '@/i18n/localeTag'
@@ -63,6 +72,9 @@ defineEmits<{ pause: [] }>()
 const { t, locale } = useI18n()
 const desk = computed(() => device.value === 'mouse')
 const quiet = computed(() => hud.phase === 'none' || hud.phase === 'intro' || hud.phase === 'won' || hud.phase === 'lost' || hud.phase === 'over')
+
+const hookEl = ref<HTMLElement | null>(null)
+watch(hookEl, (el) => { link.hookEl = el })
 
 const record = computed(() => hud.rallyBest > 0 && hud.rally > hud.rallyBest)
 
@@ -75,7 +87,7 @@ watch(() => hud.burstId, () => {
   clearTimeout(timer)
   timer = setTimeout(() => { burstShown.value = false }, 1500)
 })
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => { clearTimeout(timer); link.hookEl = null })
 </script>
 
 <style scoped lang="sass">
@@ -117,6 +129,39 @@ onUnmounted(() => clearTimeout(timer))
   left: 50%
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m))
   translate: -50% 0
+.hook
+  --h: clamp(13px, 2.8vmin, 20px)
+  display: flex
+  align-items: center
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+.spear
+  position: relative
+  z-index: 1
+  flex: none
+  display: grid
+  place-items: center
+  width: clamp(48px, 11vmin, 76px)
+  aspect-ratio: 1
+  +medal('navy')
+  .game-icon
+    width: 74%
+    height: 74%
+.rope
+  position: relative
+  width: clamp(130px, 34vmin, 250px)
+  height: calc(var(--h) * 1.514)
+  margin-left: -10px
+  +bar(calc(var(--h) * 1.514))
+.well
+  position: absolute
+  inset: calc(var(--h) * 0.257) calc(var(--h) * 0.3)
+  overflow: hidden
+  +well-cut(calc(var(--h) * 0.36))
+.left
+  position: absolute
+  inset: 0
+  transform-origin: left
+  background: facets(#35c4e8)
 .trigger
   position: absolute
   right: calc(env(safe-area-inset-right, 0px) + var(--m))

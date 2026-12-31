@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Dra för att sikta med kanonen.',
-    'fire': 'Tryck för att skjuta. Du har fem kanonkulor per tur.',
+    'fire': 'Tryck för att skjuta.',
     'guard': 'Tryck på skotten som flyger mot dig för att skjuta ner dem.',
-    'return': 'Tryck när ringen blir guldfärgad: din skytt slår tillbaka skottet.'
+    'return': 'Tryck när ringen blir guldfärgad: din skytt slår tillbaka skottet.',
+    'harpoon': 'Sikta på det svajande tornet och kasta harpunen för att riva ner det.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Fullt uppgraderad',
     'buy': 'Köp {name} för {n} mynt',
     'again': 'Försök igen',
+    'balls': {
+      'name': 'Fler kulor',
+      'desc': 'En kula till i varje salva.'
+    },
     'powder': {
       'name': 'Krut',
       'desc': 'Varje kanonkula träffar hårdare.'

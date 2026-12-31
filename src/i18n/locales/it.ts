@@ -40,9 +40,10 @@ export default {
 
   'lesson': {
     'aim': 'Trascina per puntare il cannone.',
-    'fire': 'Tocca per sparare. Hai cinque palle di cannone per turno.',
+    'fire': 'Tocca per sparare.',
     'guard': 'Tocca i colpi in arrivo per abbatterli.',
-    'return': 'Tocca quando l\'anello diventa dorato: il tuo cannoniere rispedisce il colpo.'
+    'return': 'Tocca quando l\'anello diventa dorato: il tuo cannoniere rispedisce il colpo.',
+    'harpoon': 'Mira alla torre che vacilla e lancia l\'arpione per abbatterla.'
   },
 
   'results': {
@@ -60,6 +61,10 @@ export default {
     'max': 'Al massimo',
     'buy': 'Compra {name} per {n} monete',
     'again': 'Riprova',
+    'balls': {
+      'name': 'Più palle',
+      'desc': 'Una palla in più in ogni salva.'
+    },
     'powder': {
       'name': 'Polvere da sparo',
       'desc': 'Ogni palla colpisce più forte.'
