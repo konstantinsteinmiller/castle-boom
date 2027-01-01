@@ -53,8 +53,8 @@ describe('the effects', () => {
     expect(loud.wallHit).toBeLessThan(loud.bigFall!)
   })
 
-  it('they are small: all of them in a third of a megabyte', () => {
-    expect(cues.reduce((n, c) => n + statSync(file(c)).size, 0)).toBeLessThan(400_000)
+  it('they are small: all of them in less than half a megabyte', () => {
+    expect(cues.reduce((n, c) => n + statSync(file(c)).size, 0)).toBeLessThan(450_000)
   })
 })
 

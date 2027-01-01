@@ -25,10 +25,13 @@ const tmp = new Vector3()
 const turn = new Quaternion()
 const arm = new Vector3()
 const way = new Vector3()
+const shift = new Matrix4()
 
 export class Chunk {
   /** Where the piece has gone: world = matrix * where it stood. */
   readonly matrix = new Matrix4()
+  /** The same from the castle's own measures (`Building`), wherever the castle stood as the piece came loose. */
+  readonly ride = new Matrix4()
   readonly cells: Cell[]
   age = 0
   private readonly pivot = new Vector3()
@@ -46,10 +49,12 @@ export class Chunk {
   reach = 0
   boxes: Box[] = []
   private readonly lean: number
+  private readonly born: { readonly x: number; readonly y: number }
 
   /** `hole`: where the support went (the piece leans that way). `roll`: 0..1, chance. */
   constructor(readonly from: Structure, cells: Cell[], hole: { x: number; z: number } | null, roll: number) {
     this.cells = [...cells]
+    this.born = { x: from.x, y: from.y }
     let x = 0, y = Infinity, z = 0
     for (const c of cells) { x += from.cx(c); z += from.cz(c); y = Math.min(y, from.cy(c) - U / 2) }
     x /= cells.length
@@ -85,6 +90,9 @@ export class Chunk {
   private weigh(): void {
     if (!this.cells.length) return
     this.boxes = this.cells.flatMap(c => boxesOf(this.from, c))
+    // (The castle may have moved on since.)
+    const dx = this.born.x - this.from.x, dy = this.born.y - this.from.y
+    if (dx || dy) for (const b of this.boxes) { b.x += dx; b.y += dy }
     this.has = new Set(this.cells.map(c => this.key(c.i, c.j, c.k)))
     this.mass = 0
     this.mid.set(0, 0, 0)
@@ -166,11 +174,12 @@ export class Chunk {
     this.matrix.makeRotationFromQuaternion(this.turned)
     tmp.copy(this.pivot).applyQuaternion(this.turned)
     this.matrix.setPosition(this.pivot.x - tmp.x + this.offset.x, this.pivot.y - tmp.y + this.offset.y, this.pivot.z - tmp.z + this.offset.z)
+    this.ride.copy(this.matrix).multiply(shift.makeTranslation(this.born.x, this.born.y, 0))
   }
 
   /** Where a module of the piece is now. */
   where(c: Cell, out = tmp): Vector3 {
-    return out.set(this.from.cx(c), this.from.cy(c), this.from.cz(c)).applyMatrix4(this.matrix)
+    return out.set(this.from.cx(c) - this.from.x + this.born.x, this.from.cy(c) - this.from.y + this.born.y, this.from.cz(c)).applyMatrix4(this.matrix)
   }
 
   /** One step. Gives back the modules that broke up in it. */
@@ -190,13 +199,14 @@ export class Chunk {
       const p = this.where(c)
       const foot = p.y - U * 0.42
       const onto = this.from.cellAt(p.x, foot, p.z) ?? this.from.capAt(p.x, foot, p.z)
-      if (foot > 0.3 && !onto) continue
+      const floor = this.from.floorAt(p.x, foot, p.z)
+      if (foot > floor + 0.3 && !onto) continue
       this.cells.splice(n, 1)
       c.state = 'gone'
       // A module high up on a leaning tower moves faster than its foot.
       const high = p.y - (this.pivot.y + this.offset.y)
       out.push({
-        cell: c, x: p.x, y: Math.max(1, p.y), z: p.z,
+        cell: c, x: p.x, y: Math.max(floor + 1, p.y), z: p.z,
         vx: this.vel.x - this.spin.z * high, vy: this.vel.y, vz: this.vel.z + this.spin.x * high, onto
       })
     }

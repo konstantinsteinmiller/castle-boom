@@ -23,14 +23,15 @@ const tris = (p: CastlePlan, lean: boolean): number => {
 beforeAll(() => { fakeCanvas(); models.painted = true })
 
 describe('small castles', () => {
-  it('stand by themselves and hardly grow; the first is the same one', () => {
-    expect(small(1).heights).toEqual(castlePlan(1).heights)
+  it('stand by themselves and hardly grow; the first five are the same ones', () => {
     for (let n = 1; n <= 60; n++) {
       const p = small(n), s = castleOf(p)
       expect(s.loosen(), `castle ${n}`).toHaveLength(0)
       expect(s.overloaded(), `castle ${n}`).toHaveLength(0)
-      expect(s.cells.length, `castle ${n}`).toBeLessThanOrEqual(80)
-      expect(s.cells.length, `castle ${n}`).toBeGreaterThan(50)
+      // (The first five are the same everywhere.)
+      if (n <= 5) expect(p.heights).toEqual(castlePlan(n).heights)
+      expect(s.cells.length, `castle ${n}`).toBeLessThanOrEqual(n <= 5 ? 100 : 80)
+      expect(s.cells.length, `castle ${n}`).toBeGreaterThan(30)
       expect(s.caps, `castle ${n}`).toHaveLength(p.roofs.length)
       expect(s.topOf(...p.king), `castle ${n}`).toBeTruthy()
     }

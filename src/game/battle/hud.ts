@@ -8,7 +8,7 @@ import type { Gag } from './gags'
  * Written when it changes, never per frame; what moves every frame (the reticle)
  * is an element the mode moves itself (`aimEl`).
  */
-export type BattlePhase = 'none' | 'intro' | 'aim' | 'volley' | 'watch' | 'enemy' | 'hook' | 'won' | 'lost' | 'over'
+export type BattlePhase = 'none' | 'intro' | 'aim' | 'volley' | 'watch' | 'enemy' | 'hook' | 'dragon' | 'won' | 'lost' | 'over'
 
 export const hud = shallowReactive({
   phase: 'none' as BattlePhase,
@@ -26,6 +26,9 @@ export const hud = shallowReactive({
   /** Small guns ready to shoot something down, and all of them. */
   guard: 1,
   guardMax: 1,
+  /** Balls of this volley they have shot down; `stoppedId` counts up with each. */
+  stopped: 0,
+  stoppedId: 0,
   /** Living shooters, by kind. */
   guns: 0,
   mages: 0,
@@ -47,11 +50,27 @@ export const hud = shallowReactive({
   /** The harpoon can be thrown right now (`harpoon.ts`); counts up with each that bites. */
   hook: false,
   hookedId: 0,
+  /** The dragon beside our gun (`data/dragon.ts`): his step (0: none), how full his meter is (0..1), great blows in a row. */
+  dragon: 0,
+  meter: 0,
+  combo: 0,
+  /** He has grown since the player last looked. */
+  grown: false,
+  /** His egg hatches: no sign over it. */
+  hatching: false,
+  /** He waits for his line; counts up with each line drawn, and with each call he could not follow. */
+  drawing: false,
+  /** The line is being drawn. */
+  inked: false,
+  burnedId: 0,
+  dragonNoId: 0,
   /** What the speech bubble shows (`gags.ts`): the king's ('': there is none), or our gunner's of how he paid for it. */
   gag: '' as '' | Gag,
   gagPaid: false,
   /** The end's banner is up. */
   ended: '' as '' | 'won' | 'lost',
+  /** Our soldiers cheer round their flag: the banner stays below them. */
+  crowd: false,
   /** Volleys fired so far. */
   volleys: 0
 })
@@ -71,6 +90,9 @@ export interface BattleResult {
   broken: number
   /** The longest rally: how often the player struck one shot back. */
   rally?: number
+  /** How full the dragon's meter is now; and he hatched after this battle. */
+  meter?: number
+  hatched?: boolean
 }
 
 export const link: {

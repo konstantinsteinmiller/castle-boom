@@ -20,7 +20,7 @@ import { flash, lesson } from '@/game/state/lessons'
 
 /** The trigger on a touch screen, under the right thumb: the other one steers. In the enemy's turn it is the small guns', and after it the harpoon's. */
 const { t } = useI18n()
-const resting = computed(() => hud.phase === 'volley' || hud.phase === 'watch' || (hud.phase === 'hook' && !hud.hook) || (hud.phase === 'enemy' && !hud.gold && !(hud.incoming && hud.guard > 0)))
+const resting = computed(() => hud.phase === 'volley' || hud.phase === 'watch' || hud.phase === 'dragon' || (hud.phase === 'hook' && !hud.hook) || (hud.phase === 'enemy' && !hud.gold && !(hud.incoming && hud.guard > 0)))
 const press = (e: PointerEvent): void => { if (e.button === 0) pressFire() }
 /** (A screen reader's press has no pointer.) */
 const byKey = (e: MouseEvent): void => { if (e.detail === 0) pressFire() }

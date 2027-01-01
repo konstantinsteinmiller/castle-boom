@@ -1,7 +1,7 @@
 import type { ShooterKind } from '../data/castles'
 
 /** What of a castle must stand: with less it all comes down. */
-export const FALLS_AT = 0.36
+export const FALLS_AT = 0.42
 
 /**
  * Where the balls of a volley land beside the reticle: one ragged hole. The first
@@ -39,3 +39,15 @@ export const NERVE = 2
 export const LANDS = 0.34
 /** A roof that lands is lighter: this much of that. */
 export const ROOF_LANDS = 0.5
+
+// ─── What they shoot down ────────────────────────────────────────────────────
+
+/** So often somebody over there shoots at our volley; then at most this much of it, but one ball always can be. */
+export const STOPS = 0.5
+export const STOPS_MOST = 0.25
+export const mostStops = (balls: number): number => Math.max(1, Math.floor(balls * STOPS_MOST))
+/** How many balls of a volley they shoot down (`dice`: 0..1, whether at all and how many). */
+export const stopsFor = (balls: number, whether: number, many: number): number => whether < STOPS ? 1 + Math.floor(many * mostStops(balls)) : 0
+/** On its way (share of the flight) somebody fires at the ball, and there the two meet. */
+export const STOP_FIRES = 0.36
+export const STOP_MEETS = 0.74

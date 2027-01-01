@@ -26,6 +26,7 @@
 //                                       No version bump, no build, no browser, no network,
 //                                       no P4D — and no gameId needed. Build first
 //                                       (`pnpm build:poki`), then run this.
+//   pnpm deploy:poki --skip-rec-probe   do not run Poki's own recorder on the build (tools/poki-recorder)
 //   pnpm deploy:poki --dry-run          everything except the upload itself — NOT offline:
 //                                       it signs in to P4D, reads the Versions list and runs
 //                                       the Inspector pass on the newest existing version
@@ -147,6 +148,17 @@ if (!QA_ONLY) {
   if (g.failed) die(`${g.failed} gate(s) failed`, 'these are rejections waiting to happen — fix them before uploading')
   if (STRICT && g.warned) die(`${g.warned} warning(s), and --strict was passed`)
   info('', `${bytes(g.stats.total)} total, ${bytes(g.stats.initial)} initial (estimate), ${g.stats.fileCount} files`)
+  // Poki's own playtest recorder, run on the artifact with its upload stubbed: ten playtest films that lack the
+  // interface are ten wasted playtests. (Not in a --gates-only run: that one opens no browser.)
+  if (!GATES_ONLY && !flag('skip-rec-probe')) {
+    step('Playtest recording')
+    try {
+      execSync(`node "${join(ROOT, 'tools/poki-recorder/probe.mjs')}" --dist "${join(ROOT, cfg.dist)}" --secs 24`, { cwd: ROOT, stdio: 'inherit' })
+      pass('the film shows what the screen shows', 'desktop + phone')
+    } catch {
+      die('Poki\'s playtest recordings would not show the game', 'see the probe above (frames + report.json); --skip-rec-probe to go on without it')
+    }
+  }
   if (GATES_ONLY) { console.log(`\n${green('✔')} gates only — stopping here\n`); process.exit(0) }
 }
 

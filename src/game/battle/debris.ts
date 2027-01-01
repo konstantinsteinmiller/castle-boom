@@ -34,6 +34,8 @@ export class Debris {
   private readonly w: Float32Array
   /** 0 free, 1 flies, 2 lies. */
   private readonly st: Uint8Array
+  /** Lies on a castle that moves: it goes along. */
+  private readonly on: Uint8Array
   private readonly born: Float32Array
   private readonly heap = new Float32Array(N * N)
   private next = 0
@@ -51,6 +53,7 @@ export class Debris {
     this.r = new Float32Array(max * 4)
     this.w = new Float32Array(max * 3)
     this.st = new Uint8Array(max)
+    this.on = new Uint8Array(max)
     this.born = new Float32Array(max)
     this.mesh = new InstancedMesh(part('brick', lean), kitMaterial(lean), max)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
@@ -136,6 +139,18 @@ export class Debris {
     }
   }
 
+  /** The castle under some of them has moved so far. */
+  ride(dx: number, dy: number): void {
+    let some = false
+    for (let n = 0; n < this.high; n++) {
+      if (this.st[n] !== 2 || !this.on[n]) continue
+      this.p[n * 3]! += dx; this.p[n * 3 + 1]! += dy
+      this.write(n)
+      some = true
+    }
+    if (some) this.mesh.instanceMatrix.needsUpdate = true
+  }
+
   step(dt: number): void {
     this.clock += dt
     this.thud = 0
@@ -151,7 +166,7 @@ export class Debris {
       v[a]! *= drag; v[a + 2]! *= drag
       let x = ox + v[a]! * dt, y = oy + v[a + 1]! * dt, z = oz + v[a + 2]! * dt
       const small = Math.min(s[a]!, s[a + 1]!, s[a + 2]!) * 0.5
-      let lies = false
+      let lies = false, on = false
       const age = this.clock - this.born[n]!
       if (age > 0.12) {
         for (const wall of walls) {
@@ -159,6 +174,7 @@ export class Debris {
           if (!wall.cellAt(x, oy - small, z)) {
             // Down onto a ledge or a tower's top
             y = oy
+            on = !!wall.deck
             if (v[a + 1]! < -5) { v[a + 1] = v[a + 1]! * -0.25; v[a + 2] = v[a + 2]! + wall.face * 1.5 } else lies = Math.hypot(v[a]!, v[a + 2]!) < 1.4
             v[a]! *= 0.6; v[a + 2]! *= 0.6
           } else {
@@ -178,7 +194,9 @@ export class Debris {
           break
         }
       }
-      const floor = this.ground(x, z) + small
+      let floor = this.ground(x, z)
+      for (const wall of walls) { const d = wall.deck ? wall.floorAt(x, y, z) : 0; if (d > floor) { floor = d; on = true } }
+      floor += small
       if (y < floor) {
         y = floor
         const hit = -v[a + 1]!
@@ -203,8 +221,9 @@ export class Debris {
       }
       if (lies || age > 9) {
         this.st[n] = 2
+        this.on[n] = on ? 1 : 0
         this.flying--
-        if (y < HEAP + 1) this.pile(x, z, s[a]! * s[a + 1]! * s[a + 2]!)
+        if (!on && y < HEAP + 1) this.pile(x, z, s[a]! * s[a + 1]! * s[a + 2]!)
       }
       r[b] = q.x; r[b + 1] = q.y; r[b + 2] = q.z; r[b + 3] = q.w
       this.write(n)

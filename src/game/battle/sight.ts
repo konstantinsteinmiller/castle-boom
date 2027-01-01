@@ -22,6 +22,16 @@ export class Sight {
     this.eye.setFromMatrixPosition(camera.matrixWorld)
     return this
   }
+
+  private other: Sight | null = null
+  /** The same view as a thing sees it that stands so far aside and so high (a castle that moves). */
+  off(x: number, y: number): Sight {
+    if (!x && !y) return this
+    const o = this.other ??= new Sight()
+    o.eye.set(this.eye.x - x, this.eye.y - y, this.eye.z)
+    this.planes.planes.forEach((p, n) => { const q = o.planes.planes[n]!.copy(p); q.constant += p.normal.x * x + p.normal.y * y })
+    return o
+  }
 }
 
 /** A ball that is at least partly in view. */

@@ -17,8 +17,8 @@ import { Shape, grey, type RGB } from './shape'
  * One draw for all the flames, one for all the ice.
  */
 
-/** 0 a fireball's head, 1 a flame that burns on a wall, 2 an explosion, 3 frost: cold mist, 4 a flame left behind on the way. */
-type FlameKind = 0 | 1 | 2 | 3 | 4
+/** 0 a fireball's head, 1 a flame that burns on a wall, 2 an explosion, 3 frost: cold mist, 4 a flame left behind on the way, 5 a dragon's breath and 6 a cold one's. */
+type FlameKind = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 const FLAME_VERT = /* glsl */`
 attribute vec4 aPos;  // where, size
@@ -37,7 +37,7 @@ void main() {
     float side = smoothstep(1.0, 26.0, l);
     if (aLook.x < 0.5) vP = vec2(p.x * 1.5, p.y > 0.0 ? 1.4 : -1.4 - 1.3 * side);
     else vP = p;
-    mv.xy += (d * vP.y * (aLook.x < 0.5 ? 1.0 : 1.0 + 0.75 * side * (1.0 - aLook.y)) + vec2(d.y, -d.x) * vP.x) * aPos.w;
+    mv.xy += (d * vP.y * (aLook.x < 0.5 ? 1.0 : 1.0 + (aLook.x > 4.5 ? 1.5 : 0.75) * side * (1.0 - aLook.y)) + vec2(d.y, -d.x) * vP.x) * aPos.w;
     vL.w = side;
   } else if (aLook.x < 1.5) {
     // Upright, its foot on the wall
@@ -115,6 +115,26 @@ void main() {
     // What is cold is smoke: every billow lit from above, dark in its folds
     vec3 smoke = vec3(0.34, 0.30, 0.31) * (0.35 + 0.85 * smoothstep(0.3, 0.72, puff) * (0.7 + 0.3 * vP.y));
     c = mix(c, smoke, smoothstep(0.30, 0.08, t));
+  } else if (vL.x > 4.5) {
+    // Breath: burning fuel under pressure. White hot and torn into strands where it leaves, then it
+    // billows, folds over itself, and what has burnt out trails off as soot
+    vec2 q = vec2(vP.x * 1.9, vP.y * (0.8 + age) + uTime * (3.4 - 2.2 * age)) + seed;
+    vec2 push = vec2(fbm(q), fbm(q * 1.2 + 5.2)) - 0.5;
+    float w = fbm(vP * (1.7 + age) + push * 3.0 - seed + vec2(0.0, uTime * 1.8)), r = length(vP * vec2(1.0, 0.94) + push * (0.55 + 0.9 * age));
+    float puff = 1.0 - abs(2.0 * w - 1.0);
+    float dens = 0.96 - r + (w - 0.46) * 1.7 - age * 0.42;
+    dens -= smoothstep(0.62, 1.0, length(vP)) * 1.5;
+    al = smoothstep(0.0, 0.24, dens) * smoothstep(1.0, 0.62, age);
+    if (vL.x > 5.5) {
+      t = 0.0;
+      c = mix(vec3(0.16, 0.44, 0.86), vec3(0.93, 0.99, 1.0), smoothstep(0.25, 0.85, w + (1.0 - r) * 0.45 - age * 0.35));
+      al *= 0.9 - 0.45 * age;
+    } else {
+      t = clamp(1.24 - age * 1.12 - r * 0.58 + (w - 0.5) * 1.5, 0.0, 1.0);
+      float cold = smoothstep(0.30, 0.10, t);
+      c = mix(heat(t), vec3(0.15, 0.12, 0.13) * (0.5 + 1.1 * puff * (0.7 + 0.3 * vP.y)), cold);
+      al *= 1.0 - 0.5 * cold;
+    }
   } else if (vL.x > 3.5) {
     // Left behind: eaten from its rim as it cools, the last of it is thin smoke
     vec2 q = vec2(vP.x * 1.5, vP.y * 1.1 + uTime * 1.7) + seed;
@@ -183,7 +203,7 @@ void main() {
 }`
 
 /** A crystal: six-sided, its point along `way`. */
-const crystal = (s: Shape, x: number, y: number, z: number, way: readonly [number, number, number], r: number, long: number, turn = 0): void => {
+export const crystal = (s: Shape, x: number, y: number, z: number, way: readonly [number, number, number], r: number, long: number, turn = 0): void => {
   const w = new Vector3(...way).normalize()
   const a = new Vector3(Math.abs(w.y) > 0.9 ? 1 : 0, Math.abs(w.y) > 0.9 ? 0 : 1, 0).cross(w).normalize(), b = new Vector3().crossVectors(w, a)
   const p = (k: number, q: number, l: number): RGB => {
@@ -221,6 +241,8 @@ const cluster = (): BufferGeometry => {
 const premultiplied = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const
 
 interface Flame { kind: FlameKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; seed: number; dx?: number; dy?: number; dz?: number }
+/** `wall`: how far towards the castle (z) it can go before it splashes. */
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; age: number; life: number; seed: number; wall: number; hit: boolean; cold: boolean }
 interface Grown { x: number; y: number; z: number; size: number; age: number; life: number; q: Quaternion }
 
 const m4 = new Matrix4(), sc = new Vector3(), ps = new Vector3(), fwd = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion()
@@ -235,6 +257,8 @@ export class Magic {
   /** What the fireballs left behind, the oldest first. */
   private readonly tail: Flame[] = []
   private readonly tailMax: number
+  /** A dragon's breath: every puff of it on its own way (`breathe`). */
+  private readonly jet: Puff[] = []
   /** One flame every so many metres. */
   private readonly gap: number
   private readonly pos: InstancedBufferAttribute
@@ -249,13 +273,13 @@ export class Magic {
   private readonly time = { value: 0 }
   private nL = 0
 
-  constructor(readonly max: number, fog: Fog, weak: boolean, rich = false) {
+  constructor(readonly max: number, fog: Fog, weak: boolean, rich = false, private readonly jetMax = 0) {
     this.tailMax = weak ? 36 : rich ? 120 : 72
     this.gap = weak ? 2.5 : rich ? 1.15 : 1.6
     this.geo.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
     this.geo.setIndex([0, 1, 2, 0, 2, 3])
     const make = (n: number, name: string): InstancedBufferAttribute => {
-      const a = new InstancedBufferAttribute(new Float32Array((max + this.tailMax) * n), n)
+      const a = new InstancedBufferAttribute(new Float32Array((max + this.tailMax + jetMax) * n), n)
       a.setUsage(DynamicDrawUsage)
       this.geo.setAttribute(name, a)
       return a
@@ -289,6 +313,15 @@ export class Magic {
   /** A flame that holds on to a wall. */
   burn(x: number, y: number, z: number, size: number, life: number): void { this.flame(1, x, y, z, size, life) }
   mist(x: number, y: number, z: number, size: number, life = 1.4): void { this.flame(3, x, y, z, size, life, 1.7, 0.4) }
+
+  /** One puff of a dragon's breath, blown from his mouth; `size` when it is full grown (m). It spreads along the wall it meets. */
+  breathe(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, wall: number, cold: boolean): void {
+    if (!this.jetMax) return
+    if (this.jet.length >= this.jetMax) this.jet.shift()
+    this.jet.push({ x, y, z, vx, vy, vz, size, age: 0, life, seed: Math.random(), wall, hit: false, cold })
+  }
+  /** Puffs it can hold. */
+  get breathMax(): number { return this.jetMax }
 
   /** Crystals shoot up round a point and stand there for a while. */
   freeze(x: number, y: number, z: number, wide: number, n: number, life: number): void {
@@ -335,6 +368,23 @@ export class Magic {
       s[keep++] = b
     }
     s.length = keep
+    keep = 0
+    for (const b of this.jet) {
+      if ((b.age += dt) >= b.life) continue
+      const drag = Math.exp(-(b.hit ? 4.5 : 1.1) * dt), k = b.age / b.life
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
+      b.vx *= drag; b.vy = b.vy * drag + (b.cold ? -4 : 15 * k) * dt; b.vz *= drag
+      if (!b.hit && b.z < b.wall) {
+        // Against the wall: out to all sides over it, and up
+        const a = b.seed * 40, f = Math.hypot(b.vx, b.vy, b.vz) * 0.34
+        b.hit = true
+        b.z = b.wall
+        b.vx = b.vx * 0.25 + Math.cos(a) * f; b.vy = b.vy * 0.2 + Math.sin(a) * f * 0.8 + 2; b.vz = 1.5 + 2.5 * b.seed
+        b.life = Math.max(b.life, b.age + 0.35)
+      }
+      this.jet[keep++] = b
+    }
+    this.jet.length = keep
     for (let n = f.length - 1; n >= 0; n--) {
       const b = f[n]!
       b.age += dt
@@ -352,6 +402,14 @@ export class Magic {
     for (const b of this.tail) {
       const k = b.age / b.life
       this.write(this.nB++, 4, b.x, b.y, b.z, b.size * (0.8 + 0.5 * Math.min(1, k * 4)) * (1 + (b.grow - 1) * k), k, b.seed, b.dx!, b.dy!, b.dz!)
+    }
+    this.writeJet()
+  }
+  /** The breath over them, from its end to the mouth. */
+  private writeJet(): void {
+    for (const b of this.jet) {
+      const k = b.age / b.life
+      this.write(this.nB++, b.cold ? 6 : 5, b.x, b.y, b.z, b.size * (0.16 + 0.84 * Math.pow(k, 0.62)), k, b.seed, b.vx, b.vy, b.vz)
     }
   }
   private nB = 0

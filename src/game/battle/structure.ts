@@ -18,7 +18,7 @@
  *    off by itself, and it comes down with the storey under it. It carries nothing and
  *    does not count as a part of the castle that stands.
  */
-import type { RoofKind } from '../data/castles'
+import type { RoofKind, RoofSpot } from '../data/castles'
 
 /** One module's edge (world units; a man is about 3.2 tall). */
 export const U = 4
@@ -39,6 +39,8 @@ export interface Cell {
   creak: number
   /** A roof on top of a column, no storey: `k` is the first one it has not. */
   readonly cap?: RoofKind
+  /** How many times as big as a common one the roof is. */
+  readonly size?: number
 }
 
 export interface Hit { cell: Cell; damage: number; killed: boolean }
@@ -46,11 +48,13 @@ export interface Hit { cell: Cell; damage: number; killed: boolean }
 /** A hanging run holds while this many times its joined storeys cover its length. */
 export const HANG = 1.6
 /** Storeys a frame carries with no strength left, and more with all of it. */
-const BEARS_BROKEN = 1.5
-const BEARS_WHOLE = 18
+const BEARS_BROKEN = 4.5
+const BEARS_WHOLE = 15
 
 /** A roof's strength, of the storey's it sits on: a ball that hits it squarely mostly takes it off. */
 const CAP_HP = 0.7
+/** A hat of this size covers the columns beside its own too. */
+const COVERS = 2
 /** How far a ball's middle stays off the shingles. */
 const PAD = 0.25
 /** The outline of each roof: half its width at heights over its foot. */
@@ -61,8 +65,9 @@ const OUTLINE: Record<RoofKind, readonly (readonly [number, number])[]> = {
   gable: [[0, 2.2], [0.9, 2.2], [0.95, 2.55], [4.45, 0.05]]
 }
 /** Half a roof's width at a height over its foot (0: there is nothing). */
-export const capWidth = (kind: RoofKind, y: number): number => {
+export const capWidth = (kind: RoofKind, y: number, size = 1): number => {
   const line = OUTLINE[kind]
+  if (size !== 1) return size * capWidth(kind, y / size)
   if (y < 0) return 0
   for (let n = 1; n < line.length; n++) {
     const [y1, w1] = line[n]!, [y0, w0] = line[n - 1]!
@@ -70,7 +75,7 @@ export const capWidth = (kind: RoofKind, y: number): number => {
   }
   return 0
 }
-export const capHeight = (kind: RoofKind): number => OUTLINE[kind][OUTLINE[kind].length - 1]![0]
+export const capHeight = (kind: RoofKind, size = 1): number => size * OUTLINE[kind][OUTLINE[kind].length - 1]![0]
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 
@@ -87,14 +92,14 @@ export class Structure {
   constructor(
     readonly heights: readonly (readonly number[])[],
     /** One strength for all, or one for each storey. */
-    hp: number | ((k: number, levels: number) => number),
-    readonly x = 0,
+    hp: number | ((k: number, levels: number, high: number) => number),
+    public x = 0,
     readonly z = 0,
     readonly face: 1 | -1 = 1,
     /** Columns that begin only at a storey: bridges. */
     gaps: readonly (readonly [number, number, number])[] = [],
     /** Columns with a roof on. */
-    roofs: readonly (readonly [number, number, RoofKind])[] = []
+    roofs: readonly RoofSpot[] = []
   ) {
     this.wide = Math.max(...heights.map(r => r.length))
     this.deep = heights.length
@@ -104,7 +109,7 @@ export class Structure {
       for (let i = 0; i < this.wide; i++) {
         const from = gaps.find(g => g[0] === i && g[1] === j)?.[2] ?? 0
         for (let k = from; k < (heights[j]![i] ?? 0); k++) {
-          const max = typeof hp === 'number' ? hp : hp(k, this.levels)
+          const max = typeof hp === 'number' ? hp : hp(k, this.levels, heights[j]![i]!)
           const c: Cell = { id: this.cells.length, i, j, k, hp: max, max, cracked: false, state: 'stands', creak: 0 }
           this.cells.push(c)
           this.grid[this.at(i, j, k)] = c
@@ -112,16 +117,20 @@ export class Structure {
       }
     }
     this.total = this.cells.length
-    for (const [i, j, cap] of roofs) {
+    for (const [i, j, cap, size = 1] of roofs) {
       const on = this.topOf(i, j)
       if (!on) continue
-      const max = on.max * CAP_HP
-      this.caps.push({ id: this.total + this.caps.length, i, j, k: on.k + 1, hp: max, max, cracked: false, state: 'stands', creak: 0, cap })
+      const max = on.max * CAP_HP * Math.min(1.5, size)
+      this.caps.push({ id: this.total + this.caps.length, i, j, k: on.k + 1, hp: max, max, cracked: false, state: 'stands', creak: 0, cap, size })
     }
   }
 
   readonly wide: number
   readonly deep: number
+  /** How high its foot stands. With `x` it is where the whole castle is now: one on wheels or in the air moves (`carrier.ts`). */
+  y = 0
+  /** The floor round its foot that goes with it: half its width, and from where to where (z). */
+  deck: { half: number; front: number; back: number } | null = null
 
   private at(i: number, j: number, k: number): number {
     return (k * this.deep + j) * this.wide + i
@@ -133,25 +142,35 @@ export class Structure {
     return this.grid[this.at(i, j, k)] ?? null
   }
 
+  /** The middle of a column. */
   cx(c: { i: number }): number { return this.x + (c.i - (this.wide - 1) / 2) * U }
-  cy(c: { k: number }): number { return (c.k + 0.5) * U }
+  /** The foot of a storey. */
+  foot(c: { k: number }): number { return this.y + c.k * U }
+  cy(c: { k: number }): number { return this.foot(c) + U / 2 }
   cz(c: { j: number }): number { return this.z - this.face * (c.j + 0.5) * U }
+
+  /** What a thing at a point of the world falls on, if no wall is in its way: the deck, or the ground. */
+  floorAt(x: number, y: number, z: number): number {
+    const d = this.deck
+    return d && Math.abs(x - this.x) < d.half && z < d.front && z > d.back && y > this.y - 1.2 ? this.y : 0
+  }
 
   /** The module standing at a point of the world, or null. */
   cellAt(x: number, y: number, z: number): Cell | null {
-    return this.get(
-      Math.floor((x - this.x) / U + this.wide / 2),
-      Math.floor((this.z - z) * this.face / U),
-      Math.floor(y / U))
+    const j = Math.floor((this.z - z) * this.face / U), k = Math.floor((y - this.y) / U)
+    if (j < 0 || j >= this.deep || k < 0 || k >= this.levels) return null
+    const i = Math.floor((x - this.x) / U + this.wide / 2)
+    return this.get(i, j, k)
   }
 
   /** How far a point is from a roof's shape (0: in it). */
   private off(c: Cell, x: number, y: number, z: number): number {
-    const dx = Math.abs(x - this.cx(c)), dz = Math.abs(z - this.cz(c)), h = y - c.k * U
-    const high = capHeight(c.cap!), dy = Math.max(0, -h, h - high)
-    const w = capWidth(c.cap!, Math.max(0, Math.min(high, h)))
+    const h = y - this.foot(c), size = c.size ?? 1
+    const high = capHeight(c.cap!, size), dy = Math.max(0, -h, h - high), at = Math.max(0, Math.min(high, h))
+    const dx = Math.abs(x - this.cx(c)), dz = Math.abs(z - this.cz(c))
+    const w = capWidth(c.cap!, at, size)
     // Round ones are round, the balcony is square, and a house is as deep all the way up
-    const out = c.cap === 'gable' ? Math.hypot(Math.max(0, dx - w), Math.max(0, dz - 2))
+    const out = c.cap === 'gable' ? Math.hypot(Math.max(0, dx - w), Math.max(0, dz - 2 * size))
       : c.cap === 'roof' ? Math.hypot(Math.max(0, dx - w), Math.max(0, dz - w))
         : Math.max(0, Math.hypot(dx, dz) - w)
     return Math.hypot(out, dy)
@@ -160,7 +179,8 @@ export class Structure {
   /** The roof standing at a point of the world, or null. */
   capAt(x: number, y: number, z: number, pad = 0): Cell | null {
     for (const c of this.caps) {
-      if (c.state === 'stands' && y > c.k * U - pad && Math.abs(x - this.cx(c)) < U && Math.abs(z - this.cz(c)) < U && this.off(c, x, y, z) <= pad) return c
+      const far = U * (c.size ?? 1) * 1.25
+      if (c.state === 'stands' && y > this.foot(c) - pad && Math.abs(z - this.cz(c)) < far && Math.abs(x - this.cx(c)) < far && this.off(c, x, y, z) <= pad) return c
     }
     return null
   }
@@ -168,6 +188,27 @@ export class Structure {
   /** The roof on a storey, or null. */
   capOn(c: Cell): Cell | null {
     return this.caps.find(o => o.state === 'stands' && o.i === c.i && o.j === c.j && o.k === c.k + 1) ?? null
+  }
+
+  /** How high it is (m over its foot), with the lower half of its hats. */
+  get high(): number { return Math.max(this.levels * U, ...this.caps.map(c => c.k * U + ((c.size ?? 1) < COVERS ? 0 : capHeight(c.cap!, c.size) * 0.45))) }
+
+  /** How far it reaches to a side from its middle (m). */
+  get half(): number { return Math.max(...this.cells.map(c => Math.abs(this.cx(c) - this.x) + U / 2)) }
+
+  /** How high it is to its highest tip (m over its foot). */
+  get peak(): number { return Math.max(this.levels * U, ...this.caps.map(c => c.k * U + capHeight(c.cap!, c.size))) }
+
+  /** The roof that lies over a storey, or null: its own, or a big hat from beside it. */
+  covered(c: Cell): Cell | null {
+    return this.caps.find(o => o.state === 'stands' && o.k === c.k + 1 && (o.i === c.i && o.j === c.j
+      || (o.size ?? 1) >= COVERS && Math.abs(o.i - c.i) <= 1 && Math.abs(o.j - c.j) <= 1)) ?? null
+  }
+
+  /** How far somebody on a storey steps up and out, where a big hat's deck lies on it and its room is behind them (m). */
+  brim(c: Cell): { up: number; out: number } {
+    const hat = this.covered(c), size = hat?.size ?? 1
+    return hat && size >= COVERS && hat.j > c.j ? { up: 0.21 * size, out: Math.max(0, 2.15 * size - U * (hat.j - c.j)) + 0.1 } : { up: 0, out: 0 }
   }
 
   /** Roofs with nothing under them any more. */

@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': '{n}-qal\'a',
     'incoming': 'Yashirin!',
+    'grown': 'Ajdahoying o‘sdi!',
     'won': 'Qal\'a vayron bo\'ldi!',
     'lost': 'Istehkoming quladi!',
     'castleHp': 'Dushman qal\'asi',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Otish uchun bosing.',
     'guard': 'Sizga uchayotgan o\'qlarni bosib urib tushiring.',
     'return': 'Halqa tilla rangga kirganda bosing: toʻpchingiz oʻqni qaytarib uradi.',
-    'harpoon': 'Chayqalayotgan minorani nishonga ol va uni qulatish uchun garpunni ot.'
+    'harpoon': 'Chayqalayotgan minorani nishonga ol va uni qulatish uchun garpunni ot.',
+    'dragon': 'Ajdahoying olovga to‘la: unga teg.',
+    'stroke': 'Qal’a ustidan chiziq tort: ajdahoying chiziq bo‘ylab hammasini yoqadi.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Sening ajdahoying',
+    'call': 'Ajdahoying: {n} olovga to‘la',
+    'step': '{max} dan {n}-bosqich',
+    'stages': {
+      'hatchling': 'Endi tuxumdan chiqqan',
+      'youngling': 'Ajdaho bolasi',
+      'flier': 'Uchishni o‘rganmoqda',
+      'grown': 'Katta ajdaho',
+      'veteran': 'Qari ajdaho',
+      'elder': 'Qadimiy ajdaho'
+    },
+    'how': 'Qaytgan har bir yangi kuningda bir bosqich o‘sadi. {grown}-bosqichda katta, {max}-bosqichda qadimiy ajdaho bo‘ladi. O‘tkazib yuborilgan kunlar uchun hech narsa yo‘qotmaysan: u seni kutadi.',
+    'next': 'Ertaga yana kel, u yana o‘sadi.',
+    'oldest': 'Ajdaho bundan katta va kuchli bo‘la olmaydi.',
+    'reach': 'Olov chizig‘i',
+    'metres': '{n} m',
+    'heat': 'Issiqlik',
+    'fire': 'Qal’aga berilgan katta zarbalar uni olovga to‘ldiradi. To‘lganda uni chaqir va qal’a ustidan chiziq tort.',
+    'feed': 'Uni boq',
+    'meals': 'Ovqat: {n}',
+    'empty': 'Qal’ani vayron qil: xarobalarda unga ovqat bor.',
+    'foods': {
+      'ice': {
+        'name': 'Muzlagan go‘sht',
+        'desc': 'Olovi ayozga aylanadi va kengroq yoyiladi.'
+      },
+      'iron': {
+        'name': 'Temir go‘sht',
+        'desc': 'Uzunroq shoxlar va issiqroq olov.'
+      },
+      'gold': {
+        'name': 'Oltin go‘sht',
+        'desc': 'Olovga tezroq to‘ladi.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauza',
     'resume': 'Davom etish',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Otish',
       'guard': 'Urib tushirish'
     }
+  },
+
+  'duel': {
+    'title': 'Ikki oʻyinchi',
+    'blue': 'Koʻk',
+    'red': 'Qizil',
+    'turnBlue': 'Koʻk otadi!',
+    'turnRed': 'Qizil otadi!',
+    'winBlue': 'Koʻk yutdi!',
+    'winRed': 'Qizil yutdi!',
+    'how': 'Bitta qalʼa qulaguncha navbat bilan oting. Raqib otayotganda sizga uchgan oʻqlarni urib tushiring.',
+    'stops': 'Yana urib tushirish mumkin boʻlgan oʻqlar: {n}',
+    'start': 'Boshlash',
+    'again': 'Qayta oʻynash',
+    'leave': 'Dueldan chiqish'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Yuqoriga nishon',
       'aimDown': 'Pastga nishon',
       'aimLeft': 'Chapga nishon',
-      'aimRight': 'O\'ngga nishon'
+      'aimRight': 'O\'ngga nishon',
+      'dragon': 'Ajdahoni chaqirish'
     },
     'resetBody': 'Birinchi qal\'adan qayta boshlaysiz: tangalar, yaxshilanishlar va yulduzlar yo\'qoladi. Sozlamalar qoladi. Buni ortga qaytarib bo\'lmaydi.'
   },

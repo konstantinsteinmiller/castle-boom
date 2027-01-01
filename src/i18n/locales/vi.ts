@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Lâu đài {n}',
     'incoming': 'Coi chừng!',
+    'grown': 'Rồng của bạn đã lớn!',
     'won': 'Lâu đài đã sụp đổ!',
     'lost': 'Pháo đài của bạn thất thủ!',
     'castleHp': 'Lâu đài địch',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Chạm để bắn.',
     'guard': 'Chạm vào đạn đang bay tới để bắn hạ chúng.',
     'return': 'Chạm khi vòng tròn chuyển sang màu vàng: pháo thủ của bạn đánh trả phát bắn.',
-    'harpoon': 'Ngắm vào tòa tháp đang lung lay và phóng lao móc để kéo đổ nó.'
+    'harpoon': 'Ngắm vào tòa tháp đang lung lay và phóng lao móc để kéo đổ nó.',
+    'dragon': 'Rồng của bạn đầy lửa: chạm vào nó.',
+    'stroke': 'Vẽ một đường trên lâu đài: rồng sẽ thiêu cháy mọi thứ dọc theo đó.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Rồng của bạn',
+    'call': 'Rồng của bạn: đầy lửa {n}',
+    'step': 'Bậc {n} trên {max}',
+    'stages': {
+      'hatchling': 'Mới nở',
+      'youngling': 'Rồng con',
+      'flier': 'Tập bay',
+      'grown': 'Rồng trưởng thành',
+      'veteran': 'Rồng già',
+      'elder': 'Rồng cổ đại'
+    },
+    'how': 'Nó lớn thêm một bậc mỗi ngày mới bạn quay lại. Ở bậc {grown} nó trưởng thành, ở bậc {max} nó là rồng cổ đại. Ngày bỏ lỡ không mất gì cả: nó luôn chờ bạn.',
+    'next': 'Ngày mai quay lại, nó sẽ lớn tiếp.',
+    'oldest': 'Rồng không thể to và mạnh hơn nữa.',
+    'reach': 'Đường lửa',
+    'metres': '{n} m',
+    'heat': 'Sức nóng',
+    'fire': 'Những đòn mạnh vào lâu đài làm nó đầy lửa. Khi đầy, hãy gọi nó và vẽ một đường trên lâu đài.',
+    'feed': 'Cho nó ăn',
+    'meals': 'Bữa ăn: {n}',
+    'empty': 'Phá hủy một lâu đài: trong đống đổ nát có thức ăn cho nó.',
+    'foods': {
+      'ice': {
+        'name': 'Thịt đông lạnh',
+        'desc': 'Lửa của nó hóa thành băng giá và lan rộng hơn.'
+      },
+      'iron': {
+        'name': 'Thịt sắt',
+        'desc': 'Sừng dài hơn và lửa nóng hơn.'
+      },
+      'gold': {
+        'name': 'Thịt vàng',
+        'desc': 'Nó đầy lửa nhanh hơn.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Tạm dừng',
     'resume': 'Tiếp tục',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Bắn',
       'guard': 'Bắn hạ'
     }
+  },
+
+  'duel': {
+    'title': 'Hai người chơi',
+    'blue': 'Xanh',
+    'red': 'Đỏ',
+    'turnBlue': 'Lượt của Xanh!',
+    'turnRed': 'Lượt của Đỏ!',
+    'winBlue': 'Xanh thắng!',
+    'winRed': 'Đỏ thắng!',
+    'how': 'Lần lượt bắn cho đến khi một lâu đài sụp đổ. Khi đối thủ bắn, hãy bắn hạ những viên đạn đang bay về phía bạn.',
+    'stops': 'Số đạn bạn còn có thể bắn hạ: {n}',
+    'start': 'Bắt đầu',
+    'again': 'Đấu lại',
+    'leave': 'Rời trận đấu'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Ngắm lên',
       'aimDown': 'Ngắm xuống',
       'aimLeft': 'Ngắm trái',
-      'aimRight': 'Ngắm phải'
+      'aimRight': 'Ngắm phải',
+      'dragon': 'Gọi rồng'
     },
     'resetBody': 'Bạn bắt đầu lại từ lâu đài đầu tiên: xu, nâng cấp và sao sẽ mất. Cài đặt được giữ lại. Không thể hoàn tác.'
   },

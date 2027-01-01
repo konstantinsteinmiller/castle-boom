@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': '{n}. pils',
     'incoming': 'Slēpies!',
+    'grown': 'Tavs pūķis ir paaudzies!',
     'won': 'Pils sagrauta!',
     'lost': 'Tavs forts ir kritis!',
     'castleHp': 'Ienaidnieka pils',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Pieskaries, lai šautu.',
     'guard': 'Pieskaries šāvieniem, kas lido uz tevi, lai tos notriektu.',
     'return': 'Pieskaries, kad gredzens kļūst zeltains: tavs lielgabalnieks atsit šāvienu atpakaļ.',
-    'harpoon': 'Notēmē uz ļodzīgo torni un met harpūnu, lai to norautu.'
+    'harpoon': 'Notēmē uz ļodzīgo torni un met harpūnu, lai to norautu.',
+    'dragon': 'Tavs pūķis ir uguns pilns: pieskaries tam.',
+    'stroke': 'Novelc līniju pāri pilij: tavs pūķis sadedzinās visu gar to.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Tavs pūķis',
+    'call': 'Tavs pūķis: {n} pilns uguns',
+    'step': '{n}. pakāpe no {max}',
+    'stages': {
+      'hatchling': 'Tikko izšķīlies',
+      'youngling': 'Pūķēns',
+      'flier': 'Mācās lidot',
+      'grown': 'Pieaudzis pūķis',
+      'veteran': 'Vecs pūķis',
+      'elder': 'Sens pūķis'
+    },
+    'how': 'Katrā jaunā dienā, kad atgriezies, tas paaugas par vienu pakāpi. {grown}. pakāpē tas ir pieaudzis, {max}. pakāpē tas ir sens pūķis. Izlaistās dienas neko nemaksā: tas tevi gaida.',
+    'next': 'Atgriezies rīt, un tas atkal paaugsies.',
+    'oldest': 'Lielāks un stiprāks pūķis nevar būt.',
+    'reach': 'Uguns līnija',
+    'metres': '{n} m',
+    'heat': 'Karstums',
+    'fire': 'Lieli trāpījumi pilij piepilda to ar uguni. Kad tas ir pilns, pasauc to un novelc līniju pāri pilij.',
+    'feed': 'Pabaro to',
+    'meals': 'Maltītes: {n}',
+    'empty': 'Sagrauj pili: drupās tam ir ēdiens.',
+    'foods': {
+      'ice': {
+        'name': 'Sasalusi gaļa',
+        'desc': 'Tā uguns kļūst par salu un izplešas plašāk.'
+      },
+      'iron': {
+        'name': 'Dzelzs gaļa',
+        'desc': 'Garāki ragi un karstāka uguns.'
+      },
+      'gold': {
+        'name': 'Zelta gaļa',
+        'desc': 'Tas ātrāk piepildās ar uguni.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauze',
     'resume': 'Turpināt',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Šaut',
       'guard': 'Notriekt'
     }
+  },
+
+  'duel': {
+    'title': 'Divi spēlētāji',
+    'blue': 'Zilais',
+    'red': 'Sarkanais',
+    'turnBlue': 'Šauj zilais!',
+    'turnRed': 'Šauj sarkanais!',
+    'winBlue': 'Zilais uzvar!',
+    'winRed': 'Sarkanais uzvar!',
+    'how': 'Šaujiet pēc kārtas, līdz viena pils sagrūst. Kamēr šauj otrs, notriec lodes, kas lido uz tevi.',
+    'stops': 'Lodes, ko vēl vari notriekt: {n}',
+    'start': 'Sākt',
+    'again': 'Revanšs',
+    'leave': 'Pamest dueli'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Tēmēt augstāk',
       'aimDown': 'Tēmēt zemāk',
       'aimLeft': 'Tēmēt pa kreisi',
-      'aimRight': 'Tēmēt pa labi'
+      'aimRight': 'Tēmēt pa labi',
+      'dragon': 'Pasaukt pūķi'
     },
     'resetBody': 'Tu sāksi no pirmās pils: monētas, uzlabojumi un zvaigznes zudīs. Iestatījumi paliks. To nevar atsaukt.'
   },

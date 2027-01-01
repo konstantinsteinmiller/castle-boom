@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Hrad {n}',
     'incoming': 'K zemi!',
+    'grown': 'Tvůj drak vyrostl!',
     'won': 'Hrad zničen!',
     'lost': 'Tvoje pevnost padla!',
     'castleHp': 'Nepřátelský hrad',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Klepnutím vystřel.',
     'guard': 'Klepáním na letící střely je sestřelíš.',
     'return': 'Klepni, když kruh zezlátne: tvůj dělostřelec střelu odpálí zpátky.',
-    'harpoon': 'Zamiř na kymácející se věž a hoď harpunu, ať ji strhneš.'
+    'harpoon': 'Zamiř na kymácející se věž a hoď harpunu, ať ji strhneš.',
+    'dragon': 'Tvůj drak je plný ohně: klepni na něj.',
+    'stroke': 'Nakresli čáru přes hrad: tvůj drak spálí vše podél ní.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Tvůj drak',
+    'call': 'Tvůj drak: plný ohně z {n}',
+    'step': 'Stupeň {n} z {max}',
+    'stages': {
+      'hatchling': 'Dráče',
+      'youngling': 'Mladý drak',
+      'flier': 'Učí se létat',
+      'grown': 'Dospělý drak',
+      'veteran': 'Starý drak',
+      'elder': 'Prastarý drak'
+    },
+    'how': 'Každý nový den, kdy se vrátíš, vyroste o jeden stupeň. Na stupni {grown} je dospělý, na stupni {max} je z něj prastarý drak. Vynechané dny nic nestojí: počká na tebe.',
+    'next': 'Vrať se zítra a zase vyroste.',
+    'oldest': 'Větší a silnější už drak být nemůže.',
+    'reach': 'Čára ohně',
+    'metres': '{n} m',
+    'heat': 'Žár',
+    'fire': 'Velké zásahy hradu ho plní ohněm. Až bude plný, zavolej ho a nakresli čáru přes hrad.',
+    'feed': 'Nakrm ho',
+    'meals': 'Jídla: {n}',
+    'empty': 'Znič hrad: v troskách je pro něj jídlo.',
+    'foods': {
+      'ice': {
+        'name': 'Zmrzlé maso',
+        'desc': 'Jeho oheň se změní v mráz a zasáhne víc do šířky.'
+      },
+      'iron': {
+        'name': 'Železné maso',
+        'desc': 'Delší rohy a žhavější oheň.'
+      },
+      'gold': {
+        'name': 'Zlaté maso',
+        'desc': 'Rychleji se plní ohněm.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauza',
     'resume': 'Pokračovat',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Střílet',
       'guard': 'Sestřelit'
     }
+  },
+
+  'duel': {
+    'title': 'Dva hráči',
+    'blue': 'Modrý',
+    'red': 'Červený',
+    'turnBlue': 'Modrý střílí!',
+    'turnRed': 'Červený střílí!',
+    'winBlue': 'Modrý vítězí!',
+    'winRed': 'Červený vítězí!',
+    'how': 'Střílejte střídavě, dokud jeden hrad nepadne. Když střílí druhý, sestřeluj koule, které letí na tebe.',
+    'stops': 'Koule, které ještě můžeš sestřelit: {n}',
+    'start': 'Start',
+    'again': 'Odveta',
+    'leave': 'Opustit duel'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Mířit výš',
       'aimDown': 'Mířit níž',
       'aimLeft': 'Mířit doleva',
-      'aimRight': 'Mířit doprava'
+      'aimRight': 'Mířit doprava',
+      'dragon': 'Zavolat draka'
     },
     'resetBody': 'Začneš znovu u prvního hradu: přijdeš o mince, vylepšení i hvězdy. Nastavení zůstane. Tohle nelze vrátit zpět.'
   },

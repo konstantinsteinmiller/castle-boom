@@ -35,6 +35,8 @@ export const UPGRADES_KEY = 'cb_upgrades'
 export const STATS_KEY = 'cb_stats'
 /** `Record<string, true | number>`: one-time flags and how often each lesson's move was made. */
 export const TUTORIAL_KEY = 'cb_tutorial'
+/** `DragonSave` (`data/dragon.ts`): how far he has grown, on which day, what he ate. */
+export const DRAGON_KEY = 'cb_dragon'
 
 // ─── Leaderboard identity + posting bookkeeping ─────────────────────────────
 //

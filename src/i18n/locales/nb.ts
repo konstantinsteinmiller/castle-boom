@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Borg {n}',
     'incoming': 'I dekning!',
+    'grown': 'Dragen din har vokst!',
     'won': 'Borgen er ødelagt!',
     'lost': 'Fortet ditt har falt!',
     'castleHp': 'Fiendens borg',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Trykk for å skyte.',
     'guard': 'Trykk på skuddene som flyr mot deg for å skyte dem ned.',
     'return': 'Trykk når ringen blir gyllen: skytteren din slår skuddet tilbake.',
-    'harpoon': 'Sikt på det svaiende tårnet og kast harpunen for å rive det ned.'
+    'harpoon': 'Sikt på det svaiende tårnet og kast harpunen for å rive det ned.',
+    'dragon': 'Dragen din er full av ild: trykk på den.',
+    'stroke': 'Tegn en strek over borgen: dragen din brenner alt langs den.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Dragen din',
+    'call': 'Dragen din: {n} full av ild',
+    'step': 'Trinn {n} av {max}',
+    'stages': {
+      'hatchling': 'Nyklekket',
+      'youngling': 'Drageunge',
+      'flier': 'Flygeferdig',
+      'grown': 'Voksen drage',
+      'veteran': 'Gammel drage',
+      'elder': 'Eldgammel drage'
+    },
+    'how': 'Den vokser ett trinn hver nye dag du kommer tilbake. På trinn {grown} er den voksen, på trinn {max} er den en eldgammel drage. Dager du går glipp av, koster ingenting: den venter på deg.',
+    'next': 'Kom tilbake i morgen, så vokser den igjen.',
+    'oldest': 'En drage kan ikke bli større og sterkere.',
+    'reach': 'Ildlinje',
+    'metres': '{n} m',
+    'heat': 'Hete',
+    'fire': 'Harde slag mot en borg fyller den med ild. Når den er full, kall på den og tegn en strek over borgen.',
+    'feed': 'Gi den mat',
+    'meals': 'Måltider: {n}',
+    'empty': 'Ødelegg en borg: det er mat til den i ruinene.',
+    'foods': {
+      'ice': {
+        'name': 'Frossent kjøtt',
+        'desc': 'Ilden blir til frost og sprer seg mer.'
+      },
+      'iron': {
+        'name': 'Jernkjøtt',
+        'desc': 'Lengre horn og varmere ild.'
+      },
+      'gold': {
+        'name': 'Gyllent kjøtt',
+        'desc': 'Den fylles raskere med ild.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pause',
     'resume': 'Fortsett',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Skyt',
       'guard': 'Skyt ned'
     }
+  },
+
+  'duel': {
+    'title': 'To spillere',
+    'blue': 'Blå',
+    'red': 'Rød',
+    'turnBlue': 'Blå skyter!',
+    'turnRed': 'Rød skyter!',
+    'winBlue': 'Blå vinner!',
+    'winRed': 'Rød vinner!',
+    'how': 'Skyt etter tur til en borg faller. Når den andre skyter, skyt ned kulene som kommer mot deg.',
+    'stops': 'Kuler du fortsatt kan skyte ned: {n}',
+    'start': 'Start',
+    'again': 'Omkamp',
+    'leave': 'Forlat duellen'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Sikt opp',
       'aimDown': 'Sikt ned',
       'aimLeft': 'Sikt til venstre',
-      'aimRight': 'Sikt til høyre'
+      'aimRight': 'Sikt til høyre',
+      'dragon': 'Kall på dragen'
     },
     'resetBody': 'Du starter på nytt ved den første borgen: mynter, oppgraderinger og stjerner går tapt. Innstillingene dine beholdes. Dette kan ikke angres.'
   },

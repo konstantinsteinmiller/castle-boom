@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Kastel {n}',
     'incoming': 'Berlindung!',
+    'grown': 'Nagamu sudah tumbuh!',
     'won': 'Kastel hancur!',
     'lost': 'Bentengmu telah jatuh!',
     'castleHp': 'Kastel musuh',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Ketuk untuk menembak.',
     'guard': 'Ketuk tembakan yang datang untuk menjatuhkannya.',
     'return': 'Ketuk saat cincin menjadi emas: penembakmu memukul balik tembakan itu.',
-    'harpoon': 'Bidik menara yang goyah dan lempar tombak seruit untuk merobohkannya.'
+    'harpoon': 'Bidik menara yang goyah dan lempar tombak seruit untuk merobohkannya.',
+    'dragon': 'Nagamu penuh api: ketuk dia.',
+    'stroke': 'Tarik garis di atas kastel: nagamu membakar semua di sepanjang garis itu.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Nagamu',
+    'call': 'Nagamu: {n} penuh api',
+    'step': 'Tahap {n} dari {max}',
+    'stages': {
+      'hatchling': 'Baru menetas',
+      'youngling': 'Naga muda',
+      'flier': 'Belajar terbang',
+      'grown': 'Naga dewasa',
+      'veteran': 'Naga tua',
+      'elder': 'Naga purba'
+    },
+    'how': 'Dia tumbuh satu tahap setiap hari baru kamu kembali. Di tahap {grown} dia dewasa, di tahap {max} dia menjadi naga purba. Hari yang terlewat tidak merugikan: dia menunggumu.',
+    'next': 'Kembali besok dan dia tumbuh lagi.',
+    'oldest': 'Naga tidak bisa lebih besar dan kuat dari ini.',
+    'reach': 'Garis api',
+    'metres': '{n} m',
+    'heat': 'Panas',
+    'fire': 'Pukulan besar ke kastel mengisinya dengan api. Saat penuh, panggil dia dan tarik garis di atas kastel.',
+    'feed': 'Beri makan',
+    'meals': 'Makanan: {n}',
+    'empty': 'Hancurkan kastel: ada makanan untuknya di reruntuhan.',
+    'foods': {
+      'ice': {
+        'name': 'Daging beku',
+        'desc': 'Apinya menjadi es dan menyebar lebih lebar.'
+      },
+      'iron': {
+        'name': 'Daging besi',
+        'desc': 'Tanduk lebih panjang dan api lebih panas.'
+      },
+      'gold': {
+        'name': 'Daging emas',
+        'desc': 'Dia lebih cepat penuh api.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Jeda',
     'resume': 'Lanjutkan',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Tembak',
       'guard': 'Jatuhkan'
     }
+  },
+
+  'duel': {
+    'title': 'Dua pemain',
+    'blue': 'Biru',
+    'red': 'Merah',
+    'turnBlue': 'Giliran Biru!',
+    'turnRed': 'Giliran Merah!',
+    'winBlue': 'Biru menang!',
+    'winRed': 'Merah menang!',
+    'how': 'Tembak bergantian sampai satu kastel runtuh. Saat lawan menembak, tembak jatuh bola yang datang ke arahmu.',
+    'stops': 'Bola yang masih bisa kamu tembak jatuh: {n}',
+    'start': 'Mulai',
+    'again': 'Tanding ulang',
+    'leave': 'Keluar duel'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Bidik ke atas',
       'aimDown': 'Bidik ke bawah',
       'aimLeft': 'Bidik ke kiri',
-      'aimRight': 'Bidik ke kanan'
+      'aimRight': 'Bidik ke kanan',
+      'dragon': 'Panggil naga'
     },
     'resetBody': 'Kamu mulai lagi dari kastel pertama: koin, peningkatan, dan bintang hilang. Pengaturan tetap ada. Ini tidak bisa dibatalkan.'
   },

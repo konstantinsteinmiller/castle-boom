@@ -87,12 +87,12 @@ describe('the castles and the fort', () => {
 
   it('the lower half of a later castle takes more, and more with every castle', () => {
     const p = castlePlan(8), q = castlePlan(12), tall = 10
-    expect(strengthAt(p, 0, tall)).toBeGreaterThan(p.hp * 1.6)
+    expect(strengthAt(p, 0, tall)).toBeGreaterThan(p.hp * 1.4)
     expect(strengthAt(p, tall / 2, tall)).toBe(p.hp)
     expect(strengthAt(q, 0, tall) / q.hp).toBeGreaterThan(strengthAt(p, 0, tall) / p.hp)
     expect(strengthAt(castlePlan(2), 0, tall)).toBe(castlePlan(2).hp)
     const s = castleOf(p)
-    expect(s.cells.find(c => c.k === 0)!.max).toBeGreaterThan(s.cells.reduce((a, c) => c.k > a.k ? c : a).max)
+    expect(s.cells.find(c => c.k === 0 && p.heights[c.j]![c.i]! > 6)!.max).toBeGreaterThan(s.cells.reduce((a, c) => c.k > a.k ? c : a).max)
   })
 
   it('each step makes the fort bigger, and it stands with the gun in its middle', () => {

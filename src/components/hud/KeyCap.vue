@@ -21,10 +21,10 @@ import { boundCode } from '@/game/engine/keyBindings'
  * from the player's keyboard layout (`keyLabels.ts`). Decorative for screen
  * readers: the button it sits in carries the sentence.
  */
-const props = defineProps<{ code: string }>()
+const props = defineProps<{ code: string; /** This very key, whatever the player has bound. */ fixed?: boolean }>()
 /** The key as bound now: the prompt was written with the DEFAULT key
  *  (`keyBindings.ts`), the player may have moved the action. */
-const bound = computed(() => boundCode(props.code))
+const bound = computed(() => props.fixed ? props.code : boundCode(props.code))
 </script>
 
 <style scoped lang="sass">

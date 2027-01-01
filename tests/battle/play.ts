@@ -1,6 +1,6 @@
 import { Chunk } from '@/game/battle/chunks'
 import { collide } from '@/game/battle/collide'
-import { FALLS_AT, LANDS, NERVE, ROOF_LANDS, SHOTS, SPREAD } from '@/game/battle/rules'
+import { FALLS_AT, LANDS, NERVE, ROOF_LANDS, SHOTS, SPREAD, stopsFor } from '@/game/battle/rules'
 import type { Cell } from '@/game/battle/structure'
 import { castleOf } from '@/game/battle/building'
 import type { CastlePlan } from '@/game/data/castles'
@@ -40,7 +40,9 @@ export const playOut = (plan: CastlePlan, levels: Levels, skill: number, seed: n
     const at = alive.length && rng() < 0.35 + 0.3 * skill ? alive[0]! : front[Math.floor(rng() * front.length * (1 - 0.8 * skill))]!
     const off = 5 * (1 - skill)
     const x = s.cx(at) + (rng() - 0.5) * off, y = Math.max(1, s.cy(at) + (rng() - 0.5) * off)
-    for (let k = 0; k < balls; k++) {
+    // (What they shoot down of it: see `BattleMode.pickStops`.)
+    const stopped = there().length && (plan.n > 1 || volleys > 1) ? stopsFor(balls, rng(), rng()) : 0
+    for (let k = stopped; k < balls; k++) {
       const d = SPREAD[k]!
       const h = s.strike(x + d[0]!, y + d[1]! + 1.5, 20, x + d[0]!, Math.max(0.6, y + d[1]! - 1.5), -20)
       if (h) { s.blast(h.x, h.y, h.z, power, reach); settle(); for (const p of there()) if (Math.hypot(s.cx(p.c) - h.x, s.cy(p.c) + 3 - h.y, s.cz(p.c) - h.z) < reach + 1.4) { p.nerve--; p.hurt = true } }

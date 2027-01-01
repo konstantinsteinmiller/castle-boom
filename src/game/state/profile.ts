@@ -2,8 +2,9 @@ import { reactive, toRaw, watch } from 'vue'
 import { getState, setStates } from '@/use/useGameState'
 import { saveDataVersion } from '@/use/useSaveStatus'
 import { markResetPending } from './resetMarker'
-import { BATTLES_KEY, CASTLE_KEY, COINS_KEY, RESET_AT_KEY, STATS_KEY, TUTORIAL_KEY, UPGRADES_KEY } from '@/keys'
+import { BATTLES_KEY, CASTLE_KEY, COINS_KEY, DRAGON_KEY, RESET_AT_KEY, STATS_KEY, TUTORIAL_KEY, UPGRADES_KEY } from '@/keys'
 import { UPGRADES, UPGRADE_BY_ID, noLevels, upgradePrice, type Levels, type UpgradeId } from '../data/upgrades'
+import { comeBack, dayOf, dragon, dragonFrom, feed, hatch, noDragon, type DragonSave, type Food } from '../data/dragon'
 
 /**
  * ─── The player's progress ───────────────────────────────────────────────────
@@ -40,12 +41,14 @@ export interface Profile {
   stats: StatsSave
   /** One-time flags (true), and how often each lesson's move was made. */
   tips: Record<string, true | number>
+  dragon: DragonSave
 }
 
 const defaults = (): Profile => ({
   castle: 1, battles: 0, coins: 0, upgrades: noLevels(),
   stats: { fame: 0, stars: 0, volleys: 0, felled: 0, shotDown: 0, rally: 0, lost: 0, lostHere: 0, playSeconds: 0 },
-  tips: {}
+  tips: {},
+  dragon: noDragon()
 })
 
 export const profile = reactive<Profile>(defaults())
@@ -75,6 +78,8 @@ export const loadProfile = (): void => {
   for (const k of Object.keys(d.stats) as (keyof StatsSave)[]) stats[k] = Math.max(0, Number(stats[k]) || 0)
   profile.stats = stats
   profile.tips = obj(TUTORIAL_KEY, d.tips)
+  profile.dragon = dragonFrom(getState<unknown>(DRAGON_KEY, null))
+  dragonDay()
 }
 
 /** Set by `resetProgress`: nothing more is written until the reload it precedes. */
@@ -89,7 +94,9 @@ export const saveProfile = (): void => {
     [COINS_KEY]: profile.coins,
     [UPGRADES_KEY]: plain(profile.upgrades),
     [STATS_KEY]: plain(profile.stats),
-    [TUTORIAL_KEY]: plain(profile.tips)
+    [TUTORIAL_KEY]: plain(profile.tips),
+    // (Without the flag there is nothing to write, and what is there stays.)
+    ...(profile.dragon.step ? { [DRAGON_KEY]: plain(profile.dragon) } : {})
   })
 }
 
@@ -103,7 +110,7 @@ export const resetProgress = (opts: { at?: number; lock?: boolean } = {}): void 
   Object.assign(profile, defaults())
   // The stamp is what makes the wipe win the next merge against the cloud's old
   // run (`SaveMergePolicy.decideMerge`): a score of 0 would lose every one.
-  setStates({ [RESET_AT_KEY]: at })
+  setStates({ [RESET_AT_KEY]: at, [DRAGON_KEY]: plain(profile.dragon) })
   saveProfile()
   // The note for the reload (`resetMarker.ts`): boot wipes again if the portal's
   // cloud still answers with the old run.
@@ -139,6 +146,30 @@ export const buyUpgrade = (id: UpgradeId): boolean => {
   profile.upgrades[id]++
   saveProfile()
   return true
+}
+
+// ─── The dragon ──────────────────────────────────────────────────────────────
+
+/** A new day the player is back on: he has grown a step. Asked on every load and before every battle. */
+export const dragonDay = (now = new Date()): boolean => {
+  if (!dragon.on || !comeBack(profile.dragon, dayOf(now))) return false
+  saveProfile()
+  return true
+}
+/** How far he has come (or the step the address pins, for a look). */
+export const dragonStep = (): number => dragon.on ? dragon.pinned || profile.dragon.step : 0
+/** Out of the egg he comes. */
+export const dragonHatches = (now = new Date()): void => { hatch(profile.dragon, dayOf(now)) }
+export const feedDragon = (food: Food): boolean => {
+  if (!feed(profile.dragon, food)) return false
+  saveProfile()
+  return true
+}
+/** The player has seen how far he has grown. */
+export const dragonSeen = (): void => {
+  if (profile.dragon.seen >= profile.dragon.step) return
+  profile.dragon.seen = profile.dragon.step
+  saveProfile()
 }
 
 // ─── Flags ───────────────────────────────────────────────────────────────────

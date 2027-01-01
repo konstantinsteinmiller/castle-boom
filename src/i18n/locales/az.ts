@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Qala {n}',
     'incoming': 'Gizlən!',
+    'grown': 'Əjdahan böyüdü!',
     'won': 'Qala dağıdıldı!',
     'lost': 'İstehkamın süqut etdi!',
     'castleHp': 'Düşmən qalası',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Atəş açmaq üçün toxun.',
     'guard': 'Sənə uçan mərmilərə toxunub onları vur.',
     'return': 'Halqa qızılı olanda toxun: topçun mərmini geri qaytarır.',
-    'harpoon': 'Yırğalanan qülləni nişan al və onu uçurmaq üçün qarpunu at.'
+    'harpoon': 'Yırğalanan qülləni nişan al və onu uçurmaq üçün qarpunu at.',
+    'dragon': 'Əjdahan odla doludur: ona toxun.',
+    'stroke': 'Qalanın üstündən bir xətt çək: əjdahan xətt boyu hər şeyi yandırır.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Sənin əjdahan',
+    'call': 'Əjdahan: {n} odla dolu',
+    'step': 'Mərhələ {n} / {max}',
+    'stages': {
+      'hatchling': 'Yumurtadan təzə çıxıb',
+      'youngling': 'Əjdaha balası',
+      'flier': 'Uçmağı öyrənir',
+      'grown': 'Yetkin əjdaha',
+      'veteran': 'Qoca əjdaha',
+      'elder': 'Qədim əjdaha'
+    },
+    'how': 'Qayıtdığın hər yeni gün bir mərhələ böyüyür. {grown}-ci mərhələdə yetkin, {max}-ci mərhələdə qədim əjdahadır. Buraxdığın günlər heç nə itirtmir: o səni gözləyir.',
+    'next': 'Sabah yenə gəl, yenə böyüsün.',
+    'oldest': 'Əjdaha bundan böyük və güclü ola bilməz.',
+    'reach': 'Od xətti',
+    'metres': '{n} m',
+    'heat': 'İstilik',
+    'fire': 'Qalaya vurduğun böyük zərbələr onu odla doldurur. Dolanda onu çağır və qalanın üstündən bir xətt çək.',
+    'feed': 'Onu yemlə',
+    'meals': 'Yemək: {n}',
+    'empty': 'Bir qalanı dağıt: xarabalıqda onun üçün yemək var.',
+    'foods': {
+      'ice': {
+        'name': 'Donmuş ət',
+        'desc': 'Odu şaxtaya çevrilir və daha geniş yayılır.'
+      },
+      'iron': {
+        'name': 'Dəmir ət',
+        'desc': 'Daha uzun buynuzlar və daha isti od.'
+      },
+      'gold': {
+        'name': 'Qızıl ət',
+        'desc': 'Odla daha tez dolur.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Fasilə',
     'resume': 'Davam et',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Atəş',
       'guard': 'Vur'
     }
+  },
+
+  'duel': {
+    'title': 'İki oyunçu',
+    'blue': 'Mavi',
+    'red': 'Qırmızı',
+    'turnBlue': 'Mavi atır!',
+    'turnRed': 'Qırmızı atır!',
+    'winBlue': 'Mavi qalib gəldi!',
+    'winRed': 'Qırmızı qalib gəldi!',
+    'how': 'Bir qala yıxılana qədər növbə ilə atəş açın. Rəqib atanda üstünüzə gələn güllələri vurun.',
+    'stops': 'Hələ vura biləcəyiniz güllələr: {n}',
+    'start': 'Başla',
+    'again': 'Yenidən',
+    'leave': 'Dueldən çıx'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Yuxarı nişan al',
       'aimDown': 'Aşağı nişan al',
       'aimLeft': 'Sola nişan al',
-      'aimRight': 'Sağa nişan al'
+      'aimRight': 'Sağa nişan al',
+      'dragon': 'Əjdahanı çağır'
     },
     'resetBody': 'Birinci qaladan yenidən başlayırsan: sikkələr, təkmilləşdirmələr və ulduzlar itir. Ayarların qalır. Bunu geri qaytarmaq olmaz.'
   },

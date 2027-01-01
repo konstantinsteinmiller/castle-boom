@@ -8,6 +8,9 @@ import type { BattleMode, Figures } from '@/game/battle/mode'
 import { returns } from '@/game/battle/rally'
 import { rips } from '@/game/battle/harpoon'
 import { gags } from '@/game/battle/gags'
+import { modes } from '@/game/battle/carriage'
+import { cheers } from '@/game/battle/cheerOn'
+import { dragon, type DragonSave } from '@/game/data/dragon'
 import { hud, type BattleResult } from '@/game/battle/hud'
 import type { Cell, Structure } from '@/game/battle/structure'
 import type { CastlePlan } from '@/game/data/castles'
@@ -17,6 +20,9 @@ import { noLevels, type Levels } from '@/game/data/upgrades'
 returns.on = false
 rips.on = false
 gags.on = false
+modes.on = false
+dragon.on = false
+cheers.on = false
 
 /** Call in `vi.mock('@/game/engine/renderer', …)`. */
 export const fakeRenderer = () => ({
@@ -31,16 +37,30 @@ export const fakeCanvas = (): void => {
 const load = (n: string) => { const b = readFileSync(`src/assets/models/cast-${n}.glb`); return readFigure(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) }
 let figures: Figures | null = null
 
-export const begin = async (plan: CastlePlan, levels: Levels = noLevels(), tier: 'weak' | 'strong' = 'weak'): Promise<{ m: BattleMode; ended: BattleResult[] }> => {
+export const begin = async (plan: CastlePlan, levels: Levels = noLevels(), tier: 'weak' | 'strong' = 'weak', beast: Pick<DragonSave, 'step' | 'ate' | 'meter'> | null = null): Promise<{ m: BattleMode; ended: BattleResult[] }> => {
   const { BattleMode: Mode } = await import('@/game/battle/mode')
   figures ??= { gunner: load('gunner'), cannoneer: load('cannoneer'), mage: load('mage'), king: load('king') }
-  const m = new Mode(plan, levels, { tier, calm: true, quick: true })
+  const m = new Mode(plan, levels, { tier, calm: true, quick: true, dragon: beast })
   const ended: BattleResult[] = []
   m.onResult = (r) => { ended.push(r) }
   await m.build(figures, () => undefined, () => {})
   m.resize(1280, 720)
   m.enter()
   return { m, ended }
+}
+
+/** The two worlds of a duel, built and not yet begun (`duel/mode.ts` leads them). */
+export const duelWorlds = async (castle: number): Promise<[BattleMode, BattleMode]> => {
+  const { BattleMode: Mode } = await import('@/game/battle/mode')
+  const { DUEL_LEVELS, SIDE_COLORS, duelPlan } = await import('@/game/duel/plan')
+  figures ??= { gunner: load('gunner'), cannoneer: load('cannoneer'), mage: load('mage'), king: load('king') }
+  const at = async (side: 0 | 1): Promise<BattleMode> => {
+    const m = new Mode(duelPlan(castle, side ? 0 : 1), DUEL_LEVELS, { tier: 'weak', calm: true, quick: true, versus: SIDE_COLORS[side]! })
+    await m.build(figures!, () => undefined, () => {})
+    m.resize(1280, 720)
+    return m
+  }
+  return [await at(0), await at(1)]
 }
 
 /** Runs it to its end. `aim` puts the reticle; `guard01`: how often an enemy shot is shot down. */

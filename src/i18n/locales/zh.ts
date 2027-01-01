@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': '城堡 {n}',
     'incoming': '来袭！',
+    'grown': '你的龙长大了！',
     'won': '城堡已摧毁！',
     'lost': '你的堡垒陷落了！',
     'castleHp': '敌方城堡',
@@ -43,7 +44,9 @@ export default {
     'fire': '点按开火。',
     'guard': '点按飞来的炮火，将其击落。',
     'return': '圆环变成金色时点按：你的炮手会把炮弹打回去。',
-    'harpoon': '瞄准摇晃的塔楼，掷出鱼叉将它拉倒。'
+    'harpoon': '瞄准摇晃的塔楼，掷出鱼叉将它拉倒。',
+    'dragon': '你的龙充满火焰：点它。',
+    'stroke': '在城堡上画一条线：你的龙会沿线焚烧。'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': '你的龙',
+    'call': '你的龙：火焰 {n}',
+    'step': '第 {n} 阶，共 {max} 阶',
+    'stages': {
+      'hatchling': '刚孵化',
+      'youngling': '幼龙',
+      'flier': '学飞的龙',
+      'grown': '成年龙',
+      'veteran': '老龙',
+      'elder': '远古巨龙'
+    },
+    'how': '每到新的一天你回来，它就长大一阶。第 {grown} 阶成年，第 {max} 阶成为远古巨龙。错过的日子没有损失：它会等你。',
+    'next': '明天再来，它会继续长大。',
+    'oldest': '龙不能再更大更强了。',
+    'reach': '火线长度',
+    'metres': '{n} 米',
+    'heat': '热度',
+    'fire': '重创城堡会让它充满火焰。充满后召唤它，在城堡上画一条线。',
+    'feed': '喂它',
+    'meals': '食物：{n}',
+    'empty': '摧毁一座城堡：废墟里有它的食物。',
+    'foods': {
+      'ice': {
+        'name': '冰冻肉',
+        'desc': '火焰变成寒霜，范围更宽。'
+      },
+      'iron': {
+        'name': '铁肉',
+        'desc': '龙角更长，火焰更热。'
+      },
+      'gold': {
+        'name': '黄金肉',
+        'desc': '火焰充得更快。'
+      }
+    }
+  },
+
   'pause': {
     'title': '已暂停',
     'resume': '继续',
@@ -102,6 +143,21 @@ export default {
       'fire': '开火',
       'guard': '击落'
     }
+  },
+
+  'duel': {
+    'title': '双人对战',
+    'blue': '蓝方',
+    'red': '红方',
+    'turnBlue': '蓝方开火！',
+    'turnRed': '红方开火！',
+    'winBlue': '蓝方获胜！',
+    'winRed': '红方获胜！',
+    'how': '轮流开火，直到一座城堡倒下。对方开火时，把飞向你的炮弹打下来。',
+    'stops': '还能打下的炮弹：{n}',
+    'start': '开始',
+    'again': '再战一场',
+    'leave': '离开对战'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': '向上瞄准',
       'aimDown': '向下瞄准',
       'aimLeft': '向左瞄准',
-      'aimRight': '向右瞄准'
+      'aimRight': '向右瞄准',
+      'dragon': '召唤龙'
     },
     'resetBody': '你将从第一座城堡重新开始：金币、升级和星星都会失去。设置会保留。此操作无法撤销。'
   },

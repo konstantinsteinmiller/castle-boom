@@ -218,8 +218,8 @@ const sky = (look: LandLook, rng: Rng): Mesh => {
   return m
 }
 
-/** `r`: how wide the yard round the fort is. */
-const GROUND_GLSL = (r: number): string => /* glsl */`
+/** `r`: how wide the yard round the fort is; `end`: how far behind the castle's front the road ends. */
+const GROUND_GLSL = (r: number, end: number): string => /* glsl */`
 uniform vec3 uGround, uDark, uRoad, uEdge;
 varying vec3 vLand;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -235,7 +235,7 @@ vec3 landColor(vec3 p) {
   // The road from the gate to the river, wider where it opens on the castle
   float road = abs(q.x - 1.6 * sin(q.y * 0.13)) - 2.6 - 3.2 * smoothstep(9.0, 0.0, q.y) - w;
   road = max(road, q.y - ${(RIVER_Z - RIVER_HALF - 0.6).toFixed(1)});
-  road = max(road, -q.y - 2.0);
+  road = max(road, -q.y - ${end.toFixed(1)});
   // The yard
   float yard = length((q - vec2(0.0, ${YARD_Z.toFixed(1)})) * vec2(${(YARD_R / r).toFixed(3)}, 1.0)) - ${(YARD_R - 3.4).toFixed(1)} - w * 0.8;
   float d = min(road, yard);
@@ -260,7 +260,8 @@ export class Land {
   private readonly near: BufferGeometry
   private drawn = 0
 
-  constructor(id: LandId, seed: number, rich: boolean, castleHalf: number, fortHalf = 8) {
+  /** `clear`: nothing lies before the castle (it moves). */
+  constructor(id: LandId, seed: number, rich: boolean, castleHalf: number, fortHalf = 8, clear = false) {
     // Round the fort with room to spare; a bigger fort makes it wider, not deeper
     const wide = Math.max(YARD_R, fortHalf + 6.5)
     const look = this.look = LANDS[id]
@@ -286,7 +287,7 @@ export class Land {
     geo.setIndex(idx)
     geo.computeVertexNormals()
     const mat = new MeshLambertMaterial({ color: '#ffffff' })
-    mat.customProgramCacheKey = () => `land${wide}`
+    mat.customProgramCacheKey = () => `land${wide}${clear ? 'c' : ''}`
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uGround = { value: new Color(look.ground) }
       sh.uniforms.uDark = { value: new Color(look.groundDark) }
@@ -294,7 +295,7 @@ export class Land {
       sh.uniforms.uEdge = { value: new Color(look.edge) }
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;')
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${GROUND_GLSL(wide)}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${GROUND_GLSL(wide, clear ? 90 : 2)}`)
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = landColor(vLand) * 0.78;')
     }
     const ground = new Mesh(geo, mat)
@@ -345,6 +346,7 @@ export class Land {
       lump(false)
     }
     for (const [x, z, r] of [[-9, 5.5, 3.1], [-12.5, 8, 2.2], [9.5, 6, 3.4], [13.5, 9.5, 2.3], [-castleHalf - 6, 3, 2.8], [castleHalf + 7, 1, 3.3], [-6.5, 9, 1.2], [7, 11, 1]] as const) {
+      if (clear && Math.abs(x) < castleHalf + 4) continue
       boulder(near, rng, x, z, r, 0.7, rock, cap)
       lump(false)
     }

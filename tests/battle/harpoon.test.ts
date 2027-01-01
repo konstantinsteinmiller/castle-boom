@@ -115,8 +115,8 @@ describe('the harpoon', () => {
   }, 30_000)
 
   it('a frame about to give way waits for it, with those on it, and falls by itself when nobody throws', async () => {
-    const { m, inner, c, load } = await weaken(6, 0.02)
-    expect(load).toBeGreaterThan(1)
+    const { m, inner, c, load } = await weaken(12, 0.02)
+    expect(load).toBeGreaterThan(4)
     expect(inner.waits).toBe(c)
     until(m, () => hud.phase === 'hook', 90, () => { expect(c.state).toBe('stands') })
     const before = inner.castle.standing, bites = hud.hookedId
@@ -183,17 +183,19 @@ describe('the harpoon', () => {
 
   it('whole battles with it and with shots struck back come to their end', async () => {
     returns.on = true
-    for (const n of [3, 8]) {
+    const first = hud.hookedId
+    for (const n of [3, 8, 12]) {
       const { m, ended } = await begin(castlePlan(n), { ...noLevels(), powder: n, walls: 25, guard: 3 })
-      const inner = m as unknown as Inner, bites = hud.hookedId, rng = mulberry32(n)
+      const inner = m as unknown as Inner, rng = mulberry32(n)
       playThrough(m, ended, { aim: aimLikeAPlayer(1.6, rng), guard01: 0.3, seconds: 500, each: () => {
         if (hud.gold) m.tap(5, 5)
         if (hud.hook) { aimAtIt(m, inner); m.fire() }
       } })
       expect(ended[0]?.won, `castle ${n}`).toBe(true)
-      expect(hud.hookedId).toBeGreaterThan(bites)
       m.dispose()
     }
+    // (A tower that only needs a pull is not in every battle.)
+    expect(hud.hookedId - first).toBeGreaterThan(1)
     returns.on = false
   }, 60_000)
 

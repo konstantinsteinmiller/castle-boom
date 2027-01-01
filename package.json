@@ -27,6 +27,7 @@
     "trace:serve": "node tools/perf-trace/serve.mjs",
     "build:poki": "vite build --mode poki --base=./ && node tools/poki-deploy/pack.mjs",
     "deploy:poki": "node tools/poki-deploy/deploy.mjs",
+    "poki:rec-probe": "node tools/poki-recorder/probe.mjs",
     "deploy:poki-quick": "node tools/poki-deploy/deploy.mjs --skip-qa-testing",
     "build:kongregate": "vite build --mode kongregate --base=./ && node tools/kongregate/pack.mjs",
     "dev:gamesnacks": "vite --mode gamesnacks",

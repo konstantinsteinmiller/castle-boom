@@ -39,7 +39,8 @@ describe('only what the camera sees is drawn', () => {
     const all = drawn()
     expect(nz(kit, 'window')).toContain(-1)
     kit.cull(from(0, 14, FORT_Z - 6))
-    expect(drawn()).toBeLessThan(all * 0.6)
+    // (Towers that stand apart show their sides.)
+    expect(drawn()).toBeLessThan(all * 0.65)
     expect(kit.pool('stone')!.mesh.count + kit.pool('port')!.mesh.count).toBe(0)
     expect(nz(kit, 'window')).toContain(1)
     // Looking the other way: the fort, and no castle
@@ -64,7 +65,7 @@ describe('only what the camera sees is drawn', () => {
     const { s, kit, castle } = scene(), eye = from(0, 14, FORT_Z - 6)
     const backs = () => ['window', 'slit', 'iron', 'rock', 'plaster'].filter(id => kit.pool(id as AnyPart)).reduce((n, id) => n + nz(kit, id as AnyPart).filter(z => z === -1).length, 0)
     kit.cull(eye)
-    const was = backs(), c = s.get((s.wide - 1) / 2, 0, 1)!
+    const was = backs(), c = s.get((s.wide - 1) / 2, 0, 0)!
     castle.crack(c, s.cx(c), s.cy(c), s.cz(c) + U / 2, 3, 5)
     kit.cull(eye)
     expect(backs()).toBeGreaterThan(was)

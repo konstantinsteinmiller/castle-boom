@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Burg {n}',
     'incoming': 'Beschuss!',
+    'grown': 'Dein Drache ist gewachsen!',
     'won': 'Burg zerstört!',
     'lost': 'Dein Fort ist gefallen!',
     'castleHp': 'Feindliche Burg',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Tippe zum Feuern.',
     'guard': 'Tippe auf die Geschosse, die auf dich zufliegen, um sie abzuschießen.',
     'return': 'Tippe, wenn der Ring golden wird: Dein Kanonier schlägt das Geschoss zurück.',
-    'harpoon': 'Ziele auf den wankenden Turm und wirf die Harpune, um ihn herauszureißen.'
+    'harpoon': 'Ziele auf den wankenden Turm und wirf die Harpune, um ihn herauszureißen.',
+    'dragon': 'Dein Drache ist voller Feuer: Tippe ihn an.',
+    'stroke': 'Zieh eine Linie über die Burg: Dein Drache verbrennt alles entlang der Linie.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Dein Drache',
+    'call': 'Dein Drache: {n} voll mit Feuer',
+    'step': 'Stufe {n} von {max}',
+    'stages': {
+      'hatchling': 'Schlüpfling',
+      'youngling': 'Jungdrache',
+      'flier': 'Flügge',
+      'grown': 'Ausgewachsen',
+      'veteran': 'Alter Drache',
+      'elder': 'Uralter Drache'
+    },
+    'how': 'An jedem neuen Tag, an dem du wiederkommst, wächst er um eine Stufe. Auf Stufe {grown} ist er ausgewachsen, auf Stufe {max} ist er ein uralter Drache. Verpasste Tage kosten nichts: Er wartet auf dich.',
+    'next': 'Komm morgen wieder, dann wächst er weiter.',
+    'oldest': 'Größer und stärker kann ein Drache nicht werden.',
+    'reach': 'Feuerlinie',
+    'metres': '{n} m',
+    'heat': 'Hitze',
+    'fire': 'Schwere Treffer gegen eine Burg füllen ihn mit Feuer. Ist er voll, ruf ihn und zieh eine Linie über die Burg.',
+    'feed': 'Füttere ihn',
+    'meals': 'Mahlzeiten: {n}',
+    'empty': 'Zerstöre eine Burg: In den Trümmern liegt Futter für ihn.',
+    'foods': {
+      'ice': {
+        'name': 'Gefrorenes Fleisch',
+        'desc': 'Sein Feuer wird zu Frost und breitet sich weiter aus.'
+      },
+      'iron': {
+        'name': 'Eisenfleisch',
+        'desc': 'Längere Hörner und heißeres Feuer.'
+      },
+      'gold': {
+        'name': 'Goldenes Fleisch',
+        'desc': 'Er füllt sich schneller mit Feuer.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausiert',
     'resume': 'Fortsetzen',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Feuern',
       'guard': 'Abschießen'
     }
+  },
+
+  'duel': {
+    'title': 'Zwei Spieler',
+    'blue': 'Blau',
+    'red': 'Rot',
+    'turnBlue': 'Blau schießt!',
+    'turnRed': 'Rot schießt!',
+    'winBlue': 'Blau gewinnt!',
+    'winRed': 'Rot gewinnt!',
+    'how': 'Schießt abwechselnd, bis eine Burg fällt. Wenn der andere schießt, hol die Kugeln vom Himmel, die auf dich zufliegen.',
+    'stops': 'Kugeln, die du noch abschießen kannst: {n}',
+    'start': 'Start',
+    'again': 'Revanche',
+    'leave': 'Duell verlassen'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Höher zielen',
       'aimDown': 'Tiefer zielen',
       'aimLeft': 'Nach links zielen',
-      'aimRight': 'Nach rechts zielen'
+      'aimRight': 'Nach rechts zielen',
+      'dragon': 'Drachen rufen'
     },
     'resetBody': 'Du beginnst wieder bei der ersten Burg: Münzen, Verbesserungen und Sterne gehen verloren. Deine Einstellungen bleiben. Das lässt sich nicht rückgängig machen.'
   },

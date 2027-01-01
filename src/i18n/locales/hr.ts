@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Dvorac {n}',
     'incoming': 'U zaklon!',
+    'grown': 'Tvoj zmaj je narastao!',
     'won': 'Dvorac uništen!',
     'lost': 'Tvoja utvrda je pala!',
     'castleHp': 'Neprijateljski dvorac',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Dodirni za pucanje.',
     'guard': 'Dodirni hice koji lete prema tebi da ih srušiš.',
     'return': 'Dodirni kad prsten postane zlatan: tvoj topnik vraća hitac.',
-    'harpoon': 'Naciljaj toranj koji se ljulja i baci harpun da ga srušiš.'
+    'harpoon': 'Naciljaj toranj koji se ljulja i baci harpun da ga srušiš.',
+    'dragon': 'Tvoj zmaj je pun vatre: dodirni ga.',
+    'stroke': 'Povuci crtu preko dvorca: tvoj zmaj spaljuje sve duž nje.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Tvoj zmaj',
+    'call': 'Tvoj zmaj: {n} pun vatre',
+    'step': 'Stupanj {n} od {max}',
+    'stages': {
+      'hatchling': 'Tek izlegao',
+      'youngling': 'Mladi zmaj',
+      'flier': 'Uči letjeti',
+      'grown': 'Odrastao zmaj',
+      'veteran': 'Stari zmaj',
+      'elder': 'Drevni zmaj'
+    },
+    'how': 'Naraste za jedan stupanj svakog novog dana kad se vratiš. Na stupnju {grown} je odrastao, a na stupnju {max} je drevni zmaj. Propušteni dani ništa ne koštaju: on te čeka.',
+    'next': 'Vrati se sutra i opet će narasti.',
+    'oldest': 'Veći i jači zmaj ne može biti.',
+    'reach': 'Vatrena crta',
+    'metres': '{n} m',
+    'heat': 'Vrelina',
+    'fire': 'Veliki udarci u dvorac pune ga vatrom. Kad je pun, pozovi ga i povuci crtu preko dvorca.',
+    'feed': 'Nahrani ga',
+    'meals': 'Obroci: {n}',
+    'empty': 'Uništi dvorac: u ruševinama ima hrane za njega.',
+    'foods': {
+      'ice': {
+        'name': 'Smrznuto meso',
+        'desc': 'Njegova vatra postaje mraz i širi se dalje.'
+      },
+      'iron': {
+        'name': 'Željezno meso',
+        'desc': 'Duži rogovi i vrelija vatra.'
+      },
+      'gold': {
+        'name': 'Zlatno meso',
+        'desc': 'Brže se puni vatrom.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauza',
     'resume': 'Nastavi',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Pucaj',
       'guard': 'Sruši'
     }
+  },
+
+  'duel': {
+    'title': 'Dva igrača',
+    'blue': 'Plavi',
+    'red': 'Crveni',
+    'turnBlue': 'Plavi puca!',
+    'turnRed': 'Crveni puca!',
+    'winBlue': 'Plavi pobjeđuje!',
+    'winRed': 'Crveni pobjeđuje!',
+    'how': 'Pucajte naizmjence dok jedan dvorac ne padne. Dok drugi puca, obaraj kugle koje lete prema tebi.',
+    'stops': 'Kugle koje još možeš oboriti: {n}',
+    'start': 'Start',
+    'again': 'Revanš',
+    'leave': 'Napusti dvoboj'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Ciljaj gore',
       'aimDown': 'Ciljaj dolje',
       'aimLeft': 'Ciljaj lijevo',
-      'aimRight': 'Ciljaj desno'
+      'aimRight': 'Ciljaj desno',
+      'dragon': 'Pozovi zmaja'
     },
     'resetBody': 'Počinješ ispočetka od prvog dvorca: gubiš novčiće, nadogradnje i zvjezdice. Postavke ostaju. Ovo se ne može poništiti.'
   },

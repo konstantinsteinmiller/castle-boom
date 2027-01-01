@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castelo {n}',
     'incoming': 'A cuberto!',
+    'grown': 'O teu dragón medrou!',
     'won': 'Castelo destruído!',
     'lost': 'O teu forte caeu!',
     'castleHp': 'Castelo inimigo',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Toca para disparar.',
     'guard': 'Toca os disparos que veñen cara a ti para derrubalos.',
     'return': 'Toca cando o anel se volva dourado: o teu artilleiro devolve o disparo.',
-    'harpoon': 'Apunta á torre que abanea e lanza o arpón para derrubala.'
+    'harpoon': 'Apunta á torre que abanea e lanza o arpón para derrubala.',
+    'dragon': 'O teu dragón está cheo de lume: tócao.',
+    'stroke': 'Traza unha liña sobre o castelo: o teu dragón queima todo nela.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'O teu dragón',
+    'call': 'O teu dragón: {n} cheo de lume',
+    'step': 'Etapa {n} de {max}',
+    'stages': {
+      'hatchling': 'Acabado de nacer',
+      'youngling': 'Cría',
+      'flier': 'Aprende a voar',
+      'grown': 'Dragón adulto',
+      'veteran': 'Dragón vello',
+      'elder': 'Dragón ancestral'
+    },
+    'how': 'Medra unha etapa cada novo día que volves. Na etapa {grown} é adulto e na etapa {max} é un dragón ancestral. Os días que faltes non custan nada: agarda por ti.',
+    'next': 'Volve mañá e medrará outra vez.',
+    'oldest': 'Un dragón non pode ser máis grande nin máis forte.',
+    'reach': 'Liña de lume',
+    'metres': '{n} m',
+    'heat': 'Calor',
+    'fire': 'Os grandes golpes contra un castelo énchenno de lume. Cando estea cheo, chámao e traza unha liña sobre o castelo.',
+    'feed': 'Dálle de comer',
+    'meals': 'Comidas: {n}',
+    'empty': 'Destrúe un castelo: hai comida para el entre as ruínas.',
+    'foods': {
+      'ice': {
+        'name': 'Carne xeada',
+        'desc': 'O seu lume vólvese xeada e esténdese máis.'
+      },
+      'iron': {
+        'name': 'Carne de ferro',
+        'desc': 'Cornos máis longos e lume máis quente.'
+      },
+      'gold': {
+        'name': 'Carne dourada',
+        'desc': 'Énchese de lume máis rápido.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausa',
     'resume': 'Continuar',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Disparar',
       'guard': 'Derrubar'
     }
+  },
+
+  'duel': {
+    'title': 'Dous xogadores',
+    'blue': 'Azul',
+    'red': 'Vermello',
+    'turnBlue': 'Dispara o azul!',
+    'turnRed': 'Dispara o vermello!',
+    'winBlue': 'Gaña o azul!',
+    'winRed': 'Gaña o vermello!',
+    'how': 'Disparade por quendas ata que caia un castelo. Mentres o outro dispara, derruba as balas que veñen cara a ti.',
+    'stops': 'Balas que aínda podes derrubar: {n}',
+    'start': 'Comezar',
+    'again': 'Revancha',
+    'leave': 'Saír do duelo'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Apuntar arriba',
       'aimDown': 'Apuntar abaixo',
       'aimLeft': 'Apuntar á esquerda',
-      'aimRight': 'Apuntar á dereita'
+      'aimRight': 'Apuntar á dereita',
+      'dragon': 'Chamar o dragón'
     },
     'resetBody': 'Comezas de novo no primeiro castelo: perdes moedas, melloras e estrelas. Os teus axustes quedan. Non se pode desfacer.'
   },

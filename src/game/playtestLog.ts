@@ -70,6 +70,13 @@ export const battleEnd = (r: BattleResult, seconds: number): void => {
   milestone('battle-time', `c${r.castle}-${r.won ? 'won' : 'lost'}-${timeBucket(seconds)}`)
 }
 
+/** Two players begin a round (a battle left for it is neither won nor lost). */
+export const duelStart = (castle: number): void => {
+  current = null
+  track('duel', { castle })
+  milestone('duel', `c${castle}`)
+}
+
 export const bought = (id: UpgradeId, level: number): void => {
   track('upgrade', { id, level })
   milestone('upgrade', id)

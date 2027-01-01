@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': '{n}. vár',
     'incoming': 'Fedezékbe!',
+    'grown': 'Megnőtt a sárkányod!',
     'won': 'A vár elpusztult!',
     'lost': 'Az erődöd elesett!',
     'castleHp': 'Ellenséges vár',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Koppints a tüzeléshez.',
     'guard': 'Koppints a feléd repülő lövedékekre, hogy lelődd őket.',
     'return': 'Koppints, amikor a gyűrű aranyszínű lesz: a tüzéred visszaüti a lövést.',
-    'harpoon': 'Célozd meg az ingadozó tornyot, és dobd el a szigonyt, hogy lerántsd.'
+    'harpoon': 'Célozd meg az ingadozó tornyot, és dobd el a szigonyt, hogy lerántsd.',
+    'dragon': 'A sárkányod tele van tűzzel: koppints rá.',
+    'stroke': 'Húzz egy vonalat a váron át: a sárkányod mindent feléget mentén.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'A sárkányod',
+    'call': 'A sárkányod: {n} tűzzel telve',
+    'step': '{n}. fok a {max}-ból',
+    'stages': {
+      'hatchling': 'Most kelt ki',
+      'youngling': 'Sárkányfióka',
+      'flier': 'Repülni tanul',
+      'grown': 'Felnőtt sárkány',
+      'veteran': 'Öreg sárkány',
+      'elder': 'Ősi sárkány'
+    },
+    'how': 'Minden új napon, amikor visszatérsz, egy fokot nő. A(z) {grown}. fokon felnőtt, a(z) {max}. fokon ősi sárkány. A kihagyott napok semmibe sem kerülnek: ő vár rád.',
+    'next': 'Gyere vissza holnap, és újra nő.',
+    'oldest': 'Egy sárkány nem lehet ennél nagyobb és erősebb.',
+    'reach': 'Tűzvonal',
+    'metres': '{n} m',
+    'heat': 'Hőség',
+    'fire': 'A várra mért nagy csapások megtöltik tűzzel. Ha tele van, hívd, és húzz egy vonalat a váron át.',
+    'feed': 'Etesd meg',
+    'meals': 'Ételek: {n}',
+    'empty': 'Pusztíts el egy várat: a romok közt van neki étel.',
+    'foods': {
+      'ice': {
+        'name': 'Fagyos hús',
+        'desc': 'A tüze faggyá válik, és szélesebbre terjed.'
+      },
+      'iron': {
+        'name': 'Vashús',
+        'desc': 'Hosszabb szarvak és forróbb tűz.'
+      },
+      'gold': {
+        'name': 'Aranyhús',
+        'desc': 'Gyorsabban telik meg tűzzel.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Szünet',
     'resume': 'Folytatás',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Tűz',
       'guard': 'Lelövés'
     }
+  },
+
+  'duel': {
+    'title': 'Két játékos',
+    'blue': 'Kék',
+    'red': 'Piros',
+    'turnBlue': 'A kék lő!',
+    'turnRed': 'A piros lő!',
+    'winBlue': 'A kék nyert!',
+    'winRed': 'A piros nyert!',
+    'how': 'Lőjetek felváltva, amíg egy vár le nem dől. Amikor a másik lő, lődd le a feléd repülő golyókat.',
+    'stops': 'Ennyi golyót lőhetsz még le: {n}',
+    'start': 'Kezdés',
+    'again': 'Visszavágó',
+    'leave': 'Kilépés a párbajból'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Célzás fel',
       'aimDown': 'Célzás le',
       'aimLeft': 'Célzás balra',
-      'aimRight': 'Célzás jobbra'
+      'aimRight': 'Célzás jobbra',
+      'dragon': 'Sárkány hívása'
     },
     'resetBody': 'Az első várnál kezded újra: az érmék, fejlesztések és csillagok elvesznek. A beállításaid megmaradnak. Ez nem vonható vissza.'
   },

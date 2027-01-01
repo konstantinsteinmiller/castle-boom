@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castelo {n}',
     'incoming': 'Protejam-se!',
+    'grown': 'Seu dragão cresceu!',
     'won': 'Castelo destruído!',
     'lost': 'Seu forte caiu!',
     'castleHp': 'Castelo inimigo',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Toque para atirar.',
     'guard': 'Toque nos tiros que vêm até você para derrubá-los.',
     'return': 'Toque quando o anel ficar dourado: seu artilheiro devolve o tiro.',
-    'harpoon': 'Mire na torre que balança e lance o arpão para derrubá-la.'
+    'harpoon': 'Mire na torre que balança e lance o arpão para derrubá-la.',
+    'dragon': 'Seu dragão está cheio de fogo: toque nele.',
+    'stroke': 'Trace uma linha sobre o castelo: seu dragão queima tudo nela.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Seu dragão',
+    'call': 'Seu dragão: {n} cheio de fogo',
+    'step': 'Etapa {n} de {max}',
+    'stages': {
+      'hatchling': 'Recém-nascido',
+      'youngling': 'Filhote',
+      'flier': 'Primeiro voo',
+      'grown': 'Dragão adulto',
+      'veteran': 'Dragão velho',
+      'elder': 'Dragão ancião'
+    },
+    'how': 'Ele cresce uma etapa a cada novo dia em que você volta. Na etapa {grown} ele é adulto e na etapa {max} é um dragão ancião. Dias perdidos não custam nada: ele espera por você.',
+    'next': 'Volte amanhã e ele cresce de novo.',
+    'oldest': 'Um dragão não pode ficar maior nem mais forte.',
+    'reach': 'Linha de fogo',
+    'metres': '{n} m',
+    'heat': 'Calor',
+    'fire': 'Grandes golpes contra um castelo o enchem de fogo. Quando estiver cheio, chame-o e trace uma linha sobre o castelo.',
+    'feed': 'Alimente-o',
+    'meals': 'Refeições: {n}',
+    'empty': 'Destrua um castelo: há comida para ele nas ruínas.',
+    'foods': {
+      'ice': {
+        'name': 'Carne congelada',
+        'desc': 'O fogo dele vira gelo e se espalha mais.'
+      },
+      'iron': {
+        'name': 'Carne de ferro',
+        'desc': 'Chifres mais longos e fogo mais quente.'
+      },
+      'gold': {
+        'name': 'Carne dourada',
+        'desc': 'Ele se enche de fogo mais rápido.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausado',
     'resume': 'Continuar',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Atirar',
       'guard': 'Derrubar'
     }
+  },
+
+  'duel': {
+    'title': 'Dois jogadores',
+    'blue': 'Azul',
+    'red': 'Vermelho',
+    'turnBlue': 'Vez do azul!',
+    'turnRed': 'Vez do vermelho!',
+    'winBlue': 'Azul venceu!',
+    'winRed': 'Vermelho venceu!',
+    'how': 'Atirem um de cada vez até um castelo cair. Enquanto o outro atira, derrube as balas que vêm na sua direção.',
+    'stops': 'Balas que você ainda pode derrubar: {n}',
+    'start': 'Começar',
+    'again': 'Revanche',
+    'leave': 'Sair do duelo'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Mirar para cima',
       'aimDown': 'Mirar para baixo',
       'aimLeft': 'Mirar à esquerda',
-      'aimRight': 'Mirar à direita'
+      'aimRight': 'Mirar à direita',
+      'dragon': 'Chamar o dragão'
     },
     'resetBody': 'Você recomeça no primeiro castelo: moedas, melhorias e estrelas são perdidas. Suas configurações ficam. Isso não pode ser desfeito.'
   },

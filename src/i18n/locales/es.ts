@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castillo {n}',
     'incoming': '¡A cubierto!',
+    'grown': '¡Tu dragón ha crecido!',
     'won': '¡Castillo destruido!',
     'lost': '¡Tu fuerte ha caído!',
     'castleHp': 'Castillo enemigo',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Toca para disparar.',
     'guard': 'Toca los disparos que vienen hacia ti para derribarlos.',
     'return': 'Toca cuando el anillo se vuelva dorado: tu artillero devuelve el disparo.',
-    'harpoon': 'Apunta a la torre que se tambalea y lanza el arpón para derribarla.'
+    'harpoon': 'Apunta a la torre que se tambalea y lanza el arpón para derribarla.',
+    'dragon': 'Tu dragón está lleno de fuego: tócalo.',
+    'stroke': 'Traza una línea sobre el castillo: tu dragón la quemará.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Tu dragón',
+    'call': 'Tu dragón: {n} lleno de fuego',
+    'step': 'Etapa {n} de {max}',
+    'stages': {
+      'hatchling': 'Recién nacido',
+      'youngling': 'Cría',
+      'flier': 'Volantón',
+      'grown': 'Dragón adulto',
+      'veteran': 'Dragón viejo',
+      'elder': 'Dragón ancestral'
+    },
+    'how': 'Crece una etapa cada nuevo día que vuelves. En la etapa {grown} es adulto y en la etapa {max} es un dragón ancestral. Los días que faltes no cuestan nada: te espera.',
+    'next': 'Vuelve mañana y volverá a crecer.',
+    'oldest': 'Un dragón no puede ser más grande ni más fuerte.',
+    'reach': 'Línea de fuego',
+    'metres': '{n} m',
+    'heat': 'Calor',
+    'fire': 'Los grandes golpes contra un castillo lo llenan de fuego. Cuando esté lleno, llámalo y traza una línea sobre el castillo.',
+    'feed': 'Dale de comer',
+    'meals': 'Comidas: {n}',
+    'empty': 'Destruye un castillo: hay comida para él entre las ruinas.',
+    'foods': {
+      'ice': {
+        'name': 'Carne helada',
+        'desc': 'Su fuego se vuelve escarcha y llega más lejos.'
+      },
+      'iron': {
+        'name': 'Carne de hierro',
+        'desc': 'Cuernos más largos y fuego más caliente.'
+      },
+      'gold': {
+        'name': 'Carne dorada',
+        'desc': 'Se llena de fuego más rápido.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausa',
     'resume': 'Reanudar',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Disparar',
       'guard': 'Derribar'
     }
+  },
+
+  'duel': {
+    'title': 'Dos jugadores',
+    'blue': 'Azul',
+    'red': 'Rojo',
+    'turnBlue': '¡Dispara el azul!',
+    'turnRed': '¡Dispara el rojo!',
+    'winBlue': '¡Gana el azul!',
+    'winRed': '¡Gana el rojo!',
+    'how': 'Disparad por turnos hasta que caiga un castillo. Mientras el otro dispara, derriba las balas que vienen hacia ti.',
+    'stops': 'Balas que aún puedes derribar: {n}',
+    'start': 'Empezar',
+    'again': 'Revancha',
+    'leave': 'Salir del duelo'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Apuntar arriba',
       'aimDown': 'Apuntar abajo',
       'aimLeft': 'Apuntar a la izquierda',
-      'aimRight': 'Apuntar a la derecha'
+      'aimRight': 'Apuntar a la derecha',
+      'dragon': 'Llamar al dragón'
     },
     'resetBody': 'Empiezas de nuevo en el primer castillo: pierdes monedas, mejoras y estrellas. Tus ajustes se conservan. No se puede deshacer.'
   },

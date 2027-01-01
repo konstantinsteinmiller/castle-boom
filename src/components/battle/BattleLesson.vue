@@ -5,8 +5,18 @@
       div.tap(v-if="onShot" role="img" :aria-label="t(`lesson.${lesson}`)")
         InputGlyph(v-if="touch" kind="finger" mode="tap")
         InputGlyph(v-else kind="mouse" :click="true" :no-key="true")
+    //- The dragon's line: the finger (or the held button) that draws it over the castle.
     Transition(name="ls")
-      div.card(v-if="lesson === 'aim' || (lesson === 'fire' && !touch)" :key="lesson" role="img" :aria-label="t(`lesson.${lesson}`)" :class="{ hit: flashing, touch }")
+      div.stroke(v-if="lesson === 'stroke'" role="img" :aria-label="t('lesson.stroke')")
+        svg.lane(viewBox="0 0 300 90" aria-hidden="true")
+          path.ink(d="M22 62 C90 18 210 18 268 50 M248 28 L272 52 L240 66")
+          path.pen(d="M22 62 C90 18 210 18 268 50 M248 28 L272 52 L240 66")
+        div.ride
+          div.hand(:class="{ touch }")
+            InputGlyph(v-if="touch" kind="finger" mode="hold")
+            InputGlyph(v-else kind="mouse" :hold="true" :no-key="true")
+    Transition(name="ls")
+      div.card(v-if="lesson === 'aim' || (lesson === 'fire' && !touch)" :key="lesson" role="img" :aria-label="t(`lesson.${lesson}`)" :class="{ hit: flashing, touch, beside: hud.dragon > 0 }")
         template(v-if="lesson === 'aim'")
           InputGlyph.g(v-if="touch" kind="infinity")
           InputGlyph.g(v-else kind="mouse" :move="true" button="none" :no-key="true")
@@ -19,7 +29,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputGlyph from '@/components/hud/InputGlyph.vue'
-import { link } from '@/game/battle/hud'
+import { hud, link } from '@/game/battle/hud'
 import { device } from '@/game/battle/input'
 import { flash, lesson } from '@/game/state/lessons'
 
@@ -59,6 +69,41 @@ watch(flash, () => {
   aspect-ratio: 140 / 130
   // The fingertip on the shot.
   translate: -50% -12%
+.stroke
+  position: absolute
+  left: 50%
+  top: 42%
+  width: clamp(200px, 56vmin, 420px)
+  aspect-ratio: 300 / 90
+  translate: -50% -50%
+.lane
+  position: absolute
+  inset: 0
+  overflow: visible
+  path
+    fill: none
+    stroke-linecap: round
+    stroke-linejoin: round
+.ink
+  stroke: #2a1a10
+  stroke-width: 15
+.pen
+  stroke: #ffc62e
+  stroke-width: 8
+.ride
+  position: absolute
+  inset: 0
+  animation: draw 2.2s cubic-bezier(0.45, 0, 0.35, 1) infinite
+// (At the middle of the line: the ride takes it from end to end.)
+.hand
+  position: absolute
+  left: 50%
+  top: 30%
+  width: 34%
+  aspect-ratio: 140 / 130
+  translate: -50% -12%
+  &:not(.touch)
+    translate: -50% -30%
 .card
   position: absolute
   left: 50%
@@ -84,6 +129,20 @@ watch(flash, () => {
 .ls-enter-from, .ls-leave-to
   opacity: 0
   scale: 0.8
+@keyframes draw
+  0%, 12%
+    transform: translate(-43%, 39%)
+  30%
+    transform: translate(-22%, 10%)
+  50%
+    transform: translate(0, 0)
+  68%
+    transform: translate(22%, 7%)
+  84%, 100%
+    transform: translate(40%, 28%)
+@media (prefers-reduced-motion: reduce)
+  .ride
+    animation: none
 // A phone on its side: the card stands beside the barrel, not over the castle.
 @media (max-height: 460px)
   .card
@@ -95,4 +154,7 @@ watch(flash, () => {
     &.touch
       right: auto
       left: calc(var(--safe-left) + 12px)
+      // (Beside the dragon's button, where there is one.)
+      &.beside
+        left: calc(var(--safe-left) + 24px + clamp(68px, 18vmin, 112px))
 </style>

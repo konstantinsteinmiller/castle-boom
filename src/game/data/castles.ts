@@ -9,13 +9,19 @@ import type { Difficulties } from '@/utils/enums'
  * castle for the same number. A row of text is a row of columns, front row
  * first, each letter a column's storeys in base 36; 0 is open ground. `gaps`
  * are columns that begin in the air: bridges and arches that hang on both sides.
+ *
+ * Each castle is a group of TOWERS, and most of them stand on a foot of their own, one column
+ * wide and at most two deep: nobody has to dig through rows of masonry before the first one
+ * falls. Low walls, high bridges and turrets that branch off a tower join them. Only a keep
+ * is thicker. The first five are the same on every device (35 to 85 modules).
  */
 
 export type ShooterKind = 'cannon' | 'fire' | 'ice'
 export interface ShooterSpot { kind: ShooterKind; i: number; j: number }
 export type LandId = 'snow' | 'meadow' | 'autumn' | 'desert' | 'dusk'
 export type RoofKind = 'roof' | 'cone' | 'dome' | 'gable'
-export type RoofSpot = readonly [number, number, RoofKind]
+/** Column, row, kind, and how many times as big as a common one (from 2 on it covers the columns beside its own too). */
+export type RoofSpot = readonly [number, number, RoofKind, number?]
 /** A column that begins only at a storey: column, row, storey. */
 export type Gap = readonly [number, number, number]
 
@@ -65,80 +71,78 @@ const LANDS: readonly LandId[] = ['snow', 'meadow', 'desert', 'autumn', 'dusk']
 const span = (from: number, to: number, j: number, k: number): Gap[] => Array.from({ length: to - from + 1 }, (_, n) => [from + n, j, k] as const)
 
 const HAND: readonly Sketch[] = [
-  { // The watch house: low and broad
-    rows: ['2323232', '3444443', '2466642'],
-    roofs: [[3, 0, 'roof']], king: [3, 1], style: { wall: 'brick', top: 'merlon', slits: false, roof: '#b23a5a' }
+  { // The watch house: two slim towers before it, two turrets on its shoulders
+    rows: ['6223225', '0045400', '0006000'], gaps: [[2, 1, 3], [4, 1, 3]],
+    roofs: [[3, 2, 'roof', 1.15], [0, 0, 'cone'], [6, 0, 'cone']], king: [3, 1], style: { wall: 'brick', top: 'merlon', slits: false, roof: '#b23a5a' }
   },
-  { // Two towers and a timbered bridge
-    rows: ['232232232', '066555660', '077000770'], gaps: span(3, 5, 1, 3),
-    roofs: [[1, 2, 'gable'], [7, 2, 'gable']], king: [4, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#7a4ac8' }
+  { // Two towers and a timbered bridge, a little one outside of each
+    rows: ['427232724', '007666700', '050000050'], gaps: span(3, 5, 1, 4),
+    roofs: [[2, 1, 'gable'], [6, 1, 'gable'], [1, 2, 'cone'], [7, 2, 'cone']], king: [4, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#7a4ac8' }
   },
-  { // The stair: every tower a storey over the last
-    rows: ['222233344', '233445566', '3345678aa'],
-    roofs: [[8, 2, 'cone'], [0, 2, 'cone']], king: [6, 2], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#3a7fae' }
+  { // The stair: five towers, each a storey over the last, and a turret on the highest
+    rows: ['425262728', '40506089a', '000000009'], gaps: [[7, 1, 6]],
+    roofs: [[8, 1, 'cone', 1.15], [6, 1, 'cone'], [2, 1, 'cone']], king: [4, 0], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#3a7fae' }
   },
-  { // The keep in its ring of walls, four towers round it
-    rows: ['532323235', '300686003', '3009b9003', '743333347'],
+  { // The keep in its ring: four towers stand round it by themselves
+    rows: ['622232227', '000666000', '000090000', '700000006'],
     roofs: [[0, 0, 'cone'], [8, 0, 'cone'], [0, 3, 'cone'], [8, 3, 'cone'], [4, 2, 'roof']], king: [4, 1],
     style: { wall: 'rock', top: 'merlon', slits: true, roof: '#c85a3a' }
   },
-  { // The gorge: two bridges, one over the other
-    rows: ['32220302223', '78855555887', '9aa88888aa9'], gaps: [...span(3, 7, 1, 3), ...span(3, 7, 2, 6)],
-    roofs: [[1, 2, 'gable'], [9, 2, 'gable'], [5, 0, 'roof']], king: [5, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#b8447e' }
+  { // The gorge: three towers, and nothing but bridges between them
+    rows: ['508020905', '038676930', '060000060'], gaps: [[3, 1, 4], [5, 1, 4]],
+    roofs: [[2, 1, 'gable'], [6, 1, 'gable'], [1, 2, 'cone'], [7, 2, 'cone']], king: [4, 1], style: { wall: 'plaster', top: 'hoard', slits: false, roof: '#b8447e' }
   },
-  { // The stepped temple under its dome
-    rows: ['22222322222', '24444444442', '24666666642', '24688a88642'],
-    roofs: [[5, 3, 'dome'], [1, 1, 'dome'], [9, 1, 'dome']], king: [5, 2], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#2f9aa8' }
+  { // The temple: a tower for every corner, and the high one under its dome
+    rows: ['52225352225', '60003630006', '00500a00500', '80000400008'],
+    roofs: [[5, 2, 'dome', 1.3], [0, 3, 'dome'], [10, 3, 'dome'], [2, 2, 'dome'], [8, 2, 'dome']], king: [5, 1], style: { wall: 'brick', top: 'swallow', slits: false, roof: '#2f9aa8' }
   },
   { // The crown: a ring of towers round an open yard
-    rows: ['00345354300', '06700000760', '88000000088', '9b7a7c7a7b9'],
+    rows: ['00305350300', '06700000760', '80000000008', '0b0a0c0a0b0'],
     roofs: [[1, 3, 'cone'], [3, 3, 'cone'], [5, 3, 'cone'], [7, 3, 'cone'], [9, 3, 'cone']], king: [5, 0],
     style: { wall: 'rock', top: 'merlon', slits: true, roof: '#e0a83a' }
   },
   { // The islands: towers with nothing but bridges between them
-    rows: ['40235353204', '955a666a559', 'b77d888d77b', '7009 0c0 9007'.replace(/ /g, '')],
+    rows: ['00003530000', '955a666a559', 'b77d888d77b', '00000c00000'],
     gaps: [...span(1, 2, 1, 3), ...span(4, 6, 1, 4), ...span(8, 9, 1, 3), ...span(1, 2, 2, 5), ...span(4, 6, 2, 6), ...span(8, 9, 2, 5)],
-    roofs: [[3, 2, 'roof'], [7, 2, 'roof'], [5, 3, 'dome'], [0, 2, 'cone'], [10, 2, 'cone']], king: [5, 2],
+    roofs: [[3, 2, 'roof'], [7, 2, 'roof'], [5, 3, 'dome', 1.2], [0, 2, 'cone'], [10, 2, 'cone']], king: [5, 2],
     style: { wall: 'plaster', top: 'merlon', slits: false, roof: '#3b56b8' }
   },
   { // The needle, held up by flying buttresses
-    rows: ['23203330232', '05078b87050', '5766fff6675', '374a4d4a473'], gaps: [...span(2, 3, 2, 4), ...span(7, 8, 2, 4)],
-    roofs: [[5, 2, 'cone'], [1, 2, 'cone'], [9, 2, 'cone'], [3, 3, 'gable'], [7, 3, 'gable']], king: [5, 1],
+    rows: ['50203330206', '00008b80000', '0766cfc6670', '08000d00080'], gaps: [...span(2, 3, 2, 4), ...span(7, 8, 2, 4)],
+    roofs: [[5, 2, 'cone', 1.2], [1, 2, 'cone'], [9, 2, 'cone'], [0, 0, 'gable'], [10, 0, 'gable']], king: [5, 1],
     style: { wall: 'rock', top: 'swallow', slits: true, roof: '#8a2f4a' }
   },
   { // The cathedral: two spires, a nave, a dome where they cross
-    rows: ['2b33433b2', '3b58985b3', '247aca742', '2559b9552'],
-    roofs: [[1, 0, 'cone'], [7, 0, 'cone'], [4, 1, 'gable'], [4, 2, 'dome'], [4, 3, 'gable'], [2, 2, 'gable'], [6, 2, 'gable']], king: [3, 1],
+    rows: ['2b23532b2', '0b08980b0', '707aca707', '0009b9000'],
+    roofs: [[1, 0, 'cone'], [7, 0, 'cone'], [4, 1, 'gable'], [4, 2, 'dome'], [4, 3, 'gable'], [0, 2, 'cone'], [8, 2, 'cone']], king: [3, 1],
     style: { wall: 'brick', top: 'swallow', slits: false, roof: '#4a6a5a' }
   },
-  { // The horns
-    rows: ['34233333243', '7a544c445a7', '8e75d7d57e8', '05666666650'],
-    roofs: [[1, 2, 'cone'], [9, 2, 'cone'], [5, 1, 'dome']], king: [5, 2], style: { wall: 'rock', top: 'hoard', slits: true, roof: '#c4502e' }
+  { // The horns: each of them one tower that grows out of another
+    rows: ['30223332203', '0a007c700a0', '8e605d506e8', '00600000600'],
+    roofs: [[1, 2, 'cone', 1.2], [9, 2, 'cone', 1.2], [5, 1, 'dome']], king: [5, 2], style: { wall: 'rock', top: 'hoard', slits: true, roof: '#c4502e' }
   },
   { // The mountain: a tall cluster in the middle, towers round it
-    rows: ['32323432323', '53455545355', '37486968473', '62b5ded5b26'],
-    roofs: [[5, 0, 'roof'], [5, 3, 'cone'], [2, 3, 'cone'], [8, 3, 'cone'], [0, 3, 'gable'], [10, 3, 'gable']], king: [5, 1],
+    rows: ['60223432207', '60500800506', '00909690900', '80b0ded0b09'],
+    roofs: [[5, 3, 'cone', 1.15], [2, 3, 'cone'], [8, 3, 'cone'], [0, 3, 'gable'], [10, 3, 'gable']], king: [5, 1],
     style: { wall: 'brick', top: 'merlon', slits: true, roof: '#3a4a9a' }
   }
 ]
 
+/** So many of the first castles are the same everywhere. */
+const SAME = 5
 /**
- * The same ideas for weak devices: seven columns, about as many modules as the first castle has
- * (it is the same one there), from the first to the last. What grows is their strength.
+ * The same ideas for weak devices: seven columns, about as many modules as the first castle has,
+ * from the first one that differs to the last. What grows is their strength.
  */
 const SMALL: readonly Sketch[] = ([
-  HAND[0]!,
-  { rows: ['2323232', '7755577', '0800080'], gaps: span(2, 4, 1, 3), roofs: [[1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
-  { rows: ['2222334', '2345678', '0003489'], roofs: [[6, 2, 'cone'], [0, 1, 'cone']], king: [4, 1] },
-  { rows: ['4232324', '3068603', '5333335'], roofs: [[0, 0, 'cone'], [6, 0, 'cone'], [0, 2, 'cone'], [6, 2, 'cone']], king: [3, 1] },
-  { rows: ['3203023', '3755573', '3877783'], gaps: [...span(2, 4, 1, 3), ...span(2, 4, 2, 5)], roofs: [[1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
-  { rows: ['2222222', '2444442', '2468642'], roofs: [[3, 2, 'dome'], [1, 1, 'dome'], [5, 1, 'dome']], king: [3, 1] },
-  { rows: ['0435340', '6000006', '7576757'], roofs: [[0, 2, 'cone'], [2, 2, 'cone'], [4, 2, 'cone'], [6, 2, 'cone']], king: [3, 0] },
+  ...HAND.slice(0, SAME),
+  { rows: ['2223222', '6046406', '7008007'], roofs: [[3, 2, 'dome', 1.25], [0, 2, 'dome'], [6, 2, 'dome']], king: [3, 1] },
+  { rows: ['0305030', '6000006', '7529257'], roofs: [[0, 2, 'cone'], [3, 2, 'cone'], [6, 2, 'cone']], king: [3, 0] },
   { rows: ['3023203', '7557557', '8006008'], gaps: [...span(1, 2, 1, 3), ...span(4, 5, 1, 3)], roofs: [[0, 2, 'cone'], [6, 2, 'cone'], [3, 2, 'dome']], king: [3, 1] },
-  { rows: ['2323232', '0557550', '363b363'], gaps: [...span(2, 2, 1, 3), ...span(4, 4, 1, 3)], roofs: [[3, 2, 'cone'], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
-  { rows: ['2832382', '2546452', '0357530'], roofs: [[1, 0, 'cone'], [5, 0, 'cone'], [3, 1, 'gable'], [3, 2, 'dome']], king: [2, 1] },
-  { rows: ['3323233', '9533359', '0334330'], roofs: [[0, 1, 'cone'], [6, 1, 'cone'], [3, 2, 'dome']], king: [3, 1] },
-  { rows: ['2232322', '3446443', '3548453'], roofs: [[3, 2, 'cone'], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] }
+  { rows: ['4023205', '0557550', '060b060'], gaps: [...span(2, 2, 1, 3), ...span(4, 4, 1, 3)], roofs: [[3, 2, 'cone', 1.15], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] },
+  { rows: ['2823282', '0806080', '5007005'], roofs: [[1, 0, 'cone'], [5, 0, 'cone'], [3, 1, 'gable'], [3, 2, 'dome']], king: [3, 0] },
+  { rows: ['3223223', '9405049', '9006009'], roofs: [[0, 1, 'cone', 1.15], [6, 1, 'cone', 1.15], [3, 2, 'dome']], king: [3, 1] },
+  { rows: ['5223226', '5006006', '0708070'], roofs: [[3, 2, 'cone', 1.15], [1, 2, 'gable'], [5, 2, 'gable']], king: [3, 1] }
 ] satisfies Omit<Sketch, 'style'>[]).map((s, n) => ({ ...s, style: HAND[n]!.style }))
 /** No small castle nobody drew has more modules. */
 const SMALL_MOST = 80
@@ -157,6 +161,27 @@ const FORMS: readonly ((side: number, back: number, lean: number) => number)[] =
   (s, b) => Math.min(1, 0.16 + 0.95 * Math.min(1 - s, 0.1 + b)), // a stepped pyramid
   (s, b) => s < 0.12 ? 0.35 + 0.65 * b : (0.34 - 0.2 * s) * (0.5 + 0.5 * b) // a needle
 ]
+
+/** Yards between the towers: every other column is a low wall in front and behind, or nothing, and a tower is two rows deep. */
+const clear = (rows: number[][], mid: number, form: number): void => {
+  // (A bridge keeps its feet, and a keep its three columns.)
+  const keep = form === 1 ? 2 : form === 0 || form === 5 ? 1 : 0
+  const deep = rows.length, wide = rows[0]!.length
+  for (let i = 0; i < wide; i++) {
+    const side = Math.abs(i - mid)
+    if (side <= keep) {
+      // (The twins stand in the two rows of their bridges.)
+      if (side === 2) rows.forEach((r, j) => { r[i] = j === 1 || j === 2 ? Math.max(7, r[i]!) : 0 })
+      continue
+    }
+    if ((side - keep) % 2) { rows.forEach((r, j) => { r[i] = j === 0 ? 2 : 0 }); continue }
+    // The highest pair of rows stays; before it a low wall at most
+    let at = 0, most = -1
+    for (let j = 0; j < deep - 1; j++) { const sum = rows[j]![i]! + rows[j + 1]![i]!; if (sum > most) { most = sum; at = j } }
+    const high = Math.max(rows[at]![i]!, rows[at + 1]![i]!)
+    rows.forEach((r, j) => { r[i] = j === at || j === at + 1 ? Math.max(deep > 3 ? 6 : 5, high - (j === at ? 1 : 0)) : j === 0 ? 2 : 0 })
+  }
+}
 
 /** A castle nobody drew, two sides alike but for a few storeys. */
 const grown = (n: number, small = false): Sketch => {
@@ -178,7 +203,9 @@ const grown = (n: number, small = false): Sketch => {
     if (j === 0) for (let i = 0; i < wide; i++) row[i] = Math.min(row[i]!, 4)
     rows.push(row)
   }
-  rows[0]![mid] = 3
+  // (Under a bridge the gate is lower.)
+  rows[0]![mid] = form === 1 ? 2 : 3
+  clear(rows, mid, form)
   // (Storeys off the middling ones until there are few enough: the towers stay tall)
   for (let round = 0; small && rows.flat().reduce((a, h) => a + h, 0) > SMALL_MOST; round++) {
     const top = Math.max(...rows.flat()), least = round < 6 ? 2 : 1
@@ -202,7 +229,13 @@ const grown = (n: number, small = false): Sketch => {
   for (const c of tall) {
     if (roofs.length >= (small ? 3 : 5)) break
     if (roofs.some(r => Math.abs(r[0] - c.i) + Math.abs(r[1] - c.j) < 2)) continue
-    roofs.push([c.i, c.j, kinds[roofs.length ? 1 : 0]!])
+    // (The highest wears the biggest; a house's roof would stand in its neighbours.)
+    const kind = kinds[roofs.length ? 1 : 0]!
+    const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => rows[c.j + b!]?.[c.i + a!] ?? 0)
+    // (Its deck reaches over the wall: into the battlements of one just as high.)
+    if (beside.includes(c.h)) continue
+    const free = beside.every(h => h < c.h - 1)
+    roofs.push(free && kind !== 'gable' && !roofs.length ? [c.i, c.j, kind, 1.2] : [c.i, c.j, kind])
   }
   const seat = rows[1]![mid]! > 0 && !roofs.some(r => r[0] === mid && r[1] === 1) ? 1 : 0
   return {
@@ -258,10 +291,18 @@ const kindAt = (n: number, k: number, few = false): ShooterKind => {
 }
 
 /** Every defeat at a castle takes this from its shots, down to the least. */
-const MERCY = 0.75, LEAST = 0.4
+const MERCY = 0.68, LEAST = 0.4
 const BITE: Record<Difficulties, number> = { easy: 0.75, medium: 1, hard: 1.15 }
+/** What comes through hurts twice as much as it once did: every shot can be shot down. */
+const HURTS = 2
 /** Harder pays better. */
 export const PAYS: Record<Difficulties, number> = { easy: 1, medium: 1.1, hard: 1.35 }
+
+/** What a frame of the first castle's towers takes: two balls, so that none comes down by one. Every castle's take more. */
+const HOLDS = 86, HARDER = 1.06
+/** Walls of no more than so many storeys take this much of it: one ball makes a hole. */
+const LOW = 3
+export const lowHolds = (high: number): number => high <= LOW ? 0.55 : 1
 
 const readAll = (s: Sketch): number[][] => s.rows.map(read)
 const modulesOf = (s: Sketch): number =>
@@ -284,19 +325,19 @@ export const castlePlan = (n: number, lost = 0, difficulty: Difficulties = 'medi
     gate: sketch.gate ?? (heights[0]!.length - 1) / 2,
     color: COLORS[(n - 1) % COLORS.length]!,
     land: LANDS[Math.floor((n - 1) / 2) % LANDS.length]!,
-    hp: Math.round(46 * Math.pow(1.088, n - 1) * (small ? Math.min(SMALL_HOLDS, 1 + (n - 1) * 0.12) : 1)),
-    girt: n < 4 ? 0 : Math.min(2.2, 0.35 + (n - 4) * 0.14),
+    hp: Math.round(HOLDS * Math.pow(HARDER, n - 1) * (small && n > SAME ? Math.min(SMALL_HOLDS, 1 + (n - 1) * 0.12) : 1)),
+    girt: n < 4 ? 0 : Math.min(1.4, 0.2 + (n - 4) * 0.08),
     together: togetherAt(n, difficulty),
     // Many shooters hurt more than two, but not as many times as much. The first two castles forgive a beginner's aim.
-    bite: Math.round(100 * Math.pow(1.085, n - 1) * Math.pow(2 / Math.max(2, count), 0.7) * (small ? (1 + (SMALL_BITES - 1) * Math.min(1, (n - 1) / 8)) * count / Math.max(1, posts.length) : 1) * BITE[difficulty]
+    bite: Math.round(100 * Math.pow(1.085, n - 1) * Math.pow(2 / Math.max(2, count), 0.7) * (small ? (1 + (SMALL_BITES - 1) * Math.min(1, (n - 1) / 8)) * count / Math.max(1, posts.length) : 1) * BITE[difficulty] * HURTS
       * (n === 1 ? 0.6 : n === 2 ? 0.8 : 1) * Math.max(LEAST, Math.pow(MERCY, lost))) / 10,
     coins: Math.round((60 + modulesOf(full) * 0.5) * Math.pow(1.145, n - 1))
   }
 }
 
-/** A frame's strength: the lower half of the later castles is girt with iron. */
-export const strengthAt = (plan: Pick<CastlePlan, 'hp' | 'girt'>, k: number, levels: number): number =>
-  plan.hp * (1 + plan.girt * Math.max(0, 1 - k / Math.max(1, levels * 0.5)))
+/** A frame's strength: the lower half of the later castles is girt with iron. `high`: the storeys of its column. */
+export const strengthAt = (plan: Pick<CastlePlan, 'hp' | 'girt'>, k: number, levels: number, high = levels): number =>
+  plan.hp * lowHolds(high) * (1 + plan.girt * Math.max(0, 1 - k / Math.max(1, levels * 0.5)))
 /** Storeys that show it: stone and iron bands instead of the castle's own walls. */
 export const GIRT_SHOWS = 1.3
 

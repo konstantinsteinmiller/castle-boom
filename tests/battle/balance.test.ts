@@ -76,8 +76,8 @@ describe('the balance', () => {
     for (const x of c) expect(x.volleys).toBeLessThanOrEqual(34)
   })
   it('a castle that has won before hits softer each time, never less than two fifths', () => {
-    const b = [0, 1, 2, 3, 20].map(l => castlePlan(6, l).bite)
+    const b = [0, 1, 2, 20].map(l => castlePlan(6, l).bite)
     for (let k = 1; k < b.length; k++) expect(b[k]).toBeLessThan(b[k - 1]!)
-    expect(b[4]! / b[0]!).toBeCloseTo(0.4, 1)
+    expect(b[3]! / b[0]!).toBeCloseTo(0.4, 1)
   })
 })

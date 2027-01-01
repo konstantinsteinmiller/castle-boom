@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Borg {n}',
     'incoming': 'Ta skydd!',
+    'grown': 'Din drake har vuxit!',
     'won': 'Borgen är förstörd!',
     'lost': 'Ditt fort har fallit!',
     'castleHp': 'Fiendens borg',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Tryck för att skjuta.',
     'guard': 'Tryck på skotten som flyger mot dig för att skjuta ner dem.',
     'return': 'Tryck när ringen blir guldfärgad: din skytt slår tillbaka skottet.',
-    'harpoon': 'Sikta på det svajande tornet och kasta harpunen för att riva ner det.'
+    'harpoon': 'Sikta på det svajande tornet och kasta harpunen för att riva ner det.',
+    'dragon': 'Din drake är full av eld: tryck på den.',
+    'stroke': 'Dra ett streck över borgen: din drake bränner allt längs det.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Din drake',
+    'call': 'Din drake: {n} full av eld',
+    'step': 'Steg {n} av {max}',
+    'stages': {
+      'hatchling': 'Nykläckt',
+      'youngling': 'Drakunge',
+      'flier': 'Flygfärdig',
+      'grown': 'Vuxen drake',
+      'veteran': 'Gammal drake',
+      'elder': 'Uråldrig drake'
+    },
+    'how': 'Den växer ett steg varje ny dag du kommer tillbaka. Vid steg {grown} är den vuxen, vid steg {max} är den en uråldrig drake. Dagar du missar kostar inget: den väntar på dig.',
+    'next': 'Kom tillbaka i morgon så växer den igen.',
+    'oldest': 'En drake kan inte bli större och starkare.',
+    'reach': 'Eldlinje',
+    'metres': '{n} m',
+    'heat': 'Hetta',
+    'fire': 'Hårda träffar mot en borg fyller den med eld. När den är full, kalla på den och dra ett streck över borgen.',
+    'feed': 'Mata den',
+    'meals': 'Måltider: {n}',
+    'empty': 'Förstör en borg: det finns mat åt den i ruinerna.',
+    'foods': {
+      'ice': {
+        'name': 'Fryst kött',
+        'desc': 'Dess eld blir till frost och sprider sig mer.'
+      },
+      'iron': {
+        'name': 'Järnkött',
+        'desc': 'Längre horn och hetare eld.'
+      },
+      'gold': {
+        'name': 'Gyllene kött',
+        'desc': 'Den fylls snabbare med eld.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausat',
     'resume': 'Fortsätt',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Skjut',
       'guard': 'Skjut ner'
     }
+  },
+
+  'duel': {
+    'title': 'Två spelare',
+    'blue': 'Blå',
+    'red': 'Röd',
+    'turnBlue': 'Blå skjuter!',
+    'turnRed': 'Röd skjuter!',
+    'winBlue': 'Blå vinner!',
+    'winRed': 'Röd vinner!',
+    'how': 'Skjut turvis tills en borg faller. När den andra skjuter, skjut ner kulorna som kommer mot dig.',
+    'stops': 'Kulor du fortfarande kan skjuta ner: {n}',
+    'start': 'Starta',
+    'again': 'Revansch',
+    'leave': 'Lämna duellen'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Sikta uppåt',
       'aimDown': 'Sikta nedåt',
       'aimLeft': 'Sikta åt vänster',
-      'aimRight': 'Sikta åt höger'
+      'aimRight': 'Sikta åt höger',
+      'dragon': 'Kalla på draken'
     },
     'resetBody': 'Du börjar om vid den första borgen: mynt, uppgraderingar och stjärnor försvinner. Dina inställningar finns kvar. Det går inte att ångra.'
   },

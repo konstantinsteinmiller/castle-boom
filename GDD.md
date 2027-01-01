@@ -41,8 +41,59 @@ Look: [`art-style.md`](./art-style.md). Build order: [`game-implementation-plan.
    (`src/game/battle/harpoon.ts`).
 6. Again, until the castle or the fort is down.
 
-A castle has fallen when little more than a third of it stands; that rest
+A castle has fallen when only about two fifths of it stand (42 %); that rest
 collapses in one last, long shot. Stars count what is left of the fort.
+
+**They shoot back at our balls.** In half of our volleys somebody on the walls fires at the balls
+in the air: at least one, at most a quarter of the volley. The very first volley at castle 1 is
+left alone, and so is the last ball of each, which the camera follows. Who is off the walls stops
+nothing (`src/game/battle/rules.ts`).
+
+**What comes through hurts.** Every enemy shot can be shot down, so one that lands takes twice
+what it once did. After a defeat the same castle hits a third softer, down to two fifths
+(`src/game/data/castles.ts`: `HURTS`, `MERCY`).
+
+**Somebody who cheers** (`VITE_APP_CHEER`, `src/game/battle/cheer.ts`). When the castle is down, five of
+our soldiers run into the rubble, one plants our flag, and they cheer; the banner stays below
+them. Not on weak devices, and not where the dragon's egg is found. A tap ends it.
+
+**Two players** (`VITE_APP_TWO_PLAYERS`, `src/game/duel`). Two people at one computer, castle against
+castle; there is no button for it on phones and tablets.
+- Blue: W A S D and Space. Red: arrows and Enter. The mouse aims for whoever's turn it is.
+- They fire in turn, eight balls each, the very first volley four. Who waits can shoot down a
+  quarter of the balls with their own key, while one is in the air and somebody is on their walls.
+- 20 seconds to aim, then the gun fires by itself. A round takes four to eight volleys each.
+- Both have the same castle, one of the first five, and the same gun. No upgrades, coins, dragon,
+  harpoon or struck back shots, and the campaign waits as it was.
+- The loser begins the next round. The score counts on until they leave.
+
+**The dragon** (`VITE_APP_DRAGON`, `src/game/data/dragon.ts`). In the rubble of the first castle
+lies an egg. It lands on our fort, rocks, cracks, and he is out. From then on he sits on a rock
+beside the gun and watches whatever flies.
+- **He grows one step on each new day the player comes back**, twenty in all: hatchling (1),
+  youngling (3), learning to fly (5), grown up (7), war dragon (13), elder (20). Days missed cost
+  nothing. His body, wings, horns and colour grow with him, his line of fire from 8 m to 40 m, its
+  heat from a tenth of a storey's strength to nearly all of it.
+- **Great blows fill him** (3 % of the castle in one volley and more), each one in a row more than
+  the last. That is about one flight a battle, and what is left goes with him to the next castle.
+- Full: his button turns gold. Call him, draw a line over the castle, and he flies along it and
+  burns what is under it. What burns goes on burning for two turns and climbs a storey. It
+  costs no volley. A tap instead of a line is a line straight across.
+- A hatchling only singes. An elder saves about a volley a battle: a treat for coming back,
+  never needed to win.
+- **He eats** a meal from every castle won (five are kept). Ice meat: his fire turns to frost and
+  spreads. Iron: longer horns, hotter fire. Gold: golden scales, and he is full sooner.
+
+**Castles that move** (`VITE_APP_BATTLE_MODES`, `src/game/battle/carriage.ts`). Castle 3 is a
+**battle engine** on a row of great wheels, castle 5 a **flying fortress** on a rock that hangs
+from lift crystals, and so on in turns; every second castle stands on the ground as ever.
+- They go to and fro (5 m and 3.6 m to a side) in our turn, and stop to shoot. What the reticle
+  is on when the gun fires is what gets hit: the gun leads by itself.
+- Wheels and crystals take 2.4 times what a frame takes. Each one gone makes it slower; with half
+  of them gone it comes down, for good. The storeys over the broken ones break, the rest of
+  the foot loses a third of its strength. That is 9 to 13 % of the castle in one blow, for about
+  two volleys: worth it, never needed. A battle takes as many volleys as against one that stands.
+- No harpoon there: nothing sways on a castle that moves.
 
 **Why it has to go** (`VITE_APP_COMEDY_CUTSCENES`): in the flight round a new castle its
 king boasts of what he did to our gunner, one picture in a speech bubble and no words: he
@@ -65,6 +116,30 @@ A castle is a grid of storeys, each a **timber frame with bricks round it**.
 - So: shoot **low at what carries most** to bring a tower down, or high at the
   men on the walls to have a quieter turn. That is the choice of every volley.
 - People live there: behind the bricks are beams, floors and furnished rooms.
+
+**Towers on feet of their own.** A castle is a group of slender towers, never one deep block.
+Between them are yards, low walls and bridges, so the first tower falls early in a battle without
+the whole base having to be shot away, and each one takes what stands beside or hangs on it along.
+No ball does it alone: a tower's foot is at least two storeys strong.
+
+| Castle | What it is |
+| --- | --- |
+| 1 | The watch house: two slim towers before it, two turrets on its shoulders |
+| 2 | Two towers and a timbered bridge |
+| 3 | The stair: five towers, each a storey over the last |
+| 4 | The keep in its ring of four free towers |
+| 5 | The gorge: three towers and nothing but bridges between them |
+| 6 | The temple, a tower at every corner |
+| 7 | The crown, a ring of towers round an open yard |
+| 8 | The islands, held together by bridges |
+| 9 | The needle, held up by flying buttresses |
+| 10 | The cathedral |
+| 11 | The horns: towers that grow out of other towers |
+| 12 | The mountain: a tall cluster with towers round it |
+
+Those that nobody drew (13 and on) keep the same rule: every other column is a yard or a low wall.
+`tests/battle/towers.test.ts` holds it: in every castle at least two towers come down when one or two
+storeys under them are gone, and never by one ball.
 
 ## The enemy
 
@@ -89,8 +164,9 @@ One language, shape first and colour second. Nobody has to tell red from blue.
 | --- | --- | --- |
 | **Teeth pointing in**, closing | he fires when it is shut | ring over a gunner or mage |
 | **Teeth pointing in**, filling from the middle | this will be hit, now, when it is full | disc on the fort; red for iron, orange for fire, blue for ice |
-| **Three thin turning arcs**, no fill | tap here; **two rings: twice** | round a shot in the air, and round the weak storey the harpoon is for |
+| **Three thin turning arcs**, no fill | tap here; **two rings: twice** | round a shot in the air, round the weak storey the harpoon is for, and round the wheels or crystals of a castle that moves (first two turns, later round hurt ones) |
 | **Three smooth guards** closing, then a whole ring in **gold** with a glint on four points | strike it back, when it is gold | round the shot at our gunner |
+| **A lane with running arrows**, from where the player drew it | he will burn along here; it fills behind the fire | the dragon's line on the castle |
 | **Four corners and four ticks** | you hit here; closed and gold: a defender, or the harpoon will bite | the reticle |
 
 - The disc on the fort **is** the reach of the blow (`BITE_R`, one number for both),
@@ -109,6 +185,8 @@ A new enemy speaks this language too: teeth where it hurts, arcs where to tap.
 | Finger | push the reticle (it runs a little ahead, never under the finger); a short tap puts it there. Neither ever fires | the cannon's button, bottom right, under the other thumb | tap the shot, or the button |
 | Mouse | where the mouse is | click | click |
 | Keys | WASD or arrows | Space | Space |
+
+The dragon: his button at the bottom left, or F. Then draw the line with finger or mouse; the same button lets it be.
 
 Taught without words, by a glyph on a card, until each has been done a few times.
 The pause menu shows all three again at any time. Keys can be rebound.
@@ -137,10 +215,12 @@ castle 2), so that something new comes at once. From the sixth on (600, 1,400, 3
 
 - Twelve castles are drawn by hand, each a shape of its own; the rest grow from
   their number, always the same castle for the same number.
-- **Weak devices** get a small version of each: seven columns and at most 80 modules
-  from the second castle to the last, built of big bricks, with three defenders and the
+- The first five are the same on every device: seven columns, at most 100 modules.
+- **Weak devices** get a small version of the others: seven columns and at most 80 modules, built of big bricks, with three defenders and the
   king. Its frames are up to twice as strong and its few shots hit as hard together, so
-  the battles last about as long. It pays the same. Castle 1 has the same shape everywhere.
+  the battles last about as long. It pays the same.
+  The whole picture has about 20,000 triangles there, and at most 32,500 were measured
+  while a castle fell (1 to 6); the limit is 50,000.
 - **Three levels**, switched in the options and in the workshop, any time:
 
 | | Defenders | Shots at once | Their shots | Coins |

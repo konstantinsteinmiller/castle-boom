@@ -57,7 +57,9 @@ export const coplanarPairs = (parts: BufferGeometry[], tol = 0.005): Array<{ a: 
         const ny = x0 - x1
         const pa = a.map(([x, y]) => x * nx + y * ny)
         const pb = b.map(([x, y]) => x * nx + y * ny)
-        if (Math.max(...pa) <= Math.min(...pb) + 1e-6 || Math.max(...pb) <= Math.min(...pa) + 1e-6) return true
+        // (Neighbours share an edge. Where a tower leans it is off by a rounding: half a millimetre is no overlap.)
+        const hair = 5e-4 * Math.hypot(nx, ny)
+        if (Math.max(...pa) <= Math.min(...pb) + hair || Math.max(...pb) <= Math.min(...pa) + hair) return true
       }
     }
     return false

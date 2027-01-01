@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Château {n}',
     'incoming': 'À couvert !',
+    'grown': 'Ton dragon a grandi !',
     'won': 'Château détruit !',
     'lost': 'Votre fort est tombé !',
     'castleHp': 'Château ennemi',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Touchez pour tirer.',
     'guard': 'Touchez les tirs qui arrivent pour les abattre.',
     'return': 'Touchez quand l\'anneau devient doré : votre canonnier renvoie le tir.',
-    'harpoon': 'Visez la tour qui vacille et lancez le harpon pour l\'arracher.'
+    'harpoon': 'Visez la tour qui vacille et lancez le harpon pour l\'arracher.',
+    'dragon': 'Ton dragon est plein de feu : touche-le.',
+    'stroke': 'Trace une ligne sur le château : ton dragon brûle tout sur son passage.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Ton dragon',
+    'call': 'Ton dragon : rempli de feu à {n}',
+    'step': 'Étape {n} sur {max}',
+    'stages': {
+      'hatchling': 'Nouveau-né',
+      'youngling': 'Jeune dragon',
+      'flier': 'Premier envol',
+      'grown': 'Dragon adulte',
+      'veteran': 'Vieux dragon',
+      'elder': 'Dragon ancestral'
+    },
+    'how': 'Il grandit d\'une étape chaque nouveau jour où tu reviens. À l\'étape {grown}, il est adulte ; à l\'étape {max}, c\'est un dragon ancestral. Les jours manqués ne coûtent rien : il t\'attend.',
+    'next': 'Reviens demain et il grandira encore.',
+    'oldest': 'Un dragon ne peut pas devenir plus grand ni plus fort.',
+    'reach': 'Ligne de feu',
+    'metres': '{n} m',
+    'heat': 'Chaleur',
+    'fire': 'Les gros coups portés au château le remplissent de feu. Quand il est plein, appelle-le et trace une ligne sur le château.',
+    'feed': 'Nourris-le',
+    'meals': 'Repas : {n}',
+    'empty': 'Détruis un château : il y a de quoi le nourrir dans les ruines.',
+    'foods': {
+      'ice': {
+        'name': 'Viande gelée',
+        'desc': 'Son feu devient du givre et s\'étend plus loin.'
+      },
+      'iron': {
+        'name': 'Viande de fer',
+        'desc': 'Des cornes plus longues et un feu plus chaud.'
+      },
+      'gold': {
+        'name': 'Viande dorée',
+        'desc': 'Il se remplit de feu plus vite.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pause',
     'resume': 'Reprendre',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Tirer',
       'guard': 'Abattre'
     }
+  },
+
+  'duel': {
+    'title': 'Deux joueurs',
+    'blue': 'Bleu',
+    'red': 'Rouge',
+    'turnBlue': 'Bleu tire !',
+    'turnRed': 'Rouge tire !',
+    'winBlue': 'Bleu gagne !',
+    'winRed': 'Rouge gagne !',
+    'how': 'Tirez chacun votre tour jusqu\'à ce qu\'un château tombe. Quand l\'autre tire, abattez les boulets qui foncent sur vous.',
+    'stops': 'Boulets que vous pouvez encore abattre : {n}',
+    'start': 'Commencer',
+    'again': 'Revanche',
+    'leave': 'Quitter le duel'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Viser plus haut',
       'aimDown': 'Viser plus bas',
       'aimLeft': 'Viser à gauche',
-      'aimRight': 'Viser à droite'
+      'aimRight': 'Viser à droite',
+      'dragon': 'Appeler le dragon'
     },
     'resetBody': 'Vous recommencez au premier château : pièces, améliorations et étoiles sont perdues. Vos réglages restent. Cette action est irréversible.'
   },

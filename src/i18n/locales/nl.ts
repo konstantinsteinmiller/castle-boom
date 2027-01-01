@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Kasteel {n}',
     'incoming': 'Dekking!',
+    'grown': 'Je draak is gegroeid!',
     'won': 'Kasteel verwoest!',
     'lost': 'Je fort is gevallen!',
     'castleHp': 'Vijandelijk kasteel',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Tik om te vuren.',
     'guard': 'Tik op de schoten die op je afkomen om ze neer te halen.',
     'return': 'Tik als de ring goud wordt: je kanonnier slaat het schot terug.',
-    'harpoon': 'Richt op de wankelende toren en gooi de harpoen om hem neer te halen.'
+    'harpoon': 'Richt op de wankelende toren en gooi de harpoen om hem neer te halen.',
+    'dragon': 'Je draak zit vol vuur: tik op hem.',
+    'stroke': 'Trek een lijn over het kasteel: je draak verbrandt alles erlangs.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Je draak',
+    'call': 'Je draak: {n} vol vuur',
+    'step': 'Stap {n} van {max}',
+    'stages': {
+      'hatchling': 'Net uit het ei',
+      'youngling': 'Jonge draak',
+      'flier': 'Leert vliegen',
+      'grown': 'Volgroeide draak',
+      'veteran': 'Oude draak',
+      'elder': 'Oeroude draak'
+    },
+    'how': 'Hij groeit één stap op elke nieuwe dag dat je terugkomt. Bij stap {grown} is hij volgroeid, bij stap {max} is hij een oeroude draak. Gemiste dagen kosten niets: hij wacht op je.',
+    'next': 'Kom morgen terug en hij groeit weer.',
+    'oldest': 'Groter en sterker kan een draak niet worden.',
+    'reach': 'Vuurlijn',
+    'metres': '{n} m',
+    'heat': 'Hitte',
+    'fire': 'Zware klappen tegen een kasteel vullen hem met vuur. Is hij vol, roep hem dan en trek een lijn over het kasteel.',
+    'feed': 'Voer hem',
+    'meals': 'Maaltijden: {n}',
+    'empty': 'Verwoest een kasteel: in de puinhopen ligt eten voor hem.',
+    'foods': {
+      'ice': {
+        'name': 'Bevroren vlees',
+        'desc': 'Zijn vuur wordt vorst en verspreidt zich verder.'
+      },
+      'iron': {
+        'name': 'IJzeren vlees',
+        'desc': 'Langere hoorns en heter vuur.'
+      },
+      'gold': {
+        'name': 'Gouden vlees',
+        'desc': 'Hij raakt sneller vol vuur.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Gepauzeerd',
     'resume': 'Hervatten',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Vuren',
       'guard': 'Neerhalen'
     }
+  },
+
+  'duel': {
+    'title': 'Twee spelers',
+    'blue': 'Blauw',
+    'red': 'Rood',
+    'turnBlue': 'Blauw schiet!',
+    'turnRed': 'Rood schiet!',
+    'winBlue': 'Blauw wint!',
+    'winRed': 'Rood wint!',
+    'how': 'Schiet om de beurt tot er een kasteel valt. Als de ander schiet, haal dan de kogels neer die op je afkomen.',
+    'stops': 'Kogels die je nog kunt neerhalen: {n}',
+    'start': 'Start',
+    'again': 'Revanche',
+    'leave': 'Duel verlaten'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Omhoog richten',
       'aimDown': 'Omlaag richten',
       'aimLeft': 'Naar links richten',
-      'aimRight': 'Naar rechts richten'
+      'aimRight': 'Naar rechts richten',
+      'dragon': 'Draak roepen'
     },
     'resetBody': 'Je begint opnieuw bij het eerste kasteel: munten, upgrades en sterren gaan verloren. Je instellingen blijven. Dit kan niet ongedaan worden gemaakt.'
   },

@@ -28,12 +28,15 @@
               span.left(ref="hookEl")
     div.trigger(v-if="!desk" :class="{ out: quiet }")
       FireButton
+    div.beast(v-if="hud.dragon > 0" :class="{ out: quiet || (hud.phase === 'dragon' && !hud.drawing), touch: !desk }")
+      DragonButton
     //- How often one shot has gone back over the river; with a crown when never so often before.
     Transition(name="burst")
       div.rally(v-if="hud.rally > 0" :key="hud.rally" :class="{ big: record }" aria-hidden="true")
         GameIcon(v-if="record" name="crown")
         | ×{{ hud.rally }}
     div.top-right(@pointerdown="registerQaAdTap()")
+      FHudButton(v-if="two" tone="gold" icon="duel" :aria-label="t('duel.title')" @click="flow.modal = 'duel'")
       FHudButton(v-if="ownMuteShown" tone="slate" :icon="gameMuted ? 'sound-off' : 'sound'" :aria-label="t(gameMuted ? 'hud.unmute' : 'hud.mute')" @click="toggleGameMute()")
         template(v-if="desk" #badge)
           KeyCap.kc(code="F2")
@@ -52,6 +55,7 @@ import { useI18n } from 'vue-i18n'
 import AimReticle from './AimReticle.vue'
 import BattleBanner from './BattleBanner.vue'
 import BattleLesson from './BattleLesson.vue'
+import DragonButton from './DragonButton.vue'
 import FireButton from './FireButton.vue'
 import GagBubble from './GagBubble.vue'
 import PipRow from './PipRow.vue'
@@ -61,6 +65,8 @@ import KeyCap from '@/components/hud/KeyCap.vue'
 import GameIcon from '@/components/icons/GameIcon.vue'
 import { hud, link } from '@/game/battle/hud'
 import { gags } from '@/game/battle/gags'
+import { canDuel } from '@/game/duel/state'
+import { flow } from '@/game/flow'
 import { device } from '@/game/battle/input'
 import { gameMuted, ownMuteShown, toggleGameMute } from '@/use/useGameMute'
 import { registerQaAdTap } from '@/use/useQaAdTrigger'
@@ -71,6 +77,8 @@ import { bcp47For } from '@/i18n/localeTag'
 defineEmits<{ pause: [] }>()
 const { t, locale } = useI18n()
 const desk = computed(() => device.value === 'mouse')
+/** A friend beside you: castle against castle, on one keyboard. */
+const two = canDuel()
 const quiet = computed(() => hud.phase === 'none' || hud.phase === 'intro' || hud.phase === 'won' || hud.phase === 'lost' || hud.phase === 'over')
 
 const hookEl = ref<HTMLElement | null>(null)
@@ -162,6 +170,17 @@ onUnmounted(() => { clearTimeout(timer); link.hookEl = null })
   inset: 0
   transform-origin: left
   background: facets(#35c4e8)
+.beast
+  position: absolute
+  left: calc(var(--safe-left) + var(--m))
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m))
+  transition: opacity 0.3s
+  &.out
+    visibility: hidden
+    opacity: 0
+  // Upright: over the row of cannonballs, level with the trigger.
+  @media (orientation: portrait)
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--m) + clamp(52px, 13vmin, 90px))
 .trigger
   position: absolute
   right: calc(env(safe-area-inset-right, 0px) + var(--m))

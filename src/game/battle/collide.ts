@@ -18,12 +18,12 @@ export interface Box { cell: Cell; x: number; y: number; z: number; w: number; h
 export interface Knock { a: Chunk; b: Chunk; ca: Cell; cb: Cell; x: number; y: number; z: number; speed: number }
 
 export const boxesOf = (s: Structure, c: Cell): Box[] => {
-  const x = s.cx(c), z = s.cz(c), y = c.k * U
+  const x = s.cx(c), z = s.cz(c), y = s.foot(c)
   if (!c.cap) return [{ cell: c, x, y: y + U / 2, z, w: U / 2, h: U / 2, d: U / 2 }]
-  const high = capHeight(c.cap)
+  const size = c.size ?? 1, high = capHeight(c.cap, size)
   return [0.25, 0.75].map((at) => {
-    const w = Math.min(U / 2, capWidth(c.cap!, high * at))
-    return { cell: c, x, y: y + high * at, z, w, h: high / 4, d: c.cap === 'gable' ? U / 2 : w }
+    const w = Math.min(U / 2 * size, capWidth(c.cap!, high * at, size))
+    return { cell: c, x, y: y + high * at, z, w, h: high / 4, d: c.cap === 'gable' ? U / 2 * size : w }
   })
 }
 
@@ -146,7 +146,7 @@ const lean = (a: Chunk): void => {
     let best: (Touch & { p: Box; q: Box; mp: V }) | null = null
     for (const p of a.boxes) {
       const mp = placeOf(a, p)
-      const i0 = Math.floor((mp[0] - s.x) / U + s.wide / 2), j0 = Math.floor((s.z - mp[2]) * s.face / U), k0 = Math.floor(mp[1] / U)
+      const i0 = Math.floor((mp[0] - s.x) / U + s.wide / 2), j0 = Math.floor((s.z - mp[2]) * s.face / U), k0 = Math.floor((mp[1] - s.y) / U)
       for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (let k = k0 - 1; k <= k0 + 1; k++) {
         const c = s.get(i, j, k)
         if (!c) continue

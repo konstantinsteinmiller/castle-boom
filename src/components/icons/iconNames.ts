@@ -17,10 +17,19 @@ export const GAME_ICON_NAMES = [
   'castle', 'fort', 'cannon', 'mage', 'frost', 'ball', 'volley', 'stopped', 'helmet', 'ruin', 'harpoon',
   // The workshop
   'powder', 'blast', 'bastion', 'walls', 'swivel', 'plunder',
+  // The dragon: himself, his egg, his fire, what he eats
+  'dragon', 'egg', 'dragonfire', 'meat-ice', 'meat-iron', 'meat-gold',
+  // Two players: who is who, and the duel itself
+  'player-blue', 'player-red', 'duel',
   // How hard it is
   'easy', 'medium', 'hard',
   // Notices, and the rewarded video
   'warning', 'video'
 ] as const
+
+/** Shown only where there is a dragon (VITE_APP_DRAGON). */
+export const DRAGON_ICONS: readonly (typeof GAME_ICON_NAMES)[number][] = ['dragon', 'egg', 'dragonfire', 'meat-ice', 'meat-iron', 'meat-gold']
+/** Shown only where two can play (VITE_APP_TWO_PLAYERS). */
+export const DUEL_ICONS: readonly (typeof GAME_ICON_NAMES)[number][] = ['player-blue', 'player-red', 'duel']
 
 export type GameIconName = (typeof GAME_ICON_NAMES)[number]

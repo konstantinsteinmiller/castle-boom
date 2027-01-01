@@ -52,7 +52,7 @@ export type AnalyticsEvent =
   | 'first_shot'
   | 'battle_end'
   | 'upgrade'
-  | 'break'
+  | 'break' | 'duel'
   | 'session_end'
 
 export type AnalyticsValue = string | number | boolean

@@ -201,6 +201,52 @@ export const CUES = [
     V('Bolt', R('s1/metal_01', { len: 0.2 }), R('br/wood_hit_01', { db: -2, at: 0.08 }))
   ], { len: 0.4, hall: 0.04 }),
 
+  // -- the dragon --
+  cue('dragonPeep', 'Your dragon', 'The little one peeps', 'a hatchling wakes, eats, or is glad', -17, () => [
+    V('Chirp', R('rp/creature_misc_03', { rate: 1.5, len: 0.6, out: 0.2, lp: 8000 })),
+    V('Squeak and snap', R('rp/creature_hurt_02', { rate: 1.7, len: 0.5, out: 0.15 }), R('pk/NPC/beetle/bite-small2', { db: -8, at: 0.2, rate: 1.2 })),
+    V('Tiny roar', R('rp/creature_roar_02', { rate: 1.9, len: 0.7, out: 0.25, hp: 200 })),
+    V('Purr', R('pk/NPC/gutteral beast/mnstr2', { rate: 1.7, len: 0.7, out: 0.3 }), R('rp/creature_misc_05', { db: -7, rate: 1.6, len: 0.5, out: 0.2 })),
+    V('Hoarse cry', R('pk/NPC/shade/shade3', { rate: 1.4, len: 0.7, out: 0.25, lp: 7000 }))
+  ], { len: 0.75, hall: 0.12 }),
+  cue('dragonRoar', 'Your dragon', 'He roars', 'he takes off, or shows how big he is', -11, () => [
+    V('Old and huge', R('rp/creature_roar_01', { rate: 0.62, len: 1.7, out: 0.6, lp: 5000 }), R('pk/NPC/gutteral beast/mnstr7', { db: -5, rate: 0.6, lp: 2200, len: 1.6, out: 0.6 }), deep(-7), roll(1.6, -13, 500)),
+    V('Scream over a growl', R('rp/creature_roar_03', { rate: 0.75, len: 1.6, out: 0.6 }), R('pk/NPC/shade/shade10', { db: -9, rate: 0.7, len: 1.5, out: 0.5, lp: 5000 }), R('rp/creature_monster_02', { db: -5, rate: 0.55, lp: 1500 })),
+    V('From the chest', R('rp/creature_monster_04', { rate: 0.55, len: 1.8, out: 0.7, lp: 4000 }), R('rp/creature_roar_02', { db: -6, rate: 0.6, len: 1.7, out: 0.7, lp: 3500 }), deep(-5)),
+    V('With breath', R('rp/creature_roar_01', { rate: 0.7, len: 1.5, out: 0.5 }), R('st/19', { db: -7, len: 1.6, bell: 0.4, lp: 3000 }), air(1.5, -9, 1800)),
+    V('Two voices', R('rp/creature_roar_03', { rate: 0.6, len: 1.8, out: 0.7, lp: 4500 }), R('rp/creature_roar_01', { db: -4, at: 0.06, rate: 0.85, len: 1.3, out: 0.5 }))
+  ], { len: 1.8, hall: 0.3 }),
+  cue('dragonFire', 'Your dragon', 'He breathes fire', 'the long stream over the castle', -11, () => [
+    V('Flamethrower', R('st/19', { len: 2.3, in: 0.12, out: 0.8, lp: 4500 }), R('flame', { db: -3, rate: 0.7 }), R('st/13', { db: -3, at: 0.25, len: 2, in: 0.2, out: 0.8, lp: 2500 }), roll(2.2, -9, 500)),
+    V('Roar and flame', R('flame', { rate: 0.65 }), R('st/13', { len: 2.3, in: 0.1, out: 0.9, lp: 4000 }), R('rp/creature_monster_02', { db: -10, rate: 0.5, lp: 1200 })),
+    V('Furnace', R('st/19', { rate: 0.75, len: 2.4, in: 0.15, out: 0.9, lp: 2600 }), R('hearth', { db: -4, len: 2.3, in: 0.1, out: 0.8, rate: 0.8 }), deep(-5)),
+    V('Storm of fire', air(2.3, -2, 2600, { bell: 0.3 }), R('st/19', { len: 2.3, in: 0.1, out: 0.8 }), R('crackle', { db: -6, len: 2.3, hp: 400, out: 0.6 })),
+    V('Blast, then stream', R('rp/spell_fire_06', { lp: 5000, rate: 0.8 }), thud(-5, { rate: 0.6 }), R('st/13', { at: 0.1, len: 2.2, in: 0.15, out: 0.9, lp: 3500 }))
+  ], { len: 2.5, hall: 0.2 }),
+  cue('wingBeat', 'Your dragon', 'A beat of his wings', 'each stroke while he flies near', -18, () => [
+    V('Leather and air', air(0.42, 0, 900, { bell: 0.35 }), R('pk/inventory/cloth-heavy', { db: -5, rate: 0.55, lp: 2200 })),
+    V('Sail', R('pk/inventory/cloth-heavy', { rate: 0.45, lp: 1800 }), deep(-10)),
+    V('Heavy swing', R('pk/battle/swing2', { rate: 0.5, lp: 1500 }), air(0.45, -4, 700, { bell: 0.4 })),
+    V('Snap of the sail', air(0.4, -2, 1000, { bell: 0.4 }), R('pk/inventory/cloth', { db: -4, at: 0.06, rate: 0.6, lp: 3000 })),
+    V('Wind only', air(0.5, 0, 800, { bell: 0.45 }))
+  ], { len: 0.55, hall: 0.08 }),
+  cue('eggCrack', 'Your dragon', 'The egg cracks', 'he wants out, and is out', -15, () => [
+    V('Thick shell', R('br/breaking_03', { rate: 1.25, lp: 7000, len: 0.5, out: 0.15 }), R('rp/item_stone_01', { db: -5, from: 0.13, rate: 1.3 })),
+    V('Two cracks', R('s2/wood_hit_01', { rate: 1.6, db: -2 }), R('br/rock_breaking_03', { rate: 1.5, at: 0.09, len: 0.5, out: 0.2 })),
+    V('Splinters', R('br/rock_breaking_01', { rate: 1.5, len: 0.5, out: 0.2 }), R('rp/stones_01', { db: -8, at: 0.1, rate: 1.5 })),
+    V('Snap', R('s1/switch_02', { rate: 0.8 }), R('br/breaking_03', { db: -2, rate: 1.5, len: 0.4, out: 0.15 })),
+    V('Stone egg', R('rp/item_stone_01', { from: 0.13, rate: 1 }), R('br/rock_falling_08', { db: -5, at: 0.06, rate: 1.2 }))
+  ], { len: 0.6, hall: 0.12 }),
+
+  // -- our own people --
+  cue('hurray', 'The end', 'Hurray!', 'our soldiers plant the flag in the rubble', -13, () => [
+    V('The men and a drum', R('crowd', { len: 2, in: 0.05, out: 0.9, hp: 140 }), I('tptSus', [[64, 0.02, 0.5, 104], [68, 0.02, 0.5, 104], [71, 0.02, 0.8, 110]], { db: -9, out: 0.4 }), taiko(-7)),
+    V('Applause and a drum', R('crowd', { len: 1.8, out: 0.8 }), R('clap', { db: -7, from: 1, len: 2, in: 0.2, out: 0.9 }), taiko(-8)),
+    V('Horns over the men', R('crowd', { len: 2, out: 0.9, db: -3 }), I('hornSus', [[52, 0, 0.9, 110], [59, 0, 0.9, 110], [64, 0.1, 1, 112]], { db: -3, out: 0.5 })),
+    V('Only the men', R('crowd', { len: 2, in: 0.05, out: 0.9, hp: 160 }), R('crowd', { from: 2.4, at: 0.12, len: 1.8, out: 0.9, db: -4, rate: 1.06 })),
+    V('Choir', I('choirT', [[52, 0, 1.2, 110], [59, 0, 1.2, 110]], { out: 0.6 }), I('choirA', [[64, 0.05, 1.2, 110], [68, 0.05, 1.2, 108]], { out: 0.6 }), R('crowd', { db: -8, len: 2, out: 0.9 }))
+  ], { len: 2.2, hall: 0.2 }),
+
   // -- coins and menus --
   cue('coins', 'Coins and menus', 'Coins', 'the pay after a battle', -18, () => [
     V('Purse', R('rp/item_coins_04', { from: 0.04, lp: 8000 }), R('pk/inventory/cloth', { db: -12 })),

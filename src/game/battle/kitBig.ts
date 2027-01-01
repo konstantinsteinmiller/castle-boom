@@ -187,7 +187,7 @@ const drum = (s: Shape, sides: number, r: number, high: number): void => {
     const to = (x: number, y: number): RGB => [Math.cos(a) * x + Math.sin(a) * q, y, Math.cos(a) * q - Math.sin(a) * x]
     s.quad(to(-0.4, 0.5), to(0.4, 0.5), to(0.4, high - 0.25), to(-0.4, high - 0.25), GLOW, NIGHT)
   }
-  s.box(0, 0.09, 0, 4.7, 0.24, 4.7, OAK, 'd')
+  s.box(0, 0.09, 0, 4.7, 0.24, 4.7, OAK) // (its underside too: a big one reaches far over the wall)
 }
 const cone = (): Shape => {
   const s = new Shape()
@@ -204,7 +204,7 @@ const dome = (): Shape => {
 const roof = (): Shape => {
   const s = new Shape()
   s.role = OWN
-  s.box(0, 0.16, 0, 5.2, 0.34, 5.2, OAK, 'd')
+  s.box(0, 0.16, 0, 5.2, 0.34, 5.2, OAK)
   for (const x of [-2.2, 2.2]) for (const z of [-2.2, 2.2]) s.box(x, 1.46, z, 0.46, 2.3, 0.46, OAK_LIGHT, 'ud')
   tiled(s, 4, [[4.65, 2.6], [2.35, 4.7], [0.05, 7.2]], 0.01, 0.125)
   return finial(s, 7.1)

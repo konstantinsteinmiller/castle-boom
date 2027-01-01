@@ -32,6 +32,7 @@ export default {
   'battle': {
     'castle': 'Castle {n}',
     'incoming': 'Incoming!',
+    'grown': 'Your dragon has grown!',
     'won': 'Castle destroyed!',
     'lost': 'Your fort has fallen!',
     'castleHp': 'Enemy castle',
@@ -49,7 +50,9 @@ export default {
     'fire': 'Tap to fire.',
     'guard': 'Tap the shots flying at you to shoot them down.',
     'return': 'Tap when the ring turns gold: your gunner strikes the shot back.',
-    'harpoon': 'Aim at the swaying tower and throw the harpoon to tear it down.'
+    'harpoon': 'Aim at the swaying tower and throw the harpoon to tear it down.',
+    'dragon': 'Your dragon is full of fire: tap him.',
+    'stroke': 'Draw a line over the castle: your dragon burns along it.'
   },
 
   // After a battle. {n} of `broken` is a percentage beside it.
@@ -99,6 +102,45 @@ export default {
     }
   },
 
+  // The dragon's window: how he grows, what he can do, what he eats.
+  'dragon': {
+    'title': 'Your dragon',
+    'call': 'Your dragon: {n} full of fire',
+    'step': 'Step {n} of {max}',
+    'stages': {
+      'hatchling': 'Hatchling',
+      'youngling': 'Youngling',
+      'flier': 'Fledgling',
+      'grown': 'Grown dragon',
+      'veteran': 'Old dragon',
+      'elder': 'Elder dragon'
+    },
+    'how': 'He grows one step on every new day you come back. At step {grown} he is grown up, at step {max} he is an elder dragon. Days you miss cost nothing: he waits for you.',
+    'next': 'Come back tomorrow and he grows again.',
+    'oldest': 'He is as big and strong as a dragon can get.',
+    'reach': 'Line of fire',
+    'metres': '{n} m',
+    'heat': 'Heat',
+    'fire': 'Great blows against a castle fill him with fire. When he is full, call him and draw a line over the castle.',
+    'feed': 'Feed him',
+    'meals': 'Meals: {n}',
+    'empty': 'Destroy a castle: there is food for him in the ruins.',
+    'foods': {
+      'ice': {
+        'name': 'Frozen meat',
+        'desc': 'His fire turns to frost and spreads wider.'
+      },
+      'iron': {
+        'name': 'Iron meat',
+        'desc': 'Longer horns and hotter fire.'
+      },
+      'gold': {
+        'name': 'Golden meat',
+        'desc': 'He fills with fire faster.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Paused',
     'resume': 'Resume',
@@ -110,6 +152,22 @@ export default {
       'fire': 'Fire',
       'guard': 'Shoot down'
     }
+  },
+
+  // Two players at one computer.
+  'duel': {
+    'title': 'Two players',
+    'blue': 'Blue',
+    'red': 'Red',
+    'turnBlue': 'Blue fires!',
+    'turnRed': 'Red fires!',
+    'winBlue': 'Blue wins!',
+    'winRed': 'Red wins!',
+    'how': 'Fire in turn until a castle falls. While the other one fires, shoot down the balls that come at you.',
+    'stops': 'Balls you can still shoot down: {n}',
+    'start': 'Start',
+    'again': 'Rematch',
+    'leave': 'Leave duel'
   },
 
   'hud': {
@@ -156,7 +214,8 @@ export default {
       'aimUp': 'Aim up',
       'aimDown': 'Aim down',
       'aimLeft': 'Aim left',
-      'aimRight': 'Aim right'
+      'aimRight': 'Aim right',
+      'dragon': 'Call the dragon'
     },
     'resetBody': 'You start again at the first castle: your coins, upgrades and stars are lost. Your settings stay. This cannot be undone.'
   },

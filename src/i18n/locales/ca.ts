@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castell {n}',
     'incoming': 'A cobert!',
+    'grown': 'El teu drac ha crescut!',
     'won': 'Castell destruït!',
     'lost': 'El teu fort ha caigut!',
     'castleHp': 'Castell enemic',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Toca per disparar.',
     'guard': 'Toca els trets que et venen a sobre per abatre\'ls.',
     'return': 'Toca quan l\'anell es torni daurat: el teu artiller torna el tret.',
-    'harpoon': 'Apunta a la torre que trontolla i llança l\'arpó per arrencar-la.'
+    'harpoon': 'Apunta a la torre que trontolla i llança l\'arpó per arrencar-la.',
+    'dragon': 'El teu drac és ple de foc: toca\'l.',
+    'stroke': 'Traça una línia sobre el castell: el teu drac ho crema tot al llarg.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'El teu drac',
+    'call': 'El teu drac: {n} ple de foc',
+    'step': 'Etapa {n} de {max}',
+    'stages': {
+      'hatchling': 'Acabat de néixer',
+      'youngling': 'Cria',
+      'flier': 'Aprèn a volar',
+      'grown': 'Drac adult',
+      'veteran': 'Drac vell',
+      'elder': 'Drac ancestral'
+    },
+    'how': 'Creix una etapa cada dia nou que tornes. A l\'etapa {grown} és adult i a l\'etapa {max} és un drac ancestral. Els dies que faltis no costen res: t\'espera.',
+    'next': 'Torna demà i tornarà a créixer.',
+    'oldest': 'Un drac no pot ser més gran ni més fort.',
+    'reach': 'Línia de foc',
+    'metres': '{n} m',
+    'heat': 'Calor',
+    'fire': 'Els grans cops contra un castell l\'omplen de foc. Quan sigui ple, crida\'l i traça una línia sobre el castell.',
+    'feed': 'Dona-li menjar',
+    'meals': 'Àpats: {n}',
+    'empty': 'Destrueix un castell: hi ha menjar per a ell entre les runes.',
+    'foods': {
+      'ice': {
+        'name': 'Carn gelada',
+        'desc': 'El seu foc es torna gebre i s\'estén més.'
+      },
+      'iron': {
+        'name': 'Carn de ferro',
+        'desc': 'Banyes més llargues i foc més calent.'
+      },
+      'gold': {
+        'name': 'Carn daurada',
+        'desc': 'S\'omple de foc més de pressa.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pausa',
     'resume': 'Reprèn',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Dispara',
       'guard': 'Abat'
     }
+  },
+
+  'duel': {
+    'title': 'Dos jugadors',
+    'blue': 'Blau',
+    'red': 'Vermell',
+    'turnBlue': 'Dispara el blau!',
+    'turnRed': 'Dispara el vermell!',
+    'winBlue': 'Guanya el blau!',
+    'winRed': 'Guanya el vermell!',
+    'how': 'Dispareu per torns fins que caigui un castell. Mentre l\'altre dispara, abat les bales que venen cap a tu.',
+    'stops': 'Bales que encara pots abatre: {n}',
+    'start': 'Comença',
+    'again': 'Revenja',
+    'leave': 'Surt del duel'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Apunta amunt',
       'aimDown': 'Apunta avall',
       'aimLeft': 'Apunta a l\'esquerra',
-      'aimRight': 'Apunta a la dreta'
+      'aimRight': 'Apunta a la dreta',
+      'dragon': 'Crida el drac'
     },
     'resetBody': 'Tornes a començar al primer castell: perds monedes, millores i estrelles. La configuració es manté. No es pot desfer.'
   },

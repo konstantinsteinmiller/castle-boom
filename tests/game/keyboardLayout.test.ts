@@ -143,12 +143,12 @@ describe('layout detection', () => {
 
 /** Every action's main key as each layout prints it (the HUD's keycaps). */
 const PRINTED: Record<Layout, Record<(typeof ACTIONS)[number], string>> = {
-  qwerty: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣' },
-  qwertz: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣' },
-  azerty: { aimUp: 'Z', aimDown: 'S', aimLeft: 'Q', aimRight: 'D', fire: '␣' },
-  dvorak: { aimUp: ',', aimDown: 'O', aimLeft: 'A', aimRight: 'E', fire: '␣' },
-  colemak: { aimUp: 'W', aimDown: 'R', aimLeft: 'A', aimRight: 'S', fire: '␣' },
-  turkishF: { aimUp: 'G', aimDown: 'İ', aimLeft: 'U', aimRight: 'E', fire: '␣' }
+  qwerty: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣', dragon: 'F' },
+  qwertz: { aimUp: 'W', aimDown: 'S', aimLeft: 'A', aimRight: 'D', fire: '␣', dragon: 'F' },
+  azerty: { aimUp: 'Z', aimDown: 'S', aimLeft: 'Q', aimRight: 'D', fire: '␣', dragon: 'F' },
+  dvorak: { aimUp: ',', aimDown: 'O', aimLeft: 'A', aimRight: 'E', fire: '␣', dragon: 'U' },
+  colemak: { aimUp: 'W', aimDown: 'R', aimLeft: 'A', aimRight: 'S', fire: '␣', dragon: 'T' },
+  turkishF: { aimUp: 'G', aimDown: 'İ', aimLeft: 'U', aimRight: 'E', fire: '␣', dragon: 'A' }
 }
 
 describe('every layout names every action\'s key', () => {

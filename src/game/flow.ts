@@ -6,7 +6,9 @@ import { loadStings, playJingle, type TrackId } from './audio/music'
 import type { BattleResult } from './battle/hud'
 import { fameFor, payFor } from './data/pay'
 import * as playtest from './playtestLog'
-import { isCheatedSave, lifetimeFame, profile, saveProfile } from './state/profile'
+import { duel, type Side } from './duel/state'
+import { dragonHatches, isCheatedSave, lifetimeFame, profile, saveProfile } from './state/profile'
+import { MEALS_KEPT } from './data/dragon'
 import { flushSaveNow } from '@/use/useSaveStatus'
 import { setMusicTrack, startGameMusic } from '@/use/useSound'
 import { showMidgameAd } from '@/use/useAds'
@@ -26,7 +28,7 @@ import { gameSnacksGameOver, gameSnacksLevelComplete, gameSnacksScore } from '@/
  */
 
 export type Screen = 'boot' | 'battle'
-export type Modal = '' | 'results' | 'workshop' | 'pause'
+export type Modal = '' | 'results' | 'workshop' | 'pause' | 'duel'
 
 export interface ResultsData extends BattleResult {
   coins: number
@@ -37,6 +39,8 @@ export interface ResultsData extends BattleResult {
 export const flow = reactive({
   screen: 'boot' as Screen,
   modal: '' as Modal,
+  /** Where the two players' window goes back to when it is closed. */
+  before: '' as Modal,
   /** A castle is being built behind the loading screen. */
   loading: false,
   loadProgress: 0,
@@ -103,6 +107,59 @@ export const startBattle = async (): Promise<void> => {
   }
 }
 
+// ─── Two players (`duel/`) ───────────────────────────────────────────────────
+//
+// It pays nothing and saves nothing: the campaign's own castle waits as it was.
+
+export type DuelFactory = (castle: number, quick: boolean, onProgress?: (p01: number) => void) => Promise<GameMode>
+let duelFactory: DuelFactory | null = null
+export const registerDuelFactory = (f: DuelFactory): void => { duelFactory = f }
+
+/** A round of two players. `fresh`: the score starts at nothing. */
+export const startDuel = async (castle: number, starts: Side, fresh: boolean): Promise<void> => {
+  if (!duelFactory || flow.loading) return
+  flow.loading = true
+  flow.loadProgress = 0
+  flow.loadingCastle = castle
+  flow.modal = flow.before = ''
+  try {
+    await afterPaint()
+    app.setWanted(false)
+    const mode = await duelFactory(castle, !fresh, (p) => { flow.loadProgress = p })
+    if (profile.castle >= FIRST_BREAK_CASTLE && canShowInterstitial()) {
+      markInterstitialShown()
+      playtest.breakBefore(castle)
+      await showMidgameAd()
+    }
+    await waitForAdGate()
+    if (fresh) duel.wins = [0, 0]
+    Object.assign(duel, { castle, starts })
+    flow.results = null
+    setMusicTrack(songOf(castle))
+    startGameMusic()
+    app.setMode(mode)
+    playtest.duelStart(castle)
+  } catch (e) {
+    // (The chunk or a figure did not come: what was there is still there.)
+    console.error('[duel] no round', e)
+    flow.modal = 'duel'
+  } finally {
+    app.setWanted(true)
+    flow.loading = false
+  }
+}
+
+/** A round is won: the score. */
+export const duelDecided = async (): Promise<void> => {
+  await waitForAdGate()
+  flow.before = ''
+  flow.modal = 'duel'
+  triggerHappytime()
+}
+
+/** Back to the castle the player has got to. */
+export const leaveDuel = async (): Promise<void> => { flow.before = ''; await startBattle() }
+
 /** The moment a battle takes the screen (`boot.ts` wires it to the mode). */
 export const battleBegun = (castle: number): void => {
   lastCastle = castle
@@ -130,6 +187,10 @@ export const finishBattle = async (r: BattleResult): Promise<void> => {
   const seconds = Math.min(3600, Math.round((Date.now() - startedAt) / 1000))
   s.playSeconds += seconds
   if (r.won) { profile.castle = Math.max(profile.castle, r.castle + 1); s.lostHere = 0 } else { s.lost++; s.lostHere++ }
+  if (r.hatched) dragonHatches()
+  if (r.meter !== undefined) profile.dragon.meter = r.meter
+  // (There is something in every castle's rubble that he likes.)
+  if (r.won && profile.dragon.step) profile.dragon.meals = Math.min(MEALS_KEPT, profile.dragon.meals + 1)
   saveProfile()
   // A battle's end is a checkpoint: pushed to the cloud (paced to the portals' write limits).
   void flushSaveNow()

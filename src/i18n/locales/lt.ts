@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': '{n} pilis',
     'incoming': 'Slėpkis!',
+    'grown': 'Tavo drakonas paaugo!',
     'won': 'Pilis sugriauta!',
     'lost': 'Tavo fortas krito!',
     'castleHp': 'Priešo pilis',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Bakstelėk, kad šautum.',
     'guard': 'Bakstelėk į tave skriejančius šūvius, kad juos numuštum.',
     'return': 'Bakstelėk, kai žiedas taps auksinis: tavo kanonininkas atmuš šūvį atgal.',
-    'harpoon': 'Nusitaikyk į svyruojantį bokštą ir mesk harpūną, kad jį nugriautum.'
+    'harpoon': 'Nusitaikyk į svyruojantį bokštą ir mesk harpūną, kad jį nugriautum.',
+    'dragon': 'Tavo drakonas pilnas ugnies: paliesk jį.',
+    'stroke': 'Nubrėžk liniją per pilį: tavo drakonas sudegins viską palei ją.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Tavo drakonas',
+    'call': 'Tavo drakonas: {n} pilnas ugnies',
+    'step': '{n} pakopa iš {max}',
+    'stages': {
+      'hatchling': 'Ką tik išsiritęs',
+      'youngling': 'Drakoniukas',
+      'flier': 'Mokosi skraidyti',
+      'grown': 'Suaugęs drakonas',
+      'veteran': 'Senas drakonas',
+      'elder': 'Senovinis drakonas'
+    },
+    'how': 'Kiekvieną naują dieną, kai sugrįžti, jis paauga viena pakopa. {grown} pakopoje jis suaugęs, {max} pakopoje – senovinis drakonas. Praleistos dienos nieko nekainuoja: jis tavęs laukia.',
+    'next': 'Grįžk rytoj ir jis vėl paaugs.',
+    'oldest': 'Didesnis ir stipresnis drakonas būti negali.',
+    'reach': 'Ugnies linija',
+    'metres': '{n} m',
+    'heat': 'Karštis',
+    'fire': 'Dideli smūgiai į pilį pripildo jį ugnies. Kai jis pilnas, pakviesk jį ir nubrėžk liniją per pilį.',
+    'feed': 'Pamaitink jį',
+    'meals': 'Maistas: {n}',
+    'empty': 'Sugriauk pilį: griuvėsiuose jam yra maisto.',
+    'foods': {
+      'ice': {
+        'name': 'Sušalusi mėsa',
+        'desc': 'Jo ugnis virsta šerkšnu ir pasklinda plačiau.'
+      },
+      'iron': {
+        'name': 'Geležinė mėsa',
+        'desc': 'Ilgesni ragai ir karštesnė ugnis.'
+      },
+      'gold': {
+        'name': 'Auksinė mėsa',
+        'desc': 'Greičiau prisipildo ugnies.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauzė',
     'resume': 'Tęsti',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Šauti',
       'guard': 'Numušti'
     }
+  },
+
+  'duel': {
+    'title': 'Du žaidėjai',
+    'blue': 'Mėlynas',
+    'red': 'Raudonas',
+    'turnBlue': 'Šaudo mėlynas!',
+    'turnRed': 'Šaudo raudonas!',
+    'winBlue': 'Mėlynas laimi!',
+    'winRed': 'Raudonas laimi!',
+    'how': 'Šaudykite paeiliui, kol viena pilis grius. Kai šaudo kitas, numušk į tave lekiančius sviedinius.',
+    'stops': 'Sviediniai, kuriuos dar gali numušti: {n}',
+    'start': 'Pradėti',
+    'again': 'Revanšas',
+    'leave': 'Palikti dvikovą'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Taikyti aukščiau',
       'aimDown': 'Taikyti žemiau',
       'aimLeft': 'Taikyti kairiau',
-      'aimRight': 'Taikyti dešiniau'
+      'aimRight': 'Taikyti dešiniau',
+      'dragon': 'Pakviesti drakoną'
     },
     'resetBody': 'Pradėsi iš naujo nuo pirmos pilies: prarasi monetas, patobulinimus ir žvaigždutes. Nustatymai liks. To atšaukti negalima.'
   },

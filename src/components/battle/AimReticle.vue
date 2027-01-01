@@ -1,6 +1,6 @@
 <template lang="pug">
   div.reticle(ref="el" aria-hidden="true")
-    svg.r(viewBox="-60 -60 120 120" :class="{ busy: hud.phase === 'volley' }")
+    svg.r(viewBox="-60 -60 120 120" :class="{ busy: hud.phase === 'volley', away: hud.drawing && !hud.inked }")
       g.ink
         path(v-for="d in BRACKETS" :key="d" :d="d")
         path(:d="TICKS")
@@ -43,6 +43,9 @@ onUnmounted(() => { if (link.aimEl === el.value) link.aimEl = null })
   // The five leave one by one: it draws in while they do.
   &.busy
     scale: 0.8
+  // (A lesson draws there.)
+  &.away
+    opacity: 0
 // Somebody on the walls is in it: it closes on them, all in gold.
 .reticle[data-spot='1']
   .r

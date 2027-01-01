@@ -3,6 +3,8 @@ import { actionForCode } from '../engine/keyBindings'
 import { observeKey } from '../engine/keyLabels'
 import { touchFirst } from '../engine/touch'
 import { currentBattle } from '../boot'
+import { dragon } from '../data/dragon'
+import { duel } from '../duel/state'
 import { hud } from './hud'
 
 /**
@@ -14,7 +16,8 @@ import { hud } from './hud'
  * under the other thumb. Keys: arrows or WASD, Space. In the enemy's turn a tap
  * on a shot shoots it down, and so does the button. The harpoon after it (`harpoon.ts`) is aimed and
  * thrown like a volley, and a finger on the swaying tower throws it too. The balls leave one after the
- * other, and the reticle can be walked along the wall while they do.
+ * other, and the reticle can be walked along the wall while they do. The dragon's line (`dragon/`)
+ * is drawn right under the finger or the held button; with keys Space begins and ends it.
  */
 
 /** Which hand plays: the lessons and key hints follow it. */
@@ -67,12 +70,22 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     if (hud.guard > 0 || hud.incoming) hooks.onGuard(currentBattle()?.tap(e.clientX - r.left, e.clientY - r.top) ?? false)
   }
 
+  /** The pointer that draws the dragon's line. */
+  let pen: number | null = null
   const down = (e: PointerEvent): void => {
     if (!hooks.live() || (e.pointerType === 'mouse' && e.button !== 0)) return
     const b = currentBattle()
     if (!b) return
     noted()
     if (hud.phase === 'enemy') { device.value = e.pointerType === 'mouse' ? 'mouse' : 'touch'; tapAt(e); return }
+    if (hud.drawing) {
+      device.value = e.pointerType === 'mouse' ? 'mouse' : 'touch'
+      if (pen !== null) return
+      pen = e.pointerId
+      try { el.setPointerCapture(e.pointerId) } catch { /* the finger is gone already */ }
+      b.strokeFrom(...share(e))
+      return
+    }
     if (e.pointerType === 'mouse') {
       device.value = 'mouse'
       if (b.aiming) b.setAim(...share(e))
@@ -87,6 +100,7 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
   const move = (e: PointerEvent): void => {
     const b = currentBattle()
     if (!b || !hooks.live()) return
+    if (pen === e.pointerId) { noted(); b.strokeTo(...share(e)); return }
     if (e.pointerType === 'mouse') {
       if (!b.aiming) return
       device.value = 'mouse'
@@ -106,6 +120,7 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     noted()
   }
   const up = (e: PointerEvent): void => {
+    if (pen === e.pointerId) { pen = null; if (hooks.live()) currentBattle()?.strokeEnd(); return }
     if (!finger || e.pointerId !== finger.id) return
     const f = finger
     finger = null
@@ -118,11 +133,12 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     // (Where there is only something to watch, a tap goes on.)
     if (b.aiming) { b.setAim(...share(e)); steered.value = true } else fire()
   }
-  const cancel = (e: PointerEvent): void => { if (finger?.id === e.pointerId) finger = null }
+  const cancel = (e: PointerEvent): void => { if (pen === e.pointerId) { pen = null; currentBattle()?.strokeEnd() } if (finger?.id === e.pointerId) finger = null }
 
   const steer = (): void => {
     const b = currentBattle()
     if (!b) return
+    if (duel.on) return
     b.steer.x = (held.has('aimRight') ? 1 : 0) - (held.has('aimLeft') ? 1 : 0)
     b.steer.y = (held.has('aimUp') ? 1 : 0) - (held.has('aimDown') ? 1 : 0)
     if (b.aiming && (b.steer.x || b.steer.y)) { steered.value = true; device.value = 'mouse'; noted() }
@@ -134,10 +150,13 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
   const keyDown = (e: KeyboardEvent): void => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
     observeKey(e)
+    // (Two players have keys of their own: `duel/mode.ts`.)
+    if (duel.on) return
     const a = actionForCode(e.code)
-    if (!a || !hooks.live()) return
+    if (!a || !hooks.live() || (a === 'dragon' && !dragon.on)) return
     e.preventDefault()
     noted()
+    if (a === 'dragon') { if (!e.repeat) currentBattle()?.callDragon(); return }
     if (a !== 'fire') { held.add(a); steer(); return }
     if (!e.repeat) act()
   }
@@ -145,7 +164,8 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     const a = actionForCode(e.code)
     if (a) { held.delete(a); steer() }
   }
-  const release = (): void => { finger = null; held.clear(); steer() }
+  called = () => { if (hooks.live()) { noted(); currentBattle()?.callDragon() } }
+  const release = (): void => { finger = null; pen = null; held.clear(); steer() }
   releaseHeld = release
 
   el.addEventListener('pointerdown', down)
@@ -165,6 +185,7 @@ export const attachBattleInput = (el: HTMLElement, hooks: InputHooks): (() => vo
     window.removeEventListener('blur', release)
     releaseHeld = () => {}
     pressed = () => {}
+    called = () => {}
   }
 }
 
@@ -173,4 +194,7 @@ let releaseHeld: () => void = () => {}
 /** The button on a touch screen. */
 let pressed: () => void = () => {}
 export const pressFire = (): void => pressed()
+/** The dragon's button, on every screen. */
+let called: () => void = () => {}
+export const pressDragon = (): void => called()
 export const releaseHeldInput = (): void => releaseHeld()

@@ -12,6 +12,10 @@ export type SfxName =
   | 'horn' | 'wail' | 'charge' | 'cannonFar' | 'fireball' | 'iceCast' | 'ouch'
   // The enemy's turn
   | 'swivel' | 'shotDown' | 'fortHit' | 'fireHit' | 'iceHit' | 'iceCrack' | 'denied' | 'clang'
+  // The dragon: small, grown, his fire, his wings, and the egg he came out of
+  | 'dragonPeep' | 'dragonRoar' | 'dragonFire' | 'wingBeat' | 'eggCrack'
+  // Our own people, once it is won
+  | 'hurray'
   // Coins and menus
   | 'coins' | 'upgrade' | 'uiClick' | 'uiOpen' | 'uiClose'
 

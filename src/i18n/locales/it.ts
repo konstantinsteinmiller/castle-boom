@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castello {n}',
     'incoming': 'Al riparo!',
+    'grown': 'Il tuo drago è cresciuto!',
     'won': 'Castello distrutto!',
     'lost': 'Il tuo forte è caduto!',
     'castleHp': 'Castello nemico',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Tocca per sparare.',
     'guard': 'Tocca i colpi in arrivo per abbatterli.',
     'return': 'Tocca quando l\'anello diventa dorato: il tuo cannoniere rispedisce il colpo.',
-    'harpoon': 'Mira alla torre che vacilla e lancia l\'arpione per abbatterla.'
+    'harpoon': 'Mira alla torre che vacilla e lancia l\'arpione per abbatterla.',
+    'dragon': 'Il tuo drago è pieno di fuoco: toccalo.',
+    'stroke': 'Traccia una linea sul castello: il tuo drago la brucerà.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Il tuo drago',
+    'call': 'Il tuo drago: pieno di fuoco al {n}',
+    'step': 'Fase {n} di {max}',
+    'stages': {
+      'hatchling': 'Appena nato',
+      'youngling': 'Cucciolo',
+      'flier': 'Primo volo',
+      'grown': 'Drago adulto',
+      'veteran': 'Drago vecchio',
+      'elder': 'Drago antico'
+    },
+    'how': 'Cresce di una fase ogni nuovo giorno in cui torni. Alla fase {grown} è adulto, alla fase {max} è un drago antico. I giorni saltati non costano nulla: ti aspetta.',
+    'next': 'Torna domani e crescerà ancora.',
+    'oldest': 'Un drago non può diventare più grande e forte di così.',
+    'reach': 'Linea di fuoco',
+    'metres': '{n} m',
+    'heat': 'Calore',
+    'fire': 'I grandi colpi contro un castello lo riempiono di fuoco. Quando è pieno, chiamalo e traccia una linea sul castello.',
+    'feed': 'Dagli da mangiare',
+    'meals': 'Pasti: {n}',
+    'empty': 'Distruggi un castello: tra le rovine c\'è cibo per lui.',
+    'foods': {
+      'ice': {
+        'name': 'Carne ghiacciata',
+        'desc': 'Il suo fuoco diventa gelo e si allarga di più.'
+      },
+      'iron': {
+        'name': 'Carne di ferro',
+        'desc': 'Corna più lunghe e fuoco più caldo.'
+      },
+      'gold': {
+        'name': 'Carne dorata',
+        'desc': 'Si riempie di fuoco più in fretta.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'In pausa',
     'resume': 'Riprendi',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Spara',
       'guard': 'Abbatti'
     }
+  },
+
+  'duel': {
+    'title': 'Due giocatori',
+    'blue': 'Blu',
+    'red': 'Rosso',
+    'turnBlue': 'Spara il blu!',
+    'turnRed': 'Spara il rosso!',
+    'winBlue': 'Vince il blu!',
+    'winRed': 'Vince il rosso!',
+    'how': 'Sparate a turno finché un castello non crolla. Quando spara l\'altro, abbatti le palle che volano verso di te.',
+    'stops': 'Palle che puoi ancora abbattere: {n}',
+    'start': 'Inizia',
+    'again': 'Rivincita',
+    'leave': 'Lascia il duello'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Mira in alto',
       'aimDown': 'Mira in basso',
       'aimLeft': 'Mira a sinistra',
-      'aimRight': 'Mira a destra'
+      'aimRight': 'Mira a destra',
+      'dragon': 'Chiama il drago'
     },
     'resetBody': 'Ricominci dal primo castello: perdi monete, potenziamenti e stelle. Le impostazioni restano. Non si può annullare.'
   },

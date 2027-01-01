@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Kale {n}',
     'incoming': 'Siper al!',
+    'grown': 'Ejderhan büyüdü!',
     'won': 'Kale yıkıldı!',
     'lost': 'Hisarın düştü!',
     'castleHp': 'Düşman kalesi',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Ateş etmek için dokun.',
     'guard': 'Sana gelen atışlara dokunup onları düşür.',
     'return': 'Halka altın rengine dönünce dokun: topçun atışı geri gönderir.',
-    'harpoon': 'Sallanan kuleye nişan al ve onu devirmek için zıpkını fırlat.'
+    'harpoon': 'Sallanan kuleye nişan al ve onu devirmek için zıpkını fırlat.',
+    'dragon': 'Ejderhan ateşle dolu: ona dokun.',
+    'stroke': 'Kalenin üzerine bir çizgi çiz: ejderhan çizgi boyunca her şeyi yakar.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Ejderhan',
+    'call': 'Ejderhan: {n} ateşle dolu',
+    'step': 'Aşama {n} / {max}',
+    'stages': {
+      'hatchling': 'Yumurtadan yeni çıktı',
+      'youngling': 'Yavru ejderha',
+      'flier': 'Uçmayı öğreniyor',
+      'grown': 'Yetişkin ejderha',
+      'veteran': 'Yaşlı ejderha',
+      'elder': 'Kadim ejderha'
+    },
+    'how': 'Geri geldiğin her yeni gün bir aşama büyür. {grown}. aşamada yetişkin, {max}. aşamada kadim bir ejderhadır. Kaçırdığın günler bir şey kaybettirmez: seni bekler.',
+    'next': 'Yarın yine gel, yine büyüsün.',
+    'oldest': 'Bir ejderha bundan daha büyük ve güçlü olamaz.',
+    'reach': 'Ateş çizgisi',
+    'metres': '{n} m',
+    'heat': 'Isı',
+    'fire': 'Kaleye vurduğun büyük darbeler onu ateşle doldurur. Dolunca onu çağır ve kalenin üzerine bir çizgi çiz.',
+    'feed': 'Onu besle',
+    'meals': 'Yemek: {n}',
+    'empty': 'Bir kale yık: yıkıntılarda ona yemek var.',
+    'foods': {
+      'ice': {
+        'name': 'Donmuş et',
+        'desc': 'Ateşi ayaza dönüşür ve daha geniş yayılır.'
+      },
+      'iron': {
+        'name': 'Demir et',
+        'desc': 'Daha uzun boynuzlar ve daha sıcak ateş.'
+      },
+      'gold': {
+        'name': 'Altın et',
+        'desc': 'Ateşle daha hızlı dolar.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Duraklatıldı',
     'resume': 'Devam et',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Ateş et',
       'guard': 'Düşür'
     }
+  },
+
+  'duel': {
+    'title': 'İki oyuncu',
+    'blue': 'Mavi',
+    'red': 'Kırmızı',
+    'turnBlue': 'Mavi ateş ediyor!',
+    'turnRed': 'Kırmızı ateş ediyor!',
+    'winBlue': 'Mavi kazandı!',
+    'winRed': 'Kırmızı kazandı!',
+    'how': 'Bir kale yıkılana kadar sırayla ateş edin. Diğeri ateş ederken sana gelen gülleleri vur.',
+    'stops': 'Hâlâ vurabileceğin gülleler: {n}',
+    'start': 'Başla',
+    'again': 'Rövanş',
+    'leave': 'Düellodan çık'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Yukarı nişan al',
       'aimDown': 'Aşağı nişan al',
       'aimLeft': 'Sola nişan al',
-      'aimRight': 'Sağa nişan al'
+      'aimRight': 'Sağa nişan al',
+      'dragon': 'Ejderhayı çağır'
     },
     'resetBody': 'İlk kaleden yeniden başlarsın: paraların, geliştirmelerin ve yıldızların silinir. Ayarların kalır. Bu geri alınamaz.'
   },

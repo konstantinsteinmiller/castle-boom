@@ -17,6 +17,7 @@ import { LANGUAGES, LANGUAGE_AUTONYMS } from '@/utils/enums'
 import { bcp47For } from '@/i18n/localeTag'
 import { hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '@/use/useHaptics'
 import { touchFirst } from '@/game/engine/touch'
+import { dragon } from '@/game/data/dragon'
 import { ACTIONS, bindKey, bindingsChanged, isBindable, primaryCode, resetBindings, type Action } from '@/game/engine/keyBindings'
 import { keyboard, keyLabel, LAYOUTS, LAYOUT_NAMES, setAutoLayout, setManualLayout, type Layout } from '@/game/engine/keyLabels'
 
@@ -112,6 +113,8 @@ const detectedName = computed(() => LAYOUT_NAMES[keyboard.detected ?? 'qwerty'])
 const pickLayout = (v: string): void => { if ((LAYOUTS as string[]).includes(v)) setManualLayout(v as Layout) }
 
 /** The action waiting for its new key, if any. */
+/** (His key only where there is a dragon.) */
+const actions = ACTIONS.filter(a => a !== 'dragon' || dragon.on)
 const capturing = ref<Action | null>(null)
 const onCapture = (e: KeyboardEvent): void => {
   const a = capturing.value
@@ -210,7 +213,7 @@ onUnmounted(stopCapture)
         button.reset-keys(type="button" :disabled="!bindingsChanged()" @click="resetBindings()") {{ t('options.keyboard.reset') }}
       p.text-white.game-text.px-1(v-if="capturing" class="text-[10px] md:text-xs") {{ t('options.keyboard.press') }}
       ul.bindings
-        li.bind-row(v-for="a in ACTIONS" :key="a")
+        li.bind-row(v-for="a in actions" :key="a")
           span.bind-name {{ t(`options.actions.${a}`) }}
           button.bind-key(type="button" :class="{ waiting: capturing === a }" @click="startCapture(a)") {{ capturing === a ? '…' : keyLabel(primaryCode(a)) }}
 

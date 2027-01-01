@@ -25,6 +25,8 @@ SHEETS = {
     'signs': (5, 4, ['castle', 'fort', 'cannon', 'mage', 'ball', None, 'flag', 'video', 'down', 'star-empty',
                      None, None, 'volley', 'ruin', 'stopped', None, None, None, 'party', None]),
     'harpoon': (1, 1, ['harpoon']),
+    'dragon': (3, 2, ['dragon', 'egg', 'dragonfire', 'meat-ice', 'meat-iron', 'meat-gold']),
+    'duel': (3, 1, ['player-blue', 'player-red', 'duel']),
     # What the king did, and what he gets for it (src/game/battle/gags.ts): pictures of a speech bubble, no icons
     'gags': (3, 2, ['boot', 'food', 'donkey', 'cake', 'purse', 'letter']),
     'paid': (3, 2, ['boot-paid', 'food-paid', 'donkey-paid', 'cake-paid', 'purse-paid', 'letter-paid']),

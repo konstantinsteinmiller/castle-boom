@@ -34,20 +34,26 @@ Wait for my "go" to start implementation, ask to review the decisions first.
 
 
 - [] 
-- [] #120 The game needs better ULTRA-HIGH-CTR(20%+) cover images painted with 
+- [x] #120 The game needs better ULTRA-HIGH-CTR(20%+) cover images painted with 
   Gemini for all the platforms (800x800, 1920x1080, 1080x1920(only jpg), 800x1200(only webp), 1360x850(only with logo, only jpg), 800x450(only with logo, only webp), 400x225(only with logo, only jpg), 
   512x512(only with logo, only jpg), 628x628(only with logo, only jpg), 512x384(only with logo, only jpg), 512x340(only with logo, only jpg) in jpg, and webp, once without a logo, once with a logo somewhere that is not in the top left corner as CG banners are placed in top left corner up to the middle of the image horizontally).
   Create 4 different new cover image scenarios (like the current non-painted ones), paint them once in Gemini and compare them with the old cover images(not painted) for the CTR value. Go with the best results that would potentially and based on web-search evidence yield the best CTR results on web game platforms and Steam.
-  Done: four new scenarios painted and compared blind at tile size with the old covers (scores out of 100: neon "the face" 79, blaze 78, vex 72, the first painted cover 67, frost 63, the old unpainted renders 54 and 47); neon ships in all eleven sizes, jpg and webp, with and without the logo (logo never top-left). The record and which file goes to which portal: store-art/cover-comparison.md. Note: no source supports 20 % CTR for a grid tile (stated levels are low single digits); a live A/B test (Poki takes three thumbnails; blaze is the second candidate) is the real judge.
-  Done again (after the community vote, #176): **blaze-clash** now ships — Flux and the Blaze Master clashing mid-air in the furnace (the vote's winner, blaze, reworked), in the same eleven sizes and file names (jpg and webp, bare and `-logo`; the compact two-line logo without the head, ~60 % larger than before, in a calm corner, never top-left, on the floor on the squares). Nothing is cropped through a fighter: 4:3 is outpainted around the 16:9 master; on square and tall the duo band is laid at full width over a scene painted around it, so both fighters read at 140 px. Sharpened with Real-ESRGAN, and every file passes blur-probe. The old neon set is in promotion/old neon/. Tool: tools/promotion/blaze-clash-formats.mjs; record: store-art/cover-comparison.md.
+  Done: four new scenes staged in the game, painted in Gemini and compared blind at tile size with their unpainted stagings (AI scores out of 100: king 82, tower 75, clash 75, gunner 72; unpainted 49, 46, 34, 29). The king ships in all eleven sizes in promotion/, the clash is ready as the challenger in promotion/clash/. Record, evidence and test plan: promotion/cover-comparison.md. Note: no source supports 20 % CTR for a grid tile; a live A/B test is the real judge.
 
-- [ ] #262 moving fortresses (battle engines), flying fortresses instead of on a fixed landscape all the time.
+- [x] #262 moving fortresses (battle engines), flying fortresses instead of on a fixed landscape all the time.
+  Done behind VITE_APP_BATTLE_MODES=true: castle 3, 7, 11 … roll on great wheels, 5, 9, 13 … fly on lift crystals. They move in our turn and stop to shoot; half of the wheels or crystals shot away and they crash down.
 - [ ] #263 another scenario could be to defend against big hordes of monsters
 - [ ] #264 is the rewarded ads and interstitial ads already wired? or did you remove them? 
 - [x] #265 upgrading shots fired 3 -> 10 (very costly from 5+)
 - [x] #266 rip it out, but instead of placing on our own castle, just make weakly hanging tower be attackable by a harpoon attack during the enemies retaliation step, player can aim with the harpoon for towers that are sitting on a weak construction. 
 - [x] #267 comedic cutscenes like, the king insulted you, or the food was bad in the castle, or 
   someone spit on your shoes, so you have to destroy the castle.
+- [x] The Hatchling: an egg in the first castle, a dragon that grows with every new day (20 steps) and burns a line the player draws.
+  Done behind VITE_APP_DRAGON=true.
+- [x] Somebody who cheers: our soldiers run into the rubble and plant the flag. Done behind VITE_APP_CHEER=true.
+- [x] Somebody to beat: two players at one computer, castle against castle. Done behind VITE_APP_TWO_PLAYERS=true.
+- [x] Shots that come through hurt twice as much; the enemy shoots some of our balls down.
+- [x] Castles of several slender towers, so that the first falls early (the crooked ones are gone).
 - [ ] #268 
 - [ ] #269
 

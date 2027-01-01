@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Kastelo {n}',
     'incoming': 'Ŝirmu vin!',
+    'grown': 'Via drako kreskis!',
     'won': 'Kastelo detruita!',
     'lost': 'Via fortikaĵo falis!',
     'castleHp': 'Malamika kastelo',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Tuŝu por pafi.',
     'guard': 'Tuŝu la pafojn, kiuj flugas al vi, por faligi ilin.',
     'return': 'Frapetu kiam la ringo iĝas ora: via kanonisto rebatas la pafon.',
-    'harpoon': 'Celu la ŝanceliĝantan turon kaj ĵetu la harpunon por detiri ĝin.'
+    'harpoon': 'Celu la ŝanceliĝantan turon kaj ĵetu la harpunon por detiri ĝin.',
+    'dragon': 'Via drako estas plena de fajro: tuŝu ĝin.',
+    'stroke': 'Desegnu linion super la kastelo: via drako bruligas ĉion laŭ ĝi.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Via drako',
+    'call': 'Via drako: {n} plena de fajro',
+    'step': 'Ŝtupo {n} el {max}',
+    'stages': {
+      'hatchling': 'Ĵus elŝeliĝinta',
+      'youngling': 'Drakido',
+      'flier': 'Lernas flugi',
+      'grown': 'Plenkreska drako',
+      'veteran': 'Maljuna drako',
+      'elder': 'Praa drako'
+    },
+    'how': 'Ĝi kreskas unu ŝtupon en ĉiu nova tago, kiam vi revenas. Ĉe ŝtupo {grown} ĝi estas plenkreska, ĉe ŝtupo {max} ĝi estas praa drako. Maltrafitaj tagoj kostas nenion: ĝi atendas vin.',
+    'next': 'Revenu morgaŭ kaj ĝi denove kreskos.',
+    'oldest': 'Drako ne povas esti pli granda kaj forta.',
+    'reach': 'Fajra linio',
+    'metres': '{n} m',
+    'heat': 'Varmego',
+    'fire': 'Grandaj batoj kontraŭ kastelo plenigas ĝin per fajro. Kiam ĝi estas plena, voku ĝin kaj desegnu linion super la kastelo.',
+    'feed': 'Manĝigu ĝin',
+    'meals': 'Manĝoj: {n}',
+    'empty': 'Detruu kastelon: en la ruinoj estas manĝaĵo por ĝi.',
+    'foods': {
+      'ice': {
+        'name': 'Frosta viando',
+        'desc': 'Ĝia fajro fariĝas frosto kaj disvastiĝas pli.'
+      },
+      'iron': {
+        'name': 'Fera viando',
+        'desc': 'Pli longaj kornoj kaj pli varma fajro.'
+      },
+      'gold': {
+        'name': 'Ora viando',
+        'desc': 'Ĝi pli rapide pleniĝas per fajro.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Paŭzita',
     'resume': 'Daŭrigi',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Pafi',
       'guard': 'Faligi'
     }
+  },
+
+  'duel': {
+    'title': 'Du ludantoj',
+    'blue': 'Blua',
+    'red': 'Ruĝa',
+    'turnBlue': 'Blua pafas!',
+    'turnRed': 'Ruĝa pafas!',
+    'winBlue': 'Blua venkas!',
+    'winRed': 'Ruĝa venkas!',
+    'how': 'Pafu laŭvice, ĝis kastelo falos. Dum la alia pafas, paffaligu la kuglojn, kiuj flugas al vi.',
+    'stops': 'Kugloj, kiujn vi ankoraŭ povas paffaligi: {n}',
+    'start': 'Ek',
+    'again': 'Revenĝo',
+    'leave': 'Forlasi la duelon'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Celi supren',
       'aimDown': 'Celi malsupren',
       'aimLeft': 'Celi maldekstren',
-      'aimRight': 'Celi dekstren'
+      'aimRight': 'Celi dekstren',
+      'dragon': 'Voki la drakon'
     },
     'resetBody': 'Vi rekomencas ĉe la unua kastelo: moneroj, plibonigoj kaj steloj perdiĝas. Viaj agordoj restas. Tio ne estas malfarebla.'
   },

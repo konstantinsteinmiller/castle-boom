@@ -52,6 +52,7 @@
 
 import { ref, computed } from 'vue'
 import { startPillPlacement } from '@/platforms/poki/pill'
+import { offerRecordingSource } from '@/utils/pokiRecording'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ interface PokiSDKGlobal {
   muteAd: () => void
   setVolume: (volume: number) => void
   setDebug: (on?: boolean) => void
+  playtestSetCanvas?: (canvas: HTMLCanvasElement | HTMLCanvasElement[]) => void
 }
 
 declare global {
@@ -215,6 +217,8 @@ export const pokiPlugin = (): Promise<void> => {
       return
     }
 
+    // Before init: the playtest recorder looks for its canvas as the core starts.
+    offerRecordingSource(sdk)
     readPokiLanguage()
     try {
       pokiDeviceCategory.value = sdk.getDeviceInfo?.().category ?? null

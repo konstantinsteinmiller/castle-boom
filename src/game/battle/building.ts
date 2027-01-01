@@ -7,7 +7,7 @@ import { LEDGE, THICK } from './shape'
 import { roomAt } from './rooms'
 import { inView, type Sight } from './sight'
 import { Structure, U, capHeight, capWidth, type Cell } from './structure'
-import { FORT_COLOR, FORT_ROOF, GIRT_SHOWS, strengthAt, type CastlePlan, type FortPlan, type Style } from '../data/castles'
+import { FORT_COLOR, FORT_ROOF, GIRT_SHOWS, lowHolds, strengthAt, type CastlePlan, type FortPlan, type Style } from '../data/castles'
 
 /**
  * ─── A building, drawn ───────────────────────────────────────────────────────
@@ -16,6 +16,9 @@ import { FORT_COLOR, FORT_ROOF, GIRT_SHOWS, strengthAt, type CastlePlan, type Fo
  * again: a wall that is hit becomes single bricks, those near the shot fly, and
  * the timber behind shows; a module that breaks is all debris; a piece that
  * falls takes its parts along (their matrices ride the chunk's).
+ *
+ * A castle on wheels or in the air moves as a whole: its parts' places are its own
+ * (x and y from where `Structure` has its foot now), and `Kit.root` carries them all.
  */
 
 /** Seen from so far behind its own plane (m) a wall shows nothing but, past a free edge, a little of its ledge. */
@@ -83,10 +86,12 @@ export class PartPool {
 
   move(n: number, at: Matrix4): void {
     at.toArray(this.at, n * 16)
-    const e = at.elements, r = this.round, o = n * ROUND, { center, radius } = this.ball.copy(this.mesh.geometry.boundingSphere!).applyMatrix4(at)
+    // (Across its width and height, whatever its size.)
+    const e = at.elements, nx = e[1]! * e[6]! - e[2]! * e[5]!, ny = e[2]! * e[4]! - e[0]! * e[6]!, nz = e[0]! * e[5]! - e[1]! * e[4]!, l = Math.hypot(nx, ny, nz) || 1
+    const r = this.round, o = n * ROUND, { center, radius } = this.ball.copy(this.mesh.geometry.boundingSphere!).applyMatrix4(at)
     r[o] = center.x; r[o + 1] = center.y; r[o + 2] = center.z; r[o + 3] = radius
-    r[o + 4] = e[8]!; r[o + 5] = e[9]!; r[o + 6] = e[10]!
-    r[o + 7] = e[8]! * e[12]! + e[9]! * e[13]! + e[10]! * e[14]! - BEHIND
+    r[o + 4] = nx / l; r[o + 5] = ny / l; r[o + 6] = nz / l
+    r[o + 7] = (nx * e[12]! + ny * e[13]! + nz * e[14]!) / l - BEHIND
     r[o + 8] = e[0]!; r[o + 9] = e[1]!; r[o + 10] = e[2]!
     r[o + 11] = e[0]! * e[12]! + e[1]! * e[13]! + e[2]! * e[14]!
     this.dirty = true
@@ -94,6 +99,12 @@ export class PartPool {
 
   /** There is a hole by it: seen from behind too from now on. */
   open(n: number): void { if (this.state[n]) this.state[n] = 1 }
+
+  /** Its colour, times this. */
+  tone(n: number, r: number, g: number, b: number): void {
+    this.tints[n * 3]! *= r; this.tints[n * 3 + 1]! *= g; this.tints[n * 3 + 2]! *= b
+    this.dirty = true
+  }
 
   drop(n: number): void {
     this.state[n] = 0
@@ -170,6 +181,8 @@ export class Kit {
 
   /** Before every picture: only what the camera sees is drawn. `shadows`: the rest still throws them. */
   cull(sight: Sight | null = null, shadows = false): void {
+    const { x, y } = this.root.position
+    sight &&= sight.off(x, y)
     for (const p of this.pools.values()) {
       if (shadows !== this.lit) p.touch()
       p.cull(sight, shadows)
@@ -249,13 +262,13 @@ export class Building {
 
   /** Every part of one module: which, on which side, shifted how. */
   private static parts(s: Structure, c: Cell, look: Look, rng: Rng, put: (id: AnyPart, side: number, x: number, y: number, z: number, scale?: number) => void): void {
-    if (c.cap) { put(c.cap, 0, 0, HAIR(), -U / 2); return }
+    if (c.cap) { put(c.cap, 0, 0, HAIR(), -U / 2, c.size); return }
     const front = s.face === 1 ? 0 : 2
     const isTop = !s.get(c.i, c.j, c.k + 1)
-    const roof = isTop && s.capOn(c)
+    const roof = isTop && s.covered(c)
     const sides = [0, 1, 2, 3].filter(d => Building.open(s, c, d))
     const { style } = look
-    const girt = !look.stone && c.max >= Building.plain(s) * GIRT_SHOWS
+    const girt = !look.stone && Building.held(s, c) >= Building.plain(s) * GIRT_SHOWS
     const strong = girt || style?.wall === 'rock'
     const crown = look.stone ? 'top' : style?.top === 'swallow' ? 'swallow' : style?.top === 'hoard' ? 'hoard' : 'top'
     for (const d of sides) {
@@ -295,15 +308,17 @@ export class Building {
       }
     }
     if (look.gate === c.i && c.j === 0 && c.k === 1) put('banner', front, 0, 3.3, 0)
-    // A bridge's underside: nothing was ever under it
+    // The underside of a bridge or a turret: nothing was ever under it
     if (c.k > 0 && !s.get(c.i, c.j, c.k - 1)) put('vault', 0, 0, 0, -U / 2)
     // (Under a roof too: it can be shot off.)
     if (isTop) put('floor', 0, 0, U, -U / 2)
   }
+  /** A frame's strength, as if its column were no low wall. */
+  private static held(s: Structure, c: Cell): number { return c.max / (s.face === 1 ? lowHolds(s.heights[c.j]![c.i]!) : 1) }
   /** The strength of a frame nobody girt: the highest storey's. */
   private static plain(s: Structure): number {
     let least = plains.get(s)
-    if (least === undefined) { least = Math.min(...s.cells.map(c => c.max)); plains.set(s, least) }
+    if (least === undefined) { least = Math.min(...s.cells.map(c => Building.held(s, c))); plains.set(s, least) }
     return least
   }
 
@@ -311,9 +326,11 @@ export class Building {
   private place(c: Cell, d: number, out = new Matrix4()): Matrix4 {
     const [x, z] = DIRS[d]!
     q1.setFromAxisAngle(up, d * Math.PI / 2)
-    p1.set(this.s.cx(c) + x * U / 2, c.k * U, this.s.cz(c) + z * U / 2)
+    p1.set(this.footX(c) + x * U / 2, c.k * U, this.s.cz(c) + z * U / 2)
     return out.compose(p1, q1, s1.set(1, 1, 1))
   }
+  /** The middle of a storey's floor, in the castle's own measures. */
+  private footX(c: Cell): number { return this.s.cx(c) - this.s.x }
 
   private put(c: Cell, id: AnyPart, side: number, at: Matrix4, color: Color, brick = -1, v = 1): boolean {
     // (A side's right hand is the next side.)
@@ -330,7 +347,8 @@ export class Building {
     Building.parts(this.s, c, look, this.rng, (id, side, x, y, z, scale = 1) => {
       const at = this.place(c, side)
       at.multiply(m1.makeTranslation(x, y, z))
-      if (scale !== 1) at.multiply(m1.makeScale(1, scale, 1))
+      // (A spike is longer or shorter; a hat is bigger all round.)
+      if (scale !== 1) at.multiply(m1.makeScale(c.cap ? scale : 1, scale, c.cap ? scale : 1))
       this.put(c, id, side, at, this.shade(id, v), -1, v)
     })
   }
@@ -350,8 +368,7 @@ export class Building {
   private frame(c: Cell): void {
     if (c.cap || this.framed.has(c.id)) return
     this.framed.add(c.id)
-    m1.makeTranslation(this.s.cx(c), c.k * U, this.s.cz(c))
-    this.put(c, homeOf(c, this.kit.lean), -1, m1.clone(), white)
+    this.put(c, homeOf(c, this.kit.lean), -1, new Matrix4().makeTranslation(this.footX(c), c.k * U, this.s.cz(c)), white)
     this.bare(c)
   }
 
@@ -378,10 +395,16 @@ export class Building {
     return it
   }
 
+  /** Black from the fire that went over it (0..1), or white with frost. */
+  scorch(c: Cell, much: number, cold = false): void {
+    const k = Math.min(1, much), [r, g, b] = cold ? [1 - 0.25 * k, 1 + 0.06 * k, 1 + 0.35 * k] : [1 - 0.62 * k, 1 - 0.70 * k, 1 - 0.74 * k]
+    for (const it of this.items[c.id]!) this.kit.pool(it.id)?.tone(it.n, r, g, b)
+  }
+
   /** One brick (or a part's worth of stone) thrown off its place. */
   private fling(at: Matrix4, b: { x: number; y: number; w: number; h: number; ledge: boolean }, ride: Matrix4 | null, v: number, px: number, py: number, pz: number, push: number, vel: Vector3 | null, of = this.stone): void {
     m2.copy(at)
-    if (ride) m2.premultiply(ride)
+    if (ride) m2.premultiply(ride); else { m2.elements[12]! += this.s.x; m2.elements[13]! += this.s.y }
     p2.set(b.x, b.y, -THICK / 2).applyMatrix4(m2)
     m2.decompose(p1, q1, s1)
     let vx = 0, vy = 0, vz = 0
@@ -409,6 +432,8 @@ export class Building {
   crack(c: Cell, x: number, y: number, z: number, radius: number, push: number): void {
     if (c.cap) { this.knock(c, x, y, z, push); return }
     this.frame(c)
+    // (The blow as the castle measures it.)
+    const bx = x - this.s.x, by = y - this.s.y
     const list = this.items[c.id]!
     for (let n = list.length - 1; n >= 0; n--) {
       const it = list[n]!
@@ -417,14 +442,14 @@ export class Building {
         const b = this.bricks[it.brick]!
         // (A brick's own matrix is already its middle.)
         p2.setFromMatrixPosition(it.at)
-        if (p2.distanceTo(p1.set(x, y, z)) < radius * (0.7 + 0.45 * Math.random())) {
+        if (p2.distanceTo(p1.set(bx, by, z)) < radius * (0.7 + 0.45 * Math.random())) {
           const got = this.takeItem(c, n)
           this.fling(this.place(c, got.side, new Matrix4()), b, null, got.v, x, y, z, push, null)
         }
         continue
       }
       const isWall = WALLS.has(it.id)
-      const near = p2.setFromMatrixPosition(it.at).distanceTo(p1.set(x, y, z)) < radius + (isWall ? 2.6 : 0.4)
+      const near = p2.setFromMatrixPosition(it.at).distanceTo(p1.set(bx, by, z)) < radius + (isWall ? 2.6 : 0.4)
       if (!near) continue
       this.takeItem(c, n)
       if (!isWall) {
@@ -434,7 +459,7 @@ export class Building {
       for (let k = 0; k < this.bricks.length; k++) {
         const b = this.bricks[k]!
         p2.set(b.x, b.y, 0).applyMatrix4(it.at)
-        const flies = p2.distanceTo(p1.set(x, y, z)) < radius * (0.7 + 0.45 * Math.random())
+        const flies = p2.distanceTo(p1.set(bx, by, z)) < radius * (0.7 + 0.45 * Math.random())
         if (!flies) {
           const v = it.v * (0.88 + 0.12 * (((k * 7 + c.id * 3) % 11) / 10))
           const dz = b.ledge ? (LEDGE - THICK) / 2 : -THICK / 2
@@ -473,8 +498,9 @@ export class Building {
 
   /** Shingles off a roof, from all round it and all the way up. */
   private shingles(c: Cell, it: Item, n: number, ride: Matrix4 | null, x: number, y: number, z: number, push: number, vel: Vector3 | null): void {
+    // (A big hat has more of them, but its place is measured in its own size)
     const high = capHeight(c.cap!)
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < n * (c.size ?? 1); k++) {
       // (More below, where it is wide)
       const h = high * (0.2 + 0.75 * Math.random() * Math.random())
       const at = it.at.clone().multiply(m1.makeRotationY(Math.random() * Math.PI * 2)).multiply(m1.makeTranslation(0, h, capWidth(c.cap!, h)))
@@ -491,15 +517,16 @@ export class Building {
     // Away from the blow, and to one side or the other
     const a = Math.atan2(this.s.cx(c) - x, this.s.cz(c) - z) + (0.7 + 0.5 * Math.random()) * (Math.random() < 0.5 ? 1 : -1)
     q1.setFromAxisAngle(p1.set(Math.cos(a), 0, -Math.sin(a)), 0.15 + 0.06 * Math.random())
-    m2.makeTranslation(this.s.cx(c), foot, this.s.cz(c)).multiply(m1.makeRotationFromQuaternion(q1)).multiply(m1.makeTranslation(-this.s.cx(c), -foot, -this.s.cz(c)))
+    const mx = this.footX(c)
+    m2.makeTranslation(mx, foot, this.s.cz(c)).multiply(m1.makeRotationFromQuaternion(q1)).multiply(m1.makeTranslation(-mx, -foot, -this.s.cz(c)))
     this.kit.pool(it.id)!.move(it.n, it.at.premultiply(m2))
   }
 
   private timber(c: Cell, ride: Matrix4 | null, x: number, y: number, z: number, push: number, vel: Vector3 | null): void {
     const n = Math.max(2, Math.round(7 * this.thrift))
     for (let k = 0; k < n; k++) {
-      p2.set(this.s.cx(c) + (Math.random() - 0.5) * 2.8, c.k * U + 0.4 + Math.random() * 3, this.s.cz(c) + (Math.random() - 0.5) * 2.8)
-      if (ride) p2.applyMatrix4(ride)
+      p2.set(this.footX(c) + (Math.random() - 0.5) * 2.8, c.k * U + 0.4 + Math.random() * 3, this.s.cz(c) + (Math.random() - 0.5) * 2.8)
+      if (ride) p2.applyMatrix4(ride); else { p2.x += this.s.x; p2.y += this.s.y }
       const dx = p2.x - x, dy = p2.y - y, dz = p2.z - z
       const d = Math.max(0.8, Math.hypot(dx, dy, dz))
       const f = push * (0.3 + 0.5 * Math.random()) / (0.7 + d * 0.3)
@@ -517,10 +544,11 @@ export class Building {
     for (const c of piece) for (const o of this.around(c)) this.frame(o)
   }
 
-  /** The parts of a falling piece ride along (or of a tower that sways). */
-  carry(piece: { readonly cells: readonly Cell[]; readonly matrix: Matrix4 }): void {
+  /** The parts of a falling piece ride along (or of a tower that sways). `ride`: from the castle's measures to the world. */
+  carry(piece: { readonly cells: readonly Cell[]; readonly ride: Matrix4 }): void {
+    m2.makeTranslation(-this.s.x, -this.s.y, 0).multiply(piece.ride)
     for (const c of piece.cells) {
-      for (const it of this.items[c.id]!) this.kit.pool(it.id)!.move(it.n, m1.multiplyMatrices(piece.matrix, it.at))
+      for (const it of this.items[c.id]!) this.kit.pool(it.id)!.move(it.n, m1.multiplyMatrices(m2, it.at))
     }
   }
 }
@@ -541,12 +569,12 @@ const WALLS: ReadonlySet<AnyPart> = new Set<AnyPart>([
 ])
 
 /** The castle of a plan, and how it is dressed. */
-export const castleOf = (p: CastlePlan): Structure => new Structure(p.heights, (k, levels) => strengthAt(p, k, levels), 0, 0, 1, p.gaps, p.roofs)
+export const castleOf = (p: CastlePlan): Structure => new Structure(p.heights, (k, levels, high) => strengthAt(p, k, levels, high), 0, 0, 1, p.gaps, p.roofs)
 /** The player's own, at its place. */
 export const fortOf = (f: FortPlan, z: number): Structure => new Structure(f.heights, 100, 0, z, -1, [], f.roofs)
 export const lookOf = (p: CastlePlan): Look => ({ color: p.color, style: p.style, gate: p.gate, seed: p.n })
 /** The player's own: open at the back where the gun and its crew stand. */
-export const fortLook = (f: FortPlan): Look => {
+export const fortLook = (f: FortPlan, own = { wall: FORT_COLOR, roof: FORT_ROOF }): Look => {
   const wide = f.heights[0]!.length
-  return { color: FORT_COLOR, stone: true, seed: 3, open: [wide / 2 - 1, wide / 2], style: { wall: 'brick', top: 'merlon', slits: false, roof: FORT_ROOF } }
+  return { color: own.wall, stone: true, seed: 3, open: [wide / 2 - 1, wide / 2], style: { wall: 'brick', top: 'merlon', slits: false, roof: own.roof } }
 }

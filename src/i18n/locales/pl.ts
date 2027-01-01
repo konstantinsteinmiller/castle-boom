@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Zamek {n}',
     'incoming': 'Kryć się!',
+    'grown': 'Twój smok urósł!',
     'won': 'Zamek zniszczony!',
     'lost': 'Twój fort upadł!',
     'castleHp': 'Zamek wroga',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Dotknij, aby strzelić.',
     'guard': 'Dotykaj lecących w ciebie pocisków, aby je strącić.',
     'return': 'Dotknij, gdy pierścień stanie się złoty: twój kanonier odbije pocisk.',
-    'harpoon': 'Wyceluj w chwiejącą się wieżę i rzuć harpunem, aby ją zerwać.'
+    'harpoon': 'Wyceluj w chwiejącą się wieżę i rzuć harpunem, aby ją zerwać.',
+    'dragon': 'Twój smok jest pełen ognia: dotknij go.',
+    'stroke': 'Narysuj linię na zamku: twój smok spali wszystko wzdłuż niej.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Twój smok',
+    'call': 'Twój smok: pełen ognia w {n}',
+    'step': 'Etap {n} z {max}',
+    'stages': {
+      'hatchling': 'Pisklę',
+      'youngling': 'Młody smok',
+      'flier': 'Podlotek',
+      'grown': 'Dorosły smok',
+      'veteran': 'Stary smok',
+      'elder': 'Pradawny smok'
+    },
+    'how': 'Rośnie o jeden etap każdego nowego dnia, gdy wracasz. Na etapie {grown} jest dorosły, a na etapie {max} jest pradawnym smokiem. Opuszczone dni nic nie kosztują: on na ciebie czeka.',
+    'next': 'Wróć jutro, a znów urośnie.',
+    'oldest': 'Większy i silniejszy smok już być nie może.',
+    'reach': 'Linia ognia',
+    'metres': '{n} m',
+    'heat': 'Żar',
+    'fire': 'Potężne ciosy w zamek napełniają go ogniem. Gdy jest pełen, wezwij go i narysuj linię na zamku.',
+    'feed': 'Nakarm go',
+    'meals': 'Posiłki: {n}',
+    'empty': 'Zniszcz zamek: w ruinach jest dla niego jedzenie.',
+    'foods': {
+      'ice': {
+        'name': 'Mrożone mięso',
+        'desc': 'Jego ogień zmienia się w mróz i sięga szerzej.'
+      },
+      'iron': {
+        'name': 'Żelazne mięso',
+        'desc': 'Dłuższe rogi i gorętszy ogień.'
+      },
+      'gold': {
+        'name': 'Złote mięso',
+        'desc': 'Szybciej napełnia się ogniem.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauza',
     'resume': 'Wznów',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Strzelaj',
       'guard': 'Strąć'
     }
+  },
+
+  'duel': {
+    'title': 'Dwóch graczy',
+    'blue': 'Niebieski',
+    'red': 'Czerwony',
+    'turnBlue': 'Strzela niebieski!',
+    'turnRed': 'Strzela czerwony!',
+    'winBlue': 'Niebieski wygrywa!',
+    'winRed': 'Czerwony wygrywa!',
+    'how': 'Strzelajcie na zmianę, aż jeden zamek runie. Gdy strzela drugi gracz, zestrzeliwuj kule, które lecą na ciebie.',
+    'stops': 'Kule, które możesz jeszcze zestrzelić: {n}',
+    'start': 'Start',
+    'again': 'Rewanż',
+    'leave': 'Opuść pojedynek'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Celuj wyżej',
       'aimDown': 'Celuj niżej',
       'aimLeft': 'Celuj w lewo',
-      'aimRight': 'Celuj w prawo'
+      'aimRight': 'Celuj w prawo',
+      'dragon': 'Wezwij smoka'
     },
     'resetBody': 'Zaczynasz od pierwszego zamku: tracisz monety, ulepszenia i gwiazdki. Ustawienia zostają. Tego nie można cofnąć.'
   },

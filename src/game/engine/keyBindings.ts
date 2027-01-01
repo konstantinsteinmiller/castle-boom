@@ -19,7 +19,7 @@ import { KEY_BINDINGS_KEY } from '@/keys'
  * buttons are not rebindable.
  */
 
-export type Action = 'aimUp' | 'aimDown' | 'aimLeft' | 'aimRight' | 'fire'
+export type Action = 'aimUp' | 'aimDown' | 'aimLeft' | 'aimRight' | 'fire' | 'dragon'
 
 /** Defaults: the first code is the action's main key, the rest alternates. */
 export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly string[]>> = {
@@ -28,7 +28,9 @@ export const DEFAULT_BINDINGS: Readonly<Record<Action, readonly string[]>> = {
   aimLeft: ['KeyA', 'ArrowLeft'],
   aimRight: ['KeyD', 'ArrowRight'],
   // (In the enemy's turn it shoots the nearest shot down.)
-  fire: ['Space', 'Enter']
+  fire: ['Space', 'Enter'],
+  // Calls the dragon when his meter is full (`data/dragon.ts`; without his flag it does nothing)
+  dragon: ['KeyF']
 }
 
 /** The order the Controls tab lists them in. */

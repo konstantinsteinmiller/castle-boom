@@ -27,6 +27,7 @@ export default {
   'battle': {
     'castle': 'Castelul {n}',
     'incoming': 'La adăpost!',
+    'grown': 'Dragonul tău a crescut!',
     'won': 'Castel distrus!',
     'lost': 'Fortul tău a căzut!',
     'castleHp': 'Castelul inamic',
@@ -43,7 +44,9 @@ export default {
     'fire': 'Atinge ca să tragi.',
     'guard': 'Atinge proiectilele care vin spre tine ca să le dobori.',
     'return': 'Atinge când inelul devine auriu: tunarul tău trimite lovitura înapoi.',
-    'harpoon': 'Țintește turnul care se clatină și aruncă harponul ca să-l dobori.'
+    'harpoon': 'Țintește turnul care se clatină și aruncă harponul ca să-l dobori.',
+    'dragon': 'Dragonul tău e plin de foc: atinge-l.',
+    'stroke': 'Trage o linie peste castel: dragonul tău arde totul de-a lungul ei.'
   },
 
   'results': {
@@ -91,6 +94,44 @@ export default {
     }
   },
 
+  'dragon': {
+    'title': 'Dragonul tău',
+    'call': 'Dragonul tău: plin de foc {n}',
+    'step': 'Treapta {n} din {max}',
+    'stages': {
+      'hatchling': 'Abia ieșit din ou',
+      'youngling': 'Pui de dragon',
+      'flier': 'Învață să zboare',
+      'grown': 'Dragon adult',
+      'veteran': 'Dragon bătrân',
+      'elder': 'Dragon străvechi'
+    },
+    'how': 'Crește cu o treaptă în fiecare zi nouă în care revii. La treapta {grown} este adult, la treapta {max} este un dragon străvechi. Zilele pierdute nu costă nimic: te așteaptă.',
+    'next': 'Revino mâine și va crește din nou.',
+    'oldest': 'Un dragon nu poate fi mai mare și mai puternic.',
+    'reach': 'Linia de foc',
+    'metres': '{n} m',
+    'heat': 'Căldură',
+    'fire': 'Loviturile mari în castel îl umplu de foc. Când e plin, cheamă-l și trage o linie peste castel.',
+    'feed': 'Hrănește-l',
+    'meals': 'Mese: {n}',
+    'empty': 'Distruge un castel: printre ruine e hrană pentru el.',
+    'foods': {
+      'ice': {
+        'name': 'Carne înghețată',
+        'desc': 'Focul lui devine ger și se întinde mai mult.'
+      },
+      'iron': {
+        'name': 'Carne de fier',
+        'desc': 'Coarne mai lungi și foc mai fierbinte.'
+      },
+      'gold': {
+        'name': 'Carne de aur',
+        'desc': 'Se umple de foc mai repede.'
+      }
+    }
+  },
+
   'pause': {
     'title': 'Pauză',
     'resume': 'Continuă',
@@ -102,6 +143,21 @@ export default {
       'fire': 'Trage',
       'guard': 'Doboară'
     }
+  },
+
+  'duel': {
+    'title': 'Doi jucători',
+    'blue': 'Albastru',
+    'red': 'Roșu',
+    'turnBlue': 'Trage albastrul!',
+    'turnRed': 'Trage roșul!',
+    'winBlue': 'Câștigă albastrul!',
+    'winRed': 'Câștigă roșul!',
+    'how': 'Trageți pe rând până cade un castel. Când trage celălalt, doboară ghiulelele care vin spre tine.',
+    'stops': 'Ghiulele pe care le mai poți doborî: {n}',
+    'start': 'Start',
+    'again': 'Revanșă',
+    'leave': 'Ieși din duel'
   },
 
   'hud': {
@@ -148,7 +204,8 @@ export default {
       'aimUp': 'Țintește sus',
       'aimDown': 'Țintește jos',
       'aimLeft': 'Țintește la stânga',
-      'aimRight': 'Țintește la dreapta'
+      'aimRight': 'Țintește la dreapta',
+      'dragon': 'Cheamă dragonul'
     },
     'resetBody': 'O iei de la primul castel: pierzi monedele, îmbunătățirile și stelele. Setările rămân. Nu se poate anula.'
   },

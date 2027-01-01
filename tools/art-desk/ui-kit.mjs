@@ -51,6 +51,10 @@ the same set. Top row: a strong round grey stone BASTION tower with battlements,
 a silver hem, his face in shadow with two glowing cyan eyes and three sharp ice crystals growing from the hood; a single small WOODEN SHIELD with a cream dove feather on it, friendly and plain. Bottom row: a single SWORD
 standing upright in front of a royal blue shield with a gold rim; two crossed heavy AXES behind a dark iron HELMET with crimson horns, fierce; a short thick iron SWIVEL GUN on a wooden post, its barrel pointing to
 the upper right with a small puff of cream smoke at its mouth.`, [GLYPHS, KIT]),
+  duel: p(`Paint an icon sheet of exactly three icons for a medieval castle siege game, in a strict grid of three columns and one row. The first attached sheet shows finished icons of the same set. Left: a steel
+KNIGHT'S HELMET with a big royal blue plume and gold trim, seen in three quarter view, looking to the RIGHT. Middle: a steel KNIGHT'S HELMET with a big crimson red plume and gold trim, seen in three quarter view, looking to the LEFT.
+Right: a duel of two players: two short black iron CANNONS crossed like an X with their mouths up, the left one with a royal blue ribbon bow round its barrel, the right one with a crimson ribbon bow, and a small gold star of sparks
+where they cross.`, [GLYPHS, KIT]),
   gags: p(`Paint a sheet of exactly six small comic pictures for a funny medieval castle siege game, in a strict grid of three columns and two rows: what a mean king did to our knight. The first attached sheet shows finished
 icons of the same set. Top row: a brown leather BOOT with a big shiny green blob of SPIT running down its toe; a wooden plate with a mouldy green ROAST CHICKEN LEG, a bite taken out, two fat flies above it; a steel KNIGHT'S HELMET with a red
 plume and two big grey DONKEY EARS sticking out of it. Bottom row: a cream layered CAKE with a cherry, of which a huge bite is missing, crumbs beside it; an empty open leather PURSE turned inside out with one grey moth flying out of it;
@@ -62,6 +66,11 @@ white beard; the KING'S head with two big grey DONKEY EARS and a very cross face
 grey moth sitting on his bald top; the KING'S head with a bandage round his forehead, a black eye and a broken red heart above him.`, [GLYPHS, join(REF, 'king.png')]),
   harpoon: p(`Paint one single icon for a medieval castle siege game, centred: a heavy iron HARPOON with a broad barbed three-pronged head pointing to the upper right, a thick wooden shaft with two gold bands, and a thick twisted cream
 ROPE tied to its lower end that lies in one loose loop. The first attached sheet shows finished icons of the same set.`, [GLYPHS, KIT]),
+  dragon: p(`Paint an icon sheet of exactly six icons for a medieval castle siege game, in a strict grid of three columns and two rows. The first attached sheet shows finished icons of the same set. The LAST attached
+picture shows OUR DRAGON as he looks in the game: dark crimson scales, a tan plated throat, long grey horns swept back, amber eyes. Top row: the HEAD of that same dragon with a short piece of neck, in profile looking to the right,
+mouth a little open with a few white teeth, big bright amber eye, bold and simple; one closed DRAGON EGG standing upright, covered in overlapping crimson scales with golden edges, a thin glowing amber crack across it; a bold burst of DRAGON FIRE
+flying to the right, a long tapering flame, white hot at its left tip, then yellow, orange and deep red at its broad ragged right end. Bottom row, three pieces of food for the dragon, all three the same big meat haunch on a bone
+but clearly different: a haunch frozen in pale icy blue with sharp ice crystals on it; a haunch of dark grey iron with rivets and an iron band, a few glowing orange seams; a haunch of shining gold with a small star sparkle.`, [GLYPHS, KIT, join(REF, 'dragon.png')]),
   emblem: p(`Paint one single emblem for the logo of a medieval castle siege game, centred, filling nearly the full height of the picture. Upper half: a proud red brick
 and grey stone castle keep with three towers, crimson pointed roofs and two golden flags, being struck in its middle tower by a big black iron cannonball in a jagged orange and yellow blast, with a few
 flying bricks. Lower half, in front of the castle's foot and a little wider than the castle: one large, broad, completely EMPTY plaque of smooth royal blue enamel in a thick sculpted gold rim with

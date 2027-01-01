@@ -2,6 +2,8 @@ import { registerOneShotSource } from '@/use/useAssets'
 import { audio, canPlay, noise, pulse, midiHz, duckMusic } from './engine'
 import { setSfxPlayer, type SfxName } from './sfx'
 import { SFX_FILES } from '../assets/overrides'
+import { cheers } from '../battle/cheerOn'
+import { dragon } from '../data/dragon'
 
 /**
  * ─── The sounds ──────────────────────────────────────────────────────────────
@@ -139,7 +141,7 @@ const lastAt = new Map<string, number>()
 const GAP: Partial<Record<SfxName, number>> = {
   // A volley and what they bring down: a clatter, never a machine gun.
   brickFall: 0.045, thud: 0.06, wallHit: 0.05, crumble: 0.12, cannon: 0.05, cannonFar: 0.09, creak: 0.35, rumble: 0.5,
-  wail: 0.14, fireball: 0.09, iceCast: 0.09, ouch: 0.16, fireHit: 0.1, iceHit: 0.1, charge: 0.2, bigFall: 0.5, uiClick: 0.03, coins: 0.2
+  wail: 0.14, fireball: 0.09, iceCast: 0.09, ouch: 0.16, fireHit: 0.1, iceHit: 0.1, charge: 0.2, dragonPeep: 0.3, dragonRoar: 0.5, dragonFire: 0.6, wingBeat: 0.12, bigFall: 0.5, uiClick: 0.03, coins: 0.2
 }
 
 /**
@@ -147,11 +149,11 @@ const GAP: Partial<Record<SfxName, number>> = {
  * and level (±10 %) each time, so a volley is not one sample on repeat.
  */
 const VARY: ReadonlySet<SfxName> = new Set<SfxName>([
-  'brickFall', 'thud', 'wallHit', 'crumble', 'cannon', 'cannonFar', 'wail', 'creak', 'fireball'
+  'brickFall', 'thud', 'wallHit', 'crumble', 'cannon', 'cannonFar', 'wail', 'creak', 'fireball', 'wingBeat', 'dragonPeep'
 ])
 
 /** The big stings: the music steps back under them (seconds). */
-const DUCK_FOR: Partial<Record<SfxName, number>> = { bigFall: 2.6, rumble: 1, horn: 0.8 }
+const DUCK_FOR: Partial<Record<SfxName, number>> = { dragonRoar: 1.2, dragonFire: 1.6, bigFall: 2.6, rumble: 1, horn: 0.8 }
 
 /** The loudest hits, trimmed 2–3 dB under the frequent ones (#114 mix pass). */
 const TRIM: Partial<Record<SfxName, number>> = { wallHit: 0.85, bigFall: 0.9, uiClick: 1.35, uiOpen: 1.35, uiClose: 1.35, denied: 1.3 }
@@ -165,7 +167,7 @@ const CAP = 24
 const CAP_WINDOW = 0.25
 const recent: number[] = []
 const NEVER_DROP: ReadonlySet<SfxName> = new Set<SfxName>([
-  'cannon', 'wallHit', 'bigFall', 'horn', 'fortHit', 'shotDown', 'swivel', 'denied', 'clang', 'coins', 'upgrade', 'uiClick', 'uiOpen', 'uiClose'
+  'hurray', 'dragonRoar', 'dragonFire', 'cannon', 'wallHit', 'bigFall', 'horn', 'fortHit', 'shotDown', 'swivel', 'denied', 'clang', 'coins', 'upgrade', 'uiClick', 'uiOpen', 'uiClose'
 ])
 
 /** Open (a muffle of 0 has no filter at all) and fully muffled cutoffs (Hz). */
@@ -300,6 +302,48 @@ export const RECIPES: Record<SfxName, (pan: number, g: number) => void> = {
   },
   denied: (_p, g) => tone({ wave: 'p50', f0: 140, f1: 110, dur: 0.14, vol: 0.18 * g }),
 
+  // ── The dragon ──
+  // A squeak that would like to be a roar.
+  dragonPeep: (p, g) => {
+    tone({ wave: 'saw', f0: 520, f1: 1150, dur: 0.16, vol: 0.05 * g, vib: 60, vibRate: 38, attack: 0.02, pan: p })
+    tone({ wave: 'tri', f0: 1150, f1: 430, dur: 0.24, vol: 0.12 * g, vib: 50, vibRate: 31, at: 0.15, pan: p })
+    burst({ dur: 0.18, vol: 0.05 * g, type: 'bandpass', f0: 2200, f1: 1200, q: 1.4, at: 0.14, pan: p })
+  },
+  dragonRoar: (p, g) => {
+    tone({ wave: 'saw', f0: 74, f1: 122, dur: 0.4, vol: 0.13 * g, vib: 13, vibRate: 27, attack: 0.12, pan: p })
+    tone({ wave: 'saw', f0: 122, f1: 48, dur: 1.2, vol: 0.16 * g, vib: 17, vibRate: 24, at: 0.36, pan: p })
+    tone({ wave: 'sine', f0: 66, f1: 34, dur: 1.4, vol: 0.4 * g, at: 0.2, attack: 0.1, pan: p })
+    burst({ dur: 1.4, vol: 0.24 * g, type: 'bandpass', f0: 1000, f1: 260, q: 0.8, at: 0.14, pan: p })
+  },
+  // Pressure, then fuel that burns: it holds as long as his breath.
+  dragonFire: (p, g) => {
+    burst({ dur: 0.3, vol: 0.3 * g, type: 'bandpass', f0: 500, f1: 2600, q: 0.8, pan: p })
+    burst({ dur: 2.5, vol: 0.42 * g, f0: 2300, f1: 260, at: 0.12, pan: p })
+    burst({ dur: 2.2, vol: 0.2 * g, f0: 300, f1: 70, at: 0.1, pan: p })
+    tone({ wave: 'sine', f0: 72, f1: 38, dur: 2, vol: 0.3 * g, vib: 9, vibRate: 17, attack: 0.1, at: 0.1, pan: p })
+  },
+  wingBeat: (p, g) => {
+    burst({ dur: 0.34, vol: 0.3 * g, f0: 420, f1: 110, pan: p })
+    tone({ wave: 'sine', f0: 92, f1: 44, dur: 0.24, vol: 0.26 * g, attack: 0.04, pan: p })
+  },
+  eggCrack: (p, g) => {
+    burst({ dur: 0.04, vol: 0.4 * g, type: 'bandpass', f0: 2600, q: 2.2, pan: p })
+    burst({ dur: 0.05, vol: 0.26 * g, type: 'bandpass', f0: 3700, q: 3, at: 0.05, pan: p })
+    burst({ dur: 0.09, vol: 0.22 * g, type: 'bandpass', f0: 1700, f1: 900, q: 2, at: 0.1, pan: p })
+    tone({ wave: 'tri', f0: 300, f1: 140, dur: 0.1, vol: 0.16 * g, pan: p })
+  },
+
+  // ── Our own people ──
+  // A few throats, and a drum under them.
+  hurray: (p, g) => {
+    for (const [n, f] of [196, 233, 262, 311, 392].entries()) {
+      tone({ wave: 'saw', f0: f * 0.8, f1: f * 1.12, dur: 0.9 + n * 0.08, vol: 0.05 * g, vib: 9, vibRate: 6 + n, attack: 0.08, at: n * 0.03, pan: p })
+      tone({ wave: 'tri', f0: f * 1.1, f1: f * 0.85, dur: 0.6, vol: 0.05 * g, vib: 8, vibRate: 5 + n, attack: 0.1, at: 0.85 + n * 0.04, pan: p })
+    }
+    burst({ dur: 1.4, vol: 0.14 * g, type: 'bandpass', f0: 1100, f1: 1600, q: 0.7, pan: p })
+    tone({ wave: 'sine', f0: 96, f1: 50, dur: 0.3, vol: 0.34 * g, pan: p })
+  },
+
   // ── Coins and menus ──
   coins: (_p, g) => {
     for (let i = 0; i < 6; i++) tone({ wave: 'tri', f0: midiHz(88 + [0, 4, 2, 7, 4, 9][i]!), dur: 0.11, vol: 0.13 * g, at: i * 0.085 })
@@ -330,6 +374,10 @@ let filesRequested = false
 
 /** The sounds a first minute needs, in the order it needs them; the rest follow. */
 const SFX_FIRST: readonly string[] = ['cannon', 'wallHit', 'brickFall', 'crumble', 'thud']
+/** Fetched only where there is a dragon. */
+const DRAGON_SFX: readonly string[] = ['dragonPeep', 'dragonRoar', 'dragonFire', 'wingBeat', 'eggCrack']
+/** Fetched only where somebody cheers. */
+const CHEER_SFX: readonly string[] = ['hurray']
 /** Files in flight at once: the first-load download is for the code, not these. */
 const SFX_PARALLEL = 3
 
@@ -346,7 +394,7 @@ export const loadSfxOverrides = (): void => {
     ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext
   if (!Offline) return
   const decoder = new Offline(2, 1, 44100)
-  const queue = [...SFX_FILES].sort(([a], [b]) => {
+  const queue = [...SFX_FILES].filter(([name]) => (dragon.on || !DRAGON_SFX.includes(name)) && (cheers.on || !CHEER_SFX.includes(name))).sort(([a], [b]) => {
     const ia = SFX_FIRST.indexOf(a)
     const ib = SFX_FIRST.indexOf(b)
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)

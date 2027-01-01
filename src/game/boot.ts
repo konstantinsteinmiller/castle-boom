@@ -10,10 +10,12 @@ import { hud } from './battle/hud'
 import { loadGag } from './battle/gags'
 import { readFigure } from './battle/rig'
 import { castlePlan } from './data/castles'
-import { battleBegun, battleDecided, createBootBattle, finishBattle, flow, registerBattleFactory } from './flow'
-import { preloadUiChunks } from './lazy'
+import { dragon } from './data/dragon'
+import { battleBegun, battleDecided, createBootBattle, duelDecided, finishBattle, flow, registerBattleFactory, registerDuelFactory } from './flow'
+import { loadDuel, preloadUiChunks } from './lazy'
 import { installPlaytestLog } from './playtestLog'
-import { initProfile, profile } from './state/profile'
+import { dragonDay, dragonStep, initProfile, profile, saveProfile } from './state/profile'
+import { isGamePaused } from '@/use/useGamePause'
 import useUser from '@/use/useUser'
 import { exposeAnalytics } from '@/use/useAnalytics'
 import { isLocalhost } from '@/utils/isLocalhost'
@@ -148,10 +150,14 @@ registerBattleFactory(async (castle, quick, onProgress) => {
   const figures = await loadCast(weak ? 'lean' : 'full')
   onProgress?.(0.1)
   const slice = createBuildSlicer(12)
-  const mode = new BattleMode(castlePlan(castle, profile.stats.lostHere, useUser().userDifficulty.value, weak), profile.upgrades, { tier, calm: calmMotion(), quick })
+  // (A new day since the last battle: he has grown.)
+  dragonDay()
+  const { step, seen, told } = profile.dragon, grown = dragon.on && step > Math.max(seen, told)
+  const mine = dragon.on ? { step: dragonStep(), ate: { ...profile.dragon.ate }, meter: profile.dragon.meter, grown } : null
+  const mode = new BattleMode(castlePlan(castle, profile.stats.lostHere, useUser().userDifficulty.value, weak), profile.upgrades, { tier, calm: calmMotion(), quick, dragon: mine })
   mode.onEnd = battleDecided
   mode.onResult = (r) => { void finishBattle(r) }
-  mode.onEnter = () => { hud.rallyBest = profile.stats.rally; noteBuilt(tier); battleBegun(castle) }
+  mode.onEnter = () => { if (grown) { profile.dragon.told = step; saveProfile() } hud.rallyBest = profile.stats.rally; noteBuilt(tier); battleBegun(castle) }
   await mode.build(figures, slice, (p) => onProgress?.(0.1 + p * 0.55))
   mode.resize(app.width, app.height)
   const r = getRenderer()
@@ -162,8 +168,34 @@ registerBattleFactory(async (castle, quick, onProgress) => {
   return mode
 })
 
-/** The live battle, if there is one. */
-export const currentBattle = (): BattleMode | null => (app.mode instanceof BattleMode ? app.mode : null)
+/** Two players: two worlds, each from behind one's gun. */
+registerDuelFactory(async (castle, quick, onProgress) => {
+  const tier = deviceTier()
+  const [{ DuelMode, DUEL_LEVELS, SIDE_COLORS, duelPlan, redCoat }, figures] = await Promise.all([loadDuel(), loadCast(tier === 'weak' ? 'lean' : 'full')])
+  onProgress?.(0.08)
+  // Each has the other's crew on the walls over there
+  const at = (side: 0 | 1): BattleMode => new BattleMode(duelPlan(castle, side ? 0 : 1), DUEL_LEVELS, { tier, calm: calmMotion(), quick, versus: SIDE_COLORS[side]! })
+  const worlds: [BattleMode, BattleMode] = [at(0), at(1)]
+  const slice = createBuildSlicer(12)
+  const r = getRenderer()
+  r.shadowMap.type = PCFShadowMap
+  r.shadowMap.enabled = shadowsOn(tier)
+  for (const [n, w] of worlds.entries()) {
+    const p = (from: number, size: number) => (p01: number): void => onProgress?.(0.08 + (n + from + p01 * size) * 0.46)
+    await w.build(n ? { ...figures, gunner: redCoat(figures.gunner) } : figures, slice, p(0, 0.65))
+    w.resize(app.width, app.height)
+    await precompile(w, slice, p(0.65, 0.35))
+  }
+  const mode = new DuelMode(worlds)
+  mode.live = () => !flow.modal && !flow.loading && !isGamePaused.value
+  mode.onEnd = battleDecided
+  mode.onRound = () => { void duelDecided() }
+  return mode
+})
+
+/** The live battle, if there is one (with two players: the one on the screen). */
+export const currentBattle = (): BattleMode | null =>
+  app.mode instanceof BattleMode ? app.mode : (app.mode as { battle?: BattleMode } | null)?.battle ?? null
 
 let prepared: GameMode | null = null
 let primed: Promise<void> | null = null

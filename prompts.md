@@ -42,3 +42,28 @@ pasted image.)
 - 00:36 evaluate each of the ideas in #262...#267 and rate them on how strong they are and how well they fit and weather they make the game better in terms of audience 10-20 average playtime and retention. or if the ideas would just take the player away from the actually fun gameplay with the new ideas. Do also web-searches for a more educated guess. Do open a report in brave when done
 - 02:21 commit and push the website fix, then start with #265
 - 03:43 do build #266 behind a feature flag VITE_APP_RIP_OUT=true, and #267 behind VITE_APP_COMEDY_CUTSCENES=true .
+- 15:12 commit and push, do #120 afterwards
+- 15:15 add Poki and CG categories and genres and mechanics with highest priority to the description.md like we did e.g. for Mega Droid or Egg Snap
+- 15:22 make the Poki screen recordings work.
+- 15:33 do build #262 behind a feature flag VITE_APP_BATTLE_MODES=true afterwards.
+- 16:07 Find the best performing casual web games with a similar shot castles like this game theme like on Gamesnacks, Poki, Crazygames, Youtube Playables and other web game platforms. Check thoses with the highest retention and
+    highest average playtimes. List me at least 20 titles, what their estimated average playtime, D1 retention, D7-30 retention and estimates players daily are and overall likes and plays(good
+    estimates are enough). Also for the top 5 ranked, create a full GDD.md detailing all game mechanics and features that drive these games success, also art-style and 3d style. open a structured
+    brave browser report when done. how does this game compare to the others, does it has a chance of becoming a successful title? Is it missing something to do so?
+- 16:42 do build "The Hatchling" feature fully behind a feature flag VITE_APP_DRAGON=true afterwards. like described in the feature, the dragon must be perfectly animated, no clipping, no stiff or boringly animated body parts, the flying dragon must look realistic, take references from high quality dragon videos, e.g. from hit movies and tv shows like "Game of Thrones". The usage of the fire from the dragon should only become available after a hit/combo meter for the dragon has accumulated after some devastating blows to the enemy. The was that the dragon interacts with the player is: he is found as an egg after defeating the first castle and and hatches, from there on he can only do minimal damage, but if the player keeps loggin in(each new day logged in, makes the dragon grow, in up to 20 steps, after 7 steps hes grown out at 20 steps he is an elder dragon, write the evolution and how it works in to a label in the dragon upgrade menu. paint with art-desk when needed, sculpt with blender a high-poly version of 50k triangles with super clean geometry and derive a low-poly dragon of max 8k poly from the high-poly one by reducing detail and triangles while trying to keep as much detail as possible, sculpt the egg with blender too, max 5k triangles). The fire of the dragon should also be realistic(yet all of this must also be performant on a very weak device, which can handle ~30-50k triangles in the scene and 40-50draw calls, e.g. on a software rasterizer)
+- 17:18 /btw estimated time left?
+- 17:20 Find the best performing casual web games with a similar shot castles like this game theme like on Gamesnacks, Poki, Crazygames, Youtube Playables and other web game platforms. Check thoses with the highest retention and
+    highest average playtimes. List me at least 20 titles, what their estimated average playtime, D1 retention, D7-30 retention and estimates players daily are and overall likes and plays(good
+    estimates are enough). Also for the top 5 ranked, create a full GDD.md detailing all game mechanics and features that drive these games success, also art-style and 3d style. open a structured
+    brave browser report when done. how does this game compare to the others, does it has a chance of becoming a successful title? Is it missing something to do so? Do it again and leave out all five suggestions from file:///C:/Users/konst/Documents/__p/castle-boom/reports/market-2026-12-31/report.html, I am going to implement 1,3, 5.
+
+## 2027-01-01
+
+- 20:06 the castles dont look crazy built and very unique to me especially on mobile and tablets, especially not on level 1-5(the player should get a "wow that looks weird for a castle, haha I can see a weak point already"), I feel at the very least level 2 and 3 must feel like a very different castle with big towers that collapse epically(must still respect our 30-50k triangles limit for very weak and weak devices.)
+- 20:45 after your done with everything: do "Somebody who cheers" and "Somebody to beat"(local 2 player on one screen, that would be a great game mode and perfect for friend play at one PC, local multiplay only available for desktop). I think the enemies damage must at least be doubled against the
+    players castle, since the player can shoot down incoming cannonballs
+    and magic. Allow the enemy to also shoot down cannonballs of the
+    player, but at max 1/4 of all shots and a minimum of 1
+    cannonball(chance of 50% that a player cannonball is shoot down during
+    attack.), that should make the fights a bit more interesting.  . after that commit and push
+- 20:52 ok, the weird builds of the castle was a bad idea the weak points are too weak and only need 1 hit to collapse and the castles now look very unrealistic with shifted block designs that look fake an not how a castle would realistically be able to build or estetically designed[Image #25], I was more thinking of making multiple tower branches which dont need to destroy a big fortified base of multiple rows deep for some towers to collapse earlier.

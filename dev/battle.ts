@@ -21,7 +21,9 @@ const start = async () => {
   const [gunner, cannoneer, mage, king] = await Promise.all(['gunner', 'cannoneer', 'mage', 'king'].map(get))
   const n = Number(q.get('up') ?? 0)
   const mode = new BattleMode(castlePlan(Number(q.get('n') ?? 1), 0, (q.get('d') ?? 'medium') as Difficulties, q.has('small') ? q.get('small') === '1' : weak), { ...noLevels(), balls: Number(q.get('balls') ?? 5) - 3, powder: n, shell: Math.floor(n / 3), walls: n, guard: Number(q.get('guard') ?? Math.min(5, Math.floor(n / 2))), fort: Number(q.get('fort') ?? Math.min(8, Math.floor(n / 2))) }, {
-    tier: (q.get('tier') ?? 'strong') as DeviceTier, calm: false, quick: false
+    tier: (q.get('tier') ?? 'strong') as DeviceTier, calm: false, quick: q.has('quick'),
+    // (`?step=7&food=ice`: with a dragon of that step; step=0: his egg)
+    dragon: q.has('step') ? { step: Number(q.get('step')), meter: 1, ate: { ice: 0, iron: 0, gold: 0, ...(q.get('food') ? { [q.get('food')!]: 9 } : {}) } } : null
   })
   const t0 = performance.now()
   await mode.build({ gunner: gunner!, cannoneer: cannoneer!, mage: mage!, king: king! }, () => {}, () => {})

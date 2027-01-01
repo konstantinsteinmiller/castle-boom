@@ -44,6 +44,22 @@ The game starts right in a battle. There is no menu.
   weak tower down (`src/game/battle/harpoon.ts`). `?rip=on|off` shows either.
 - `VITE_APP_COMEDY_CUTSCENES=true` (in `.env` too): the king's speech bubble before a castle,
   and the gunner's after it (`src/game/battle/gags.ts`). `?comedy=on|off` shows either.
+- `VITE_APP_BATTLE_MODES=true` (in `.env` too): from castle 3 on every other castle rolls on
+  wheels or flies (`src/game/battle/carriage.ts`: the rules, `carrier.ts`: the look).
+  `?modes=on|off` shows either, `?modes=rolls|flies` makes every castle one of them.
+- `VITE_APP_DRAGON=true` (in `.env` too): The Hatchling, an egg in the first castle and a dragon
+  that grows with every day the player comes back (`src/game/data/dragon.ts`: the rules,
+  `src/game/battle/dragon`: his body, his flight, his fire). `?dragon=on|off` shows either,
+  `?dragon=1` to `20` gives him that many days. `dev/dragon.html` shows him alone,
+  `dev/battle.html?step=20&quick` in a battle (`step=0`: the egg).
+- `VITE_APP_CHEER=true` (in `.env` too): our soldiers plant the flag in the rubble after a win
+  (`src/game/battle/cheer.ts`). `?cheer=on|off` shows either.
+- `VITE_APP_TWO_PLAYERS=true` (in `.env` too): castle against castle for two people at one
+  keyboard, on computers only (`src/game/duel`). `?duel=on|off` shows either.
+- `bash tools/dragon/build.sh`: sculpts him and his egg anew in Blender, and bakes the fine
+  model onto the two the game draws.
+- `pnpm poki:rec-probe`: does Poki's playtest recorder film the whole game, interface
+  included? (`deploy:poki` asks it before each upload.)
 - `pnpm sfx:lab`: listen to three versions of each piece of music and five of each
   effect, choose, and put the choice into the game (`pnpm sfx:install` does it
   without the page).
@@ -57,6 +73,7 @@ The game starts right in a battle. There is no menu.
 | Path | What |
 | --- | --- |
 | `src/game/battle` | the battle: structure (what holds, what falls), walls and bricks, shots, camera, cast, marks, input |
+| `src/game/duel` | two players: whose turn, their keys, the terms |
 | `src/game/data` | castles, upgrades, pay |
 | `src/game/state` | the saved progress, the lessons |
 | `src/game/flow.ts` | battle → results → workshop → next battle, the ad break, leaderboards |
