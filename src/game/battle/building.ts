@@ -1,4 +1,4 @@
-import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3, type BufferGeometry, type Material } from 'three'
+import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three'
 import { mulberry32, type Rng } from '../world/rng'
 import type { Debris } from './debris'
 import { BRICK_W, bricksOf, isBig, kitMaterial, models, part, type PartId } from './kit'
@@ -167,7 +167,7 @@ export class Kit {
   private lit = false
   private readonly pools = new Map<AnyPart, PartPool>()
 
-  constructor(need: ReadonlyMap<AnyPart, number>, banner: { geo: BufferGeometry; mat: Material } | null, readonly lean = false) {
+  constructor(need: ReadonlyMap<AnyPart, number>, private readonly banner: { geo: BufferGeometry; mat: MeshLambertMaterial } | null, readonly lean = false) {
     for (const [id, n] of need) {
       const pool = id === 'banner'
         ? new PartPool(id, banner!.geo, banner!.mat, n)
@@ -190,7 +190,13 @@ export class Kit {
     this.lit = shadows
   }
 
-  dispose(): void { for (const p of this.pools.values()) p.mesh.dispose() }
+  dispose(): void {
+    for (const p of this.pools.values()) p.mesh.dispose()
+    // (Painted for this castle alone; all else is shared.)
+    this.banner?.geo.dispose()
+    this.banner?.mat.map?.dispose()
+    this.banner?.mat.dispose()
+  }
 }
 
 /** The way out of a side, 0 +z, 1 +x, 2 -z, 3 -x: each one's right hand is the next. */

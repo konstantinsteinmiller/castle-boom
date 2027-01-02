@@ -164,6 +164,7 @@ export class Cheerers {
   }
 
   dispose(): void {
+    for (const m of this.runners) m.rig.dispose()
     this.flag.material.map?.dispose()
     this.pole.traverse(o => { if (o instanceof Mesh) { (o.geometry as PlaneGeometry).dispose(); (o.material as MeshLambertMaterial).dispose() } })
   }

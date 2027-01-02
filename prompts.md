@@ -67,3 +67,7 @@ pasted image.)
     cannonball(chance of 50% that a player cannonball is shoot down during
     attack.), that should make the fights a bit more interesting.  . after that commit and push
 - 20:52 ok, the weird builds of the castle was a bad idea the weak points are too weak and only need 1 hit to collapse and the castles now look very unrealistic with shifted block designs that look fake an not how a castle would realistically be able to build or estetically designed[Image #25], I was more thinking of making multiple tower branches which dont need to destroy a big fortified base of multiple rows deep for some towers to collapse earlier.
+
+## 2027-01-02
+
+- 01:17 continue. fix the memory leak. retest slow end of a round. leave the rest switch off. commit and push when done

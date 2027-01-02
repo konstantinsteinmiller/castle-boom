@@ -242,6 +242,9 @@ export class Rig {
     this.update(0)
   }
 
+  /** Its bones are a texture of its own on the graphics chip. (The body is shared.) */
+  dispose(): void { this.meshes[0]?.skeleton.dispose() }
+
   get playing(): Move { return this.move }
   get time(): number { return this.t }
 

@@ -29,8 +29,14 @@ export const duelPlan = (n: number, side: Side): CastlePlan => {
 /** Both have the same gun. */
 export const DUEL_LEVELS: Levels = { ...noLevels(), balls: DUEL_BALLS - FIRST_BALLS, powder: 2, shell: 1, fort: 2 }
 
-/** Red's own crew: what is blue on ours is red on theirs. */
-export const redCoat = (f: Figure): Figure => ({
+/** Red's own crew: what is blue on ours is red on theirs. Dyed once. */
+const coats = new WeakMap<Figure, Figure>()
+export const redCoat = (f: Figure): Figure => {
+  let red = coats.get(f)
+  if (!red) coats.set(f, red = dyed(f))
+  return red
+}
+const dyed = (f: Figure): Figure => ({
   bones: f.bones,
   parts: f.parts.map(g => {
     const geo = g.clone(), c = geo.attributes.color as BufferAttribute

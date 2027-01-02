@@ -2475,6 +2475,7 @@ export class BattleMode implements GameMode {
     this.fx.dispose()
     this.magic.dispose()
     this.ballMesh.dispose()
+    for (const r of [this.gunner, this.king, ...this.shooters.map(s => s.rig)]) r.dispose()
     this.sun.dispose()
     this.scene.clear()
   }
